@@ -311,14 +311,15 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   }, [activeTab, member])
 
   const handleInputChange = useCallback((field: string, value: string | number | null) => {
-    setEditedMember((prev) =>
-      prev
-        ? {
-            ...prev,
-            [field]: value === '' ? null : value,
-          }
-        : prev
-    )
+    setEditedMember((prev) => {
+      if (!prev) return prev
+      const nextValue = value === '' ? null : value
+      const next = { ...prev, [field]: nextValue }
+      if (field === 'Status' && nextValue === 'Passive' && (prev.Role ?? '').trim() !== 'Board Member') {
+        next.Role = 'Ex-Core Member'
+      }
+      return next
+    })
   }, [])
 
   const handleSave = useCallback(async () => {

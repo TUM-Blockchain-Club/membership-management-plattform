@@ -405,6 +405,7 @@ Constraints and indexes:
 | `allow_only_test_domain()` | `trigger` | Auth-related domain guard. |
 | `block_guest_core_updates_email()` | `trigger` | Prevents restricted email updates. |
 | `enforce_member_role_and_department_changes()` | `trigger` | Allows one initial self-selected department and keeps later department and role changes board/admin managed. |
+| `set_passive_members_ex_core()` | `trigger` | Sets `Role` to `Ex-Core Member` when a non-board member is `Passive` (`supabase/members_passive_ex_core.sql`). |
 | `handle_new_user_members_main()` | `trigger` | Auth/member sync helper. |
 | `handle_new_user_test()` | `trigger` | Test/new-user helper. |
 
@@ -419,6 +420,7 @@ This section summarizes the active policies. For exact SQL, inspect Supabase or 
 - Users may select their own department once while it is empty; later changes are rejected by a database trigger. `President` and `Vice President` are not in the self-selectable whitelist.
 - Board members can insert members.
 - Board members can update members across all departments.
+- A database trigger makes `Passive` members `Ex-Core Member`; `Board Member` is exempt, and leaving `Passive` does not restore the earlier role.
 - Special-access emails can insert members and update all members.
 
 Special-access emails are currently encoded in DB policies and app-side admin checks. Keep them synchronized if changing authorization behavior.

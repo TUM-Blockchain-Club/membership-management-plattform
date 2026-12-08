@@ -30,6 +30,10 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Replaces the previous matching-department update policy.
   - Lets members choose their own department once when it is empty and protects later department and role changes in the database.
 
+- `members_passive_ex_core.sql`
+  - Makes every `Passive` member an `Ex-Core Member` through a trigger on `public.members_main`; board members are exempt.
+  - Backfills rows that are already `Passive`.
+
 - The former `Strapi Webhook` on `members_main` (posted every member change to the
   `hello-world` Edge Function, which no longer answered) was removed on
   2026-11-25, together with its function and Vault secret.
