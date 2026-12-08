@@ -1,9 +1,7 @@
 'use client'
 
-import { useRef } from 'react'
 import {
   Building2Icon,
-  CameraIcon,
   SaveIcon,
   StarIcon,
 } from 'lucide-react'
@@ -19,6 +17,7 @@ import {
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { EditableProfileForm } from '@/app/components/dashboard/EditableProfileForm'
+import { ProfilePhotoPicker } from '@/app/components/dashboard/ProfilePhotoPicker'
 import { cn } from '@/lib/utils'
 import type { Dispatch, SetStateAction } from 'react'
 import type { DashboardMember, EditableMember } from './types'
@@ -67,14 +66,12 @@ type MemberEditorModalProps = {
   editedMember: EditableMember | null
   creatingMember: boolean
   saving: boolean
-  uploadingImage: boolean
   canEditField: (fieldKey: string, isOwnProfile: boolean) => boolean
   getPictureUrl: (picture: unknown) => string | null
   handleInputChange: (field: string, value: string | number | null) => void
   handleSave: () => void
   handleCancel: () => void
   setEditedMember: Dispatch<SetStateAction<EditableMember | null>>
-  setUploadingImage: (value: boolean) => void
   setSelectedImageFile: (file: File | null) => void
 }
 
@@ -88,18 +85,14 @@ export function MemberEditorModal({
   editedMember,
   creatingMember,
   saving,
-  uploadingImage,
   canEditField,
   getPictureUrl,
   handleInputChange,
   handleSave,
   handleCancel,
   setEditedMember,
-  setUploadingImage,
   setSelectedImageFile,
 }: MemberEditorModalProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
   const roleLabel       = (editedMember?.Role   ?? viewedMember?.Role   ?? '').trim()
   const statusLabel     = (editedMember?.Status ?? viewedMember?.Status ?? '').trim()
   const departmentLabel = (editedMember?.Department ?? viewedMember?.Department ?? '').trim()
@@ -140,41 +133,11 @@ export function MemberEditorModal({
                 </AvatarFallback>
               </Avatar>
 
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={uploadingImage}
-                onClick={() => fileInputRef.current?.click()}
-                className="text-xs"
-              >
-                {uploadingImage
-                  ? <Spinner data-icon="inline-start" />
-                  : <CameraIcon data-icon="inline-start" />
-                }
-                {uploadingImage ? 'Uploading…' : 'Change photo'}
-              </Button>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                disabled={uploadingImage}
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (!file) return
-                  setUploadingImage(true)
-                  setSelectedImageFile(file)
-                  const reader = new FileReader()
-                  reader.onloadend = () => {
-                    setEditedMember((prev) =>
-                      prev
-                        ? { ...prev, Picture: typeof reader.result === 'string' ? reader.result : null }
-                        : prev,
-                    )
-                    setUploadingImage(false)
-                  }
-                  reader.readAsDataURL(file)
+              <ProfilePhotoPicker
+                key={viewedMember?.id ?? 'new'}
+                onPhotoReady={(photo, previewUrl) => {
+                  setSelectedImageFile(photo)
+                  setEditedMember((prev) => (prev ? { ...prev, Picture: previewUrl } : prev))
                 }}
               />
             </div>
@@ -233,7 +196,7 @@ export function MemberEditorModal({
           <Button variant="outline" onClick={handleCancel} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={saving || uploadingImage}>
+          <Button onClick={handleSave} disabled={saving}>
             {saving
               ? <Spinner data-icon="inline-start" />
               : <SaveIcon data-icon="inline-start" />

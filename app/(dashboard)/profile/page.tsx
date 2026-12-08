@@ -13,7 +13,6 @@ export default function ProfilePageRoute() {
       editing={d.editing}
       editedMember={d.editedMember}
       creatingMember={d.creatingMember}
-      uploadingImage={d.uploadingImage}
       hasSpecialAccess={d.effectiveHasSpecialAccess}
       sections={d.sections}
       saving={d.saving}
@@ -24,7 +23,6 @@ export default function ProfilePageRoute() {
       handleSave={d.handleSave}
       handleCancel={d.handleCancel}
       handleInputChange={d.handleInputChange}
-      setUploadingImage={d.setUploadingImage}
       setSelectedImageFile={d.setSelectedImageFile}
       setEditedMember={d.setEditedMember}
     />

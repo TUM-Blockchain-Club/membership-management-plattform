@@ -8,7 +8,6 @@ export function ProfileTab(props: {
   editing: boolean
   editedMember: EditableMember | null
   creatingMember: boolean
-  uploadingImage: boolean
   hasSpecialAccess: boolean
   sections: ProfileSection[]
   saving: boolean
@@ -19,7 +18,6 @@ export function ProfileTab(props: {
   handleSave: () => void
   handleCancel: () => void
   handleInputChange: (field: string, value: string | number | null) => void
-  setUploadingImage: (value: boolean) => void
   setSelectedImageFile: (file: File | null) => void
   setEditedMember: Dispatch<SetStateAction<EditableMember | null>>
 }) {

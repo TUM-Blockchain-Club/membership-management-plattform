@@ -50,7 +50,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const [editing, setEditing] = useState(false)
   const [editedMember, setEditedMember] = useState<EditableMember | null>(null)
   const [saving, setSaving] = useState(false)
-  const [uploadingImage, setUploadingImage] = useState(false)
 
   const [message, setMessage] = useState<DashboardMessage | null>(initialData.message)
   const [searchQuery, setSearchQuery] = useState('')
@@ -263,6 +262,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const handleEditClick = useCallback(async () => {
     setCreatingMember(false)
     setEditedMember(viewedMember ? { ...viewedMember } : null)
+    setSelectedImageFile(null)
     setEditing(true)
     setShowMemberEditorModal(true)
 
@@ -273,13 +273,11 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     setCreatingMember(false)
     setViewedMember(targetMember)
     setEditedMember({ ...targetMember })
+    setSelectedImageFile(null)
     setEditing(true)
     setShowMemberEditorModal(true)
 
     await loadViewedMemberAccess(targetMember['TBC Email'])
-
-    setMessage({ type: 'success', text: `Editing ${targetMember.Name || 'member'}'s profile` })
-    setTimeout(() => setMessage(null), 3000)
   }, [loadViewedMemberAccess])
 
   const handleBackToMyProfile = useCallback(() => {
@@ -407,6 +405,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     setEditing(false)
     setShowMemberEditorModal(false)
     setEditedMember(null)
+    setSelectedImageFile(null)
     setCreatingMember(false)
     router.push(TAB_ROUTES.profile)
   }, [member, router])
@@ -533,7 +532,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     setShowInterestedModal,
     setShowParticipantsModal,
     setStatusFilter,
-    setUploadingImage,
     showInterestedModal,
     showLinkAnalyticsTab,
     showMemberEditorModal,
@@ -547,7 +545,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     uniqueDepartments,
     uniqueRoles,
     uniqueStatuses,
-    uploadingImage,
     uploadingEventImage,
     viewedMember,
   }
