@@ -52,7 +52,6 @@ export function DashboardFrame({
           showLinkAnalyticsTab={dashboard.showLinkAnalyticsTab}
           showNewsletterTab={dashboard.showNewsletterTab}
           showAccessOverviewTab={dashboard.showAccessOverviewTab}
-          showAdminAccessTab={dashboard.showAdminAccessTab}
           showGrantAdminTab={dashboard.showGrantAdminTab}
           showCoffeeChatsAdminTab={dashboard.canManageCoffeeChats}
           showNftApprovalsTab={dashboard.showNftApprovalsTab}

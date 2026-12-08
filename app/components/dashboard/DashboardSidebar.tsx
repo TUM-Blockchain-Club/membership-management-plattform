@@ -12,7 +12,6 @@ import {
   CoffeeIcon,
   HexagonIcon,
   HouseIcon,
-  ShieldCheckIcon,
   KeyRoundIcon,
   LinkIcon,
   LogOutIcon,
@@ -59,7 +58,6 @@ type DashboardNavigationProps = {
   showLinkAnalyticsTab: boolean
   showGrantAdminTab: boolean
   showAccessOverviewTab: boolean
-  showAdminAccessTab: boolean
   showCoffeeChatsAdminTab: boolean
   showNftApprovalsTab: boolean
   showNewsletterTab: boolean
@@ -90,8 +88,7 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
   {
     label: 'Administration',
     items: [
-      { key: 'admin-access', label: 'Admin Access', icon: ShieldCheckIcon },
-      { key: 'access-overview', label: 'Access Overview', icon: KeyRoundIcon },
+      { key: 'access-overview', label: 'Access Management', icon: KeyRoundIcon },
       { key: 'event-grants', label: 'Event Grants', icon: CalendarIcon },
       { key: 'stats', label: 'Statistics', icon: BarChart3Icon },
       { key: 'link-analytics', label: 'Link Analytics', icon: LinkIcon },
@@ -129,7 +126,6 @@ export function DashboardSidebar({
   canUseMemberViewToggle,
   showLinkAnalyticsTab,
   showAccessOverviewTab,
-  showAdminAccessTab,
   showGrantAdminTab,
   showCoffeeChatsAdminTab,
   showNftApprovalsTab,
@@ -144,7 +140,6 @@ export function DashboardSidebar({
   const isItemVisible = (item: NavigationItem) => {
     if (item.key === 'event-grants') return showGrantAdminTab
     if (item.key === 'access-overview') return showAccessOverviewTab
-    if (item.key === 'admin-access') return showAdminAccessTab
     if (item.key === 'coffee-chats-admin') return showCoffeeChatsAdminTab
     if (item.key === 'nft-approvals') return showNftApprovalsTab
     if (item.key === 'link-analytics') return showLinkAnalyticsTab

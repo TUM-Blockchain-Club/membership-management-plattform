@@ -259,5 +259,5 @@ Adapter credentials are isolated from the main membership database in a **dedica
    - Member `GitHub` handle column (`supabase/members_github_username.sql`), profile editor, and membership card links.
 2. **Next — Database Persistence & Admin Dashboard UI**:
    - Add main-DB tables for explicit access grants (`access_provisioning_grants`), manual task tracking, and append-only provisioning execution audit logs.
-   - Done: the read-only `/access-overview` tab shows the differences per platform. See "Access Overview Page" in `lib/server/access-provisioning/README.md`.
+   - Done: the read-only Platform Access section of `/access-overview` shows the differences per platform. See "Access Management Page" in `lib/server/access-provisioning/README.md`.
    - Expose server-only Next.js API routes and a guarded dashboard tab restricted by `canManageAccessProvisioning()` for interactive `dryRunDiff`, approval-gated execution, and scheduled `CRON_SECRET` drift reconciliation.

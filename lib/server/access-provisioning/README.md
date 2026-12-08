@@ -10,7 +10,7 @@ lib/server/access-provisioning/
 ├── diff.ts                     # Pure computeAccessDiff() engine (protected accounts, approvals, manual mode)
 ├── secrets.ts                  # Supabase Vault & in-memory SecretProvider + validation
 ├── registry.ts                 # createAdapterRegistry() with slug & duplicate checks
-├── overview.ts                 # Read-only platform check behind the Access Overview page
+├── overview.ts                 # Read-only platform check behind the Access Management page
 ├── index.ts                    # Barrel exports
 ├── README.md                   # This contributor guide
 └── adapters/
@@ -41,9 +41,9 @@ Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
 - In **production** (`NODE_ENV=production` or `allowEnvFallback: false`), `createSupabaseVaultSecretProvider()` fails closed if the isolated Vault client is unconfigured or Vault RPC errors.
 - In **non-production** local development, when Vault returns `null` or is unavailable, `createSupabaseVaultSecretProvider()` can fall back to the requirement's explicit `envVar` or `ACCESS_PROVISIONING_SECRET_<UPPER_SNAKE>` (e.g. `ACCESS_PROVISIONING_SECRET_VERCEL_TEAM_TOKEN`).
 
-## Access Overview Page
+## Access Management Page
 
-`/access-overview` shows the differences per platform and changes nothing. Each platform has its own request to `GET /api/access-overview/<platform>`, so a slow or failing one does not hold up the others.
+The Platform Access section of `/access-overview` shows the differences per platform and changes nothing. The Admin Access section below it is separate and board-only, see `docs/architecture/admin-access.md`. Either permission opens the page; each section and its API check their own. Each platform has its own request to `GET /api/access-overview/<platform>`, so a slow or failing one does not hold up the others.
 
 - `lib/server/accessOverview.ts` checks the caller (`can_manage_access_provisioning()`) before it opens the vault client. It reads credentials only from the vault, never from local variables.
 - `overview.ts` calls only `dryRunDiff`, groups `manualTasks` by `metadata.originalAction`, and stops waiting after 30 seconds. It sends names, accounts, groups and roles to the browser, never metadata, external IDs or adapter error text.

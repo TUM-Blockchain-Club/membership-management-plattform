@@ -1,10 +1,8 @@
 'use client'
 
-import { use, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
-import { ShieldCheckIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { DashboardContext } from '@/app/dashboard/DashboardContext'
 import { ADMIN_SCOPES, type AdminAccessData, type AdminScope } from '@/lib/adminAccess'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -22,15 +20,12 @@ async function loadAccess(): Promise<AdminAccessData> {
   if (!response.ok) throw new Error(payload.error || 'Could not load admin access.')
   return payload
 }
-export function AdminAccessPage() {
-  const dashboard = use(DashboardContext)
-  const allowed = dashboard?.showAdminAccessTab === true
-  const { data, error, isLoading, mutate } = useSWR(allowed ? 'admin-access' : null, loadAccess)
+export function AdminAccessSection() {
+  const { data, error, isLoading, mutate } = useSWR('admin-access', loadAccess)
   const [search, setSearch] = useState('')
   const [showInactive, setShowInactive] = useState(false)
   const [pending, setPending] = useState<string | null>(null)
   const [changeError, setChangeError] = useState('')
-  if (!allowed) return null
   const names = new Map(data?.members.map(member => [member.id, member.Name || `Member #${member.id}`]))
   const assignments = new Set(data?.assignments.map(row => `${row.member_id}:${row.scope}`))
   const assignedMemberIds = new Set(data?.assignments.map(row => row.member_id))
@@ -52,9 +47,9 @@ export function AdminAccessPage() {
     } catch (error) { setChangeError(error instanceof Error ? error.message : 'Could not change access.') }
     finally { setPending(null) }
   }
-  return <section className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+  return <section id="admin-access" aria-labelledby="admin-access-heading" className="flex scroll-mt-20 flex-col gap-6">
     <header className="flex flex-col gap-2">
-      <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-3xl"><ShieldCheckIcon className="size-7 text-primary" />Admin Access</h2>
+      <h3 id="admin-access-heading" className="text-xl font-semibold tracking-tight">Admin Access</h3>
       <p className="text-sm text-muted-foreground">Manage access to the platform’s administration areas. Only board members can change permissions.</p>
     </header>
     <Card>

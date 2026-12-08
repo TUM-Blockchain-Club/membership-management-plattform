@@ -101,8 +101,9 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const showLinkAnalyticsTab = effectiveCanManageBoardTools
   const showNftApprovalsTab = canManageNftRequests && !forceMemberView
   const showGrantAdminTab = (effectiveIsBoardMember || initialData.canManageGrants === true) && !forceMemberView
-  const showAdminAccessTab = effectiveIsBoardMember
-  const showAccessOverviewTab = initialData.canViewAccessOverview === true && !forceMemberView
+  const showAdminAccess = effectiveIsBoardMember
+  const showPlatformAccess = initialData.canViewAccessOverview === true && !forceMemberView
+  const showAccessOverviewTab = showPlatformAccess || showAdminAccess
   const showNewsletterTab = (effectiveIsBoardMember || initialData.canManageNewsletter === true) && !forceMemberView
   const canManageCoffeeChats = canShowCoffeeChatAdmin({
     forceMemberView,
@@ -123,10 +124,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     })
     setViewedMemberHasSpecialAccess((data as AccessResponse) === true)
   }, [])
-
-  useEffect(() => {
-    if (!loading && activeTab === 'admin-access' && !showAdminAccessTab) router.replace(TAB_ROUTES.home)
-  }, [activeTab, loading, router, showAdminAccessTab])
 
   useEffect(() => {
     if (!loading && activeTab === 'access-overview' && !showAccessOverviewTab) router.replace(TAB_ROUTES.home)
@@ -421,7 +418,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
       return
     }
 
-    if (tab === 'admin-access' && !showAdminAccessTab) {
+    if (tab === 'access-overview' && !showAccessOverviewTab) {
       router.push(TAB_ROUTES.home)
       return
     }
@@ -437,7 +434,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     }
 
     router.push(TAB_ROUTES[tab])
-  }, [router, showNftApprovalsTab, showAdminAccessTab, canManageCoffeeChats, handleProfileTabSelected])
+  }, [router, showNftApprovalsTab, showAccessOverviewTab, canManageCoffeeChats, handleProfileTabSelected])
 
   const canViewRemovedMembers = effectiveIsBoardMember || effectiveHasSpecialAccess
 
@@ -541,7 +538,8 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     showLinkAnalyticsTab,
     showMemberEditorModal,
     showAccessOverviewTab,
-    showAdminAccessTab,
+    showAdminAccess,
+    showPlatformAccess,
     showGrantAdminTab,
     showNewsletterTab,
     showNftApprovalsTab,

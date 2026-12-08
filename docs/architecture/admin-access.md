@@ -1,7 +1,9 @@
 # Scoped administration
 
-`/admin-access` is the sole role-management page. Only current Board Members can
-open it or change assignments. Their rights in Coffee Chats, NFTs and Mail are
+The Admin Access section at the bottom of `/access-overview` (Access Management) is
+the sole place to manage roles. Only current Board Members can see it or change
+assignments. `/admin-access` redirects there. The platform sections above it have
+their own permission, so Board Members without that permission see only Admin Access. Their rights in Coffee Chats, NFTs and Mail are
 inherited from `members_main.Role`; they are not editable switches. Other active
 members can receive each scope independently. Delegates cannot grant rights.
 Normal Member View hides the entry and redirects away from this workspace.
