@@ -1,6 +1,6 @@
 # New joiner funnel: design
 
-Status: draft, waiting for approval. Nothing is built yet.
+Status: approved. Ready for implementation planning.
 
 This repository is public. Keep real names, emails, form exports, project IDs and open access gaps out of this document, the code, the tests and the commit messages.
 
@@ -43,13 +43,17 @@ Each semester the Head of IT creates every joiner's Google Workspace account by 
 
 By the Head of IT:
 
+- Built for next semester's joiners; existing members are never changed.
 - One form, exported as a CSV and uploaded.
 - Joiners get role Core Member and the department from the form.
-- Sign-in instructions go to the joiner's existing email address, with a starting password in the email. Google makes them choose their own at first sign-in.
-- A page in the platform, with re-upload.
+- Required answers: first name, last name, private email, university email, department, phone, university, degree, merch size, and at least one social handle/profile. Area of expertise is not asked.
+- Sign-in instructions go to the joiner's existing email address, with a starting password in the email. Google makes them choose their own at first sign-in. Replies go to the active President, Vice President, and Head of IT.
+- A page in the platform, with re-upload, a by-hand list, and in-place corrections before each step completes.
+- Tally invites go to all workspaces the Tally API key can see.
+- Google Admin permissions for user creation are already in place.
 - From earlier access work: Notion access uses the university email only. Only the Head of IT, President and Vice President manage access. Automatic removals stay off.
 
-Everything else in this document is a proposal by the author.
+Everything else in this document is agreed design detail.
 
 ## The form
 
@@ -62,14 +66,13 @@ Column titles are matched exactly, ignoring case and surrounding spaces. Extra c
 | Private email | yes | `Private Email`; sign-in email goes here |
 | University email | yes | `University Email` |
 | Department (one choice) | yes | `Department` |
-| Phone | no | `Phone` |
-| University | no | `Uni` |
-| Degree (Bachelor, Master, PhD, Associate, Diploma, Other) | no | `Degree` |
-| LinkedIn, GitHub, Telegram, Discord, Instagram, X | no | the matching columns (`X` goes to `Twitter`) |
-| Area of expertise | no | `Area of Expertise` |
-| Merch size (XS to XXL) | no | `Size Merch` |
+| Phone | yes | `Phone` |
+| University | yes | `Uni` |
+| Degree (Bachelor, Master, PhD, Associate, Diploma, Other) | yes | `Degree` |
+| Merch size (XS to XXL) | yes | `Size Merch` |
+| LinkedIn, GitHub, Telegram, Discord, Instagram, X | at least 1 | the matching columns (`X` goes to `Twitter`) |
 
-Departments are the eight that members may choose themselves today. President and Vice President are never accepted from a CSV. The page and the profile form share one department list and one degree and size list.
+Area of expertise is not asked in the form. Departments are the eight that members may choose themselves today. President and Vice President are never accepted from a CSV. The page and the profile form share one department list and one degree and size list.
 
 Tally adds `Submission ID` and `Submitted at` to its exports. Both are required. The submission ID is how a later upload recognizes the same answer.
 
@@ -140,7 +143,7 @@ The server repeats every check from the preview and never trusts the state sent 
 | Platform the rules give the joiner | What the funnel does |
 | --- | --- |
 | Google groups | Adds them. Checks each group the rules name for this person, not only the adapter's managed groups. A group that does not exist goes on the by-hand list. Retries briefly, because a new account can take a moment to become usable. |
-| Tally | Sends the invite to the club address, only to workspaces named in the settings. Without that setting the adapter would invite to every workspace, so the funnel puts Tally on the by-hand list instead. The same applies if Tally is not connected. |
+| Tally | Sends the invite to the club address for all workspaces the Tally API key can see (the adapter's default when `tally.workspace_id` is omitted, or configured workspaces if set). If Tally is not connected, puts Tally on the by-hand list. |
 | Notion and all others | By-hand list. Notion uses the university email. |
 
 A grant the engine marks as needing approval also goes on the by-hand list. `revokeAccess` is never called.
@@ -164,7 +167,7 @@ Corrections to an unfinished joiner go through a permission-checked database fun
 
 ## The email
 
-Plain and in English, sent through the club's existing Mailgun setup from a sender on its sending domain, with open and click tracking off. Replies go to the club address of the person who ran the funnel, not to a group, because a reply can quote the password.
+Plain and in English, sent through the club's existing Mailgun setup from a sender on its sending domain, with open and click tracking off. Replies go to the active President, Vice President, and Head of IT club addresses (resolved from `members_main`), not to a group like `it@`, because a reply can quote the password.
 
 ```text
 Subject: Your TUM Blockchain Club account
@@ -195,7 +198,7 @@ Questions? Just reply to this email.
 - The permission is checked on the server before the CSV is processed and before the vault is opened, in every request.
 - The CSV is held in the browser and in the request being handled. It is not stored. Passwords, form answers and email text are never logged or returned to the browser.
 - The starting password is random, at least 16 characters, from a cryptographic source, without characters that are easy to confuse.
-- Creating accounts needs the Google scope `admin.directory.user`. Google offers no narrower one for this, and it would also allow changing and deleting accounts. Only the account client requests it; group checks keep their current scopes. The client gets no method to delete or suspend, and its password reset enforces the "never signed in" rule.
+- Creating accounts needs the Google scope `admin.directory.user` (already permitted in Google Admin). Google offers no narrower one for this, and it would also allow changing and deleting accounts. Only the account client requests it; group checks keep their current scopes. The client gets no method to delete or suspend, and its password reset enforces the "never signed in" rule.
 - Creating the entry does not weaken the managed-field rules for `Role`, `Department`, `Status` and `TBC Email`.
 
 ## Testing
@@ -218,12 +221,11 @@ Test-first, with made-up people and fake services only:
 Each of these needs the Head of IT's go-ahead and is not part of building:
 
 1. Apply the new SQL to the live database.
-2. Allow the extra Google scope for the service account in the Admin console. The admin account it acts for must be allowed to create users.
+2. Verify the existing Google Admin console permissions allow the delegated admin to create users.
 3. If 2-step verification is enforced, make sure new users get time to set it up.
 4. Check how long Mailgun keeps message contents for the sending domain, because the email holds a password.
-5. Create the Tally form with the questions above, in a workspace that joiners are not invited to. Otherwise they could read each other's answers.
-6. Choose the Tally workspaces joiners are invited to.
-7. Try it with one test person before the real list.
+5. Create the Tally form with the questions above. Because joiners are invited to all workspaces the Tally API key can see, host the joiner form outside those shared workspaces (or restrict access after exporting) so joiners cannot read each other's answers.
+6. Try it with one test person before the real list.
 
 ## Left to the builder
 
