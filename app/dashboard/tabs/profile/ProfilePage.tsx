@@ -1,10 +1,9 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import {
   ArrowLeftIcon,
   Building2Icon,
-  CameraIcon,
   SaveIcon,
   ShieldCheckIcon,
   StarIcon,
@@ -16,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { EditableProfileForm } from '@/app/components/dashboard/EditableProfileForm'
+import { ProfilePhotoPicker } from '@/app/components/dashboard/ProfilePhotoPicker'
 import { cn } from '@/lib/utils'
 import type { Dispatch, SetStateAction } from 'react'
 import type { DashboardMember, EditableMember, ProfileSection } from '@/app/components/dashboard/types'
@@ -61,7 +61,6 @@ export function ProfilePage({
   member,
   editedMember,
   creatingMember,
-  uploadingImage,
   hasSpecialAccess,
   saving,
   canEditField,
@@ -69,7 +68,6 @@ export function ProfilePage({
   handleBackToMyProfile,
   handleSave,
   handleInputChange,
-  setUploadingImage,
   setSelectedImageFile,
   setEditedMember,
 }: {
@@ -78,7 +76,6 @@ export function ProfilePage({
   editing: boolean
   editedMember: EditableMember | null
   creatingMember: boolean
-  uploadingImage: boolean
   hasSpecialAccess: boolean
   sections: ProfileSection[]
   saving: boolean
@@ -89,7 +86,6 @@ export function ProfilePage({
   handleSave: () => void
   handleCancel: () => void
   handleInputChange: (field: string, value: string | number | null) => void
-  setUploadingImage: (value: boolean) => void
   setSelectedImageFile: (file: File | null) => void
   setEditedMember: Dispatch<SetStateAction<EditableMember | null>>
 }) {
@@ -125,9 +121,6 @@ export function ProfilePage({
     .join('')
     .slice(0, 2) || '?'
 
-  // Hidden file input — triggered by the "Change photo" button
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
   const identityCard = (
     <Card className="h-full">
       <CardHeader className="flex flex-row items-center gap-2 pb-2">
@@ -146,40 +139,12 @@ export function ProfilePage({
           </Avatar>
 
           {isOwnProfile && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={uploadingImage}
-                onClick={() => fileInputRef.current?.click()}
-                className="text-xs"
-              >
-                <CameraIcon data-icon="inline-start" />
-                {uploadingImage ? 'Uploading…' : 'Change photo'}
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                disabled={uploadingImage}
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (!file) return
-                  setUploadingImage(true)
-                  setSelectedImageFile(file)
-                  const reader = new FileReader()
-                  reader.onloadend = () => {
-                    setEditedMember((prev) =>
-                      prev ? { ...prev, Picture: typeof reader.result === 'string' ? reader.result : null } : prev,
-                    )
-                    setUploadingImage(false)
-                  }
-                  reader.readAsDataURL(file)
-                }}
-              />
-            </>
+            <ProfilePhotoPicker
+              onPhotoReady={(photo, previewUrl) => {
+                setSelectedImageFile(photo)
+                setEditedMember((prev) => (prev ? { ...prev, Picture: previewUrl } : prev))
+              }}
+            />
           )}
         </div>
 
@@ -256,7 +221,7 @@ export function ProfilePage({
           />
 
           <div className="flex justify-end pt-1">
-            <Button onClick={handleSave} disabled={saving || uploadingImage}>
+            <Button onClick={handleSave} disabled={saving}>
               {saving
                 ? <Spinner data-icon="inline-start" />
                 : <SaveIcon data-icon="inline-start" />
