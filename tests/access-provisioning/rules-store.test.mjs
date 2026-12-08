@@ -172,7 +172,6 @@ const SAMPLE_MEMBERS = [
     Status: 'Active',
     Role: 'Board Member',
     Department: 'IT & Development',
-    'Project/Task': 'Head of IT',
     GitHub: 'tbc-head-it',
   },
   {
@@ -180,7 +179,7 @@ const SAMPLE_MEMBERS = [
     'TBC Email': 'president@tum-blockchain.com',
     Status: 'Active',
     Role: 'Board Member',
-    'Project/Task': 'President',
+    Department: 'President',
     GitHub: 'tbc-president',
   },
   {
@@ -188,7 +187,7 @@ const SAMPLE_MEMBERS = [
     'TBC Email': 'vp@tum-blockchain.com',
     Status: 'Active',
     Role: 'Board Member',
-    'Project/Task': 'Vice President',
+    Department: 'Vice President',
     GitHub: 'tbc-vp',
   },
   {
@@ -228,7 +227,7 @@ const SAMPLE_MEMBERS = [
     'TBC Email': 'left-lead@tum-blockchain.com',
     Status: 'Left',
     Role: 'Board Member',
-    'Project/Task': 'Head of IT',
+    Department: 'IT & Development',
     GitHub: 'left-lead',
   },
   {

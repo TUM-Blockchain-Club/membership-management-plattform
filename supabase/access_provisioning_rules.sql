@@ -71,6 +71,8 @@ create index if not exists access_provisioning_rule_audit_entity_idx
   on public.access_provisioning_rule_audit (entity_type, entity_id, created_at desc);
 
 -- Active Head of IT, President, or Vice President in public.members_main.
+-- Reads only the board-managed "Role" and "Department" columns and must match
+-- canManageAccessProvisioning in lib/server/access-provisioning/policy.ts.
 create or replace function public.can_manage_access_provisioning()
 returns boolean
 language sql
@@ -82,31 +84,16 @@ as $$
     select 1
     from public.members_main m
     where lower(m."TBC Email") = lower(auth.jwt() ->> 'email')
-      and lower(btrim(coalesce(m."Status", ''))) like 'active%'
-      and (
-        lower(
-          btrim(coalesce(m."Role", '')) || ' ' || btrim(coalesce(m."Project/Task", ''))
-        ) ~ '\m(vice[[:space:]-]*president|president|vp|head[[:space:]]+of[[:space:]]+it([[:space:]]*(&|and)[[:space:]]*dev(elopment)?)?)\M'
-        or (
-          lower(btrim(coalesce(m."Role", ''))) = 'board member'
-          and lower(btrim(coalesce(m."Department", ''))) in (
-            'it',
-            'it&dev',
-            'it & dev',
-            'it & development',
-            'it and development'
-          )
-        )
-        or (
-          lower(btrim(coalesce(m."Project/Task", ''))) ~ '\mhead\M'
-          and lower(btrim(coalesce(m."Department", ''))) in (
-            'it',
-            'it&dev',
-            'it & dev',
-            'it & development',
-            'it and development'
-          )
-        )
+      and lower(btrim(coalesce(m."Status", ''))) = 'active'
+      and lower(btrim(coalesce(m."Role", ''))) = 'board member'
+      and lower(btrim(coalesce(m."Department", ''))) in (
+        'president',
+        'vice president',
+        'it',
+        'it&dev',
+        'it & dev',
+        'it & development',
+        'it and development'
       )
   )
 $$;

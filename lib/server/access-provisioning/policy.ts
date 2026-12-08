@@ -83,10 +83,6 @@ export interface PolicyMember {
   Role?: string | null
   department?: string | null
   Department?: string | null
-  title?: string | null
-  position?: string | null
-  "Project/Task"?: string | null
-  governanceRole?: GovernanceRole | null
   githubUsername?: string | null
   GitHub?: string | null
 }
@@ -111,14 +107,6 @@ export interface EvaluateEntitlementsOptions {
   now?: () => Date
 }
 
-const VALID_GOVERNANCE_ROLES = new Set<string>([
-  "head_of_it",
-  "president",
-  "vice_president",
-  "board_member",
-  "member",
-])
-
 function normalizeText(value: string | null | undefined): string {
   return typeof value === "string" ? value.trim().toLowerCase() : ""
 }
@@ -137,7 +125,7 @@ function isItDepartment(value: string | null | undefined): boolean {
   )
 }
 
-function normalizeGitHubHandle(
+export function normalizeGitHubHandle(
   value: string | null | undefined,
 ): string | undefined {
   if (typeof value !== "string") {
@@ -212,60 +200,26 @@ export function resolveDepartmentGoogleGroups(member: PolicyMember): string[] {
   return dedupeStrings(groups)
 }
 
+/**
+ * Governance role from the board-managed `Role` and `Department` columns.
+ * Must match `public.can_manage_access_provisioning()`. Do not add fields that
+ * members can edit on their own profile.
+ */
 export function resolveGovernanceRole(
   member: PolicyMember | null | undefined,
 ): GovernanceRole {
-  if (!member) {
+  if (!member || normalizeText(member.Role ?? member.role) !== "board member") {
     return "member"
   }
 
-  if (
-    typeof member.governanceRole === "string" &&
-    VALID_GOVERNANCE_ROLES.has(member.governanceRole)
-  ) {
-    return member.governanceRole as GovernanceRole
-  }
-
-  const descriptorFields = [
-    member.title,
-    member.position,
-    member.Role,
-    member.role,
-    member["Project/Task"],
-  ]
-    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
-    .map((v) => v.trim())
-
-  const combined = descriptorFields.join(" | ")
-
-  // Check Vice President BEFORE President so "Vice President" never matches President.
-  if (/\bvice\s*[-]?\s*president\b/i.test(combined) || /\bvp\b/i.test(combined)) {
-    return "vice_president"
-  }
-
-  if (/\bpresident\b/i.test(combined)) {
+  const department = member.Department ?? member.department
+  if (normalizeText(department) === "president") {
     return "president"
   }
-
-  if (
-    /\bhead\s+of\s+it(?:\s*(?:&|and)\s*dev(?:elopment)?)?\b/i.test(combined)
-  ) {
-    return "head_of_it"
+  if (normalizeText(department) === "vice president") {
+    return "vice_president"
   }
-
-  const normalizedRole = normalizeText(member.Role ?? member.role)
-  const isBoardMember =
-    normalizedRole === "board member" || /\bboard\s+member\b/i.test(combined)
-
-  if (isBoardMember && isItDepartment(member.Department ?? member.department)) {
-    return "head_of_it"
-  }
-
-  if (isBoardMember) {
-    return "board_member"
-  }
-
-  return "member"
+  return isItDepartment(department) ? "head_of_it" : "board_member"
 }
 
 export function isLeadershipRole(role: GovernanceRole): boolean {

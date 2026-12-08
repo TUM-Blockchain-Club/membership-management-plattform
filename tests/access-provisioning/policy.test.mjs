@@ -32,7 +32,6 @@ const SAMPLE_MEMBERS = [
     Status: 'Active',
     Role: 'Board Member',
     Department: 'IT & Development',
-    title: 'Head of IT',
     GitHub: 'tbc-head-it',
   },
   {
@@ -40,7 +39,7 @@ const SAMPLE_MEMBERS = [
     'TBC Email': 'president@tum-blockchain.com',
     Status: 'Active',
     Role: 'Board Member',
-    title: 'President',
+    Department: 'President',
     githubUsername: 'tbc-president',
   },
   {
@@ -48,7 +47,7 @@ const SAMPLE_MEMBERS = [
     'TBC Email': 'vp@tum-blockchain.com',
     Status: 'Active',
     Role: 'Board Member',
-    position: 'Vice President',
+    Department: 'Vice President',
     githubUsername: '@tbc-vp',
   },
   {
@@ -95,7 +94,7 @@ const SAMPLE_MEMBERS = [
     'TBC Email': 'left@tum-blockchain.com',
     Status: 'Left',
     Role: 'Board Member',
-    title: 'Head of IT',
+    Department: 'IT & Development',
     githubUsername: 'former-head-it',
   },
   {
@@ -115,18 +114,7 @@ describe('TBC governance role resolution & provisioning authority', () => {
     assert.equal(resolveGovernanceRole(SAMPLE_MEMBERS[3]), 'board_member')
     assert.equal(resolveGovernanceRole(SAMPLE_MEMBERS[4]), 'member')
 
-    // Explicit governanceRole takes precedence
-    assert.equal(
-      resolveGovernanceRole({
-        id: 100,
-        Status: 'Active',
-        Role: 'Core Member',
-        governanceRole: 'vice_president',
-      }),
-      'vice_president',
-    )
-
-    // Board Member in IT & Development resolves to head_of_it even without explicit title
+    // Alternative spellings of the IT department
     assert.equal(
       resolveGovernanceRole({
         id: 101,
@@ -136,28 +124,28 @@ describe('TBC governance role resolution & provisioning authority', () => {
       }),
       'head_of_it',
     )
+  })
 
-    // Vice President in IT & Development still resolves to vice_president (not president or head_of_it)
-    assert.equal(
-      resolveGovernanceRole({
-        id: 102,
-        Status: 'Active',
-        Role: 'Board Member',
-        Department: 'IT & Development',
-        title: 'Vice President',
-      }),
-      'vice_president',
-    )
+  test('leadership needs the Board Member role together with a leadership department', () => {
+    for (const Department of ['President', 'Vice President', 'IT & Development']) {
+      const member = { id: 110, Status: 'Active', Role: 'Core Member', Department }
+      assert.equal(resolveGovernanceRole(member), 'member')
+      assert.equal(canManageAccessProvisioning(member), false)
+    }
+  })
 
-    // Shorthand VP position
-    assert.equal(
-      resolveGovernanceRole({
-        id: 103,
+  test('free-text profile fields never confer a governance role', () => {
+    for (const text of ['President', 'Vice President', 'VP', 'Head of IT', 'Board Member']) {
+      const member = {
+        id: 111,
         Status: 'Active',
-        position: 'VP Operations',
-      }),
-      'vice_president',
-    )
+        Role: 'Core Member',
+        Department: 'Marketing',
+        'Project/Task': text,
+      }
+      assert.equal(resolveGovernanceRole(member), 'member')
+      assert.equal(canManageAccessProvisioning(member), false)
+    }
   })
 
   test('grants provisioning authority strictly to Active Head of IT, President, and Vice President across all platforms including Mailgun', () => {
