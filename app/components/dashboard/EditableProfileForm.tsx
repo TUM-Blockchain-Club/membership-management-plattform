@@ -20,6 +20,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import {
+  BOARD_ASSIGNED_DEPARTMENTS,
+  MEMBER_DEGREES,
+  MERCH_SIZES,
+  SELF_SELECTABLE_DEPARTMENTS,
+} from '@/lib/memberOptions'
 import { EditableMember } from './types'
 
 // ── Field section definitions ─────────────────────────────────────────────
@@ -29,7 +35,7 @@ type FieldDef = {
   label: string
   type: string
   placeholder: string
-  options?: string[]
+  options?: readonly string[]
   wide?: boolean
 }
 
@@ -39,23 +45,6 @@ type Section = {
   fields: FieldDef[]
 }
 
-// Departments a member may pick for themselves while their department is still
-// empty. Keep in sync with the whitelist in supabase/members_board_access.sql.
-const SELF_SELECTABLE_DEPARTMENTS = [
-  'Industry',
-  'Web3 Talents',
-  'Legal & Finance',
-  'External Relations',
-  'Education',
-  'Marketing',
-  'IT & Development',
-  'Research',
-]
-
-// Since the statute change the President and Vice President no longer belong
-// to a department. Only board members and admins assign these.
-const BOARD_ASSIGNED_DEPARTMENTS = ['President', 'Vice President']
-
 const FIELD_SECTIONS: Section[] = [
   {
     title: 'Personal',
@@ -63,7 +52,7 @@ const FIELD_SECTIONS: Section[] = [
     fields: [
       { key: 'Name',            label: 'Full Name',      type: 'text',   placeholder: 'Enter your full name' },
       { key: 'Degree',          label: 'Degree',         type: 'select', placeholder: 'Select degree',
-        options: ['Bachelor', 'Master', 'PhD', 'Associate', 'Diploma', 'Other'] },
+        options: MEMBER_DEGREES },
       { key: 'Uni',             label: 'University',     type: 'uni',    placeholder: 'Enter your university' },
     ],
   },
@@ -108,7 +97,7 @@ const FIELD_SECTIONS: Section[] = [
       { key: 'Project/Task',       label: 'Current Project / Task', type: 'text', placeholder: 'What are you working on?', wide: true },
       { key: 'Area of Expertise',  label: 'Area of Expertise',      type: 'text', placeholder: 'Your expertise areas',      wide: true },
       { key: 'Size Merch',         label: 'Merch Size',             type: 'select', placeholder: 'Select size',
-        options: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
+        options: MERCH_SIZES },
     ],
   },
 ]
