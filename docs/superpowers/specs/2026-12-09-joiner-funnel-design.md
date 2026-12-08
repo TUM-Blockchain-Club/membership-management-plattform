@@ -139,7 +139,7 @@ The server repeats every check from the preview and never trusts the state sent 
 
 | Platform the rules give the joiner | What the funnel does |
 | --- | --- |
-| Google groups | Adds them. Checks each group the rules name for this person, not only the adapter's managed groups. Retries briefly, because a new account can take a moment to become usable. |
+| Google groups | Adds them. Checks each group the rules name for this person, not only the adapter's managed groups. A group that does not exist goes on the by-hand list. Retries briefly, because a new account can take a moment to become usable. |
 | Tally | Sends the invite to the club address, only to workspaces named in the settings. Without that setting the adapter would invite to every workspace, so the funnel puts Tally on the by-hand list instead. The same applies if Tally is not connected. |
 | Notion and all others | By-hand list. Notion uses the university email. |
 
