@@ -2,9 +2,12 @@ import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
 import { loadProvisioningModule } from './contract.helper.mjs'
 
-const { checkPlatformAccess, summarizeAccessDiff } = loadProvisioningModule('overview.ts')
+const { checkPlatformAccess, checkPlatformConnection, summarizeAccessDiff } = loadProvisioningModule('overview.ts')
 const { createNotionAdapter } = loadProvisioningModule('adapters/notion/index.ts')
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
+
+const { defaultAdapterRegistry } = loadProvisioningModule('adapters/index.ts')
+const { PLATFORMS } = loadProvisioningModule('lib/accessOverview.ts')
 
 const plain = (value) => JSON.parse(JSON.stringify(value))
 
@@ -177,5 +180,57 @@ describe('access overview platform check', () => {
       timeoutMs: 10,
     })
     assert.deepEqual(plain(result), { status: 'failed', reason: 'timeout' })
+  })
+})
+
+describe('access overview connection status', () => {
+  const connection = (overrides = {}, secrets = { 'github.key': 'top-secret' }) => {
+    const logged = []
+    return checkPlatformConnection({
+      adapter: fakeAdapter(overrides),
+      secrets: createInMemorySecretProvider(secrets),
+      timeoutMs: 10,
+      onError: (details) => logged.push(details),
+    }).then((status) => ({ status, logged: plain(logged) }))
+  }
+
+  test('lists every registered adapter except the generic manual one', () => {
+    assert.deepEqual(
+      PLATFORMS.map((platform) => platform.id).sort(),
+      defaultAdapterRegistry.list().map((adapter) => adapter.id).filter((id) => id !== 'manual-task').sort(),
+    )
+  })
+
+  test('is connected only when the platform answers its health check', async () => {
+    assert.equal((await connection({ healthCheck: async () => ({ ok: true, details: 'as someone@club.example' }) })).status, 'connected')
+  })
+
+  test('needs setup when credentials are missing, without contacting the platform', async () => {
+    const result = await connection({ healthCheck: async () => { throw new Error('must not be called') } }, {})
+    assert.deepEqual(result, { status: 'setup_needed', logged: [] })
+  })
+
+  test('reports a refused, broken or silent platform as failed without its error text', async () => {
+    const refused = await connection({ healthCheck: async () => ({ ok: false, details: 'top-secret payload' }) })
+    assert.deepEqual(refused, { status: 'failed', logged: [{ platform: 'github', error: 'HealthCheckFailed' }] })
+    const broken = await connection({ healthCheck: async () => { throw new TypeError('top-secret payload') } })
+    assert.deepEqual(broken, { status: 'failed', logged: [{ platform: 'github', error: 'TypeError' }] })
+    const silent = await connection({ healthCheck: () => new Promise(() => {}) })
+    assert.deepEqual(silent, { status: 'failed', logged: [{ platform: 'github', error: 'Timeout' }] })
+  })
+
+  test('manual platforms are never called connected', async () => {
+    assert.equal((await connection({ mode: 'manual', requiredSecrets: [], healthCheck: async () => ({ ok: true }) }, {})).status, 'manual')
+  })
+
+  test('with an empty vault no built-in adapter claims to be connected', async () => {
+    for (const { id } of PLATFORMS) {
+      const status = await checkPlatformConnection({
+        adapter: defaultAdapterRegistry.require(id),
+        secrets: createInMemorySecretProvider(),
+        timeoutMs: 1000,
+      })
+      assert.equal(status, ['plausible', 'ghost', 'whatsapp'].includes(id) ? 'manual' : 'setup_needed', id)
+    }
   })
 })

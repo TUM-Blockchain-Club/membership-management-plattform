@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { AccessOverviewEntry, AccessOverviewResult, AccessOverviewSummary, CheckedPlatformId } from '@/lib/accessOverview'
+import { formatCheckTime, LOAD_ON_REQUEST, loadAccessData } from './loadAccessData'
 
 const SECTIONS = [
   { key: 'missing', label: 'Missing access' },
@@ -21,14 +22,6 @@ const SECTIONS = [
 const formatRole = (role: string) => {
   const text = role.replaceAll('_', ' ').toLowerCase()
   return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
-async function loadPlatform(url: string): Promise<AccessOverviewResult> {
-  // Slightly longer than the server's own limit, so a lost connection also ends.
-  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
-  const payload = await response.json().catch(() => null)
-  if (!response.ok || !payload) throw new Error(payload?.error || 'Could not load platform access.')
-  return payload
 }
 
 function describeRole(entry: AccessOverviewEntry) {
@@ -84,12 +77,7 @@ function Summary({ data }: { data: AccessOverviewSummary }) {
 }
 
 export function PlatformAccessCard({ id, name }: { id: CheckedPlatformId; name: string }) {
-  const { data, error, isValidating, mutate } = useSWR(`/api/access-overview/${id}`, loadPlatform, {
-    // Every load queries the platform itself, so only reload when asked.
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    shouldRetryOnError: false,
-  })
+  const { data, error, isValidating, mutate } = useSWR(`/api/access-overview/${id}`, loadAccessData<AccessOverviewResult>, LOAD_ON_REQUEST)
   const failure = error
     ? error.name === 'TimeoutError' ? `${name} took too long to answer.` : error.message
     : data?.status === 'failed'
@@ -106,7 +94,7 @@ export function PlatformAccessCard({ id, name }: { id: CheckedPlatformId; name: 
             : failure
               ? 'Check failed'
               : data?.status === 'checked'
-                ? `${data.correct} correct · checked at ${new Date(data.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                ? `${data.correct} correct · checked at ${formatCheckTime(data.checkedAt)}`
                 : 'No credentials are stored for this platform.'}
         </CardDescription>
         <CardAction>

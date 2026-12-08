@@ -26,11 +26,16 @@ const guard = load('lib/server/accessOverview.ts', {
   'server-only': {},
   '@/lib/server/requestMember': { getRequestMember: async () => ({ user: session.user, member: session.member ?? null, isDevBypass: session.bypass === true, supabase: client, dataClient: client }) },
   '@/lib/server/access-provisioning': provisioning,
-  '@/lib/server/access-provisioning/overview': { checkPlatformAccess: async ({ adapter }) => { checks.push(adapter.id); return { status: 'checked' } } },
+  '@/lib/server/access-provisioning/overview': { checkPlatformAccess: async ({ adapter }) => { checks.push(adapter.id); return { status: 'checked' } }, checkPlatformConnection: async ({ adapter }) => { checks.push(adapter.id); return adapter.mode === 'manual' ? 'manual' : 'connected' } },
+  '@/lib/accessOverview': platforms,
 })
 const route = load('app/api/access-overview/[platform]/route.ts', {
   'next/server': { NextResponse: { json: Response.json } },
   '@/lib/accessOverview': platforms,
+  '@/lib/server/accessOverview': guard,
+})
+const connections = load('app/api/access-overview/connections/route.ts', {
+  'next/server': { NextResponse: { json: Response.json } },
   '@/lib/server/accessOverview': guard,
 })
 const get = (platform = 'notion') => route.GET(new Request('http://localhost'), { params: Promise.resolve({ platform }) })
@@ -77,4 +82,17 @@ test('does not expose database error details', async () => {
 
 test('the route offers no way to change access', () => {
   assert.deepEqual(['POST', 'PUT', 'PATCH', 'DELETE'].filter((method) => method in route), [])
+})
+
+test('connection status has the same guard and covers every platform', async () => {
+  session = { user: { id: 'u' }, allowed: false }
+  assert.equal((await connections.GET()).status, 403)
+  assert.equal(vaultTouched, false)
+  session = { user: { id: 'u' }, allowed: true }
+  const response = await connections.GET()
+  assert.match(response.headers.get('cache-control'), /no-store/)
+  const body = await response.json()
+  assert.deepEqual(Object.keys(body.statuses), [...platforms.PLATFORMS].map((platform) => platform.id))
+  assert.ok(body.checkedAt)
+  assert.deepEqual(Object.keys(connections).filter((key) => /^(POST|PUT|PATCH|DELETE)$/.test(key)), [])
 })

@@ -2,6 +2,7 @@ import type {
   AccessOverviewEntry,
   AccessOverviewResult,
   AccessOverviewSummary,
+  ConnectionStatus,
 } from "@/lib/accessOverview"
 import { normalizeIdentifier } from "./diff"
 import { normalizeGitHubHandle, type PolicyMember } from "./policy"
@@ -17,6 +18,7 @@ import type {
 } from "./types"
 
 export const PLATFORM_CHECK_TIMEOUT_MS = 30_000
+export const CONNECTION_CHECK_TIMEOUT_MS = 10_000
 
 export type OverviewMember = PolicyMember & { Name?: string | null }
 
@@ -35,7 +37,38 @@ export interface CheckPlatformAccessOptions {
   onError?: (details: PlatformCheckErrorDetails) => void
 }
 
-class PlatformTimeoutError extends Error {}
+class PlatformTimeoutError extends Error {
+  readonly name = "Timeout"
+}
+
+class HealthCheckError extends Error {
+  readonly name = "HealthCheckFailed"
+}
+
+async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new PlatformTimeoutError()), timeoutMs)
+  })
+  try {
+    return await Promise.race([work, timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Messages can contain API response bodies, so only the type and status are kept. */
+function safeErrorDetails(
+  platform: string,
+  error: unknown,
+): PlatformCheckErrorDetails {
+  const { name, status } = (error ?? {}) as { name?: string; status?: unknown }
+  return {
+    platform,
+    error: name ?? "Unknown",
+    ...(typeof status === "number" ? { httpStatus: status } : {}),
+  }
+}
 
 function intendedAction(item: AccessDiffItem): string {
   if (item.action !== "manual_task") return item.action
@@ -141,7 +174,7 @@ export function summarizeAccessDiff(
  * Every required secret, plus Notion's token: it is optional for the adapter, but
  * without it the adapter lists nobody and the diff would call everyone missing.
  */
-async function isConnected(
+async function hasCredentials(
   adapter: AccessAdapter,
   secrets: SecretProvider,
 ): Promise<boolean> {
@@ -167,7 +200,7 @@ export async function checkPlatformAccess({
   onError,
 }: CheckPlatformAccessOptions): Promise<AccessOverviewResult> {
   const check = async (): Promise<AccessOverviewResult> => {
-    if (!(await isConnected(adapter, secrets))) {
+    if (!(await hasCredentials(adapter, secrets))) {
       return { status: "not_connected" }
     }
     const desired = evaluateEntitlementsFromStoredRules(
@@ -181,27 +214,43 @@ export async function checkPlatformAccess({
     return summarizeAccessDiff(diff, members)
   }
 
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new PlatformTimeoutError()), timeoutMs)
-  })
+  try {
+    return await withTimeout(check(), timeoutMs)
+  } catch (error) {
+    onError?.(safeErrorDetails(adapter.id, error))
+    return {
+      status: "failed",
+      reason: error instanceof PlatformTimeoutError ? "timeout" : "error",
+    }
+  }
+}
+
+/**
+ * Live connection status. "connected" means the platform accepted the stored
+ * credentials just now, not only that credentials exist. Never throws.
+ */
+export async function checkPlatformConnection({
+  adapter,
+  secrets,
+  timeoutMs = CONNECTION_CHECK_TIMEOUT_MS,
+  onError,
+}: Pick<
+  CheckPlatformAccessOptions,
+  "adapter" | "secrets" | "timeoutMs" | "onError"
+>): Promise<ConnectionStatus> {
+  if (adapter.mode === "manual") return "manual"
+
+  const check = async (): Promise<ConnectionStatus> => {
+    if (!(await hasCredentials(adapter, secrets))) return "setup_needed"
+    const health = await adapter.healthCheck?.({ secrets, dryRun: true })
+    if (!health?.ok) throw new HealthCheckError()
+    return "connected"
+  }
 
   try {
-    return await Promise.race([check(), timeout])
+    return await withTimeout(check(), timeoutMs)
   } catch (error) {
-    if (error instanceof PlatformTimeoutError) {
-      onError?.({ platform: adapter.id, error: "Timeout" })
-      return { status: "failed", reason: "timeout" }
-    }
-    // Messages can contain API response bodies, so only the type and status are kept.
-    const httpStatus = (error as { status?: unknown } | null)?.status
-    onError?.({
-      platform: adapter.id,
-      error: (error as { name?: string } | null)?.name ?? "Unknown",
-      ...(typeof httpStatus === "number" ? { httpStatus } : {}),
-    })
-    return { status: "failed", reason: "error" }
-  } finally {
-    clearTimeout(timer)
+    onError?.(safeErrorDetails(adapter.id, error))
+    return "failed"
   }
 }

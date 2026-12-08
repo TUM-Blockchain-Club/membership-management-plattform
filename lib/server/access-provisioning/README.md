@@ -47,7 +47,9 @@ Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
 
 - `lib/server/accessOverview.ts` checks the caller (`can_manage_access_provisioning()`) before it opens the vault client. It reads credentials only from the vault, never from local variables.
 - `overview.ts` calls only `dryRunDiff`, groups `manualTasks` by `metadata.originalAction`, and stops waiting after 30 seconds. It sends names, accounts, groups and roles to the browser, never metadata, external IDs or adapter error text.
-- To add a platform, move its entry from `OTHER_PLATFORMS` to `CHECKED_PLATFORMS` in `lib/accessOverview.ts`. If its adapter returns an empty list without an optional secret, as Notion does, also treat that secret as needed in `isConnected`.
+- `GET /api/access-overview/connections` gives every platform a live status. "Connected" means the adapter's `healthCheck` succeeded just now; "Not finished" means credentials are missing from the vault. Health check details stay on the server.
+- Checks run when someone opens the page or presses Refresh. There is no schedule yet.
+- A new adapter must be added to `PLATFORMS` in `lib/accessOverview.ts` (a test enforces this). Put it in `CHECKED_PLATFORMS` once its access differences should be shown. If it returns an empty list without an optional secret, as Notion does, also treat that secret as needed in `hasCredentials`.
 
 ## Keep Internal Details Out of This Repository
 

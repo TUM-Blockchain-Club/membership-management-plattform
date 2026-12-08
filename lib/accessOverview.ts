@@ -1,4 +1,5 @@
 // Shared by the access overview page and its API. Keep this free of server code.
+// Platforms whose access differences are shown.
 export const CHECKED_PLATFORMS = [
   { id: 'google-workspace', name: 'Google Workspace' },
   { id: 'github', name: 'GitHub' },
@@ -6,17 +7,19 @@ export const CHECKED_PLATFORMS = [
   { id: 'notion', name: 'Notion' },
 ] as const
 
-export const OTHER_PLATFORMS = [
-  { id: 'tally', name: 'Tally', state: 'Not connected' },
-  { id: 'strapi', name: 'Strapi', state: 'Not connected' },
-  { id: 'mailgun', name: 'Mailgun', state: 'Not connected' },
-  { id: 'vaultwarden', name: 'Vaultwarden', state: 'Not connected' },
-  { id: 'vercel', name: 'Vercel', state: 'Not connected' },
-  { id: 'plausible', name: 'Plausible', state: 'Manual checklist' },
-  { id: 'ghost', name: 'Ghost', state: 'Manual checklist' },
-  { id: 'whatsapp', name: 'WhatsApp', state: 'Manual checklist' },
+export const PLATFORMS = [
+  ...CHECKED_PLATFORMS,
+  { id: 'tally', name: 'Tally' },
+  { id: 'strapi', name: 'Strapi' },
+  { id: 'mailgun', name: 'Mailgun' },
+  { id: 'vaultwarden', name: 'Vaultwarden' },
+  { id: 'vercel', name: 'Vercel' },
+  { id: 'plausible', name: 'Plausible' },
+  { id: 'ghost', name: 'Ghost' },
+  { id: 'whatsapp', name: 'WhatsApp' },
 ] as const
 
+export type PlatformId = (typeof PLATFORMS)[number]['id']
 export type CheckedPlatformId = (typeof CHECKED_PLATFORMS)[number]['id']
 
 export const isCheckedPlatform = (id: string): id is CheckedPlatformId =>
@@ -47,3 +50,10 @@ export type AccessOverviewResult =
   | AccessOverviewSummary
   | { status: 'not_connected' }
   | { status: 'failed'; reason: 'timeout' | 'error' }
+
+export type ConnectionStatus = 'connected' | 'failed' | 'setup_needed' | 'manual'
+
+export type AccessConnections = {
+  checkedAt: string
+  statuses: Record<PlatformId, ConnectionStatus>
+}

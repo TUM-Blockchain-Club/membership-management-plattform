@@ -1,14 +1,21 @@
 import 'server-only'
-import type { AccessOverviewResult, CheckedPlatformId } from '@/lib/accessOverview'
+import { PLATFORMS, type AccessConnections, type AccessOverviewResult, type CheckedPlatformId } from '@/lib/accessOverview'
 import {
   canManageAccessProvisioning,
+  createInMemorySecretProvider,
   createSupabaseVaultSecretProvider,
   defaultAdapterRegistry,
   getAccessVaultAdminClient,
   loadAccessProvisioningState,
+  type SupabaseRpcClient,
   type SupabaseRulesClient,
 } from '@/lib/server/access-provisioning'
-import { checkPlatformAccess, type OverviewMember } from '@/lib/server/access-provisioning/overview'
+import {
+  checkPlatformAccess,
+  checkPlatformConnection,
+  type OverviewMember,
+  type PlatformCheckErrorDetails,
+} from '@/lib/server/access-provisioning/overview'
 import { getRequestMember } from '@/lib/server/requestMember'
 
 const OVERVIEW_MEMBER_COLUMNS = 'id, Name, Status, Role, Department, "TBC Email", "University Email", GitHub'
@@ -34,6 +41,12 @@ export async function requireAccessOverviewManager() {
   return supabase
 }
 
+// Cached for one request only. Credentials come from the vault, never from local variables.
+const createVaultSecrets = (vault: SupabaseRpcClient) =>
+  createSupabaseVaultSecretProvider({ rpcClient: vault, allowEnvFallback: false, cacheTtlMs: 60_000 })
+
+const logCheckError = (details: PlatformCheckErrorDetails) => console.error('Access overview check failed', details)
+
 export async function loadPlatformAccess(platform: CheckedPlatformId): Promise<AccessOverviewResult> {
   const client = await requireAccessOverviewManager()
   const vault = getAccessVaultAdminClient()
@@ -47,10 +60,21 @@ export async function loadPlatformAccess(platform: CheckedPlatformId): Promise<A
 
   return checkPlatformAccess({
     adapter: defaultAdapterRegistry.require(platform),
-    // Cached for this request only. Credentials come from the vault, never from local variables.
-    secrets: createSupabaseVaultSecretProvider({ rpcClient: vault, allowEnvFallback: false, cacheTtlMs: 60_000 }),
+    secrets: createVaultSecrets(vault),
     members: (members.data ?? []) as unknown as OverviewMember[],
     state,
-    onError: (details) => console.error('Access overview check failed', details),
+    onError: logCheckError,
   })
+}
+
+export async function loadAccessConnections(): Promise<AccessConnections> {
+  await requireAccessOverviewManager()
+  const vault = getAccessVaultAdminClient()
+  const secrets = vault ? createVaultSecrets(vault) : createInMemorySecretProvider()
+
+  const statuses = await Promise.all(PLATFORMS.map(async ({ id }) => [
+    id,
+    await checkPlatformConnection({ adapter: defaultAdapterRegistry.require(id), secrets, onError: logCheckError }),
+  ]))
+  return { checkedAt: new Date().toISOString(), statuses: Object.fromEntries(statuses) }
 }
