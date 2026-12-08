@@ -7,6 +7,7 @@ import type {
 export type DashboardInitialData = {
   allMembers: DashboardMember[]
   canManageNftRequests: boolean
+  canViewAccessOverview?: boolean
   canManageCoffeeChats?: boolean
   canManageGrants?: boolean
   canManageNewsletter?: boolean

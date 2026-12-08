@@ -1,0 +1,207 @@
+import type {
+  AccessOverviewEntry,
+  AccessOverviewResult,
+  AccessOverviewSummary,
+} from "@/lib/accessOverview"
+import { normalizeIdentifier } from "./diff"
+import { normalizeGitHubHandle, type PolicyMember } from "./policy"
+import {
+  evaluateEntitlementsFromStoredRules,
+  type AccessProvisioningState,
+} from "./rulesStore"
+import type {
+  AccessAdapter,
+  AccessDiff,
+  AccessDiffItem,
+  SecretProvider,
+} from "./types"
+
+export const PLATFORM_CHECK_TIMEOUT_MS = 30_000
+
+export type OverviewMember = PolicyMember & { Name?: string | null }
+
+export interface PlatformCheckErrorDetails {
+  platform: string
+  error: string
+  httpStatus?: number
+}
+
+export interface CheckPlatformAccessOptions {
+  adapter: AccessAdapter
+  secrets: SecretProvider
+  members: readonly OverviewMember[]
+  state: AccessProvisioningState
+  timeoutMs?: number
+  onError?: (details: PlatformCheckErrorDetails) => void
+}
+
+class PlatformTimeoutError extends Error {}
+
+function intendedAction(item: AccessDiffItem): string {
+  if (item.action !== "manual_task") return item.action
+  const original = item.metadata?.originalAction
+  if (typeof original === "string") return original
+  if (!item.desiredRole) return "revoke"
+  return item.currentRole ? "update" : "grant"
+}
+
+function missingFieldLabel(adapterId: string, field: string): string {
+  if (field === "externalHandle") return "GitHub username"
+  return adapterId === "notion" ? "University email" : "Club email"
+}
+
+/** Reduces a diff to the few fields the browser may see. */
+export function summarizeAccessDiff(
+  diff: AccessDiff,
+  members: readonly OverviewMember[],
+): AccessOverviewSummary {
+  const byId = new Map(members.map((member) => [member.id, member]))
+  const byAccount = new Map<string, OverviewMember>()
+  for (const member of members) {
+    const accounts =
+      diff.adapterId === "github"
+        ? [normalizeGitHubHandle(member.GitHub)]
+        : [member["TBC Email"], member["University Email"]]
+    for (const account of accounts) {
+      if (account?.trim()) byAccount.set(normalizeIdentifier(account), member)
+    }
+  }
+
+  const describe = (
+    identifier: string,
+    memberId?: number,
+  ): AccessOverviewEntry => {
+    // Google Workspace identifiers are "<member email>|<group email>".
+    const [account, group] = identifier.split("|")
+    const member =
+      (memberId === undefined ? undefined : byId.get(memberId)) ??
+      byAccount.get(normalizeIdentifier(account))
+    return {
+      name: member?.Name?.trim() || null,
+      memberStatus: member?.Status?.trim() || null,
+      account: account || null,
+      ...(group ? { group } : {}),
+    }
+  }
+
+  const toEntry = (item: AccessDiffItem): AccessOverviewEntry => {
+    const entry = describe(item.identifier, item.memberId)
+    // GitHub gives no username for invitations sent to an email address, so the
+    // diff falls back to the invitation id.
+    if (diff.adapterId === "github" && item.identifier === item.externalId) {
+      entry.account = "Pending email invitation"
+    }
+    return {
+      ...entry,
+      ...(item.currentRole ? { currentRole: item.currentRole } : {}),
+      ...(item.desiredRole ? { expectedRole: item.desiredRole } : {}),
+    }
+  }
+
+  const byName = (a: AccessOverviewEntry, b: AccessOverviewEntry) =>
+    (a.name ?? a.account ?? "").localeCompare(b.name ?? b.account ?? "") ||
+    (a.group ?? "").localeCompare(b.group ?? "")
+
+  const items = [
+    ...diff.toGrant,
+    ...diff.toRevoke,
+    ...diff.toUpdate,
+    ...diff.manualTasks,
+  ]
+  const entriesFor = (action: string) =>
+    items
+      .filter((item) => intendedAction(item) === action)
+      .map(toEntry)
+      .sort(byName)
+
+  const unmatchedById = new Map(
+    diff.unmappedIdentities.map((identity) => [identity.memberId, identity]),
+  )
+
+  return {
+    status: "checked",
+    checkedAt: diff.generatedAt,
+    correct: diff.unchangedCount,
+    missing: entriesFor("grant"),
+    remove: entriesFor("revoke"),
+    wrongRole: entriesFor("update"),
+    unmatched: [...unmatchedById.values()]
+      .map((identity) => ({
+        ...describe("", identity.memberId),
+        missingField: missingFieldLabel(diff.adapterId, identity.missingField),
+      }))
+      .sort(byName),
+    protectedAccounts: diff.protectedSkipped
+      .map((identifier) => describe(identifier))
+      .sort(byName),
+  }
+}
+
+/**
+ * Every required secret, plus Notion's token: it is optional for the adapter, but
+ * without it the adapter lists nobody and the diff would call everyone missing.
+ */
+async function isConnected(
+  adapter: AccessAdapter,
+  secrets: SecretProvider,
+): Promise<boolean> {
+  const needed = adapter.requiredSecrets.filter(
+    (secret) => secret.required !== false || adapter.id === "notion",
+  )
+  const present = await Promise.all(
+    needed.map((secret) => secrets.hasSecret(secret.name, secret.envVar)),
+  )
+  return present.every(Boolean)
+}
+
+/**
+ * Read-only check of one platform. Never throws: a slow or failing platform is
+ * reported as failed, without the adapter's error text.
+ */
+export async function checkPlatformAccess({
+  adapter,
+  secrets,
+  members,
+  state,
+  timeoutMs = PLATFORM_CHECK_TIMEOUT_MS,
+  onError,
+}: CheckPlatformAccessOptions): Promise<AccessOverviewResult> {
+  const check = async (): Promise<AccessOverviewResult> => {
+    if (!(await isConnected(adapter, secrets))) {
+      return { status: "not_connected" }
+    }
+    const desired = evaluateEntitlementsFromStoredRules(
+      members,
+      state.rules,
+      state.grants,
+      adapter.id,
+      { identityKey: adapter.identityKey },
+    )
+    const diff = await adapter.dryRunDiff(desired, { secrets, dryRun: true })
+    return summarizeAccessDiff(diff, members)
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new PlatformTimeoutError()), timeoutMs)
+  })
+
+  try {
+    return await Promise.race([check(), timeout])
+  } catch (error) {
+    if (error instanceof PlatformTimeoutError) {
+      onError?.({ platform: adapter.id, error: "Timeout" })
+      return { status: "failed", reason: "timeout" }
+    }
+    // Messages can contain API response bodies, so only the type and status are kept.
+    const httpStatus = (error as { status?: unknown } | null)?.status
+    onError?.({
+      platform: adapter.id,
+      error: (error as { name?: string } | null)?.name ?? "Unknown",
+      ...(typeof httpStatus === "number" ? { httpStatus } : {}),
+    })
+    return { status: "failed", reason: "error" }
+  } finally {
+    clearTimeout(timer)
+  }
+}

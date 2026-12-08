@@ -102,6 +102,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const showNftApprovalsTab = canManageNftRequests && !forceMemberView
   const showGrantAdminTab = (effectiveIsBoardMember || initialData.canManageGrants === true) && !forceMemberView
   const showAdminAccessTab = effectiveIsBoardMember
+  const showAccessOverviewTab = initialData.canViewAccessOverview === true && !forceMemberView
   const showNewsletterTab = (effectiveIsBoardMember || initialData.canManageNewsletter === true) && !forceMemberView
   const canManageCoffeeChats = canShowCoffeeChatAdmin({
     forceMemberView,
@@ -126,6 +127,10 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   useEffect(() => {
     if (!loading && activeTab === 'admin-access' && !showAdminAccessTab) router.replace(TAB_ROUTES.home)
   }, [activeTab, loading, router, showAdminAccessTab])
+
+  useEffect(() => {
+    if (!loading && activeTab === 'access-overview' && !showAccessOverviewTab) router.replace(TAB_ROUTES.home)
+  }, [activeTab, loading, router, showAccessOverviewTab])
 
   useEffect(() => {
     if (!loading && activeTab === 'coffee-chats-admin' && !canManageCoffeeChats) {
@@ -535,6 +540,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     showInterestedModal,
     showLinkAnalyticsTab,
     showMemberEditorModal,
+    showAccessOverviewTab,
     showAdminAccessTab,
     showGrantAdminTab,
     showNewsletterTab,

@@ -51,6 +51,7 @@ export function DashboardFrame({
           canUseMemberViewToggle={dashboard.canUseMemberViewToggle}
           showLinkAnalyticsTab={dashboard.showLinkAnalyticsTab}
           showNewsletterTab={dashboard.showNewsletterTab}
+          showAccessOverviewTab={dashboard.showAccessOverviewTab}
           showAdminAccessTab={dashboard.showAdminAccessTab}
           showGrantAdminTab={dashboard.showGrantAdminTab}
           showCoffeeChatsAdminTab={dashboard.canManageCoffeeChats}

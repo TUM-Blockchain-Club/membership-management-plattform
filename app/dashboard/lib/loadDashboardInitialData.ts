@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import type { DashboardInitialData } from './initialDataTypes'
 import { getRequestMember } from '@/lib/server/requestMember'
+import { canManageAccessProvisioning } from '@/lib/server/access-provisioning/policy'
 import { hasLocalDevBypassSpecialAccess } from '@/lib/devBypass'
 import { coffeeChatsDemoEnabled, demoDashboardMember } from '@/lib/coffee-chats'
 
@@ -34,6 +35,7 @@ export const loadDashboardInitialData = cache(async (): Promise<DashboardInitial
     canManageCoffeeChats: coffee.data === true || (isDevBypass && hasLocalDevBypassSpecialAccess()),
     canManageGrants: grants.data === true,
     canManageNewsletter: newsletter.data === true,
+    canViewAccessOverview: canManageAccessProvisioning(member),
     // Same rule as requireNftRequestAdmin: board, special access or an explicit NFT assignment.
     canManageNftRequests: hasSpecialAccess || nft.data === true,
   }

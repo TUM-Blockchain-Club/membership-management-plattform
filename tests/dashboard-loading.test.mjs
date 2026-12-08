@@ -52,10 +52,12 @@ test('shell loads no collections and reuses own special access instead of queryi
     }) },
     '@/lib/devBypass': { hasLocalDevBypassSpecialAccess: () => false },
     '@/lib/coffee-chats': { coffeeChatsDemoEnabled: false },
+    '@/lib/server/access-provisioning/policy': load('lib/server/access-provisioning/policy.ts'),
   })
   const data = await initial.loadDashboardInitialData()
   assert.equal(data.allMembers.length, 0); assert.equal(data.events.length, 0)
   assert.equal(data.viewedMemberHasSpecialAccess, true)
+  assert.equal(data.canViewAccessOverview, false)
   assert.equal(rpcCalls.length, 5)
   assert.equal(rpcCalls.includes('check_email_has_special_access'), false)
 })

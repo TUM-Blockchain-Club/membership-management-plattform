@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "pnpm test:members && pnpm test:dashboard && pnpm test:admin-access && pnpm test:nft && pnpm test:coffee-chats-api && pnpm test:access-provisioning && playwright test --config=playwright.unit.config.ts",
-    "test:access-provisioning": "node --test tests/access-provisioning/*.test.mjs",
+    "test:access-provisioning": "node --test tests/access-provisioning/*.test.mjs tests/access-overview-api.test.mjs",
     "test:members": "node --test tests/member-access.test.mjs",
     "test:coffee-chats": "playwright test --config=playwright.unit.config.ts tests/coffee-chats.spec.ts",
     "test:coffee-chats-api": "node --test tests/coffee-chats-api.test.mjs",
