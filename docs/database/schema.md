@@ -36,7 +36,7 @@ Current live count: 139 rows.
 | `created_at` | `timestamptz` | no | `now()` | Creation timestamp. |
 | `Name` | `text` | no | none | Display name. |
 | `Role` | `text` | yes | `Core Member` | New auth-provisioned members use the database default. Explicit Board/Ex-Core roles survive account linking. `members_default_role.sql` backfills Guest/empty roles only. |
-| `Status` | `text` | yes | none | Examples include `Active`, `Passive`, `Left`, `Kicked out`. |
+| `Status` | `text` | yes | none | Examples include `Active`, `Passive`, `Left`, `Kicked out`. Changed only by board members or admins. |
 | `Department` | `text` | yes | none | May contain comma-separated departments. `President` and `Vice President` are standalone values since the statute change and are assigned only by board members or admins. |
 | `Project/Task` | `text` | yes | none | Current project/task. |
 | `Area of Expertise` | `text` | yes | none | Free-form expertise text. |
@@ -47,7 +47,7 @@ Current live count: 139 rows.
 | `Bachelor/Master` | `text` | yes | none | Degree level. |
 | `Phone` | `text` | yes | none | Phone number. |
 | `Private Email` | `text` | yes | none | Personal email. |
-| `TBC Email` | `text` | yes | none | Unique TBC email used for auth/member matching. |
+| `TBC Email` | `text` | yes | none | Unique TBC email used for auth/member matching. Changed only by board members or admins. |
 | `Linkedin` | `text` | yes | none | LinkedIn URL or handle. |
 | `Telegram` | `text` | yes | none | Telegram handle. |
 | `Discord` | `text` | yes | none | Discord handle. |
@@ -403,7 +403,7 @@ Constraints and indexes:
 | `can_manage_nft_requests()` | `boolean` | Checks current-user NFT admin permissions. |
 | `allow_only_test_domain()` | `trigger` | Auth-related domain guard. |
 | `block_guest_core_updates_email()` | `trigger` | Prevents restricted email updates. |
-| `enforce_member_role_and_department_changes()` | `trigger` | Allows one initial self-selected department and keeps later department and role changes board/admin managed. |
+| `enforce_member_role_and_department_changes()` | `trigger` | Allows one initial self-selected department and keeps later department changes and all role, status and TBC email changes board/admin managed. |
 | `handle_new_user_members_main()` | `trigger` | Auth/member sync helper. |
 | `handle_new_user_test()` | `trigger` | Test/new-user helper. |
 
@@ -416,6 +416,7 @@ This section summarizes the active policies. For exact SQL, inspect Supabase or 
 - Authenticated users can read `members_main`.
 - Users can update their own row where `"TBC Email"` matches their auth email.
 - Users may select their own department once while it is empty; later changes are rejected by a database trigger. `President` and `Vice President` are not in the self-selectable whitelist.
+- The same trigger allows only board members, special-access users and trusted database roles to change `Role`, `Status` and `"TBC Email"`.
 - Board members can insert members.
 - Board members can update members across all departments.
 - Special-access emails can insert members and update all members.

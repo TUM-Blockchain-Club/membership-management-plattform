@@ -28,7 +28,8 @@ For the live schema overview, table columns, relationships, RLS summary, storage
 - `members_board_access.sql`
   - Allows every board member to update members across all departments.
   - Replaces the previous matching-department update policy.
-  - Lets members choose their own department once when it is empty and protects later department and role changes in the database.
+  - Lets members choose their own department once when it is empty and keeps later department changes and all role, status and TBC email changes board/admin managed in the database.
+  - Covered by `tests/member-managed-fields.test.mjs`, which runs the file in an in-memory Postgres (PGlite) as part of `pnpm test`.
 
 - The former `Strapi Webhook` on `members_main` (posted every member change to the
   `hello-world` Edge Function, which no longer answered) was removed on
