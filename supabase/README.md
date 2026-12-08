@@ -31,6 +31,10 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Lets members choose their own department once when it is empty and keeps later department changes and all role, status and TBC email changes board/admin managed in the database.
   - Covered by `tests/member-managed-fields.test.mjs`, which runs the file in an in-memory Postgres (PGlite) as part of `pnpm test`.
 
+- `members_passive_ex_core.sql`
+  - Makes every `Passive` member an `Ex-Core Member` through a trigger on `public.members_main`; board members are exempt.
+  - Backfills rows that are already `Passive`.
+
 - The former `Strapi Webhook` on `members_main` (posted every member change to the
   `hello-world` Edge Function, which no longer answered) was removed on
   2026-11-25, together with its function and Vault secret.
