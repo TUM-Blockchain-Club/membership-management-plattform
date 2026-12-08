@@ -7,7 +7,7 @@ import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { getLocalDevBypassMemberId, isLocalDevBypassEnabled } from '@/lib/devBypass'
 
 export const MEMBER_COLUMNS =
-  'id, created_at, Name, Role, Status, Department, "Project/Task", "Area of Expertise", Picture, Uni, "Semester Joined", Degree, Phone, "Private Email", "TBC Email", Linkedin, Telegram, Discord, Instagram, Twitter, "Size Merch"'
+  'id, created_at, Name, Role, Status, Department, "Project/Task", "Area of Expertise", Picture, Uni, "Semester Joined", Degree, Phone, "Private Email", "TBC Email", Linkedin, GitHub, Telegram, Discord, Instagram, Twitter, "Size Merch"'
 
 type RequestMember = DashboardMember & { cc_active: boolean | null; cc_interests: string[] | null }
 

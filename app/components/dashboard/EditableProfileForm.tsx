@@ -77,6 +77,7 @@ const FIELD_SECTIONS: Section[] = [
     icon: <GlobeIcon />,
     fields: [
       { key: 'Linkedin',        label: 'LinkedIn',       type: 'url',    placeholder: 'https://linkedin.com/in/…' },
+      { key: 'GitHub',          label: 'GitHub',         type: 'text',   placeholder: 'github-username' },
       { key: 'Telegram',        label: 'Telegram',       type: 'text',   placeholder: '@username' },
       { key: 'Discord',         label: 'Discord',        type: 'text',   placeholder: 'username#1234' },
       { key: 'Instagram',       label: 'Instagram',      type: 'text',   placeholder: '@username' },

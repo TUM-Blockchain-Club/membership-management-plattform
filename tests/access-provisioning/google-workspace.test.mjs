@@ -1,0 +1,780 @@
+import assert from 'node:assert/strict'
+import { createVerify, generateKeyPairSync } from 'node:crypto'
+import test, { describe } from 'node:test'
+
+import {
+  loadProvisioningModule,
+  runAdapterContractTests,
+} from './contract.helper.mjs'
+
+const secretsMod = loadProvisioningModule('secrets.ts')
+const googleMod = loadProvisioningModule(
+  'adapters/google-workspace/index.ts',
+)
+
+const { createInMemorySecretProvider } = secretsMod
+const {
+  createGoogleWorkspaceAdapter,
+  createGoogleWorkspaceClient,
+  googleWorkspaceAdapter,
+  GOOGLE_WORKSPACE_ADAPTER_ID,
+  GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP,
+  GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS,
+  DEFAULT_GOOGLE_WORKSPACE_SCOPES,
+  DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
+  GOOGLE_JWT_BEARER_GRANT_TYPE,
+  formatGroupMembershipId,
+  parseGroupMembershipId,
+  parseManagedGroupsConfig,
+  signGoogleServiceAccountJwt,
+} = googleMod
+
+const { privateKey: TEST_PRIVATE_KEY, publicKey: TEST_PUBLIC_KEY } =
+  generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  })
+
+const DEFAULT_MANAGED_TEST_GROUPS = [
+  'members@tum-blockchain.com',
+  'it@tum-blockchain.com',
+  'marketing@tum-blockchain.com',
+]
+
+const DEFAULT_SECRETS = {
+  'google.service_account_email':
+    'access-provisioner@tbc-prod.iam.gserviceaccount.com',
+  'google.service_account_private_key': TEST_PRIVATE_KEY,
+  'google.delegated_admin_email': 'it@tum-blockchain.com',
+  'google.domain': 'tum-blockchain.com',
+  'google.managed_groups': JSON.stringify(DEFAULT_MANAGED_TEST_GROUPS),
+}
+
+function jsonResponse(body, { status = 200, headers = {} } = {}) {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json',
+      ...headers,
+    },
+  })
+}
+
+function createTestContext(overrides = {}) {
+  return {
+    secrets: createInMemorySecretProvider({
+      ...DEFAULT_SECRETS,
+      ...(overrides.secrets ?? {}),
+    }),
+    dryRun: overrides.dryRun ?? false,
+  }
+}
+
+function verifyRs256Jwt(jwt, publicKeyPem) {
+  const parts = jwt.split('.')
+  assert.equal(parts.length, 3, 'JWT must have 3 dot-separated segments')
+  const [encodedHeader, encodedPayload, signature] = parts
+  const header = JSON.parse(
+    Buffer.from(encodedHeader, 'base64url').toString('utf8'),
+  )
+  const payload = JSON.parse(
+    Buffer.from(encodedPayload, 'base64url').toString('utf8'),
+  )
+
+  const verifier = createVerify('RSA-SHA256')
+  verifier.update(`${encodedHeader}.${encodedPayload}`)
+  verifier.end()
+  const isValid = verifier.verify(publicKeyPem, signature, 'base64url')
+  assert.equal(isValid, true, 'JWT RS256 signature must verify with public key')
+
+  return { header, payload }
+}
+
+function createContractMockFetch(records) {
+  const requests = []
+  const byGroup = new Map()
+  for (const record of records) {
+    const parsed = parseGroupMembershipId(record.email)
+    assert.ok(parsed, `Expected composite record.email, got ${record.email}`)
+    const list = byGroup.get(parsed.groupEmail) ?? []
+    list.push({
+      id: record.externalId.split(':').slice(1).join(':') || parsed.memberEmail,
+      email: parsed.memberEmail,
+      role: record.role,
+      type: 'USER',
+      status: record.status === 'inactive' ? 'SUSPENDED' : 'ACTIVE',
+    })
+    byGroup.set(parsed.groupEmail, list)
+  }
+
+  const fetchFn = async (url, init = {}) => {
+    const method = (init.method ?? 'GET').toUpperCase()
+    requests.push({ method, url, init })
+    const parsedUrl = new URL(url)
+
+    if (
+      method === 'POST' &&
+      url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL
+    ) {
+      return jsonResponse({
+        access_token: 'ya29.contract-test-token',
+        expires_in: 3600,
+        token_type: 'Bearer',
+      })
+    }
+
+    const membersMatch = parsedUrl.pathname.match(
+      /^\/admin\/directory\/v1\/groups\/([^/]+)\/members$/,
+    )
+    if (method === 'GET' && membersMatch) {
+      const groupEmail = decodeURIComponent(membersMatch[1]).toLowerCase()
+      return jsonResponse({
+        members: byGroup.get(groupEmail) ?? [],
+      })
+    }
+
+    return jsonResponse(
+      { error: { message: `Unhandled ${method} ${url}` } },
+      { status: 404 },
+    )
+  }
+
+  return { fetchFn, requests }
+}
+
+const contractSampleActual = [
+  {
+    externalId: 'members@tum-blockchain.com:101',
+    email: 'it@tum-blockchain.com|members@tum-blockchain.com',
+    role: 'OWNER',
+    status: 'active',
+  },
+  {
+    externalId: 'members@tum-blockchain.com:102',
+    email: 'alice@tum-blockchain.com|members@tum-blockchain.com',
+    role: 'MEMBER',
+    status: 'active',
+  },
+  {
+    externalId: 'it@tum-blockchain.com:102',
+    email: 'alice@tum-blockchain.com|it@tum-blockchain.com',
+    role: 'MEMBER',
+    status: 'active',
+  },
+  {
+    externalId: 'marketing@tum-blockchain.com:103',
+    email: 'former@tum-blockchain.com|marketing@tum-blockchain.com',
+    role: 'MEMBER',
+    status: 'active',
+  },
+]
+
+const contractSampleDesired = [
+  {
+    memberId: 1,
+    email: 'alice@tum-blockchain.com',
+    targetRole: 'MEMBER',
+    metadata: {
+      groups: ['members@tum-blockchain.com', 'it@tum-blockchain.com'],
+    },
+  },
+  {
+    memberId: 2,
+    email: 'bob@tum-blockchain.com',
+    targetRole: 'MEMBER',
+    metadata: {
+      groups: ['members@tum-blockchain.com', 'marketing@tum-blockchain.com'],
+    },
+  },
+]
+
+let lastContractRequests = []
+
+runAdapterContractTests({
+  name: 'google-workspace',
+  createAdapter: () => {
+    const mock = createContractMockFetch(contractSampleActual)
+    lastContractRequests = mock.requests
+    return createGoogleWorkspaceAdapter({
+      fetchFn: mock.fetchFn,
+      managedGroups: DEFAULT_MANAGED_TEST_GROUPS,
+    })
+  },
+  createContext: ({ dryRun }) => createTestContext({ dryRun }),
+  sampleDesired: contractSampleDesired,
+  sampleActual: contractSampleActual,
+  assertNoMutations: () => {
+    const nonReadCalls = lastContractRequests.filter(
+      (req) =>
+        req.method !== 'GET' && req.url !== DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
+    )
+    assert.deepEqual(nonReadCalls, [])
+  },
+})
+
+describe('google-workspace adapter — unit tests', () => {
+  test('default singleton exposes expected metadata and secret requirements', () => {
+    assert.equal(googleWorkspaceAdapter.id, GOOGLE_WORKSPACE_ADAPTER_ID)
+    assert.equal(
+      googleWorkspaceAdapter.displayName,
+      'Google Workspace (Groups, Shared Drives & Calendars)',
+    )
+    assert.equal(googleWorkspaceAdapter.mode, 'automated')
+    assert.equal(googleWorkspaceAdapter.identityKey, 'email')
+    assert.deepEqual(googleWorkspaceAdapter.capabilities, {
+      canList: true,
+      canGrant: true,
+      canRevoke: true,
+      canUpdateRole: true,
+      supportsDryRun: true,
+    })
+
+    const secretNames = googleWorkspaceAdapter.requiredSecrets.map(
+      (s) => s.name,
+    )
+    assert.deepEqual(secretNames, [
+      'google.service_account_email',
+      'google.service_account_private_key',
+      'google.delegated_admin_email',
+      'google.domain',
+      'google.managed_groups',
+    ])
+    assert.ok(
+      GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS.includes(
+        GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP,
+      ),
+    )
+    assert.ok(
+      GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS.includes(
+        'it@tum-blockchain.com',
+      ),
+    )
+    assert.ok(
+      GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS.includes(
+        'board@tum-blockchain.com',
+      ),
+    )
+  })
+
+  test('formatGroupMembershipId, parseGroupMembershipId, and parseManagedGroupsConfig helpers', () => {
+    const id = formatGroupMembershipId(
+      ' Alice@TUM-Blockchain.com ',
+      ' IT@TUM-Blockchain.com ',
+    )
+    assert.equal(id, 'alice@tum-blockchain.com|it@tum-blockchain.com')
+    assert.deepEqual(parseGroupMembershipId(id), {
+      memberEmail: 'alice@tum-blockchain.com',
+      groupEmail: 'it@tum-blockchain.com',
+    })
+    assert.equal(parseGroupMembershipId('plain@tum-blockchain.com'), null)
+    assert.equal(parseGroupMembershipId('a|b|c'), null)
+
+    assert.deepEqual(
+      parseManagedGroupsConfig(
+        '["Members@tum-blockchain.com", "it@tum-blockchain.com", "IT@tum-blockchain.com"]',
+      ),
+      ['members@tum-blockchain.com', 'it@tum-blockchain.com'],
+    )
+    assert.deepEqual(
+      parseManagedGroupsConfig(
+        'members@tum-blockchain.com, board@tum-blockchain.com',
+      ),
+      ['members@tum-blockchain.com', 'board@tum-blockchain.com'],
+    )
+  })
+
+  test('signs a verifiable RS256 Domain-Wide Delegation JWT and exchanges/caches OAuth access token', async () => {
+    const escapedKey = TEST_PRIVATE_KEY.replace(/\n/g, '\\n')
+    let currentMs = 1_700_000_000_000
+
+    const jwt = signGoogleServiceAccountJwt({
+      serviceAccountEmail: 'provisioner@tbc.iam.gserviceaccount.com',
+      privateKey: escapedKey,
+      delegatedAdminEmail: 'it@tum-blockchain.com',
+      nowMs: currentMs,
+      ttlSeconds: 3600,
+    })
+
+    const { header, payload } = verifyRs256Jwt(jwt, TEST_PUBLIC_KEY)
+    assert.deepEqual(header, { alg: 'RS256', typ: 'JWT' })
+    assert.equal(payload.iss, 'provisioner@tbc.iam.gserviceaccount.com')
+    assert.equal(payload.sub, 'it@tum-blockchain.com')
+    assert.equal(payload.aud, DEFAULT_GOOGLE_OAUTH_TOKEN_URL)
+    assert.equal(payload.scope, DEFAULT_GOOGLE_WORKSPACE_SCOPES.join(' '))
+    assert.equal(payload.iat, Math.floor(currentMs / 1000))
+    assert.equal(payload.exp, Math.floor(currentMs / 1000) + 3600)
+
+    let tokenCalls = 0
+    const client = createGoogleWorkspaceClient(
+      {
+        serviceAccountEmail: 'provisioner@tbc.iam.gserviceaccount.com',
+        privateKey: escapedKey,
+        delegatedAdminEmail: 'it@tum-blockchain.com',
+      },
+      {
+        now: () => currentMs,
+        fetchFn: async (url, init) => {
+          assert.equal(url, DEFAULT_GOOGLE_OAUTH_TOKEN_URL)
+          assert.equal(init.method, 'POST')
+          assert.equal(
+            init.headers['Content-Type'],
+            'application/x-www-form-urlencoded',
+          )
+          const params = new URLSearchParams(init.body)
+          assert.equal(params.get('grant_type'), GOOGLE_JWT_BEARER_GRANT_TYPE)
+          const assertion = params.get('assertion')
+          assert.ok(assertion)
+          verifyRs256Jwt(assertion, TEST_PUBLIC_KEY)
+
+          tokenCalls += 1
+          return jsonResponse({
+            access_token: `ya29.token-${tokenCalls}`,
+            expires_in: 3600,
+          })
+        },
+      },
+    )
+
+    const first = await client.getAccessToken()
+    const second = await client.getAccessToken()
+    assert.equal(first.accessToken, 'ya29.token-1')
+    assert.equal(second.accessToken, 'ya29.token-1')
+    assert.equal(tokenCalls, 1, 'token should be cached while valid')
+
+    // Advance past refresh buffer (3600s - 60s)
+    currentMs += 3550 * 1000
+    const refreshed = await client.getAccessToken()
+    assert.equal(refreshed.accessToken, 'ya29.token-2')
+    assert.equal(tokenCalls, 2)
+  })
+
+  test('listAccess paginates across multiple groups via nextPageToken and skips nested GROUP entries', async () => {
+    const requestedUrls = []
+    const fetchFn = async (url, init = {}) => {
+      requestedUrls.push(`${init.method ?? 'GET'} ${url}`)
+      if (url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
+        return jsonResponse({ access_token: 'ya29.page-token', expires_in: 3600 })
+      }
+
+      const parsed = new URL(url)
+      const pageToken = parsed.searchParams.get('pageToken')
+
+      if (
+        parsed.pathname ===
+        '/admin/directory/v1/groups/members%40tum-blockchain.com/members'
+      ) {
+        if (!pageToken) {
+          return jsonResponse({
+            members: [
+              {
+                id: 'u-1',
+                email: 'alice@tum-blockchain.com',
+                role: 'MEMBER',
+                type: 'USER',
+                status: 'ACTIVE',
+              },
+              {
+                id: 'g-nested',
+                email: 'it@tum-blockchain.com',
+                role: 'MEMBER',
+                type: 'GROUP',
+                status: 'ACTIVE',
+              },
+            ],
+            nextPageToken: 'page-2',
+          })
+        }
+        if (pageToken === 'page-2') {
+          return jsonResponse({
+            members: [
+              {
+                id: 'u-2',
+                email: 'bob@tum-blockchain.com',
+                role: 'MANAGER',
+                type: 'USER',
+                status: 'ACTIVE',
+              },
+            ],
+          })
+        }
+      }
+
+      if (
+        parsed.pathname ===
+        '/admin/directory/v1/groups/it%40tum-blockchain.com/members'
+      ) {
+        return jsonResponse({
+          members: [
+            {
+              id: 'u-1',
+              email: 'alice@tum-blockchain.com',
+              role: 'MEMBER',
+              type: 'USER',
+              status: 'ACTIVE',
+            },
+          ],
+        })
+      }
+
+      return jsonResponse({ members: [] })
+    }
+
+    const adapter = createGoogleWorkspaceAdapter({
+      fetchFn,
+      managedGroups: ['members@tum-blockchain.com', 'it@tum-blockchain.com'],
+    })
+    const records = await adapter.listAccess(createTestContext())
+
+    assert.equal(records.length, 3)
+    assert.deepEqual(
+      records.map((r) => ({
+        externalId: r.externalId,
+        email: r.email,
+        role: r.role,
+        status: r.status,
+      })),
+      [
+        {
+          externalId: 'members@tum-blockchain.com:u-1',
+          email: 'alice@tum-blockchain.com|members@tum-blockchain.com',
+          role: 'MEMBER',
+          status: 'active',
+        },
+        {
+          externalId: 'members@tum-blockchain.com:u-2',
+          email: 'bob@tum-blockchain.com|members@tum-blockchain.com',
+          role: 'MANAGER',
+          status: 'active',
+        },
+        {
+          externalId: 'it@tum-blockchain.com:u-1',
+          email: 'alice@tum-blockchain.com|it@tum-blockchain.com',
+          role: 'MEMBER',
+          status: 'active',
+        },
+      ],
+    )
+    assert.ok(
+      requestedUrls.some((entry) => entry.includes('pageToken=page-2')),
+      'must follow nextPageToken pagination',
+    )
+  })
+
+  test('dryRunDiff enforces TBC group rules: active member + advisor kept, inactive/non-dept removed, OWNER & it@ protected', async () => {
+    const groupMembers = {
+      'members@tum-blockchain.com': [
+        {
+          id: '1',
+          email: 'it@tum-blockchain.com',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+        },
+        {
+          id: '2',
+          email: 'owner-admin@tum-blockchain.com',
+          role: 'OWNER',
+          status: 'ACTIVE',
+        },
+        {
+          id: '3',
+          email: 'active-it@tum-blockchain.com',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+        },
+        {
+          id: '4',
+          email: 'former-member@tum-blockchain.com',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+        },
+      ],
+      'it@tum-blockchain.com': [
+        {
+          id: '1',
+          email: 'it@tum-blockchain.com',
+          role: 'OWNER',
+          status: 'ACTIVE',
+        },
+        {
+          id: '3',
+          email: 'active-it@tum-blockchain.com',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+        },
+        {
+          id: '5',
+          email: 'it-advisor@tum-blockchain.com',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+        },
+        {
+          id: '6',
+          email: 'marketing-only@tum-blockchain.com',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+        },
+        {
+          id: '4',
+          email: 'former-member@tum-blockchain.com',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+        },
+      ],
+    }
+
+    const fetchFn = async (url) => {
+      if (url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
+        return jsonResponse({ access_token: 'ya29.diff-token', expires_in: 3600 })
+      }
+      const parsed = new URL(url)
+      const match = parsed.pathname.match(
+        /^\/admin\/directory\/v1\/groups\/([^/]+)\/members$/,
+      )
+      if (match) {
+        const group = decodeURIComponent(match[1]).toLowerCase()
+        return jsonResponse({ members: groupMembers[group] ?? [] })
+      }
+      return jsonResponse({ error: { message: 'Not found' } }, { status: 404 })
+    }
+
+    const adapter = createGoogleWorkspaceAdapter({
+      fetchFn,
+      managedGroups: ['members@tum-blockchain.com', 'it@tum-blockchain.com'],
+    })
+
+    const desired = [
+      // Active IT member -> members@ + it@
+      {
+        memberId: 10,
+        email: 'active-it@tum-blockchain.com',
+        targetRole: 'MEMBER',
+        metadata: {
+          groups: ['members@tum-blockchain.com', 'it@tum-blockchain.com'],
+        },
+      },
+      // Department advisor (not active member, only advisor for IT) -> keeps it@ ONLY
+      {
+        memberId: 11,
+        email: 'it-advisor@tum-blockchain.com',
+        targetRole: 'MEMBER',
+        metadata: {
+          groups: ['it@tum-blockchain.com'],
+        },
+      },
+      // New active member without explicit groups -> defaults to members@
+      {
+        memberId: 12,
+        email: 'new-member@tum-blockchain.com',
+        targetRole: 'MEMBER',
+      },
+    ]
+
+    const diff = await adapter.dryRunDiff(desired, createTestContext())
+
+    assert.equal(diff.unchangedCount, 3)
+    assert.deepEqual(
+      diff.toGrant.map((item) => item.identifier),
+      ['new-member@tum-blockchain.com|members@tum-blockchain.com'],
+    )
+
+    // former-member removed from both groups; marketing-only removed from it@
+    assert.deepEqual(
+      diff.toRevoke.map((item) => item.identifier).sort(),
+      [
+        'former-member@tum-blockchain.com|it@tum-blockchain.com',
+        'former-member@tum-blockchain.com|members@tum-blockchain.com',
+        'marketing-only@tum-blockchain.com|it@tum-blockchain.com',
+      ],
+    )
+
+    // it@tum-blockchain.com (in both groups) and OWNER role are protected from revocation
+    assert.deepEqual(
+      [...diff.protectedSkipped].sort(),
+      [
+        'it@tum-blockchain.com|it@tum-blockchain.com',
+        'it@tum-blockchain.com|members@tum-blockchain.com',
+        'owner-admin@tum-blockchain.com|members@tum-blockchain.com',
+      ],
+    )
+  })
+
+  test('grantAccess & revokeAccess enforce preserveUserAccounts: true (never call /users), handle 409/404 idempotently, and support role update', async () => {
+    const calls = []
+
+    const fetchFn = async (url, init = {}) => {
+      const method = (init.method ?? 'GET').toUpperCase()
+      const parsedBody =
+        typeof init.body === 'string' &&
+        init.headers?.['Content-Type'] === 'application/json'
+          ? JSON.parse(init.body)
+          : init.body
+      calls.push({ method, url, body: parsedBody })
+
+      if (url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
+        return jsonResponse({ access_token: 'ya29.mut-token', expires_in: 3600 })
+      }
+
+      if (
+        method === 'POST' &&
+        url.endsWith('/groups/members%40tum-blockchain.com/members')
+      ) {
+        if (parsedBody.email === 'already@tum-blockchain.com') {
+          return jsonResponse(
+            {
+              error: {
+                code: 409,
+                message: 'Member already exists.',
+                errors: [{ reason: 'duplicate', message: 'Member already exists.' }],
+              },
+            },
+            { status: 409 },
+          )
+        }
+        return jsonResponse({ id: 'new-1', ...parsedBody }, { status: 200 })
+      }
+
+      if (
+        method === 'PUT' &&
+        url.endsWith(
+          '/groups/it%40tum-blockchain.com/members/lead%40tum-blockchain.com',
+        )
+      ) {
+        return jsonResponse({ email: 'lead@tum-blockchain.com', role: parsedBody.role })
+      }
+
+      if (
+        method === 'DELETE' &&
+        url.includes('/groups/') &&
+        url.includes('/members/')
+      ) {
+        if (url.includes('missing%40tum-blockchain.com')) {
+          return jsonResponse(
+            {
+              error: {
+                code: 404,
+                message: 'Resource Not Found: memberKey',
+                errors: [{ reason: 'notFound' }],
+              },
+            },
+            { status: 404 },
+          )
+        }
+        return new Response(null, { status: 204 })
+      }
+
+      return jsonResponse({ error: { message: 'Unexpected call' } }, { status: 500 })
+    }
+
+    const adapter = createGoogleWorkspaceAdapter({
+      fetchFn,
+      preserveUserAccounts: true,
+    })
+
+    const grantResults = await adapter.grantAccess(
+      [
+        {
+          action: 'grant',
+          identifier: 'newbie@tum-blockchain.com|members@tum-blockchain.com',
+          desiredRole: 'MEMBER',
+          reason: 'Grant all-members shared drive & calendar access',
+        },
+        {
+          action: 'grant',
+          identifier: 'already@tum-blockchain.com|members@tum-blockchain.com',
+          desiredRole: 'MEMBER',
+          reason: 'Idempotent grant',
+        },
+        {
+          action: 'update',
+          identifier: 'lead@tum-blockchain.com|it@tum-blockchain.com',
+          currentRole: 'MEMBER',
+          desiredRole: 'MANAGER',
+          reason: 'Promote to group manager',
+        },
+      ],
+      createTestContext(),
+    )
+
+    assert.deepEqual(
+      grantResults.map((r) => r.outcome),
+      ['applied', 'skipped', 'applied'],
+    )
+
+    const revokeResults = await adapter.revokeAccess(
+      [
+        {
+          action: 'revoke',
+          identifier: 'former@tum-blockchain.com|it@tum-blockchain.com',
+          currentRole: 'MEMBER',
+          reason: 'No longer in IT department',
+        },
+        {
+          action: 'revoke',
+          identifier: 'missing@tum-blockchain.com|members@tum-blockchain.com',
+          currentRole: 'MEMBER',
+          reason: 'Already removed',
+        },
+      ],
+      createTestContext(),
+    )
+
+    assert.deepEqual(
+      revokeResults.map((r) => r.outcome),
+      ['applied', 'skipped'],
+    )
+    assert.match(revokeResults[0].details, /account preserved/i)
+
+    // Verify NO /users endpoint (DELETE or PUT suspension) was EVER called!
+    const userLifecycleCalls = calls.filter((c) =>
+      c.url.includes('/admin/directory/v1/users'),
+    )
+    assert.deepEqual(
+      userLifecycleCalls,
+      [],
+      'preserveUserAccounts=true must never call /admin/directory/v1/users',
+    )
+  })
+
+  test('healthCheck verifies allMembersGroupEmail and handles failures cleanly', async () => {
+    const okAdapter = createGoogleWorkspaceAdapter({
+      fetchFn: async (url) => {
+        if (url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
+          return jsonResponse({ access_token: 'ya29.hc-token', expires_in: 3600 })
+        }
+        assert.equal(
+          url,
+          'https://admin.googleapis.com/admin/directory/v1/groups/members%40tum-blockchain.com',
+        )
+        return jsonResponse({
+          id: 'grp-members',
+          email: 'members@tum-blockchain.com',
+          name: 'TBC Active Members',
+        })
+      },
+    })
+
+    const okResult = await okAdapter.healthCheck(createTestContext())
+    assert.equal(okResult.ok, true)
+    assert.match(okResult.details, /members@tum-blockchain\.com/)
+
+    const failAdapter = createGoogleWorkspaceAdapter({
+      fetchFn: async (url) => {
+        if (url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
+          return jsonResponse(
+            {
+              error: 'unauthorized_client',
+              error_description: 'Client is unauthorized to retrieve access tokens',
+            },
+            { status: 401 },
+          )
+        }
+        return jsonResponse({}, { status: 500 })
+      },
+    })
+
+    const failResult = await failAdapter.healthCheck(createTestContext())
+    assert.equal(failResult.ok, false)
+    assert.match(failResult.details, /unauthorized_client/)
+  })
+})

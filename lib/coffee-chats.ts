@@ -419,6 +419,7 @@ export const demoDashboardMember = {
   'Private Email': 'yesi.demo@example.com',
   'TBC Email': 'yesi.demo@tum-blockchain.com',
   Linkedin: null,
+  GitHub: null,
   Telegram: null,
   Discord: null,
   Instagram: null,

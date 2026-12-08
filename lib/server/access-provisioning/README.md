@@ -1,0 +1,65 @@
+# Central Access Provisioning Engine
+
+Plug-and-play core foundation for reconciling TBC membership entitlements against external tools (GitHub, Vercel, Supabase, Strapi, Mailgun, Plausible, Notion, Discord, Vaultwarden, and future platforms).
+
+## Folder Layout
+
+```text
+lib/server/access-provisioning/
+├── types.ts                    # Open slug-based AccessAdapter & diff contracts
+├── diff.ts                     # Pure computeAccessDiff() engine (protected accounts, approvals, manual mode)
+├── secrets.ts                  # Supabase Vault & in-memory SecretProvider + validation
+├── registry.ts                 # createAdapterRegistry() with slug & duplicate checks
+├── index.ts                    # Barrel exports
+├── README.md                   # This contributor guide
+└── adapters/
+    ├── index.ts                # defaultAdapterRegistry (1-line adapter registrations)
+    ├── _template/index.ts      # Copy-paste starter adapter (not registered)
+    └── manual-task/index.ts    # Reusable createManualTaskAdapter() factory + default manual-task adapter
+```
+
+Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
+
+## Add a New Tool Adapter in 4 Steps
+
+1. **Create your adapter folder**: copy `adapters/_template/index.ts` to `adapters/<platform>/index.ts` using a lowercase slug (`^[a-z0-9][a-z0-9-]{1,63}$`, e.g. `vercel`, `github`, `strapi`).
+   - For tools without write APIs (e.g. Plausible, Notion, Figma), reuse `createManualTaskAdapter({ id, displayName, ownerRole, runbookUrl, listAccessFn? })` instead of writing boilerplate.
+2. **Implement the `AccessAdapter` interface**:
+   - Implement `listAccess(ctx)`, `dryRunDiff(desired, ctx)` (delegating to `computeAccessDiff`), `grantAccess(items, ctx)`, `revokeAccess(items, ctx)`, and optional `healthCheck(ctx)`.
+   - Always pass break-glass accounts (such as `it@tum-blockchain.com`) in `protectedIdentifiers` and `["owner"]` in `protectedRoles`.
+   - Avoid `'server-only'` imports so Node tests and local CLI scripts can load your adapter directly.
+   - Use standard extensionless relative imports (e.g. `../../diff`, `../../types`).
+3. **Register in 1 line**: add `defaultAdapterRegistry.register(yourAdapter)` to `adapters/index.ts`.
+4. **Add contract tests**: create `tests/access-provisioning/<platform>.test.mjs` and call `runAdapterContractTests(...)` from `tests/access-provisioning/contract.helper.mjs`.
+
+## Secret Naming Conventions
+
+- Secret names must match `^[a-z0-9][a-z0-9._-]{1,127}$` (e.g. `vercel.team.token`, `github.org.pat`, `strapi.admin.jwt`).
+- Secrets are owned by club role accounts (never personal accounts) and stored in a **dedicated, isolated Access Provisioning Vault Supabase project** provisioned with `supabase/access_provisioning_secrets.sql` (`get_provisioning_secret`).
+- Configure the isolated Vault connection via server-only `ACCESS_VAULT_SUPABASE_URL` and `ACCESS_VAULT_SUPABASE_SERVICE_ROLE_KEY`. `getAccessVaultAdminClient()` intentionally **never** falls back to the main membership database's `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`.
+- In **production** (`NODE_ENV=production` or `allowEnvFallback: false`), `createSupabaseVaultSecretProvider()` fails closed if the isolated Vault client is unconfigured or Vault RPC errors.
+- In **non-production** local development, when Vault returns `null` or is unavailable, `createSupabaseVaultSecretProvider()` can fall back to the requirement's explicit `envVar` or `ACCESS_PROVISIONING_SECRET_<UPPER_SNAKE>` (e.g. `ACCESS_PROVISIONING_SECRET_VERCEL_TEAM_TOKEN`).
+
+## Keep Internal Details Out of This Repository
+
+This repository is public. Project IDs, account owners, partner or member emails, open access gaps and the Head of IT handover notes are kept outside it. Partner accounts that must keep Tally access are listed in the vault setting `tally.protected_emails`.
+
+## Running Contract Tests & Local Dry-Run CLI
+
+Run the access provisioning test suite:
+
+```bash
+pnpm test:access-provisioning
+```
+
+List registered adapters from the CLI:
+
+```bash
+node scripts/run-adapter-dry-run.mjs --list
+```
+
+Run a read-only dry-run diff for an adapter (never calls `grantAccess` or `revokeAccess`):
+
+```bash
+node scripts/run-adapter-dry-run.mjs --adapter=manual-task --desired=path/to/desired.json
+```

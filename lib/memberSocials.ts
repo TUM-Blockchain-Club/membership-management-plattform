@@ -1,10 +1,42 @@
-export const SOCIAL_PLATFORMS = ['Linkedin', 'Discord', 'Telegram', 'Instagram', 'Twitter'] as const
+export const SOCIAL_PLATFORMS = ['Linkedin', 'GitHub', 'Discord', 'Telegram', 'Instagram', 'Twitter'] as const
 export type SocialPlatform = typeof SOCIAL_PLATFORMS[number]
+
+const GITHUB_USERNAME_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/
+
+export function extractGitHubUsername(raw: string | null | undefined): string | null {
+  const value = raw?.trim()
+  if (!value) return null
+  if (/^(?:https?:\/\/|www\.|github\.com\/)/i.test(value)) {
+    try {
+      const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`)
+      if (
+        url.username ||
+        url.password ||
+        url.port ||
+        url.search ||
+        url.hash ||
+        (url.hostname !== 'github.com' && url.hostname !== 'www.github.com')
+      ) {
+        return null
+      }
+      const handle = url.pathname.replace(/^\/|\/$/g, '')
+      return GITHUB_USERNAME_RE.test(handle) ? handle : null
+    } catch {
+      return null
+    }
+  }
+  const handle = value.replace(/^@/, '')
+  return GITHUB_USERNAME_RE.test(handle) ? handle : null
+}
 
 export function memberSocialLink(platform: SocialPlatform, raw: string | null | undefined): string | null {
   const value = raw?.trim()
   if (!value) return null
-  const hosts: Record<SocialPlatform, string[]> = {
+  if (platform === 'GitHub') {
+    const username = extractGitHubUsername(value)
+    return username ? `https://github.com/${username}` : null
+  }
+  const hosts: Record<Exclude<SocialPlatform, 'GitHub'>, string[]> = {
     Linkedin: ['linkedin.com'], Discord: ['discord.com', 'discord.gg'], Telegram: ['t.me', 'telegram.me'], Instagram: ['instagram.com'], Twitter: ['twitter.com', 'x.com'],
   }
   if (/^(https?:\/\/|www\.)/i.test(value) || hosts[platform].some(host => value.startsWith(host + '/'))) {

@@ -40,6 +40,7 @@ export interface Member {
   'Private Email': string | null;
   'TBC Email': string | null;
   Linkedin: string | null;
+  GitHub: string | null;
   Telegram: string | null;
   Discord: string | null;
   Instagram: string | null;

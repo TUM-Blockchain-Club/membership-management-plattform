@@ -1,0 +1,957 @@
+import assert from 'node:assert/strict'
+import test, { describe } from 'node:test'
+
+import {
+  loadProvisioningModule,
+  runAdapterContractTests,
+} from './contract.helper.mjs'
+
+const secretsMod = loadProvisioningModule('secrets.ts')
+const vaultwardenMod = loadProvisioningModule('adapters/vaultwarden/index.ts')
+
+const { createInMemorySecretProvider } = secretsMod
+const {
+  createVaultwardenAdapter,
+  createVaultwardenCollectionAdapter,
+  vaultwardenAdapter,
+  listCollections,
+  listCollectionMembers,
+  grantCollectionAccess,
+  revokeCollectionAccess,
+  mapVaultwardenMemberTypeToRole,
+  mapVaultwardenRoleToMemberType,
+  mapVaultwardenMemberStatus,
+} = vaultwardenMod
+
+const DEFAULT_SECRETS = {
+  'vaultwarden.base_url': 'https://vault.tum-blockchain.com',
+  'vaultwarden.client_id': 'organization.tbc-org-uuid',
+  'vaultwarden.client_secret': 'vw_org_super_secret',
+}
+
+function jsonResponse(body, { status = 200, headers = {} } = {}) {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json',
+      ...headers,
+    },
+  })
+}
+
+function createTestContext(overrides = {}) {
+  return {
+    secrets: createInMemorySecretProvider({
+      ...DEFAULT_SECRETS,
+      ...(overrides.secrets ?? {}),
+    }),
+    dryRun: overrides.dryRun ?? false,
+  }
+}
+
+function createStatefulVaultwardenMock({
+  members = [],
+  collections = [
+    { id: 'col_vercel', name: 'Vercel Pro Shared' },
+    { id: 'col_domains', name: 'United Domains' },
+    { id: 'col_finance', name: 'Finance Tools' },
+  ],
+  accessToken = 'vw_access_token_123',
+  expiresIn = 3600,
+} = {}) {
+  const state = {
+    members: members.map((m) => ({
+      ...m,
+      collections: Array.isArray(m.collections)
+        ? m.collections.map((c) => ({ ...c }))
+        : [],
+    })),
+    collections: collections.map((c) => ({ ...c })),
+    nextInviteSeq: 1,
+  }
+  const requests = []
+
+  const fetchFn = async (url, init = {}) => {
+    const method = (init.method ?? 'GET').toUpperCase()
+    const parsed = new URL(url)
+    const bodyText = typeof init.body === 'string' ? init.body : undefined
+    requests.push({
+      method,
+      url,
+      pathname: parsed.pathname,
+      headers: init.headers ?? {},
+      bodyText,
+      bodyJson:
+        bodyText &&
+        (init.headers?.['Content-Type'] === 'application/json' ||
+          init.headers?.['content-type'] === 'application/json')
+          ? JSON.parse(bodyText)
+          : undefined,
+    })
+
+    if (method === 'POST' && parsed.pathname === '/identity/connect/token') {
+      const form = new URLSearchParams(bodyText ?? '')
+      if (
+        form.get('grant_type') !== 'client_credentials' ||
+        form.get('scope') !== 'api.organization' ||
+        form.get('client_id') !== DEFAULT_SECRETS['vaultwarden.client_id'] ||
+        form.get('client_secret') !==
+          DEFAULT_SECRETS['vaultwarden.client_secret']
+      ) {
+        return jsonResponse(
+          {
+            error: 'invalid_client',
+            error_description: 'Invalid organization API credentials',
+          },
+          { status: 400 },
+        )
+      }
+      return jsonResponse({
+        access_token: accessToken,
+        expires_in: expiresIn,
+        token_type: 'Bearer',
+      })
+    }
+
+    if (init.headers?.Authorization !== `Bearer ${accessToken}`) {
+      return jsonResponse({ message: 'Unauthorized' }, { status: 401 })
+    }
+
+    if (method === 'GET' && parsed.pathname === '/public/members') {
+      return jsonResponse({
+        object: 'list',
+        data: state.members,
+      })
+    }
+
+    if (method === 'GET' && parsed.pathname === '/public/collections') {
+      return jsonResponse({
+        object: 'list',
+        data: state.collections,
+      })
+    }
+
+    if (method === 'POST' && parsed.pathname === '/public/members') {
+      const body = JSON.parse(bodyText ?? '{}')
+      const created = {
+        id: `mem_invited_${state.nextInviteSeq++}`,
+        userId: null,
+        email: body.email,
+        type: body.type,
+        status: 0,
+        accessAll: Boolean(body.accessAll),
+        collections: Array.isArray(body.collections) ? body.collections : [],
+      }
+      state.members.push(created)
+      return jsonResponse(created, { status: 200 })
+    }
+
+    const memberMatch = parsed.pathname.match(/^\/public\/members\/([^/]+)$/)
+    if (memberMatch) {
+      const memberId = decodeURIComponent(memberMatch[1])
+      const idx = state.members.findIndex((m) => m.id === memberId)
+      if (idx === -1) {
+        return jsonResponse({ message: 'Member not found' }, { status: 404 })
+      }
+
+      if (method === 'PUT') {
+        const body = JSON.parse(bodyText ?? '{}')
+        const updated = {
+          ...state.members[idx],
+          type: body.type,
+          accessAll: Boolean(body.accessAll),
+          collections: Array.isArray(body.collections) ? body.collections : [],
+        }
+        state.members[idx] = updated
+        return jsonResponse(updated, { status: 200 })
+      }
+
+      if (method === 'DELETE') {
+        state.members.splice(idx, 1)
+        return new Response(null, { status: 204 })
+      }
+    }
+
+    return jsonResponse(
+      { message: `Unhandled ${method} ${parsed.pathname}` },
+      { status: 404 },
+    )
+  }
+
+  return { fetchFn, requests, state }
+}
+
+const contractSampleRawMembers = [
+  {
+    id: 'mem_owner',
+    email: 'it@tum-blockchain.com',
+    type: 0,
+    status: 2,
+    accessAll: true,
+    collections: [],
+  },
+  {
+    id: 'mem_alice',
+    email: 'alice@tum-blockchain.com',
+    type: 2,
+    status: 2,
+    accessAll: false,
+    collections: [
+      {
+        id: 'col_vercel',
+        readOnly: false,
+        hidePasswords: false,
+        manage: false,
+      },
+    ],
+  },
+  {
+    id: 'mem_bob',
+    email: 'bob@tum-blockchain.com',
+    type: 3,
+    status: 0,
+    accessAll: false,
+    collections: [],
+  },
+]
+
+const contractSampleActual = [
+  {
+    externalId: 'mem_owner',
+    email: 'it@tum-blockchain.com',
+    role: 'owner',
+    status: 'active',
+  },
+  {
+    externalId: 'mem_alice',
+    email: 'alice@tum-blockchain.com',
+    role: 'user',
+    status: 'active',
+  },
+  {
+    externalId: 'mem_bob',
+    email: 'bob@tum-blockchain.com',
+    role: 'manager',
+    status: 'pending_invite',
+  },
+]
+
+const contractSampleDesired = [
+  {
+    memberId: 1,
+    email: 'it@tum-blockchain.com',
+    targetRole: 'owner',
+  },
+  {
+    memberId: 2,
+    email: 'carol@tum-blockchain.com',
+    targetRole: 'user',
+  },
+]
+
+let latestContractRequests = []
+
+runAdapterContractTests({
+  name: 'Vaultwarden Adapter',
+  createAdapter: () => {
+    const mock = createStatefulVaultwardenMock({
+      members: contractSampleRawMembers,
+    })
+    latestContractRequests = mock.requests
+    return createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+  },
+  createContext: ({ dryRun }) => createTestContext({ dryRun }),
+  sampleActual: contractSampleActual,
+  sampleDesired: contractSampleDesired,
+  assertNoMutations: () => {
+    const mutations = latestContractRequests.filter(
+      (req) =>
+        req.pathname !== '/identity/connect/token' && req.method !== 'GET',
+    )
+    assert.deepEqual(
+      mutations,
+      [],
+      'dryRunDiff must not perform mutating Vaultwarden Public API calls',
+    )
+  },
+})
+
+describe('Vaultwarden Adapter — unit tests', () => {
+  test('default vaultwardenAdapter exposes expected metadata and required secrets', () => {
+    assert.equal(vaultwardenAdapter.id, 'vaultwarden')
+    assert.equal(
+      vaultwardenAdapter.displayName,
+      'Vaultwarden (Role-Scoped Collections)',
+    )
+    assert.equal(vaultwardenAdapter.mode, 'automated')
+    assert.equal(vaultwardenAdapter.identityKey, 'email')
+    assert.deepEqual(
+      vaultwardenAdapter.requiredSecrets.map((s) => ({
+        name: s.name,
+        envVar: s.envVar,
+        required: s.required,
+      })),
+      [
+        {
+          name: 'vaultwarden.base_url',
+          envVar: 'VAULTWARDEN_BASE_URL',
+          required: true,
+        },
+        {
+          name: 'vaultwarden.client_id',
+          envVar: 'VAULTWARDEN_CLIENT_ID',
+          required: true,
+        },
+        {
+          name: 'vaultwarden.client_secret',
+          envVar: 'VAULTWARDEN_CLIENT_SECRET',
+          required: true,
+        },
+      ],
+    )
+
+    assert.equal(mapVaultwardenMemberTypeToRole(0), 'owner')
+    assert.equal(mapVaultwardenMemberTypeToRole(1), 'admin')
+    assert.equal(mapVaultwardenMemberTypeToRole(2), 'user')
+    assert.equal(mapVaultwardenMemberTypeToRole(3), 'manager')
+    assert.equal(mapVaultwardenMemberTypeToRole(4), 'custom')
+    assert.equal(mapVaultwardenRoleToMemberType('owner'), 0)
+    assert.equal(mapVaultwardenRoleToMemberType('admin'), 1)
+    assert.equal(mapVaultwardenRoleToMemberType('user'), 2)
+    assert.equal(mapVaultwardenRoleToMemberType('manager'), 3)
+    assert.equal(mapVaultwardenMemberStatus(-1), 'inactive')
+    assert.equal(mapVaultwardenMemberStatus(0), 'pending_invite')
+    assert.equal(mapVaultwardenMemberStatus(1), 'pending_invite')
+    assert.equal(mapVaultwardenMemberStatus(2), 'active')
+  })
+
+  test('performs OAuth client_credentials token exchange, caches token until expiry, and lists members + collections', async () => {
+    let currentTime = 1_700_000_000_000
+    const mock = createStatefulVaultwardenMock({
+      members: [
+        {
+          id: 'mem_1',
+          email: 'it@tum-blockchain.com',
+          type: 0,
+          status: 2,
+          accessAll: true,
+          collections: [],
+        },
+        {
+          id: 'mem_2',
+          email: 'admin@tum-blockchain.com',
+          type: 1,
+          status: 1,
+          accessAll: false,
+          collections: [{ id: 'col_vercel', readOnly: false }],
+        },
+        {
+          id: 'mem_3',
+          email: 'revoked@tum-blockchain.com',
+          type: 2,
+          status: -1,
+          accessAll: false,
+          collections: [],
+        },
+      ],
+      expiresIn: 300,
+    })
+
+    const adapter = createVaultwardenAdapter({
+      fetchFn: mock.fetchFn,
+      now: () => new Date(currentTime),
+    })
+    const ctx = createTestContext()
+
+    const records = await adapter.listAccess(ctx)
+    assert.equal(records.length, 3)
+    assert.deepEqual(
+      records.map((r) => ({
+        externalId: r.externalId,
+        email: r.email,
+        role: r.role,
+        status: r.status,
+        collections: r.raw?.collections,
+      })),
+      [
+        {
+          externalId: 'mem_1',
+          email: 'it@tum-blockchain.com',
+          role: 'owner',
+          status: 'active',
+          collections: [],
+        },
+        {
+          externalId: 'mem_2',
+          email: 'admin@tum-blockchain.com',
+          role: 'admin',
+          status: 'pending_invite',
+          collections: [
+            {
+              id: 'col_vercel',
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+          ],
+        },
+        {
+          externalId: 'mem_3',
+          email: 'revoked@tum-blockchain.com',
+          role: 'user',
+          status: 'inactive',
+          collections: [],
+        },
+      ],
+    )
+
+    // Verify form-encoded token request
+    const tokenReqs1 = mock.requests.filter(
+      (r) => r.pathname === '/identity/connect/token',
+    )
+    assert.equal(tokenReqs1.length, 1)
+    assert.equal(
+      tokenReqs1[0].headers['Content-Type'],
+      'application/x-www-form-urlencoded',
+    )
+    const tokenParams = new URLSearchParams(tokenReqs1[0].bodyText)
+    assert.equal(tokenParams.get('grant_type'), 'client_credentials')
+    assert.equal(tokenParams.get('scope'), 'api.organization')
+    assert.equal(tokenParams.get('client_id'), 'organization.tbc-org-uuid')
+    assert.equal(tokenParams.get('client_secret'), 'vw_org_super_secret')
+
+    // Second call within token TTL reuses cached token
+    await adapter.listAccess(ctx)
+    assert.equal(
+      mock.requests.filter((r) => r.pathname === '/identity/connect/token')
+        .length,
+      1,
+    )
+
+    // Advancing clock past TTL refreshes token
+    currentTime += 310_000
+    await adapter.listAccess(ctx)
+    assert.equal(
+      mock.requests.filter((r) => r.pathname === '/identity/connect/token')
+        .length,
+      2,
+    )
+
+    // Standalone listCollections helper
+    const collections = await listCollections(ctx, { fetchFn: mock.fetchFn })
+    assert.deepEqual(
+      collections.map((c) => c.id),
+      ['col_vercel', 'col_domains', 'col_finance'],
+    )
+  })
+
+  test('grantCollectionAccess adds target collection without wiping other collections and invites new org members', async () => {
+    const mock = createStatefulVaultwardenMock({
+      members: [
+        {
+          id: 'mem_alice',
+          email: 'alice@tum-blockchain.com',
+          type: 2,
+          status: 2,
+          accessAll: false,
+          collections: [
+            {
+              id: 'col_finance',
+              readOnly: true,
+              hidePasswords: true,
+              manage: false,
+            },
+            {
+              id: 'col_domains',
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+          ],
+        },
+      ],
+    })
+    const ctx = createTestContext()
+
+    const results = await grantCollectionAccess(
+      'col_vercel',
+      [
+        {
+          action: 'grant',
+          identifier: 'alice@tum-blockchain.com',
+          desiredRole: 'member',
+          reason: 'Grant Vercel shared access',
+        },
+        {
+          action: 'grant',
+          identifier: 'new-dev@tum-blockchain.com',
+          desiredRole: 'read_only',
+          reason: 'Invite new IT member with Vercel collection',
+        },
+      ],
+      ctx,
+      { fetchFn: mock.fetchFn },
+    )
+
+    assert.deepEqual(
+      results.map((r) => r.outcome),
+      ['applied', 'applied'],
+    )
+
+    // Alice keeps col_finance & col_domains AND gains col_vercel
+    const alice = mock.state.members.find(
+      (m) => m.email === 'alice@tum-blockchain.com',
+    )
+    assert.deepEqual(alice.collections, [
+      {
+        id: 'col_finance',
+        readOnly: true,
+        hidePasswords: true,
+        manage: false,
+      },
+      {
+        id: 'col_domains',
+        readOnly: false,
+        hidePasswords: false,
+        manage: false,
+      },
+      {
+        id: 'col_vercel',
+        readOnly: false,
+        hidePasswords: false,
+        manage: false,
+      },
+    ])
+
+    // New member was invited via POST /public/members with col_vercel (readOnly: true)
+    const invited = mock.state.members.find(
+      (m) => m.email === 'new-dev@tum-blockchain.com',
+    )
+    assert.ok(invited)
+    assert.equal(invited.type, 2)
+    assert.equal(invited.accessAll, false)
+    assert.deepEqual(invited.collections, [
+      {
+        id: 'col_vercel',
+        readOnly: true,
+        hidePasswords: false,
+        manage: false,
+      },
+    ])
+
+    // listCollectionMembers now returns both Alice (member) and new-dev (read_only)
+    const colMembers = await listCollectionMembers('col_vercel', ctx, {
+      fetchFn: mock.fetchFn,
+    })
+    assert.deepEqual(
+      colMembers.map((r) => ({
+        email: r.email,
+        role: r.role,
+        status: r.status,
+      })),
+      [
+        { email: 'alice@tum-blockchain.com', role: 'member', status: 'active' },
+        {
+          email: 'new-dev@tum-blockchain.com',
+          role: 'read_only',
+          status: 'pending_invite',
+        },
+      ],
+    )
+  })
+
+  test('revokeCollectionAccess removes ONLY target collection and preserves all other collections (never DELETEs org member)', async () => {
+    const mock = createStatefulVaultwardenMock({
+      members: [
+        {
+          id: 'mem_alice',
+          email: 'alice@tum-blockchain.com',
+          type: 2,
+          status: 2,
+          accessAll: false,
+          collections: [
+            {
+              id: 'col_finance',
+              readOnly: true,
+              hidePasswords: false,
+              manage: false,
+            },
+            {
+              id: 'col_vercel',
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+            {
+              id: 'col_domains',
+              readOnly: false,
+              hidePasswords: false,
+              manage: true,
+            },
+          ],
+        },
+      ],
+    })
+    const ctx = createTestContext()
+
+    const results = await revokeCollectionAccess(
+      'col_vercel',
+      [
+        {
+          action: 'revoke',
+          identifier: 'alice@tum-blockchain.com',
+          externalId: 'mem_alice',
+          reason: 'Left IT department',
+        },
+      ],
+      ctx,
+      { fetchFn: mock.fetchFn },
+    )
+
+    assert.deepEqual(
+      results.map((r) => r.outcome),
+      ['applied'],
+    )
+
+    // No DELETE /public/members call was ever made
+    const deleteCalls = mock.requests.filter((r) => r.method === 'DELETE')
+    assert.deepEqual(deleteCalls, [])
+
+    // Alice still exists in Vaultwarden with col_finance and col_domains intact
+    const alice = mock.state.members.find((m) => m.id === 'mem_alice')
+    assert.ok(alice)
+    assert.deepEqual(alice.collections, [
+      {
+        id: 'col_finance',
+        readOnly: true,
+        hidePasswords: false,
+        manage: false,
+      },
+      {
+        id: 'col_domains',
+        readOnly: false,
+        hidePasswords: false,
+        manage: true,
+      },
+    ])
+  })
+
+  test('grantAccess preserves existing collections by default unless replaceCollections is true', async () => {
+    const mock = createStatefulVaultwardenMock({
+      members: [
+        {
+          id: 'mem_bob',
+          email: 'bob@tum-blockchain.com',
+          type: 2,
+          status: 2,
+          accessAll: false,
+          collections: [
+            {
+              id: 'col_finance',
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+          ],
+        },
+      ],
+    })
+
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const ctx = createTestContext()
+
+    // Update role + add col_domains -> preserves col_finance
+    const mergeRes = await adapter.grantAccess(
+      [
+        {
+          action: 'update',
+          identifier: 'bob@tum-blockchain.com',
+          externalId: 'mem_bob',
+          desiredRole: 'manager',
+          reason: 'Promote to manager + add domains',
+          metadata: { collectionIds: ['col_domains'] },
+        },
+      ],
+      ctx,
+    )
+    assert.equal(mergeRes[0].outcome, 'applied')
+    assert.equal(mock.state.members[0].type, 3)
+    assert.deepEqual(
+      mock.state.members[0].collections.map((c) => c.id),
+      ['col_finance', 'col_domains'],
+    )
+
+    // Explicit replaceCollections: true replaces collection set
+    const replaceRes = await adapter.grantAccess(
+      [
+        {
+          action: 'update',
+          identifier: 'bob@tum-blockchain.com',
+          externalId: 'mem_bob',
+          desiredRole: 'user',
+          reason: 'Replace collections explicitly',
+          metadata: {
+            replaceCollections: true,
+            collections: [{ id: 'col_vercel', readOnly: true }],
+          },
+        },
+      ],
+      ctx,
+    )
+    assert.equal(replaceRes[0].outcome, 'applied')
+    assert.equal(mock.state.members[0].type, 2)
+    assert.deepEqual(mock.state.members[0].collections, [
+      {
+        id: 'col_vercel',
+        readOnly: true,
+        hidePasswords: false,
+        manage: false,
+      },
+    ])
+  })
+
+  test('protects owner role and it@tum-blockchain.com in dryRunDiff, revokeAccess, and revokeCollectionAccess', async () => {
+    const mock = createStatefulVaultwardenMock({
+      members: [
+        {
+          id: 'mem_it',
+          email: 'it@tum-blockchain.com',
+          type: 0,
+          status: 2,
+          accessAll: true,
+          collections: [
+            {
+              id: 'col_vercel',
+              readOnly: false,
+              hidePasswords: false,
+              manage: true,
+            },
+          ],
+        },
+        {
+          id: 'mem_backup_owner',
+          email: 'president@tum-blockchain.com',
+          type: 0,
+          status: 2,
+          accessAll: true,
+          collections: [
+            {
+              id: 'col_vercel',
+              readOnly: false,
+              hidePasswords: false,
+              manage: true,
+            },
+          ],
+        },
+        {
+          id: 'mem_departed',
+          email: 'departed@tum-blockchain.com',
+          type: 2,
+          status: 2,
+          accessAll: false,
+          collections: [
+            {
+              id: 'col_vercel',
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+          ],
+        },
+      ],
+    })
+
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const ctx = createTestContext()
+
+    const diff = await adapter.dryRunDiff([], ctx)
+    assert.deepEqual(diff.protectedSkipped.sort(), [
+      'it@tum-blockchain.com',
+      'president@tum-blockchain.com',
+    ])
+    assert.deepEqual(
+      diff.toRevoke.map((i) => i.identifier),
+      ['departed@tum-blockchain.com'],
+    )
+
+    // Direct revokeAccess on protected accounts must skip without DELETE
+    const revokeRes = await adapter.revokeAccess(
+      [
+        {
+          action: 'revoke',
+          identifier: 'it@tum-blockchain.com',
+          externalId: 'mem_it',
+          reason: 'Should be skipped',
+        },
+        {
+          action: 'revoke',
+          identifier: 'president@tum-blockchain.com',
+          currentRole: 'owner',
+          externalId: 'mem_backup_owner',
+          reason: 'Should be skipped',
+        },
+        {
+          action: 'revoke',
+          identifier: 'departed@tum-blockchain.com',
+          reason: 'Offboarded',
+        },
+      ],
+      ctx,
+    )
+    assert.deepEqual(
+      revokeRes.map((r) => r.outcome),
+      ['skipped', 'skipped', 'applied'],
+    )
+    assert.deepEqual(
+      mock.state.members.map((m) => m.email),
+      ['it@tum-blockchain.com', 'president@tum-blockchain.com'],
+    )
+
+    // Direct revokeCollectionAccess on protected accounts must also skip
+    const colRevokeRes = await revokeCollectionAccess(
+      'col_vercel',
+      [
+        {
+          action: 'revoke',
+          identifier: 'it@tum-blockchain.com',
+          reason: 'Protected email',
+        },
+        {
+          action: 'revoke',
+          identifier: 'president@tum-blockchain.com',
+          reason: 'Protected owner role',
+        },
+      ],
+      ctx,
+      { fetchFn: mock.fetchFn },
+    )
+    assert.deepEqual(
+      colRevokeRes.map((r) => r.outcome),
+      ['skipped', 'skipped'],
+    )
+  })
+
+  test('createVaultwardenCollectionAdapter creates reusable shared-account adapters (e.g. United Domains)', async () => {
+    const mock = createStatefulVaultwardenMock({
+      members: [
+        {
+          id: 'mem_owner',
+          email: 'it@tum-blockchain.com',
+          type: 0,
+          status: 2,
+          accessAll: true,
+          collections: [],
+        },
+        {
+          id: 'mem_alice',
+          email: 'alice@tum-blockchain.com',
+          type: 2,
+          status: 2,
+          accessAll: false,
+          collections: [
+            {
+              id: 'col_domains',
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+            {
+              id: 'col_finance',
+              readOnly: true,
+              hidePasswords: false,
+              manage: false,
+            },
+          ],
+        },
+      ],
+    })
+
+    const domainsAdapter = createVaultwardenCollectionAdapter({
+      id: 'united-domains',
+      displayName: 'United Domains (via Vaultwarden)',
+      collectionIdSecretName: 'vaultwarden.domains_collection_id',
+      collectionIdEnvVar: 'VAULTWARDEN_DOMAINS_COLLECTION_ID',
+      fetchFn: mock.fetchFn,
+    })
+
+    const ctx = createTestContext({
+      secrets: { 'vaultwarden.domains_collection_id': 'col_domains' },
+    })
+
+    const listed = await domainsAdapter.listAccess(ctx)
+    assert.deepEqual(
+      listed.map((r) => r.email),
+      ['it@tum-blockchain.com', 'alice@tum-blockchain.com'],
+    )
+
+    const health = await domainsAdapter.healthCheck(ctx)
+    assert.equal(health.ok, true)
+    assert.match(health.details ?? '', /col_domains/)
+  })
+
+  test('handles token errors, 404 public API hints, 429 rate limits, and per-item failures cleanly', async () => {
+    const failingFetch = async (url, init = {}) => {
+      const parsed = new URL(url)
+      const method = (init.method ?? 'GET').toUpperCase()
+
+      if (parsed.pathname === '/identity/connect/token') {
+        return jsonResponse({ access_token: 'tok', expires_in: 3600 })
+      }
+      if (method === 'GET' && parsed.pathname === '/public/collections') {
+        return jsonResponse({ message: 'Not Found' }, { status: 404 })
+      }
+      if (method === 'GET' && parsed.pathname === '/public/members') {
+        return jsonResponse({ data: [] })
+      }
+      if (method === 'POST' && parsed.pathname === '/public/members') {
+        const body = JSON.parse(init.body ?? '{}')
+        if (body.email === 'rl@tum-blockchain.com') {
+          return jsonResponse(
+            { message: 'Too many requests' },
+            { status: 429, headers: { 'retry-after': '30' } },
+          )
+        }
+        return jsonResponse({ id: 'mem_ok', email: body.email, type: 2, status: 0 })
+      }
+      return jsonResponse({ message: 'Server error' }, { status: 500 })
+    }
+
+    const adapter = createVaultwardenAdapter({ fetchFn: failingFetch })
+    const ctx = createTestContext()
+
+    const health = await adapter.healthCheck(ctx)
+    assert.equal(health.ok, false)
+    assert.match(health.details ?? '', /404/)
+    assert.match(health.details ?? '', /Organization Public API/i)
+
+    const grantResults = await adapter.grantAccess(
+      [
+        {
+          action: 'grant',
+          identifier: 'rl@tum-blockchain.com',
+          desiredRole: 'user',
+          reason: 'Rate limited',
+        },
+        {
+          action: 'grant',
+          identifier: 'ok@tum-blockchain.com',
+          desiredRole: 'user',
+          reason: 'Succeeds',
+        },
+      ],
+      ctx,
+    )
+
+    assert.equal(grantResults[0].outcome, 'failed')
+    assert.match(grantResults[0].details ?? '', /429/)
+    assert.match(grantResults[0].details ?? '', /retry after 30s/i)
+    assert.equal(grantResults[1].outcome, 'applied')
+
+    // Missing secrets fail healthCheck cleanly
+    const missingSecretHealth = await adapter.healthCheck({
+      secrets: createInMemorySecretProvider({}),
+    })
+    assert.equal(missingSecretHealth.ok, false)
+    assert.match(missingSecretHealth.details ?? '', /vaultwarden\.base_url/)
+  })
+})

@@ -41,6 +41,7 @@ export function useProfileSections(viewedMember: DashboardMember | null): Profil
         icon: <Globe2Icon className="size-5" />,
         fields: [
           { label: 'LinkedIn URL', value: toDisplayString(current?.Linkedin) },
+          { label: 'GitHub', value: toDisplayString(current?.GitHub) },
           { label: 'Telegram', value: toDisplayString(current?.Telegram) },
           { label: 'Discord', value: toDisplayString(current?.Discord) },
           { label: 'Instagram', value: toDisplayString(current?.Instagram) },

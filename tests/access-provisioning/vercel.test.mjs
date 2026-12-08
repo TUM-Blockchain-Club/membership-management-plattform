@@ -1,0 +1,713 @@
+import assert from 'node:assert/strict'
+import test, { describe } from 'node:test'
+
+import {
+  loadProvisioningModule,
+  runAdapterContractTests,
+} from './contract.helper.mjs'
+
+const secretsMod = loadProvisioningModule('secrets.ts')
+const vercelMod = loadProvisioningModule('adapters/vercel/index.ts')
+
+const { createInMemorySecretProvider } = secretsMod
+const { createVercelAdapter, vercelAdapter, auditVercelSingleSeat } = vercelMod
+
+const VERCEL_COLLECTION_ID = 'col_vercel_shared_pro'
+
+const DEFAULT_SECRETS = {
+  'vaultwarden.base_url': 'https://vault.tum-blockchain.com',
+  'vaultwarden.client_id': 'organization.tbc-org-uuid',
+  'vaultwarden.client_secret': 'vw_org_super_secret',
+  'vaultwarden.vercel_collection_id': VERCEL_COLLECTION_ID,
+}
+
+const AUDIT_SECRETS = {
+  ...DEFAULT_SECRETS,
+  'vercel.api_token': 'vcp_readonly_audit_token',
+  'vercel.team_id': 'team_tbc_prod',
+}
+
+function jsonResponse(body, { status = 200, headers = {} } = {}) {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json',
+      ...headers,
+    },
+  })
+}
+
+function createTestContext(overrides = {}) {
+  return {
+    secrets: createInMemorySecretProvider({
+      ...DEFAULT_SECRETS,
+      ...(overrides.secrets ?? {}),
+    }),
+    dryRun: overrides.dryRun ?? false,
+  }
+}
+
+function createCombinedMock({
+  vaultwardenMembers = [],
+  vaultwardenCollections = [
+    { id: VERCEL_COLLECTION_ID, name: 'Vercel Pro (it@tum-blockchain.com)' },
+    { id: 'col_finance', name: 'Finance Tools' },
+    { id: 'col_strapi', name: 'Strapi CMS' },
+  ],
+  vercelTeamMembers = [
+    {
+      uid: 'usr_it_owner',
+      email: 'it@tum-blockchain.com',
+      username: 'tbc-it',
+      role: 'OWNER',
+      confirmed: true,
+    },
+  ],
+  vercelAuthFail = false,
+} = {}) {
+  const state = {
+    vaultwardenMembers: vaultwardenMembers.map((m) => ({
+      ...m,
+      collections: Array.isArray(m.collections)
+        ? m.collections.map((c) => ({ ...c }))
+        : [],
+    })),
+    vaultwardenCollections: vaultwardenCollections.map((c) => ({ ...c })),
+    vercelTeamMembers: vercelTeamMembers.map((m) => ({ ...m })),
+    nextInviteSeq: 1,
+  }
+  const requests = []
+
+  const fetchFn = async (url, init = {}) => {
+    const method = (init.method ?? 'GET').toUpperCase()
+    const parsed = new URL(url)
+    const bodyText = typeof init.body === 'string' ? init.body : undefined
+    requests.push({
+      method,
+      url,
+      host: parsed.host,
+      pathname: parsed.pathname,
+      bodyText,
+    })
+
+    // Vaultwarden endpoints
+    if (parsed.host === 'vault.tum-blockchain.com') {
+      if (method === 'POST' && parsed.pathname === '/identity/connect/token') {
+        return jsonResponse({
+          access_token: 'vw_token_abc',
+          expires_in: 3600,
+          token_type: 'Bearer',
+        })
+      }
+
+      if (init.headers?.Authorization !== 'Bearer vw_token_abc') {
+        return jsonResponse({ message: 'Unauthorized' }, { status: 401 })
+      }
+
+      if (method === 'GET' && parsed.pathname === '/public/members') {
+        return jsonResponse({ data: state.vaultwardenMembers })
+      }
+
+      if (method === 'GET' && parsed.pathname === '/public/collections') {
+        return jsonResponse({ data: state.vaultwardenCollections })
+      }
+
+      if (method === 'POST' && parsed.pathname === '/public/members') {
+        const body = JSON.parse(bodyText ?? '{}')
+        const created = {
+          id: `mem_new_${state.nextInviteSeq++}`,
+          email: body.email,
+          type: body.type,
+          status: 0,
+          accessAll: Boolean(body.accessAll),
+          collections: Array.isArray(body.collections) ? body.collections : [],
+        }
+        state.vaultwardenMembers.push(created)
+        return jsonResponse(created)
+      }
+
+      const memberMatch = parsed.pathname.match(/^\/public\/members\/([^/]+)$/)
+      if (memberMatch) {
+        const memberId = decodeURIComponent(memberMatch[1])
+        const idx = state.vaultwardenMembers.findIndex((m) => m.id === memberId)
+        if (idx === -1) {
+          return jsonResponse({ message: 'Not found' }, { status: 404 })
+        }
+
+        if (method === 'PUT') {
+          const body = JSON.parse(bodyText ?? '{}')
+          const updated = {
+            ...state.vaultwardenMembers[idx],
+            type: body.type,
+            accessAll: Boolean(body.accessAll),
+            collections: Array.isArray(body.collections)
+              ? body.collections
+              : [],
+          }
+          state.vaultwardenMembers[idx] = updated
+          return jsonResponse(updated)
+        }
+
+        if (method === 'DELETE') {
+          state.vaultwardenMembers.splice(idx, 1)
+          return new Response(null, { status: 204 })
+        }
+      }
+    }
+
+    // Vercel endpoints (read-only audit ONLY!)
+    if (parsed.host === 'api.vercel.com') {
+      if (vercelAuthFail) {
+        return jsonResponse(
+          { error: { message: 'Invalid token' } },
+          { status: 401 },
+        )
+      }
+      if (
+        method === 'GET' &&
+        parsed.pathname === '/v3/teams/team_tbc_prod/members'
+      ) {
+        return jsonResponse({
+          members: state.vercelTeamMembers,
+          pagination: {
+            count: state.vercelTeamMembers.length,
+            next: null,
+            prev: null,
+          },
+        })
+      }
+    }
+
+    return jsonResponse(
+      { error: { message: `Unhandled ${method} ${url}` } },
+      { status: 404 },
+    )
+  }
+
+  return { fetchFn, requests, state }
+}
+
+const contractVaultwardenMembers = [
+  {
+    id: 'mem_owner',
+    email: 'it@tum-blockchain.com',
+    type: 0,
+    status: 2,
+    accessAll: true,
+    collections: [],
+  },
+  {
+    id: 'mem_alice',
+    email: 'alice@tum-blockchain.com',
+    type: 2,
+    status: 2,
+    accessAll: false,
+    collections: [
+      {
+        id: VERCEL_COLLECTION_ID,
+        readOnly: false,
+        hidePasswords: false,
+        manage: false,
+      },
+      {
+        id: 'col_finance',
+        readOnly: true,
+        hidePasswords: false,
+        manage: false,
+      },
+    ],
+  },
+  {
+    id: 'mem_bob_pending',
+    email: 'bob@tum-blockchain.com',
+    type: 2,
+    status: 0,
+    accessAll: false,
+    collections: [
+      {
+        id: VERCEL_COLLECTION_ID,
+        readOnly: true,
+        hidePasswords: false,
+        manage: false,
+      },
+    ],
+  },
+  {
+    id: 'mem_other_only',
+    email: 'other@tum-blockchain.com',
+    type: 2,
+    status: 2,
+    accessAll: false,
+    collections: [
+      {
+        id: 'col_strapi',
+        readOnly: false,
+        hidePasswords: false,
+        manage: false,
+      },
+    ],
+  },
+]
+
+// Only the 3 members with access to VERCEL_COLLECTION_ID should be returned by listAccess
+const contractSampleActual = [
+  {
+    externalId: 'mem_owner',
+    email: 'it@tum-blockchain.com',
+    role: 'owner',
+    status: 'active',
+  },
+  {
+    externalId: 'mem_alice',
+    email: 'alice@tum-blockchain.com',
+    role: 'member',
+    status: 'active',
+  },
+  {
+    externalId: 'mem_bob_pending',
+    email: 'bob@tum-blockchain.com',
+    role: 'read_only',
+    status: 'pending_invite',
+  },
+]
+
+const contractSampleDesired = [
+  {
+    memberId: 1,
+    email: 'it@tum-blockchain.com',
+    targetRole: 'owner',
+  },
+  {
+    memberId: 2,
+    email: 'carol@tum-blockchain.com',
+    targetRole: 'member',
+  },
+]
+
+let latestContractRequests = []
+
+runAdapterContractTests({
+  name: 'Vercel (via Vaultwarden Shared Seat) Adapter',
+  createAdapter: () => {
+    const mock = createCombinedMock({
+      vaultwardenMembers: contractVaultwardenMembers,
+    })
+    latestContractRequests = mock.requests
+    return createVercelAdapter({ fetchFn: mock.fetchFn })
+  },
+  createContext: ({ dryRun }) => createTestContext({ dryRun }),
+  sampleActual: contractSampleActual,
+  sampleDesired: contractSampleDesired,
+  assertNoMutations: () => {
+    const mutations = latestContractRequests.filter(
+      (req) =>
+        req.pathname !== '/identity/connect/token' && req.method !== 'GET',
+    )
+    assert.deepEqual(
+      mutations,
+      [],
+      'dryRunDiff must not perform mutating Vaultwarden or Vercel API calls',
+    )
+  },
+})
+
+describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
+  test('vercelAdapter metadata and secrets reflect Vaultwarden-backed shared seat + optional audit', () => {
+    assert.equal(vercelAdapter.id, 'vercel')
+    assert.equal(
+      vercelAdapter.displayName,
+      'Vercel (via Vaultwarden Shared Seat)',
+    )
+    assert.equal(vercelAdapter.mode, 'automated')
+    assert.equal(vercelAdapter.identityKey, 'email')
+
+    assert.deepEqual(
+      vercelAdapter.requiredSecrets.map((s) => ({
+        name: s.name,
+        required: s.required,
+      })),
+      [
+        { name: 'vaultwarden.base_url', required: true },
+        { name: 'vaultwarden.client_id', required: true },
+        { name: 'vaultwarden.client_secret', required: true },
+        { name: 'vaultwarden.vercel_collection_id', required: true },
+        { name: 'vercel.api_token', required: false },
+        { name: 'vercel.team_id', required: false },
+      ],
+    )
+  })
+
+  test('listAccess, grantAccess, and revokeAccess delegate to Vaultwarden collection and NEVER call POST /v2/teams/.../members', async () => {
+    const mock = createCombinedMock({
+      vaultwardenMembers: [
+        {
+          id: 'mem_owner',
+          email: 'it@tum-blockchain.com',
+          type: 0,
+          status: 2,
+          accessAll: true,
+          collections: [],
+        },
+        {
+          id: 'mem_alice',
+          email: 'alice@tum-blockchain.com',
+          type: 2,
+          status: 2,
+          accessAll: false,
+          collections: [
+            {
+              id: 'col_finance',
+              readOnly: true,
+              hidePasswords: false,
+              manage: false,
+            },
+            {
+              id: 'col_strapi',
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+          ],
+        },
+      ],
+    })
+
+    const adapter = createVercelAdapter({ fetchFn: mock.fetchFn })
+    const ctx = createTestContext({ secrets: AUDIT_SECRETS })
+
+    // Initially only it@tum-blockchain.com (via accessAll) has access to the Vercel collection
+    const before = await adapter.listAccess(ctx)
+    assert.deepEqual(
+      before.map((r) => r.email),
+      ['it@tum-blockchain.com'],
+    )
+
+    // Grant Vercel access to existing Vaultwarden member (Alice) + new member (Carol)
+    const grantResults = await adapter.grantAccess(
+      [
+        {
+          action: 'grant',
+          identifier: 'alice@tum-blockchain.com',
+          desiredRole: 'member',
+          reason: 'IT developer needs Vercel Pro shared login',
+        },
+        {
+          action: 'grant',
+          identifier: 'carol@tum-blockchain.com',
+          desiredRole: 'member',
+          reason: 'New IT developer needs Vercel Pro shared login',
+        },
+      ],
+      ctx,
+    )
+    assert.deepEqual(
+      grantResults.map((r) => r.outcome),
+      ['applied', 'applied'],
+    )
+
+    // Assert ZERO calls were made to api.vercel.com (especially NEVER POST /v2/teams/.../members)
+    const vercelCalls = mock.requests.filter((r) => r.host === 'api.vercel.com')
+    assert.deepEqual(
+      vercelCalls,
+      [],
+      'grantAccess must NEVER call Vercel Team API or invite a $20/mo seat',
+    )
+    assert.equal(
+      mock.requests.some((r) => /\/v2\/teams\/.*\/members/.test(r.pathname)),
+      false,
+    )
+
+    // Verify Alice received col_vercel while keeping col_finance and col_strapi
+    const aliceAfterGrant = mock.state.vaultwardenMembers.find(
+      (m) => m.email === 'alice@tum-blockchain.com',
+    )
+    assert.deepEqual(
+      aliceAfterGrant.collections.map((c) => c.id),
+      ['col_finance', 'col_strapi', VERCEL_COLLECTION_ID],
+    )
+
+    // Verify Carol was invited to Vaultwarden with ONLY col_vercel
+    const carolAfterGrant = mock.state.vaultwardenMembers.find(
+      (m) => m.email === 'carol@tum-blockchain.com',
+    )
+    assert.ok(carolAfterGrant)
+    assert.deepEqual(
+      carolAfterGrant.collections.map((c) => c.id),
+      [VERCEL_COLLECTION_ID],
+    )
+
+    // listAccess now shows all 3 members with Vercel collection access
+    const afterGrantList = await adapter.listAccess(ctx)
+    assert.deepEqual(
+      afterGrantList.map((r) => r.email),
+      [
+        'it@tum-blockchain.com',
+        'alice@tum-blockchain.com',
+        'carol@tum-blockchain.com',
+      ],
+    )
+  })
+
+  test('revokeAccess removes ONLY the Vercel collection from Vaultwarden and preserves all other collections', async () => {
+    const mock = createCombinedMock({
+      vaultwardenMembers: [
+        {
+          id: 'mem_owner',
+          email: 'it@tum-blockchain.com',
+          type: 0,
+          status: 2,
+          accessAll: true,
+          collections: [],
+        },
+        {
+          id: 'mem_alice',
+          email: 'alice@tum-blockchain.com',
+          type: 2,
+          status: 2,
+          accessAll: false,
+          collections: [
+            {
+              id: 'col_finance',
+              readOnly: true,
+              hidePasswords: true,
+              manage: false,
+            },
+            {
+              id: VERCEL_COLLECTION_ID,
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+            {
+              id: 'col_strapi',
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+          ],
+        },
+      ],
+    })
+
+    const adapter = createVercelAdapter({ fetchFn: mock.fetchFn })
+    const ctx = createTestContext({ secrets: AUDIT_SECRETS })
+
+    // dryRunDiff protects it@tum-blockchain.com and queues only Alice for revoke
+    const diff = await adapter.dryRunDiff([], ctx)
+    assert.deepEqual(diff.protectedSkipped, ['it@tum-blockchain.com'])
+    assert.deepEqual(
+      diff.toRevoke.map((i) => i.identifier),
+      ['alice@tum-blockchain.com'],
+    )
+
+    // Revoking both it@tum-blockchain.com and Alice skips protected account and updates Alice
+    const revokeResults = await adapter.revokeAccess(
+      [
+        {
+          action: 'revoke',
+          identifier: 'it@tum-blockchain.com',
+          reason: 'Should be protected',
+        },
+        {
+          action: 'revoke',
+          identifier: 'alice@tum-blockchain.com',
+          externalId: 'mem_alice',
+          reason: 'No longer in IT',
+        },
+      ],
+      ctx,
+    )
+
+    assert.deepEqual(
+      revokeResults.map((r) => r.outcome),
+      ['skipped', 'applied'],
+    )
+
+    // NEVER calls DELETE on Vaultwarden member or any Vercel Team API endpoint
+    assert.deepEqual(
+      mock.requests.filter((r) => r.method === 'DELETE'),
+      [],
+    )
+    assert.deepEqual(
+      mock.requests.filter((r) => r.host === 'api.vercel.com'),
+      [],
+    )
+
+    // Alice still has col_finance and col_strapi, and lost ONLY VERCEL_COLLECTION_ID
+    const alice = mock.state.vaultwardenMembers.find(
+      (m) => m.id === 'mem_alice',
+    )
+    assert.ok(alice)
+    assert.deepEqual(alice.collections, [
+      {
+        id: 'col_finance',
+        readOnly: true,
+        hidePasswords: true,
+        manage: false,
+      },
+      {
+        id: 'col_strapi',
+        readOnly: false,
+        hidePasswords: false,
+        manage: false,
+      },
+    ])
+  })
+
+  test('auditVercelSingleSeat passes when only it@tum-blockchain.com holds a seat and flags unauthorized extra seats (including pagination)', async () => {
+    const ctx = createTestContext({ secrets: AUDIT_SECRETS })
+
+    // Compliant 1-seat team
+    const compliantFetch = async (url, init = {}) => {
+      assert.equal(init.method, 'GET')
+      assert.equal(
+        init.headers?.Authorization,
+        'Bearer vcp_readonly_audit_token',
+      )
+      assert.equal(
+        url,
+        'https://api.vercel.com/v3/teams/team_tbc_prod/members?limit=100',
+      )
+      return jsonResponse({
+        members: [
+          {
+            uid: 'usr_it',
+            email: 'it@tum-blockchain.com',
+            role: 'OWNER',
+            confirmed: true,
+          },
+        ],
+        pagination: { count: 1, next: null },
+      })
+    }
+
+    const okAudit = await auditVercelSingleSeat(ctx, compliantFetch)
+    assert.equal(okAudit.ok, true)
+    assert.equal(okAudit.totalSeats, 1)
+    assert.equal(okAudit.ownerSeatPresent, true)
+    assert.deepEqual(okAudit.unauthorizedMembers, [])
+    assert.match(okAudit.details, /1-seat/i)
+
+    // Non-compliant team with extra unauthorized seats across 2 pages
+    const seenUrls = []
+    const driftedFetch = async (url) => {
+      seenUrls.push(url)
+      const parsed = new URL(url)
+      if (!parsed.searchParams.get('until')) {
+        return jsonResponse({
+          members: [
+            {
+              uid: 'usr_it',
+              email: 'it@tum-blockchain.com',
+              role: 'OWNER',
+              confirmed: true,
+            },
+          ],
+          pagination: { count: 1, next: 1700000000000 },
+        })
+      }
+      return jsonResponse({
+        members: [
+          {
+            uid: 'usr_extra_1',
+            email: 'rogue-dev@tum-blockchain.com',
+            role: 'DEVELOPER',
+            confirmed: true,
+          },
+          {
+            uid: 'usr_extra_2',
+            email: 'extra-member@tum-blockchain.com',
+            role: 'MEMBER',
+            confirmed: true,
+          },
+        ],
+        pagination: { count: 2, next: null },
+      })
+    }
+
+    const driftedAudit = await auditVercelSingleSeat(ctx, driftedFetch)
+    assert.equal(seenUrls.length, 2)
+    assert.equal(driftedAudit.ok, false)
+    assert.equal(driftedAudit.totalSeats, 3)
+    assert.equal(driftedAudit.ownerSeatPresent, true)
+    assert.deepEqual(
+      driftedAudit.unauthorizedMembers.map((m) => m.email),
+      ['rogue-dev@tum-blockchain.com', 'extra-member@tum-blockchain.com'],
+    )
+    assert.match(driftedAudit.details, /rogue-dev@tum-blockchain\.com/)
+    assert.match(driftedAudit.details, /extra-member@tum-blockchain\.com/)
+  })
+
+  test('healthCheck verifies Vaultwarden collection and runs optional 1-seat Vercel drift audit when configured', async () => {
+    // 1. Vaultwarden OK, optional Vercel secrets NOT configured -> passes and notes audit skipped
+    const mockNoAudit = createCombinedMock()
+    const adapterNoAudit = createVercelAdapter({ fetchFn: mockNoAudit.fetchFn })
+    const resNoAudit = await adapterNoAudit.healthCheck(createTestContext())
+    assert.equal(resNoAudit.ok, true)
+    assert.match(resNoAudit.details ?? '', new RegExp(VERCEL_COLLECTION_ID))
+    assert.match(resNoAudit.details ?? '', /audit skipped/i)
+    assert.deepEqual(
+      mockNoAudit.requests.filter((r) => r.host === 'api.vercel.com'),
+      [],
+    )
+
+    // 2. Vaultwarden collection missing -> fails
+    const mockMissingCol = createCombinedMock({
+      vaultwardenCollections: [{ id: 'col_other', name: 'Other' }],
+    })
+    const adapterMissingCol = createVercelAdapter({
+      fetchFn: mockMissingCol.fetchFn,
+    })
+    const resMissingCol = await adapterMissingCol.healthCheck(
+      createTestContext(),
+    )
+    assert.equal(resMissingCol.ok, false)
+    assert.match(resMissingCol.details ?? '', /not found/i)
+
+    // 3. Vaultwarden OK + Vercel audit secrets configured + 1-seat compliant -> passes with audit summary
+    const mockCompliant = createCombinedMock()
+    const adapterCompliant = createVercelAdapter({
+      fetchFn: mockCompliant.fetchFn,
+    })
+    const resCompliant = await adapterCompliant.healthCheck(
+      createTestContext({ secrets: AUDIT_SECRETS }),
+    )
+    assert.equal(resCompliant.ok, true)
+    assert.match(resCompliant.details ?? '', /1-seat/i)
+
+    // 4. Vaultwarden OK + Vercel audit detects unauthorized extra seat -> ok: false with drift details
+    const mockDrifted = createCombinedMock({
+      vercelTeamMembers: [
+        {
+          uid: 'usr_it',
+          email: 'it@tum-blockchain.com',
+          role: 'OWNER',
+          confirmed: true,
+        },
+        {
+          uid: 'usr_extra',
+          email: 'unauthorized@tum-blockchain.com',
+          role: 'DEVELOPER',
+          confirmed: true,
+        },
+      ],
+    })
+    const adapterDrifted = createVercelAdapter({ fetchFn: mockDrifted.fetchFn })
+    const resDrifted = await adapterDrifted.healthCheck(
+      createTestContext({ secrets: AUDIT_SECRETS }),
+    )
+    assert.equal(resDrifted.ok, false)
+    assert.match(resDrifted.details ?? '', /unauthorized@tum-blockchain\.com/)
+
+    // 5. Vaultwarden OK + Vercel audit token fails with 401 -> ok: false with error details
+    const mockAuthFail = createCombinedMock({ vercelAuthFail: true })
+    const adapterAuthFail = createVercelAdapter({
+      fetchFn: mockAuthFail.fetchFn,
+    })
+    const resAuthFail = await adapterAuthFail.healthCheck(
+      createTestContext({ secrets: AUDIT_SECRETS }),
+    )
+    assert.equal(resAuthFail.ok, false)
+    assert.match(resAuthFail.details ?? '', /401/)
+  })
+})
