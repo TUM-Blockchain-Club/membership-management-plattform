@@ -79,7 +79,11 @@ export async function processOneJoiner(
   }
 
   const targetSubmissionId = input.submissionId.trim()
-  const row = parsed.rows.find((r) => r.submissionId === targetSubmissionId)
+  const row =
+    parsed.rows.find(
+      (r) =>
+        r.submissionId === targetSubmissionId && r.replacedByRow === undefined,
+    ) ?? parsed.rows.find((r) => r.submissionId === targetSubmissionId)
   if (!row) {
     throw new JoinerInputError('Joiner row not found in CSV.', 404)
   }
@@ -315,6 +319,7 @@ export async function processOneJoiner(
 
     return {
       submissionId: row.submissionId,
+      logSubmissionId: log.submission_id,
       memberId: log.member_id,
       fullName: row.fullName,
       clubEmail,
@@ -625,6 +630,7 @@ export async function processOneJoiner(
 
   return {
     submissionId: row.submissionId,
+    logSubmissionId: effectiveSubmissionId,
     memberId,
     fullName: row.fullName,
     clubEmail,

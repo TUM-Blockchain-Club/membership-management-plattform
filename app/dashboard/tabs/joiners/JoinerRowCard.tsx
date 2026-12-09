@@ -37,7 +37,9 @@ const STATE_BADGE: Record<
 
 interface JoinerRowCardProps {
   row: JoinerPreviewRow
+  testId: string
   checked: boolean
+  selectable: boolean
   override?: JoinerRowOverride
   running: boolean
   isActiveRow: boolean
@@ -46,7 +48,11 @@ interface JoinerRowCardProps {
   resendFeedback?: string | null
   onToggle: (checked: boolean) => void
   onApplyOverride: (submissionId: string, next: JoinerRowOverride) => void
-  onResendPassword: (submissionId: string, privateEmail?: string) => void
+  onResendPassword: (
+    rowKeySubmissionId: string,
+    logSubmissionId: string,
+    privateEmail?: string,
+  ) => void
 }
 
 function summarizePlannedAccess(row: JoinerPreviewRow): string {
@@ -67,7 +73,9 @@ function summarizePlannedAccess(row: JoinerPreviewRow): string {
 
 export function JoinerRowCard({
   row,
+  testId,
   checked,
+  selectable,
   override,
   running,
   isActiveRow,
@@ -121,15 +129,15 @@ export function JoinerRowCard({
 
   return (
     <div
-      data-testid={`joiner-row-${row.submissionId}`}
+      data-testid={testId}
       className="flex flex-col gap-2.5 rounded-xl border border-border bg-card/80 p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <Checkbox
             aria-label={`Select ${row.fullName}`}
-            checked={checked}
-            disabled={!row.selectable || running}
+            checked={selectable && checked}
+            disabled={!selectable || running}
             onCheckedChange={(val) => onToggle(val === true)}
             className="mt-0.5"
           />
@@ -181,6 +189,7 @@ export function JoinerRowCard({
               onClick={() =>
                 onResendPassword(
                   row.submissionId,
+                  result?.logSubmissionId ?? row.logSubmissionId ?? row.submissionId,
                   override?.privateEmail ?? row.privateEmail,
                 )
               }

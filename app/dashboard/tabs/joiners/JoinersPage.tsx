@@ -90,6 +90,7 @@ export function JoinersPage() {
       setSelectedIds((prev) => {
         const next: Record<string, boolean> = {}
         for (const row of data.rows) {
+          if (row.state === 'replaced') continue
           if (!row.selectable) {
             next[row.submissionId] = false
           } else if (preserveSelection && row.submissionId in prev) {
@@ -100,10 +101,12 @@ export function JoinersPage() {
         }
         return next
       })
+      return data
     } catch (err) {
-      if (!mountedRef.current) return
+      if (!mountedRef.current) return null
       setPreview(null)
       setPageError(err instanceof Error ? err.message : 'Could not read CSV file.')
+      return null
     } finally {
       if (mountedRef.current) setLoadingPreview(false)
     }
@@ -132,17 +135,49 @@ export function JoinersPage() {
     if (!csvText) return
     const nextOverrides = { ...overrides, [submissionId]: nextOverride }
     setOverrides(nextOverrides)
-    await runPreview(csvText, semesterJoined, nextOverrides, true)
-    // Auto-select a row once its decision is resolved and it becomes selectable.
-    setSelectedIds((prev) => ({ ...prev, [submissionId]: true }))
+    // Clear any stale post-run result for this row before re-previewing.
+    setResultsById((prev) => {
+      if (!(submissionId in prev)) return prev
+      const copy = { ...prev }
+      delete copy[submissionId]
+      return copy
+    })
+    setResendFeedbackById((prev) => {
+      if (!(submissionId in prev)) return prev
+      const copy = { ...prev }
+      delete copy[submissionId]
+      return copy
+    })
+    const updated = await runPreview(csvText, semesterJoined, nextOverrides, true)
+    const updatedRow = updated?.rows.find(
+      (r) => r.submissionId === submissionId && r.state !== 'replaced',
+    )
+    if (updatedRow?.selectable) {
+      setSelectedIds((prev) => ({ ...prev, [submissionId]: true }))
+    }
+  }
+
+  const isRowEffectivelySelectable = (row: JoinerPreviewResponse['rows'][number]) => {
+    if (row.state === 'replaced' || !row.selectable) return false
+    const result = resultsById[row.submissionId]
+    if (!result) return true
+    return result.state === 'ready' || result.state === 'unfinished'
   }
 
   const selectedRows = useMemo(() => {
     if (!preview) return []
-    return preview.rows.filter(
-      (row) => row.selectable && selectedIds[row.submissionId] === true,
-    )
-  }, [preview, selectedIds])
+    return preview.rows
+      .filter(
+        (row) =>
+          isRowEffectivelySelectable(row) &&
+          selectedIds[row.submissionId] === true,
+      )
+      .map((row) => {
+        const result = resultsById[row.submissionId]
+        return result ? { ...row, steps: result.steps } : row
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview, selectedIds, resultsById])
 
   const handleStartRun = async () => {
     if (!csvText || selectedRows.length === 0) return
@@ -191,20 +226,21 @@ export function JoinersPage() {
   }
 
   const handleResendPassword = async (
-    submissionId: string,
+    rowKeySubmissionId: string,
+    logSubmissionId: string,
     privateEmail?: string,
   ) => {
-    setResendingById((prev) => ({ ...prev, [submissionId]: true }))
-    setResendFeedbackById((prev) => ({ ...prev, [submissionId]: '' }))
+    setResendingById((prev) => ({ ...prev, [rowKeySubmissionId]: true }))
+    setResendFeedbackById((prev) => ({ ...prev, [rowKeySubmissionId]: '' }))
     try {
       const res = await postJson<JoinerResendPasswordResult>(
         '/api/joiners/resend-password',
-        { submissionId, privateEmail },
+        { submissionId: logSubmissionId, privateEmail },
       )
       if (!mountedRef.current) return
       setResendFeedbackById((prev) => ({
         ...prev,
-        [submissionId]: res.emailSent
+        [rowKeySubmissionId]: res.emailSent
           ? `New starting password sent to ${res.privateEmail}.`
           : res.error || 'Email not sent.',
       }))
@@ -212,12 +248,12 @@ export function JoinersPage() {
       if (!mountedRef.current) return
       setResendFeedbackById((prev) => ({
         ...prev,
-        [submissionId]:
+        [rowKeySubmissionId]:
           err instanceof Error ? err.message : 'Could not resend password.',
       }))
     } finally {
       if (mountedRef.current) {
-        setResendingById((prev) => ({ ...prev, [submissionId]: false }))
+        setResendingById((prev) => ({ ...prev, [rowKeySubmissionId]: false }))
       }
     }
   }
@@ -226,11 +262,15 @@ export function JoinersPage() {
     if (!preview) return []
     const items: JoinerManualTask[] = []
     for (const row of preview.rows) {
+      if (row.state === 'replaced') continue
       const result = resultsById[row.submissionId]
-      if (result) {
-        items.push(...result.manualTasks)
-      } else if (row.state === 'done') {
-        items.push(...row.plannedManualTasks)
+      const source = result
+        ? result.manualTasks
+        : row.state === 'done'
+          ? row.plannedManualTasks
+          : []
+      for (const task of source) {
+        items.push({ ...task, memberName: task.memberName ?? row.fullName })
       }
     }
     return items
@@ -344,27 +384,44 @@ export function JoinersPage() {
           </p>
 
           <div className="flex flex-col gap-3">
-            {preview.rows.map((row) => (
-              <JoinerRowCard
-                key={`${row.submissionId}-${row.rowNumber}`}
-                row={row}
-                checked={selectedIds[row.submissionId] === true}
-                override={overrides[row.submissionId]}
-                running={running}
-                isActiveRow={activeSubmissionId === row.submissionId}
-                result={resultsById[row.submissionId]}
-                resending={resendingById[row.submissionId] === true}
-                resendFeedback={resendFeedbackById[row.submissionId]}
-                onToggle={(val) =>
-                  setSelectedIds((prev) => ({
-                    ...prev,
-                    [row.submissionId]: val,
-                  }))
-                }
-                onApplyOverride={handleApplyOverride}
-                onResendPassword={handleResendPassword}
-              />
-            ))}
+            {preview.rows.map((row) => {
+              const isReplaced = row.state === 'replaced'
+              const hasActiveSibling =
+                isReplaced &&
+                preview.rows.some(
+                  (other) =>
+                    other !== row &&
+                    other.submissionId === row.submissionId &&
+                    other.state !== 'replaced',
+                )
+              const testId = hasActiveSibling
+                ? `joiner-row-${row.submissionId}-replaced-${row.rowNumber}`
+                : `joiner-row-${row.submissionId}`
+              const selectable = isRowEffectivelySelectable(row)
+              return (
+                <JoinerRowCard
+                  key={`${row.submissionId}-${row.rowNumber}`}
+                  row={row}
+                  testId={testId}
+                  selectable={selectable}
+                  checked={!isReplaced && selectedIds[row.submissionId] === true}
+                  override={isReplaced ? undefined : overrides[row.submissionId]}
+                  running={running}
+                  isActiveRow={!isReplaced && activeSubmissionId === row.submissionId}
+                  result={isReplaced ? undefined : resultsById[row.submissionId]}
+                  resending={!isReplaced && resendingById[row.submissionId] === true}
+                  resendFeedback={isReplaced ? undefined : resendFeedbackById[row.submissionId]}
+                  onToggle={(val) =>
+                    setSelectedIds((prev) => ({
+                      ...prev,
+                      [row.submissionId]: val,
+                    }))
+                  }
+                  onApplyOverride={handleApplyOverride}
+                  onResendPassword={handleResendPassword}
+                />
+              )
+            })}
           </div>
 
           <div className="flex justify-end">

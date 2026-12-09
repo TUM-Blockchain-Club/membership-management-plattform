@@ -280,7 +280,9 @@ export function planJoinerAccess(
         manualTasks.push({
           platform: GOOGLE_WORKSPACE_PLATFORM,
           target: target.groupEmail,
-          reason: `Google Group ${target.groupEmail} does not exist in Workspace; add manually`,
+          reason: googleEmail
+            ? `Google Group ${target.groupEmail} does not exist in Workspace; add ${googleEmail} manually`
+            : `Google Group ${target.groupEmail} does not exist in Workspace; add manually`,
         })
       } else if (!googleEmail) {
         manualTasks.push({
@@ -331,10 +333,17 @@ export function planJoinerAccess(
 
   manualTasks.push(...collectOtherPlatformManualTasks(member, state))
 
+  const rawMemberName = (member as PolicyMember & { Name?: string | null }).Name
+  const memberName =
+    typeof rawMemberName === "string" ? rawMemberName.trim() || undefined : undefined
+  const namedManualTasks = memberName
+    ? manualTasks.map((task) => ({ ...task, memberName: task.memberName ?? memberName }))
+    : manualTasks
+
   return {
     googleGroups: dedupeEmails(googleGroups),
     tally,
-    manualTasks,
+    manualTasks: namedManualTasks,
   }
 }
 
@@ -407,7 +416,7 @@ async function grantGoogleGroupsForJoiner(input: {
       manualTasks.push({
         platform: GOOGLE_WORKSPACE_PLATFORM,
         target: target.groupEmail,
-        reason: `Google Group ${target.groupEmail} does not exist in Workspace; add manually`,
+        reason: `Google Group ${target.groupEmail} does not exist in Workspace; add ${memberEmail} manually`,
       })
       continue
     }
@@ -690,11 +699,18 @@ export async function grantJoinerAccess(input: {
     input.state,
   )
 
-  const manualTasks = [
+  const rawMemberName = (input.member as PolicyMember & { Name?: string | null }).Name
+  const memberName =
+    typeof rawMemberName === "string" ? rawMemberName.trim() || undefined : undefined
+
+  const rawManualTasks = [
     ...googleResult.manualTasks,
     ...tallyResult.manualTasks,
     ...otherManualTasks,
   ]
+  const manualTasks = memberName
+    ? rawManualTasks.map((task) => ({ ...task, memberName: task.memberName ?? memberName }))
+    : rawManualTasks
   const errors = [...googleResult.errors, ...tallyResult.errors]
 
   return {

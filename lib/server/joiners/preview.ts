@@ -544,6 +544,7 @@ export async function previewJoiners(
       decisionReason,
       stateReason,
       memberId: ownMemberId,
+      logSubmissionId: matchedLog?.submission_id ?? null,
       steps,
       plannedGoogleGroups: finalPlan.googleGroups,
       plannedTally: finalPlan.tally,

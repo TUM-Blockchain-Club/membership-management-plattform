@@ -86,6 +86,7 @@ export type JoinerPreviewRow = {
   validationErrors: string[]
   replacedByRow?: number
   memberId?: number | null
+  logSubmissionId?: string | null
   steps: JoinerStepSummary
   plannedGoogleGroups: string[]
   plannedTally: boolean
@@ -112,6 +113,7 @@ export type JoinerProcessRequest = {
 
 export type JoinerProcessResult = {
   submissionId: string
+  logSubmissionId?: string | null
   memberId: number | null
   fullName: string
   clubEmail: string | null

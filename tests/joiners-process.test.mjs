@@ -521,3 +521,56 @@ test('corrections and resendJoinerPassword enforce step locks and never-signed-i
     /signed in/i,
   )
 })
+
+test('processOneJoiner selects the non-replaced newest row when a CSV repeats the same Submission ID', async () => {
+  servicesMod.resetFakeJoinerServices()
+  const base = servicesMod.createFakeJoinerServices()
+
+  const csvText = buildCsv([
+    // Older row appears FIRST with the same Submission ID
+    'sub-dup-id,2027-04-09 09:00:00,Ada,Duplicate,ada.old@example.invalid,ada.dup@tum.de,Marketing,+49 170 701,TUM,Master,S,adaold',
+    // Newer row appears SECOND with the same Submission ID
+    'sub-dup-id,2027-04-10 12:00:00,Ada,Duplicate,ada.new@example.invalid,ada.dup@tum.de,Industry,+49 170 701,TUM,Master,M,adanew',
+  ])
+
+  const result = await processMod.processOneJoiner(
+    {
+      csv: csvText,
+      submissionId: 'sub-dup-id',
+      semesterJoined: 'SS2027',
+      actorEmail: 'head.it@tum-blockchain.com',
+    },
+    base,
+  )
+
+  assert.equal(result.state, 'done')
+  assert.equal(result.logSubmissionId, 'sub-dup-id')
+  assert.equal(servicesMod.getFakeJoinerState().sentEmails.length, 1)
+  assert.equal(servicesMod.getFakeJoinerState().sentEmails[0].toEmail, 'ada.new@example.invalid')
+})
+
+test('manualTasks include memberName and club email for missing Google groups', async () => {
+  servicesMod.resetFakeJoinerServices()
+  const base = servicesMod.createFakeJoinerServices()
+
+  const csvText = buildCsv([
+    'sub-named,2027-04-10 10:00:00,Ada,Named,ada.n@example.invalid,ada.n@tum.de,Research,+49 170 702,TUM,Master,S,adanamed',
+  ])
+
+  const result = await processMod.processOneJoiner(
+    {
+      csv: csvText,
+      submissionId: 'sub-named',
+      semesterJoined: 'SS2027',
+    },
+    base,
+  )
+
+  assert.ok(result.manualTasks.length >= 2)
+  for (const task of result.manualTasks) {
+    assert.equal(task.memberName, 'Ada Named')
+  }
+  const missingGroupTask = result.manualTasks.find((t) => t.platform === 'google-workspace')
+  assert.ok(missingGroupTask)
+  assert.match(missingGroupTask.reason, /ada\.named@tum-blockchain\.com/)
+})

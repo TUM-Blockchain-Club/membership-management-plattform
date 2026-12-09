@@ -68,11 +68,15 @@ test('full joiner funnel flow with fake services, collision resolution, re-uploa
   await page.getByRole('button', { name: 'Confirm and start' }).click()
 
   await expect(page.getByTestId('joiner-row-sub-ada')).toContainText('Done', { timeout: 15_000 })
+  await expect(page.getByTestId('joiner-row-sub-ada').getByRole('checkbox')).toBeDisabled()
   await expect(page.getByTestId('joiner-row-sub-joerg')).toContainText('Done', { timeout: 15_000 })
   await expect(page.getByTestId('joiner-row-sub-max')).toContainText('Done', { timeout: 15_000 })
 
-  // Grouped "To do by hand" card shows Notion university email and missing research@ group
-  await expect(page.getByText('To do by hand')).toBeVisible()
+  // Grouped "To do by hand" card shows real joiner name (never "Joiner"), Notion university email, and missing research@ group
+  const manualCard = page.locator('div[data-slot="card"]').filter({ hasText: 'To do by hand' })
+  await expect(manualCard).toBeVisible()
+  await expect(manualCard).toContainText('Ada Example')
+  await expect(manualCard).not.toContainText('Joiner ·')
   await expect(page.getByText('ada.uni@tum.de')).toBeVisible()
   await expect(page.getByText('research@tum-blockchain.com', { exact: true })).toBeVisible()
 

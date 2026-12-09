@@ -179,6 +179,7 @@ test('previewJoiners recognizes existing log entries, existing members, and name
   assert.equal(bySub['sub-done-reupload'].state, 'done')
   assert.equal(bySub['sub-done-reupload'].selectable, false)
   assert.equal(bySub['sub-done-reupload'].canResendPassword, true)
+  assert.equal(bySub['sub-done-reupload'].logSubmissionId, 'sub-done')
 
   assert.equal(bySub['sub-existing'].state, 'already_member')
   assert.equal(bySub['sub-existing'].selectable, false)
