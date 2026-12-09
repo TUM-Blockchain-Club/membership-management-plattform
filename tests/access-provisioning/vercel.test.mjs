@@ -330,6 +330,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
         { name: 'vaultwarden.base_url', required: true },
         { name: 'vaultwarden.client_id', required: true },
         { name: 'vaultwarden.client_secret', required: true },
+        { name: 'vaultwarden.organization_id', required: false },
         { name: 'vaultwarden.vercel_collection_id', required: true },
         { name: 'vercel.api_token', required: false },
         { name: 'vercel.team_id', required: false },

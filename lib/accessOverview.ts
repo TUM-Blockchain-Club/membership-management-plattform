@@ -5,6 +5,7 @@ export const CHECKED_PLATFORMS = [
   { id: 'github', name: 'GitHub' },
   { id: 'supabase', name: 'Supabase' },
   { id: 'notion', name: 'Notion' },
+  { id: 'vaultwarden', name: 'Vaultwarden' },
 ] as const
 
 export const PLATFORMS = [
@@ -12,7 +13,6 @@ export const PLATFORMS = [
   { id: 'tally', name: 'Tally' },
   { id: 'strapi', name: 'Strapi' },
   { id: 'mailgun', name: 'Mailgun' },
-  { id: 'vaultwarden', name: 'Vaultwarden' },
   { id: 'vercel', name: 'Vercel' },
   { id: 'plausible', name: 'Plausible' },
   { id: 'ghost', name: 'Ghost' },

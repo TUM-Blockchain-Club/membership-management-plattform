@@ -63,8 +63,14 @@ test('checks exactly the requested platform and is never cached', async () => {
 })
 
 test('only the supported platforms can be checked', async () => {
-  for (const platform of ['tally', 'vaultwarden', 'manual-task', '__proto__']) assert.equal((await get(platform)).status, 404)
+  for (const platform of ['tally', 'strapi', 'manual-task', '__proto__']) assert.equal((await get(platform)).status, 404)
   assert.equal(vaultTouched, false)
+})
+
+test('vaultwarden is a supported checked platform', async () => {
+  const response = await get('vaultwarden')
+  assert.equal(response.status, 200)
+  assert.deepEqual(checks, ['vaultwarden'])
 })
 
 test('reports not connected when the vault is not configured', async () => {

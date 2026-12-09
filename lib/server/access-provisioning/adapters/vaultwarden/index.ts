@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto"
+
 import { computeAccessDiff, normalizeIdentifier } from "../../diff"
 import type {
   AccessAdapter,
@@ -18,6 +20,8 @@ export type VaultwardenFetchLike = (
   init?: RequestInit,
 ) => Promise<Response>
 
+export type VaultwardenApiMode = "native" | "public"
+
 export const VAULTWARDEN_ADAPTER_ID = "vaultwarden"
 export const VAULTWARDEN_DISPLAY_NAME = "Vaultwarden (Role-Scoped Collections)"
 
@@ -25,34 +29,43 @@ export const VAULTWARDEN_SECRET_NAMES = {
   baseUrl: "vaultwarden.base_url",
   clientId: "vaultwarden.client_id",
   clientSecret: "vaultwarden.client_secret",
+  organizationId: "vaultwarden.organization_id",
 } as const
 
 export const VAULTWARDEN_ENV_VARS = {
   baseUrl: "VAULTWARDEN_BASE_URL",
   clientId: "VAULTWARDEN_CLIENT_ID",
   clientSecret: "VAULTWARDEN_CLIENT_SECRET",
+  organizationId: "VAULTWARDEN_ORGANIZATION_ID",
 } as const
 
 export const VAULTWARDEN_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: VAULTWARDEN_SECRET_NAMES.baseUrl,
     description:
-      "Base URL of the Bitwarden/Vaultwarden server exposing the Organization Public API (e.g. https://vault.tum-blockchain.com)",
+      "Base URL of the Vaultwarden/Bitwarden server (e.g. https://password.tum-blockchain.com)",
     envVar: VAULTWARDEN_ENV_VARS.baseUrl,
     required: true,
   },
   {
     name: VAULTWARDEN_SECRET_NAMES.clientId,
     description:
-      "Bitwarden/Vaultwarden Organization API client_id (format: organization.<org-uuid>)",
+      "Vaultwarden Personal API Key client_id (user.<user-uuid>, recommended for upstream dani-garcia/vaultwarden) or Bitwarden Organization API client_id (organization.<org-uuid>)",
     envVar: VAULTWARDEN_ENV_VARS.clientId,
     required: true,
   },
   {
     name: VAULTWARDEN_SECRET_NAMES.clientSecret,
-    description: "Bitwarden/Vaultwarden Organization API client_secret",
+    description: "Vaultwarden Personal API Key or Organization API client_secret",
     envVar: VAULTWARDEN_ENV_VARS.clientSecret,
     required: true,
+  },
+  {
+    name: VAULTWARDEN_SECRET_NAMES.organizationId,
+    description:
+      "Optional Vaultwarden Organization UUID (auto-discovered from /api/accounts/profile when using a user.<uuid> Personal API Key in a single-organization instance)",
+    envVar: VAULTWARDEN_ENV_VARS.organizationId,
+    required: false,
   },
 ] as const
 
@@ -180,6 +193,8 @@ interface VaultwardenCredentials {
   baseUrl: string
   clientId: string
   clientSecret: string
+  organizationId?: string
+  apiMode: VaultwardenApiMode
 }
 
 interface TokenResponsePayload {
@@ -188,6 +203,13 @@ interface TokenResponsePayload {
   token_type?: unknown
   error?: unknown
   error_description?: unknown
+}
+
+interface ProfileOrganizationSummary {
+  id?: unknown
+  name?: unknown
+  type?: unknown
+  status?: unknown
 }
 
 interface VaultwardenApiClient {
@@ -210,6 +232,7 @@ interface VaultwardenApiClient {
       type: number
       accessAll: boolean
       collections: VaultwardenCollectionAssignment[]
+      groups?: string[]
       externalId?: string | null
     },
   ): Promise<VaultwardenPublicMember | null>
@@ -337,7 +360,7 @@ function buildVaultwardenApiError(
       : ""
   const publicApiNote =
     response.status === 404 && url.includes("/public/")
-      ? " (note: upstream Vaultwarden does not ship all Bitwarden Organization Public API endpoints without an API-compatible proxy or official Bitwarden Server)"
+      ? " (note: upstream Vaultwarden does not ship all Bitwarden Organization Public API endpoints; use a Personal API Key with client_id user.<uuid> for native Vaultwarden API access)"
       : ""
 
   return new VaultwardenApiError(
@@ -635,6 +658,54 @@ function deriveCollectionMemberRole(
   return "member"
 }
 
+const NATIVE_DEVICE_NAME = "tbc-access-provisioning"
+const NATIVE_DEVICE_TYPE = "21" // Bitwarden SDK / automated client
+
+export function detectVaultwardenApiMode(
+  clientId: string,
+): VaultwardenApiMode {
+  return clientId.trim().toLowerCase().startsWith("user.") ? "native" : "public"
+}
+
+export function deriveVaultwardenDeviceIdentifier(clientId: string): string {
+  const hex = createHash("sha256")
+    .update(`tbc-access-provisioning:${clientId.trim().toLowerCase()}`)
+    .digest("hex")
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+}
+
+function resolveMemberAccessAll(member: VaultwardenPublicMember): boolean {
+  if (typeof member.accessAll === "boolean") {
+    return member.accessAll
+  }
+  const role = mapVaultwardenMemberTypeToRole(member.type)
+  if (role === "owner" || role === "admin") {
+    return true
+  }
+  if (role === "custom" && isRecord(member.permissions)) {
+    return (
+      member.permissions.editAnyCollection === true &&
+      member.permissions.deleteAnyCollection === true &&
+      member.permissions.createNewCollections === true
+    )
+  }
+  return false
+}
+
+function buildNativeCustomPermissions(
+  type: number,
+  accessAll: boolean,
+): Record<string, boolean> {
+  if (type === 4 && accessAll) {
+    return {
+      editAnyCollection: true,
+      deleteAnyCollection: true,
+      createNewCollections: true,
+    }
+  }
+  return {}
+}
+
 function normalizeBaseUrl(rawBaseUrl: string): string {
   const trimmed = rawBaseUrl.trim().replace(/\/+$/, "")
   if (!trimmed) {
@@ -646,25 +717,35 @@ function normalizeBaseUrl(rawBaseUrl: string): string {
 async function resolveVaultwardenCredentials(
   ctx: AdapterContext,
 ): Promise<VaultwardenCredentials> {
-  const [rawBaseUrl, clientId, clientSecret] = await Promise.all([
-    ctx.secrets.requireSecret(
-      VAULTWARDEN_SECRET_NAMES.baseUrl,
-      VAULTWARDEN_ENV_VARS.baseUrl,
-    ),
-    ctx.secrets.requireSecret(
-      VAULTWARDEN_SECRET_NAMES.clientId,
-      VAULTWARDEN_ENV_VARS.clientId,
-    ),
-    ctx.secrets.requireSecret(
-      VAULTWARDEN_SECRET_NAMES.clientSecret,
-      VAULTWARDEN_ENV_VARS.clientSecret,
-    ),
-  ])
+  const [rawBaseUrl, rawClientId, rawClientSecret, rawOrganizationId] =
+    await Promise.all([
+      ctx.secrets.requireSecret(
+        VAULTWARDEN_SECRET_NAMES.baseUrl,
+        VAULTWARDEN_ENV_VARS.baseUrl,
+      ),
+      ctx.secrets.requireSecret(
+        VAULTWARDEN_SECRET_NAMES.clientId,
+        VAULTWARDEN_ENV_VARS.clientId,
+      ),
+      ctx.secrets.requireSecret(
+        VAULTWARDEN_SECRET_NAMES.clientSecret,
+        VAULTWARDEN_ENV_VARS.clientSecret,
+      ),
+      ctx.secrets.getSecret(
+        VAULTWARDEN_SECRET_NAMES.organizationId,
+        VAULTWARDEN_ENV_VARS.organizationId,
+      ),
+    ])
+
+  const clientId = rawClientId.trim()
+  const organizationId = rawOrganizationId?.trim() || undefined
 
   return {
     baseUrl: normalizeBaseUrl(rawBaseUrl),
-    clientId: clientId.trim(),
-    clientSecret: clientSecret.trim(),
+    clientId,
+    clientSecret: rawClientSecret.trim(),
+    ...(organizationId ? { organizationId } : {}),
+    apiMode: detectVaultwardenApiMode(clientId),
   }
 }
 
@@ -679,12 +760,14 @@ function extractListData<T>(payload: unknown): T[] {
 }
 
 /**
- * Creates a lightweight authenticated Bitwarden/Vaultwarden Organization Public API client.
+ * Creates a lightweight authenticated Vaultwarden/Bitwarden organization API client.
  *
- * Note: Upstream `dani-garcia/vaultwarden` implements a narrow subset of the Bitwarden
- * Organization Public API (primarily Directory Connector import). Full `/public/members`
- * and `/public/collections` automation requires an instance or proxy supporting the
- * Bitwarden Organization Public API (`/identity/connect/token` + `/public/*`).
+ * Supports two API modes selected automatically from `vaultwarden.client_id`:
+ * - **Native Vaultwarden API (`user.<user-uuid>` Personal API Key)**: authenticates with
+ *   `scope=api` and calls Vaultwarden's native `/api/organizations/{orgId}/*` endpoints
+ *   directly (compatible with upstream `dani-garcia/vaultwarden`).
+ * - **Bitwarden Organization Public API (`organization.<org-uuid>`)**: authenticates with
+ *   `scope=api.organization` and calls `/public/members` and `/public/collections`.
  */
 function createVaultwardenApiClient(options: {
   fetchFn?: VaultwardenFetchLike
@@ -698,6 +781,11 @@ function createVaultwardenApiClient(options: {
     cacheKey: string
     accessToken: string
     expiresAtMs: number
+  } | null = null
+
+  let cachedOrgId: {
+    cacheKey: string
+    organizationId: string
   } | null = null
 
   const getAccessToken = async (
@@ -714,12 +802,25 @@ function createVaultwardenApiClient(options: {
     }
 
     const tokenUrl = `${creds.baseUrl}/identity/connect/token`
-    const formBody = new URLSearchParams({
-      grant_type: "client_credentials",
-      scope: "api.organization",
-      client_id: creds.clientId,
-      client_secret: creds.clientSecret,
-    })
+    const formParams: Record<string, string> =
+      creds.apiMode === "native"
+        ? {
+            grant_type: "client_credentials",
+            scope: "api",
+            client_id: creds.clientId,
+            client_secret: creds.clientSecret,
+            deviceType: NATIVE_DEVICE_TYPE,
+            deviceIdentifier: deriveVaultwardenDeviceIdentifier(creds.clientId),
+            deviceName: NATIVE_DEVICE_NAME,
+          }
+        : {
+            grant_type: "client_credentials",
+            scope: "api.organization",
+            client_id: creds.clientId,
+            client_secret: creds.clientSecret,
+          }
+
+    const formBody = new URLSearchParams(formParams)
 
     const response = await fetchFn(tokenUrl, {
       method: "POST",
@@ -766,15 +867,14 @@ function createVaultwardenApiClient(options: {
     return accessToken
   }
 
-  const requestPublicApi = async (
-    ctx: AdapterContext,
+  const requestWithToken = async (
+    baseUrl: string,
+    accessToken: string,
     method: string,
     path: string,
     body?: unknown,
   ): Promise<Response> => {
-    const creds = await resolveVaultwardenCredentials(ctx)
-    const accessToken = await getAccessToken(creds)
-    const url = `${creds.baseUrl}${path}`
+    const url = `${baseUrl}${path}`
     const hasBody = body !== undefined
 
     const response = await fetchFn(url, {
@@ -795,9 +895,100 @@ function createVaultwardenApiClient(options: {
     return response
   }
 
+  const resolveNativeOrganizationId = async (
+    creds: VaultwardenCredentials,
+    accessToken: string,
+  ): Promise<string> => {
+    if (creds.organizationId) {
+      return creds.organizationId
+    }
+
+    const orgCacheKey = `${creds.baseUrl}\0${creds.clientId}`
+    if (cachedOrgId && cachedOrgId.cacheKey === orgCacheKey) {
+      return cachedOrgId.organizationId
+    }
+
+    const response = await requestWithToken(
+      creds.baseUrl,
+      accessToken,
+      "GET",
+      "/api/accounts/profile",
+    )
+    const payload = await readJsonOptional(response)
+    const rawOrgs =
+      isRecord(payload) && Array.isArray(payload.organizations)
+        ? (payload.organizations as ProfileOrganizationSummary[])
+        : []
+
+    const validOrgs = rawOrgs.filter(
+      (org): org is ProfileOrganizationSummary & { id: string } =>
+        isRecord(org) && typeof org.id === "string" && org.id.trim().length > 0,
+    )
+
+    let selectedId: string | undefined
+    if (validOrgs.length === 1) {
+      selectedId = validOrgs[0].id.trim()
+    } else if (validOrgs.length > 1) {
+      const adminOrgs = validOrgs.filter((org) => {
+        const role = mapVaultwardenMemberTypeToRole(org.type)
+        return role === "owner" || role === "admin"
+      })
+      if (adminOrgs.length === 1) {
+        selectedId = adminOrgs[0].id.trim()
+      } else {
+        throw new Error(
+          `Vaultwarden API user belongs to ${validOrgs.length} organizations; set secret "${VAULTWARDEN_SECRET_NAMES.organizationId}" to select one explicitly.`,
+        )
+      }
+    } else {
+      throw new Error(
+        `Vaultwarden API user does not belong to any organization; create an organization or set "${VAULTWARDEN_SECRET_NAMES.organizationId}".`,
+      )
+    }
+
+    cachedOrgId = { cacheKey: orgCacheKey, organizationId: selectedId }
+    return selectedId
+  }
+
+  const requestApi = async (
+    ctx: AdapterContext,
+    method: string,
+    publicPath: string,
+    nativePathBuilder: (encodedOrgId: string) => string,
+    body?: { publicBody?: unknown; nativeBody?: unknown },
+  ): Promise<Response> => {
+    const creds = await resolveVaultwardenCredentials(ctx)
+    const accessToken = await getAccessToken(creds)
+
+    if (creds.apiMode === "native") {
+      const orgId = await resolveNativeOrganizationId(creds, accessToken)
+      const encodedOrgId = encodeURIComponent(orgId)
+      return requestWithToken(
+        creds.baseUrl,
+        accessToken,
+        method,
+        nativePathBuilder(encodedOrgId),
+        body?.nativeBody,
+      )
+    }
+
+    return requestWithToken(
+      creds.baseUrl,
+      accessToken,
+      method,
+      publicPath,
+      body?.publicBody,
+    )
+  }
+
   return {
     async listRawMembers(ctx: AdapterContext): Promise<VaultwardenPublicMember[]> {
-      const response = await requestPublicApi(ctx, "GET", "/public/members")
+      const response = await requestApi(
+        ctx,
+        "GET",
+        "/public/members",
+        (orgId) => `/api/organizations/${orgId}/users?includeCollections=true`,
+      )
       const payload = await readJsonOptional(response)
       return extractListData<VaultwardenPublicMember>(payload)
     },
@@ -805,7 +996,12 @@ function createVaultwardenApiClient(options: {
     async listCollections(
       ctx: AdapterContext,
     ): Promise<VaultwardenPublicCollection[]> {
-      const response = await requestPublicApi(ctx, "GET", "/public/collections")
+      const response = await requestApi(
+        ctx,
+        "GET",
+        "/public/collections",
+        (orgId) => `/api/organizations/${orgId}/collections`,
+      )
       const payload = await readJsonOptional(response)
       return extractListData<VaultwardenPublicCollection>(payload)
     },
@@ -820,11 +1016,22 @@ function createVaultwardenApiClient(options: {
         externalId?: string | null
       },
     ): Promise<VaultwardenPublicMember | null> {
-      const response = await requestPublicApi(
+      const nativeBody = {
+        emails: [payload.email],
+        groups: [],
+        type: payload.type,
+        collections: payload.collections,
+        permissions: buildNativeCustomPermissions(
+          payload.type,
+          payload.accessAll,
+        ),
+      }
+      const response = await requestApi(
         ctx,
         "POST",
         "/public/members",
-        payload,
+        (orgId) => `/api/organizations/${orgId}/users/invite`,
+        { publicBody: payload, nativeBody },
       )
       const parsed = await readJsonOptional(response)
       return isRecord(parsed)
@@ -839,14 +1046,34 @@ function createVaultwardenApiClient(options: {
         type: number
         accessAll: boolean
         collections: VaultwardenCollectionAssignment[]
+        groups?: string[]
         externalId?: string | null
       },
     ): Promise<VaultwardenPublicMember | null> {
-      const response = await requestPublicApi(
+      const encodedMemberId = encodeURIComponent(memberId)
+      const publicBody = {
+        type: payload.type,
+        accessAll: payload.accessAll,
+        collections: payload.collections,
+        ...(payload.externalId !== undefined
+          ? { externalId: payload.externalId }
+          : {}),
+      }
+      const nativeBody = {
+        type: payload.type,
+        collections: payload.collections,
+        groups: payload.groups ?? [],
+        permissions: buildNativeCustomPermissions(
+          payload.type,
+          payload.accessAll,
+        ),
+      }
+      const response = await requestApi(
         ctx,
         "PUT",
-        `/public/members/${encodeURIComponent(memberId)}`,
-        payload,
+        `/public/members/${encodedMemberId}`,
+        (orgId) => `/api/organizations/${orgId}/users/${encodedMemberId}`,
+        { publicBody, nativeBody },
       )
       const parsed = await readJsonOptional(response)
       return isRecord(parsed)
@@ -855,10 +1082,12 @@ function createVaultwardenApiClient(options: {
     },
 
     async deleteMember(ctx: AdapterContext, memberId: string): Promise<void> {
-      await requestPublicApi(
+      const encodedMemberId = encodeURIComponent(memberId)
+      await requestApi(
         ctx,
         "DELETE",
-        `/public/members/${encodeURIComponent(memberId)}`,
+        `/public/members/${encodedMemberId}`,
+        (orgId) => `/api/organizations/${orgId}/users/${encodedMemberId}`,
       )
     },
   }
@@ -994,7 +1223,7 @@ async function listCollectionMembersWithClient(
       (col) => col.id === normalizedCollectionId,
     )
     const hasAccessViaAccessAll =
-      !explicitEntry && includeAccessAll && Boolean(member.accessAll)
+      !explicitEntry && includeAccessAll && resolveMemberAccessAll(member)
 
     if (!explicitEntry && !hasAccessViaAccessAll) {
       continue
@@ -1098,8 +1327,11 @@ async function grantCollectionAccessWithClient(
         ])
         const payload = {
           type: existingMember.type,
-          accessAll: Boolean(existingMember.accessAll),
+          accessAll: resolveMemberAccessAll(existingMember),
           collections: updatedCollections,
+          ...(Array.isArray(existingMember.groups)
+            ? { groups: existingMember.groups }
+            : {}),
           ...(existingMember.externalId !== undefined
             ? { externalId: existingMember.externalId }
             : {}),
@@ -1246,7 +1478,7 @@ async function revokeCollectionAccessWithClient(
       )
 
       if (!hadExplicitCollection) {
-        if (existingMember.accessAll) {
+        if (resolveMemberAccessAll(existingMember)) {
           results.push({
             adapterId,
             action: item.action,
@@ -1271,8 +1503,11 @@ async function revokeCollectionAccessWithClient(
       )
       const payload = {
         type: existingMember.type,
-        accessAll: Boolean(existingMember.accessAll),
+        accessAll: resolveMemberAccessAll(existingMember),
         collections: remainingCollections,
+        ...(Array.isArray(existingMember.groups)
+          ? { groups: existingMember.groups }
+          : {}),
         ...(existingMember.externalId !== undefined
           ? { externalId: existingMember.externalId }
           : {}),
@@ -1716,12 +1951,15 @@ export function createVaultwardenAdapter(
                 )
               : existingMember.type
             const nextAccessAll =
-              requestedAccessAll ?? Boolean(existingMember.accessAll)
+              requestedAccessAll ?? resolveMemberAccessAll(existingMember)
 
             const updated = await client.updateMember(ctx, existingMember.id, {
               type: nextType,
               accessAll: nextAccessAll,
               collections: nextCollections,
+              ...(Array.isArray(existingMember.groups)
+                ? { groups: existingMember.groups }
+                : {}),
               ...(existingMember.externalId !== undefined
                 ? { externalId: existingMember.externalId }
                 : {}),
@@ -1906,10 +2144,15 @@ export function createVaultwardenAdapter(
 
     async healthCheck(ctx: AdapterContext): Promise<AdapterHealthCheckResult> {
       try {
+        const creds = await resolveVaultwardenCredentials(ctx)
         const collections = await listCollectionsWithClient(client, ctx)
+        const modeLabel =
+          creds.apiMode === "native"
+            ? "native Vaultwarden Organization API"
+            : "Vaultwarden Organization Public API"
         return {
           ok: true,
-          details: `Verified Vaultwarden Organization Public API access (${collections.length} collection(s)).`,
+          details: `Verified ${modeLabel} access (${collections.length} collection(s)).`,
         }
       } catch (err) {
         return {

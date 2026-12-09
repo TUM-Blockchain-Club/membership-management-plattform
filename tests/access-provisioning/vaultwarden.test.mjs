@@ -18,6 +18,8 @@ const {
   listCollectionMembers,
   grantCollectionAccess,
   revokeCollectionAccess,
+  detectVaultwardenApiMode,
+  deriveVaultwardenDeviceIdentifier,
   mapVaultwardenMemberTypeToRole,
   mapVaultwardenRoleToMemberType,
   mapVaultwardenMemberStatus,
@@ -306,6 +308,11 @@ describe('Vaultwarden Adapter — unit tests', () => {
           name: 'vaultwarden.client_secret',
           envVar: 'VAULTWARDEN_CLIENT_SECRET',
           required: true,
+        },
+        {
+          name: 'vaultwarden.organization_id',
+          envVar: 'VAULTWARDEN_ORGANIZATION_ID',
+          required: false,
         },
       ],
     )
@@ -953,5 +960,477 @@ describe('Vaultwarden Adapter — unit tests', () => {
     })
     assert.equal(missingSecretHealth.ok, false)
     assert.match(missingSecretHealth.details ?? '', /vaultwarden\.base_url/)
+  })
+})
+
+const NATIVE_ORG_ID = 'org-native-uuid-1234'
+const NATIVE_SECRETS = {
+  'vaultwarden.base_url': 'https://password.tum-blockchain.com',
+  'vaultwarden.client_id': 'user.it-owner-uuid-5678',
+  'vaultwarden.client_secret': 'vw_personal_api_secret',
+}
+
+function createNativeTestContext(overrides = {}) {
+  return {
+    secrets: createInMemorySecretProvider({
+      ...NATIVE_SECRETS,
+      ...(overrides.secrets ?? {}),
+    }),
+    dryRun: overrides.dryRun ?? false,
+  }
+}
+
+function createStatefulNativeVaultwardenMock({
+  members = [],
+  collections = [
+    { id: 'col_it', organizationId: NATIVE_ORG_ID, name: '2.enc_it' },
+    { id: 'col_vercel', organizationId: NATIVE_ORG_ID, name: '2.enc_vercel' },
+    { id: 'col_finance', organizationId: NATIVE_ORG_ID, name: '2.enc_finance' },
+  ],
+  profileOrganizations = [
+    { id: NATIVE_ORG_ID, name: 'TUM Blockchain Club', type: 0, status: 2 },
+  ],
+  accessToken = 'vw_native_access_token',
+  expiresIn = 3600,
+} = {}) {
+  const state = {
+    members: members.map((m) => ({
+      ...m,
+      groups: Array.isArray(m.groups) ? [...m.groups] : [],
+      collections: Array.isArray(m.collections)
+        ? m.collections.map((c) => ({ ...c }))
+        : [],
+    })),
+    collections: collections.map((c) => ({ ...c })),
+    nextInviteSeq: 1,
+  }
+  const requests = []
+
+  const fetchFn = async (url, init = {}) => {
+    const method = (init.method ?? 'GET').toUpperCase()
+    const parsed = new URL(url)
+    const bodyText = typeof init.body === 'string' ? init.body : undefined
+    requests.push({
+      method,
+      url,
+      pathname: parsed.pathname,
+      search: parsed.search,
+      headers: init.headers ?? {},
+      bodyText,
+      bodyJson:
+        bodyText &&
+        (init.headers?.['Content-Type'] === 'application/json' ||
+          init.headers?.['content-type'] === 'application/json')
+          ? JSON.parse(bodyText)
+          : undefined,
+    })
+
+    if (method === 'POST' && parsed.pathname === '/identity/connect/token') {
+      const form = new URLSearchParams(bodyText ?? '')
+      if (
+        form.get('grant_type') !== 'client_credentials' ||
+        form.get('scope') !== 'api' ||
+        form.get('client_id') !== NATIVE_SECRETS['vaultwarden.client_id'] ||
+        form.get('client_secret') !==
+          NATIVE_SECRETS['vaultwarden.client_secret'] ||
+        !form.get('deviceIdentifier') ||
+        !form.get('deviceName') ||
+        !form.get('deviceType')
+      ) {
+        return jsonResponse(
+          {
+            error: 'invalid_client',
+            error_description: 'Invalid user API key credentials',
+          },
+          { status: 400 },
+        )
+      }
+      return jsonResponse({
+        access_token: accessToken,
+        expires_in: expiresIn,
+        token_type: 'Bearer',
+      })
+    }
+
+    if (init.headers?.Authorization !== `Bearer ${accessToken}`) {
+      return jsonResponse({ message: 'Unauthorized' }, { status: 401 })
+    }
+
+    if (method === 'GET' && parsed.pathname === '/api/accounts/profile') {
+      return jsonResponse({
+        id: 'it-owner-uuid-5678',
+        email: 'it@tum-blockchain.com',
+        organizations: profileOrganizations,
+        object: 'profile',
+      })
+    }
+
+    const orgPrefix = `/api/organizations/${NATIVE_ORG_ID}`
+
+    if (method === 'GET' && parsed.pathname === `${orgPrefix}/users`) {
+      const includeCollections =
+        parsed.searchParams.get('includeCollections') === 'true'
+      return jsonResponse({
+        object: 'list',
+        data: state.members.map((m) => ({
+          id: m.id,
+          userId: m.userId ?? null,
+          email: m.email,
+          type: m.type,
+          status: m.status,
+          groups: m.groups ?? [],
+          permissions: m.permissions ?? null,
+          // Upstream Vaultwarden omits `accessAll` and only returns direct collections for non-full-access members
+          collections: includeCollections ? m.collections : [],
+        })),
+        continuationToken: null,
+      })
+    }
+
+    if (method === 'GET' && parsed.pathname === `${orgPrefix}/collections`) {
+      return jsonResponse({
+        object: 'list',
+        data: state.collections,
+        continuationToken: null,
+      })
+    }
+
+    if (method === 'POST' && parsed.pathname === `${orgPrefix}/users/invite`) {
+      const body = JSON.parse(bodyText ?? '{}')
+      for (const email of body.emails ?? []) {
+        state.members.push({
+          id: `mem_native_invited_${state.nextInviteSeq++}`,
+          userId: null,
+          email,
+          type: body.type,
+          status: 0,
+          groups: body.groups ?? [],
+          permissions: body.permissions ?? null,
+          collections: Array.isArray(body.collections) ? body.collections : [],
+        })
+      }
+      // Upstream Vaultwarden returns 200 with empty body on invite
+      return new Response(null, { status: 200 })
+    }
+
+    const memberMatch = parsed.pathname.match(
+      new RegExp(`^${orgPrefix}/users/([^/]+)$`),
+    )
+    if (memberMatch) {
+      const memberId = decodeURIComponent(memberMatch[1])
+      const idx = state.members.findIndex((m) => m.id === memberId)
+      if (idx === -1) {
+        return jsonResponse({ message: 'Member not found' }, { status: 404 })
+      }
+
+      if (method === 'PUT') {
+        const body = JSON.parse(bodyText ?? '{}')
+        state.members[idx] = {
+          ...state.members[idx],
+          type: body.type,
+          groups: Array.isArray(body.groups) ? body.groups : [],
+          permissions: body.permissions ?? null,
+          collections: Array.isArray(body.collections) ? body.collections : [],
+        }
+        // Upstream Vaultwarden returns 200 with empty body on edit
+        return new Response(null, { status: 200 })
+      }
+
+      if (method === 'DELETE') {
+        state.members.splice(idx, 1)
+        return new Response(null, { status: 200 })
+      }
+    }
+
+    return jsonResponse(
+      { message: `Unhandled ${method} ${parsed.pathname}` },
+      { status: 404 },
+    )
+  }
+
+  return { fetchFn, requests, state }
+}
+
+let latestNativeContractRequests = []
+
+runAdapterContractTests({
+  name: 'Vaultwarden Adapter (native dani-garcia/vaultwarden Personal API Key)',
+  createAdapter: () => {
+    const mock = createStatefulNativeVaultwardenMock({
+      members: [
+        {
+          id: 'mem_owner',
+          email: 'it@tum-blockchain.com',
+          type: 0,
+          status: 2,
+          collections: [],
+        },
+        {
+          id: 'mem_alice',
+          email: 'alice@tum-blockchain.com',
+          type: 2,
+          status: 2,
+          collections: [
+            {
+              id: 'col_vercel',
+              readOnly: false,
+              hidePasswords: false,
+              manage: false,
+            },
+          ],
+        },
+      ],
+    })
+    latestNativeContractRequests = mock.requests
+    return createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+  },
+  createContext: ({ dryRun }) => createNativeTestContext({ dryRun }),
+  sampleActual: [
+    {
+      externalId: 'mem_owner',
+      email: 'it@tum-blockchain.com',
+      role: 'owner',
+      status: 'active',
+    },
+    {
+      externalId: 'mem_alice',
+      email: 'alice@tum-blockchain.com',
+      role: 'user',
+      status: 'active',
+    },
+  ],
+  sampleDesired: [
+    {
+      memberId: 1,
+      email: 'it@tum-blockchain.com',
+      targetRole: 'owner',
+    },
+    {
+      memberId: 2,
+      email: 'carol@tum-blockchain.com',
+      targetRole: 'user',
+    },
+  ],
+  assertNoMutations: () => {
+    const mutations = latestNativeContractRequests.filter(
+      (req) =>
+        req.pathname !== '/identity/connect/token' && req.method !== 'GET',
+    )
+    assert.deepEqual(
+      mutations,
+      [],
+      'dryRunDiff must not perform mutating native Vaultwarden API calls',
+    )
+  },
+})
+
+describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () => {
+  test('detects native vs public mode from client_id and derives deterministic deviceIdentifier', () => {
+    assert.equal(detectVaultwardenApiMode('user.abc-123'), 'native')
+    assert.equal(detectVaultwardenApiMode('USER.ABC-123'), 'native')
+    assert.equal(detectVaultwardenApiMode('organization.org-123'), 'public')
+
+    const id1 = deriveVaultwardenDeviceIdentifier('user.abc-123')
+    const id2 = deriveVaultwardenDeviceIdentifier('USER.ABC-123')
+    const id3 = deriveVaultwardenDeviceIdentifier('user.def-456')
+    assert.equal(id1, id2)
+    assert.notEqual(id1, id3)
+    assert.match(
+      id1,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/,
+    )
+  })
+
+  test('authenticates with Personal API Key (scope=api), auto-discovers org ID, and manages members + collections natively', async () => {
+    const mock = createStatefulNativeVaultwardenMock({
+      members: [
+        {
+          id: 'mem_owner',
+          email: 'it@tum-blockchain.com',
+          type: 0,
+          status: 2,
+          collections: [],
+        },
+        {
+          id: 'mem_alice',
+          email: 'alice@tum-blockchain.com',
+          type: 2,
+          status: 2,
+          groups: ['grp_it'],
+          collections: [
+            {
+              id: 'col_finance',
+              readOnly: true,
+              hidePasswords: false,
+              manage: false,
+            },
+          ],
+        },
+      ],
+    })
+
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const ctx = createNativeTestContext()
+
+    const health = await adapter.healthCheck(ctx)
+    assert.equal(health.ok, true)
+    assert.match(health.details ?? '', /native Vaultwarden Organization API/)
+    assert.match(health.details ?? '', /3 collection/)
+
+    // Verify token exchange sent scope=api + device metadata
+    const tokenReq = mock.requests.find(
+      (r) => r.pathname === '/identity/connect/token',
+    )
+    const tokenParams = new URLSearchParams(tokenReq.bodyText)
+    assert.equal(tokenParams.get('scope'), 'api')
+    assert.equal(tokenParams.get('deviceType'), '21')
+    assert.equal(tokenParams.get('deviceName'), 'tbc-access-provisioning')
+    assert.equal(
+      tokenParams.get('deviceIdentifier'),
+      deriveVaultwardenDeviceIdentifier(NATIVE_SECRETS['vaultwarden.client_id']),
+    )
+
+    // Profile was called once to auto-discover the org ID and cached thereafter
+    const listed = await adapter.listAccess(ctx)
+    assert.equal(listed.length, 2)
+    assert.equal(
+      mock.requests.filter((r) => r.pathname === '/api/accounts/profile')
+        .length,
+      1,
+    )
+    const usersReq = mock.requests.find(
+      (r) => r.pathname === `/api/organizations/${NATIVE_ORG_ID}/users`,
+    )
+    assert.equal(usersReq.search, '?includeCollections=true')
+
+    // Grant: update Alice (adds col_vercel while preserving col_finance + grp_it) and invite Bob
+    const grantRes = await adapter.grantAccess(
+      [
+        {
+          action: 'update',
+          identifier: 'alice@tum-blockchain.com',
+          externalId: 'mem_alice',
+          desiredRole: 'user',
+          reason: 'Add Vercel collection',
+          metadata: { collectionIds: ['col_vercel'] },
+        },
+        {
+          action: 'grant',
+          identifier: 'bob@tum-blockchain.com',
+          desiredRole: 'admin',
+          reason: 'New Head of IT',
+        },
+      ],
+      ctx,
+    )
+    assert.deepEqual(
+      grantRes.map((r) => r.outcome),
+      ['applied', 'applied'],
+    )
+
+    const alice = mock.state.members.find(
+      (m) => m.email === 'alice@tum-blockchain.com',
+    )
+    assert.deepEqual(alice.groups, ['grp_it'])
+    assert.deepEqual(
+      alice.collections.map((c) => c.id),
+      ['col_finance', 'col_vercel'],
+    )
+
+    const bob = mock.state.members.find(
+      (m) => m.email === 'bob@tum-blockchain.com',
+    )
+    assert.ok(bob)
+    assert.equal(bob.type, 1)
+    assert.equal(bob.status, 0)
+
+    // Collection adapter works natively and recognizes implicit owner/admin accessAll
+    const vercelColAdapter = createVaultwardenCollectionAdapter({
+      id: 'vercel-native-test',
+      displayName: 'Vercel Native Test',
+      collectionIdSecretName: 'vaultwarden.vercel_collection_id',
+      fetchFn: mock.fetchFn,
+    })
+    const colCtx = createNativeTestContext({
+      secrets: { 'vaultwarden.vercel_collection_id': 'col_vercel' },
+    })
+    const colMembers = await vercelColAdapter.listAccess(colCtx)
+    assert.deepEqual(
+      colMembers.map((m) => m.email).sort(),
+      [
+        'alice@tum-blockchain.com',
+        'bob@tum-blockchain.com',
+        'it@tum-blockchain.com',
+      ],
+    )
+
+    // Revoke Alice's Vercel collection -> removes only col_vercel, keeps col_finance + grp_it
+    const colRevokeRes = await vercelColAdapter.revokeAccess(
+      [
+        {
+          action: 'revoke',
+          identifier: 'alice@tum-blockchain.com',
+          externalId: 'mem_alice',
+          reason: 'Remove Vercel collection',
+        },
+      ],
+      colCtx,
+    )
+    assert.equal(colRevokeRes[0].outcome, 'applied')
+    assert.deepEqual(
+      mock.state.members
+        .find((m) => m.id === 'mem_alice')
+        .collections.map((c) => c.id),
+      ['col_finance'],
+    )
+
+    // Revoke Bob from org via DELETE /api/organizations/{orgId}/users/{id}
+    const revokeRes = await adapter.revokeAccess(
+      [
+        {
+          action: 'revoke',
+          identifier: 'bob@tum-blockchain.com',
+          externalId: bob.id,
+          reason: 'Offboarded',
+        },
+      ],
+      ctx,
+    )
+    assert.equal(revokeRes[0].outcome, 'applied')
+    assert.equal(
+      mock.state.members.some((m) => m.email === 'bob@tum-blockchain.com'),
+      false,
+    )
+  })
+
+  test('skips /api/accounts/profile when vaultwarden.organization_id is explicitly set, and errors clearly on ambiguous multi-org profiles', async () => {
+    const mock = createStatefulNativeVaultwardenMock({
+      profileOrganizations: [
+        { id: 'org-1', name: 'Org One', type: 0 },
+        { id: 'org-2', name: 'Org Two', type: 1 },
+      ],
+    })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+
+    // Without explicit org ID and two owner/admin orgs -> healthCheck fails with clear guidance
+    const ambiguousHealth = await adapter.healthCheck(createNativeTestContext())
+    assert.equal(ambiguousHealth.ok, false)
+    assert.match(ambiguousHealth.details ?? '', /vaultwarden\.organization_id/)
+
+    // With explicit vaultwarden.organization_id -> skips /api/accounts/profile and succeeds
+    const explicitRequestsBefore = mock.requests.filter(
+      (r) => r.pathname === '/api/accounts/profile',
+    ).length
+    const explicitHealth = await adapter.healthCheck(
+      createNativeTestContext({
+        secrets: { 'vaultwarden.organization_id': NATIVE_ORG_ID },
+      }),
+    )
+    assert.equal(explicitHealth.ok, true)
+    assert.equal(
+      mock.requests.filter((r) => r.pathname === '/api/accounts/profile')
+        .length,
+      explicitRequestsBefore,
+    )
   })
 })

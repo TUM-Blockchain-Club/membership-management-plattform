@@ -169,13 +169,15 @@ Adapter credentials are isolated from the main membership database in a **dedica
 - **Protection**: `it@tum-blockchain.com` and `owner` role are always protected from automated revocation.
 
 #### API & Adapter Design (`adapters/vaultwarden/`)
-- **Decision**: **Automated Organization Public API Adapter** (`id: 'vaultwarden'`, `mode: 'automated'`, `identityKey: 'email'`).
-- **Auth**: Organization API Key OAuth2 client credentials (`POST {baseUrl}/identity/connect/token` with `grant_type=client_credentials&scope=api.organization`, using `vaultwarden.base_url`, `vaultwarden.client_id`, `vaultwarden.client_secret`).
-- **Endpoints**:
-  - `GET /public/members`, `GET /public/collections`
-  - `POST /public/members` (invite with initial role & `collections[]`)
-  - `PUT /public/members/{id}` (update role/collections while preserving unrelated collections)
-  - `DELETE /public/members/{id}` (org removal)
+- **Decision**: **Automated Native Vaultwarden API Adapter** (`id: 'vaultwarden'`, `mode: 'automated'`, `identityKey: 'email'`), with automatic fallback compatibility for Bitwarden Enterprise's Organization Public API.
+- **Auth**:
+  - **Upstream `dani-garcia/vaultwarden` (recommended)**: Personal API Key owned by the club role account (`it@tum-blockchain.com`) using `vaultwarden.base_url`, `vaultwarden.client_id` (`user.<user-uuid>`), `vaultwarden.client_secret`, and optional `vaultwarden.organization_id` (auto-discovered from `GET /api/accounts/profile` on single-organization instances). Exchanges `POST {baseUrl}/identity/connect/token` with `grant_type=client_credentials&scope=api` and a deterministic `deviceIdentifier` (no Master Password is ever stored or required).
+  - **Bitwarden Organization Public API (compatible)**: When `vaultwarden.client_id` starts with `organization.`, uses `scope=api.organization` and `/public/members` + `/public/collections`.
+- **Native Vaultwarden Endpoints**:
+  - `GET /api/organizations/{orgId}/users?includeCollections=true`, `GET /api/organizations/{orgId}/collections`
+  - `POST /api/organizations/{orgId}/users/invite` (invite with initial role & `collections[]`)
+  - `PUT /api/organizations/{orgId}/users/{id}` (update role/collections while preserving unrelated collections & groups)
+  - `DELETE /api/organizations/{orgId}/users/{id}` (org removal)
 - **Reusable Shared-Account Factory**: Exports `createVaultwardenCollectionAdapter(config)` alongside `listCollectionMembers`, `grantCollectionAccess`, and `revokeCollectionAccess`, enabling any shared-account service stored in Vaultwarden (Vercel today, United Domains or future tools tomorrow) to be automated in a few lines without clobbering a member's other collections.
 
 ---
