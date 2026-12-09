@@ -225,6 +225,8 @@ export async function checkPlatformAccess({
   }
 }
 
+const AUTOMATIC_ACCESS_PLATFORMS = new Set(["pitch"])
+
 /**
  * Live connection status. "connected" means the platform accepted the stored
  * credentials just now, not only that credentials exist. Never throws.
@@ -238,6 +240,7 @@ export async function checkPlatformConnection({
   CheckPlatformAccessOptions,
   "adapter" | "secrets" | "timeoutMs" | "onError"
 >): Promise<ConnectionStatus> {
+  if (AUTOMATIC_ACCESS_PLATFORMS.has(adapter.id)) return "automatic"
   if (adapter.mode === "manual") return "manual"
 
   const check = async (): Promise<ConnectionStatus> => {

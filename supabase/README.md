@@ -60,7 +60,7 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Main membership database migration (apply after `admin_access.sql` and `members_github_username.sql`).
   - Creates `public.access_provisioning_rules`, `public.access_provisioning_grants`, and the append-only `public.access_provisioning_rule_audit` table.
   - Adds `public.can_manage_access_provisioning()` (Active Head of IT, President, or Vice President) and two `SECURITY DEFINER` mutation RPCs (`upsert_access_provisioning_rule`, `set_access_provisioning_grant`) that enforce authority, version rules, and write atomic audit entries.
-  - Idempotently seeds TBC's baseline rules for managed platforms (`github`, `vercel`, `vaultwarden`, `supabase`, `mailgun`, `plausible`, `google-workspace`, `notion`, `tally`, `whatsapp`, and `ghost`).
+  - Idempotently seeds TBC's baseline rules for managed platforms (`github`, `vercel`, `vaultwarden`, `supabase`, `mailgun`, `plausible`, `google-workspace`, `notion`, `tally`, `whatsapp`, `ghost`, and `pitch`).
 
 - `access_provisioning_tally_active_members.sql`
   - Main membership database migration (apply after `access_provisioning_rules.sql`).

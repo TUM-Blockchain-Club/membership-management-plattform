@@ -184,7 +184,7 @@ describe('Default NONE access & inactive member revocation', () => {
     const all = evaluateAllPlatformEntitlements(SAMPLE_MEMBERS, [])
 
     const defaultNonePlatforms = MANAGED_PLATFORM_IDS.filter(
-      (p) => !['google-workspace', 'notion', 'tally'].includes(p),
+      (p) => !['google-workspace', 'notion', 'tally', 'pitch'].includes(p),
     )
 
     for (const platform of defaultNonePlatforms) {
@@ -194,7 +194,7 @@ describe('Default NONE access & inactive member revocation', () => {
       assert.equal(memberIds.includes(7), false, `${platform} must not auto-grant Research Core Member`)
     }
 
-    // Across ALL 11 platforms, Passive / Left / Kicked out NEVER get access
+    // Across ALL 12 platforms, Passive / Left / Kicked out NEVER get access
     for (const platform of MANAGED_PLATFORM_IDS) {
       const memberIds = all[platform].map((e) => e.memberId)
       assert.equal(memberIds.includes(8), false, `${platform} must not grant Passive member`)
@@ -628,6 +628,26 @@ describe('Platform-specific TBC policy rules', () => {
         { memberId: 3, targetRole: 'admin' },
         { memberId: 4, targetRole: 'editor' },
         { memberId: 5, targetRole: 'author' },
+      ],
+    )
+  })
+
+  test('pitch: every active member automatically has access via TBC Gmail, non-active do not', () => {
+    const pitch = evaluateDesiredEntitlements(SAMPLE_MEMBERS, [], 'pitch')
+    assert.deepEqual(
+      pitch.map((e) => ({
+        memberId: e.memberId,
+        targetRole: e.targetRole,
+        accessModel: e.metadata?.accessModel,
+      })),
+      [
+        { memberId: 1, targetRole: 'admin', accessModel: 'google_sso' },
+        { memberId: 2, targetRole: 'admin', accessModel: 'google_sso' },
+        { memberId: 3, targetRole: 'admin', accessModel: 'google_sso' },
+        { memberId: 4, targetRole: 'member', accessModel: 'google_sso' },
+        { memberId: 5, targetRole: 'member', accessModel: 'google_sso' },
+        { memberId: 6, targetRole: 'member', accessModel: 'google_sso' },
+        { memberId: 7, targetRole: 'member', accessModel: 'google_sso' },
       ],
     )
   })

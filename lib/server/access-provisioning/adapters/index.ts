@@ -5,6 +5,7 @@ import { googleWorkspaceAdapter } from "./google-workspace"
 import { mailgunAdapter } from "./mailgun"
 import { manualTaskAdapter } from "./manual-task"
 import { notionAdapter } from "./notion"
+import { pitchAdapter } from "./pitch"
 import { plausibleAdapter } from "./plausible"
 import { supabaseAdapter } from "./supabase"
 import { tallyAdapter } from "./tally"
@@ -14,7 +15,7 @@ import { whatsappAdapter } from "./whatsapp"
 
 export const defaultAdapterRegistry: AdapterRegistry = createAdapterRegistry()
 
-// Built-in adapters (12 total)
+// Built-in adapters (13 total)
 defaultAdapterRegistry.register(manualTaskAdapter)
 defaultAdapterRegistry.register(githubAdapter)
 defaultAdapterRegistry.register(vercelAdapter)
@@ -27,6 +28,7 @@ defaultAdapterRegistry.register(tallyAdapter)
 defaultAdapterRegistry.register(notionAdapter)
 defaultAdapterRegistry.register(whatsappAdapter)
 defaultAdapterRegistry.register(ghostAdapter)
+defaultAdapterRegistry.register(pitchAdapter)
 
 // Add new platform adapters below with a single registration line, e.g.:
 // import { figmaAdapter } from "./figma"
@@ -39,6 +41,7 @@ export {
   mailgunAdapter,
   manualTaskAdapter,
   notionAdapter,
+  pitchAdapter,
   plausibleAdapter,
   supabaseAdapter,
   tallyAdapter,

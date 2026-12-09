@@ -241,7 +241,7 @@ Adapter credentials are isolated from the main membership database in a **dedica
 1. **Completed — Core Engine, Isolated Vault, Policy Engine, & All Adapters**:
    - Plug-and-play core (`types.ts`, `diff.ts`, `secrets.ts`, `registry.ts`, `policy.ts`, `adapters/manual-task`, `adapters/_template`).
    - Standalone Vault SQL migration (`supabase/access_provisioning_secrets.sql`) deployed on isolated project `tbc-access-vault` with strict `ACCESS_VAULT_SUPABASE_*` isolation.
-   - All 6 core infrastructure adapters (`github`, `vercel`, `vaultwarden`, `supabase`, `mailgun`, `plausible`) plus additional platform adapters (`google-workspace`, `notion`, `tally`, `whatsapp`, `ghost`) + `manual-task`, contract test harness (`tests/access-provisioning/`), and read-only CLI (`scripts/run-adapter-dry-run.mjs`).
+   - All 6 core infrastructure adapters (`github`, `vercel`, `vaultwarden`, `supabase`, `mailgun`, `plausible`) plus additional platform adapters (`google-workspace`, `notion`, `tally`, `whatsapp`, `ghost`, `pitch`) + `manual-task`, contract test harness (`tests/access-provisioning/`), and read-only CLI (`scripts/run-adapter-dry-run.mjs`).
    - Member `GitHub` handle column (`supabase/members_github_username.sql`), profile editor, and membership card links.
 2. **Next — Database Persistence & Admin Dashboard UI**:
    - Add main-DB tables for explicit access grants (`access_provisioning_grants`), manual task tracking, and append-only provisioning execution audit logs.

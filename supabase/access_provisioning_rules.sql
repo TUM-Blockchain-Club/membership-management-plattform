@@ -578,7 +578,14 @@ with seeded as (
     ('ghost', 'governance_role', 'head_of_it', 'admin', '{}'::jsonb),
     ('ghost', 'governance_role', 'president', 'admin', '{}'::jsonb),
     ('ghost', 'governance_role', 'vice_president', 'admin', '{}'::jsonb),
-    ('ghost', 'explicit_grant', '*', 'author', '{}'::jsonb)
+    ('ghost', 'explicit_grant', '*', 'author', '{}'::jsonb),
+
+    -- Pitch (pitch.com): automatic via @tum-blockchain.com Google sign-in; tracked for visibility.
+    ('pitch', 'default', '*', 'member', '{"accessModel":"google_sso"}'::jsonb),
+    ('pitch', 'governance_role', 'head_of_it', 'admin', '{"accessModel":"google_sso"}'::jsonb),
+    ('pitch', 'governance_role', 'president', 'admin', '{"accessModel":"google_sso"}'::jsonb),
+    ('pitch', 'governance_role', 'vice_president', 'admin', '{"accessModel":"google_sso"}'::jsonb),
+    ('pitch', 'explicit_grant', '*', 'member', '{"accessModel":"google_sso"}'::jsonb)
   on conflict (platform_id, subject_type, subject_value) do nothing
   returning *
 )

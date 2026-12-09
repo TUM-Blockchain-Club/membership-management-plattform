@@ -1,7 +1,7 @@
 'use client'
 
 import useSWR from 'swr'
-import { CircleAlertIcon, CircleCheckIcon, CircleDashedIcon, ClipboardListIcon, RefreshCwIcon } from 'lucide-react'
+import { CircleAlertIcon, CircleCheckIcon, CircleDashedIcon, ClipboardListIcon, MailCheckIcon, RefreshCwIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { formatCheckTime, LOAD_ON_REQUEST, loadAccessData } from './loadAccessDa
 
 const GROUPS = [
   { status: 'connected', label: 'Connected', hint: 'The platform accepted our credentials just now.', icon: CircleCheckIcon, color: 'text-emerald-500' },
+  { status: 'automatic', label: 'Automatic (Google Sign-In)', hint: 'Members get access automatically when they sign in with their TBC Gmail. No separate access management is needed.', icon: MailCheckIcon, color: 'text-sky-500' },
   { status: 'failed', label: 'Connection failed', hint: 'Credentials are stored, but the platform did not accept them or did not answer.', icon: CircleAlertIcon, color: 'text-destructive' },
   { status: 'setup_needed', label: 'Not finished', hint: 'The adapter is written, but its credentials are missing, so it cannot connect yet.', icon: CircleDashedIcon, color: 'text-amber-500' },
   { status: 'manual', label: 'Manual checklist', hint: 'No automatic connection. Access is checked by hand.', icon: ClipboardListIcon, color: 'text-muted-foreground' },

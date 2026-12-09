@@ -19,6 +19,7 @@ export type ManagedPlatformId =
   | "notion"
   | "whatsapp"
   | "ghost"
+  | "pitch"
 
 export const MANAGED_PLATFORM_IDS: readonly ManagedPlatformId[] = [
   "github",
@@ -32,6 +33,7 @@ export const MANAGED_PLATFORM_IDS: readonly ManagedPlatformId[] = [
   "notion",
   "whatsapp",
   "ghost",
+  "pitch",
 ] as const
 
 export const PROVISIONING_LEADERSHIP_ROLES: readonly GovernanceRole[] = [
@@ -840,6 +842,28 @@ export function evaluateDesiredEntitlements(
           metadata: {
             ...mergedMeta,
             policySource: "explicit_grant",
+          },
+        })
+        break
+      }
+
+      case "pitch": {
+        // Members automatically get Pitch access by signing in with their TBC Gmail.
+        entitlements.push({
+          memberId: member.id,
+          email,
+          targetRole: isLeadership
+            ? "admin"
+            : latestGrant?.role?.trim() || "member",
+          metadata: {
+            ...mergedMeta,
+            accessModel: "google_sso",
+            ...(isLeadership ? { governanceRole: govRole } : {}),
+            policySource: isLeadership
+              ? "leadership"
+              : hasExplicitGrant
+                ? "explicit_grant"
+                : "active_member",
           },
         })
         break

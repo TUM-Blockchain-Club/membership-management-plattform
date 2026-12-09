@@ -16,6 +16,7 @@ export const PLATFORMS = [
   { id: 'plausible', name: 'Plausible' },
   { id: 'ghost', name: 'Ghost' },
   { id: 'whatsapp', name: 'WhatsApp' },
+  { id: 'pitch', name: 'Pitch' },
 ] as const
 
 export type PlatformId = (typeof PLATFORMS)[number]['id']
@@ -50,7 +51,7 @@ export type AccessOverviewResult =
   | { status: 'not_connected' }
   | { status: 'failed'; reason: 'timeout' | 'error' }
 
-export type ConnectionStatus = 'connected' | 'failed' | 'setup_needed' | 'manual'
+export type ConnectionStatus = 'connected' | 'failed' | 'setup_needed' | 'manual' | 'automatic'
 
 export type AccessConnections = {
   checkedAt: string

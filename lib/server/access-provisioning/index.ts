@@ -182,4 +182,10 @@ export {
   type GhostAdapterOptions,
 } from "./adapters/ghost"
 
+export {
+  createPitchAdapter,
+  pitchAdapter,
+  type PitchAdapterOptions,
+} from "./adapters/pitch"
+
 export { defaultAdapterRegistry } from "./adapters"

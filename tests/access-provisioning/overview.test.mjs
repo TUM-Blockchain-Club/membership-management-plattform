@@ -230,7 +230,12 @@ describe('access overview connection status', () => {
         secrets: createInMemorySecretProvider(),
         timeoutMs: 1000,
       })
-      assert.equal(status, ['plausible', 'ghost', 'whatsapp'].includes(id) ? 'manual' : 'setup_needed', id)
+      const expected = id === 'pitch'
+        ? 'automatic'
+        : ['plausible', 'ghost', 'whatsapp'].includes(id)
+          ? 'manual'
+          : 'setup_needed'
+      assert.equal(status, expected, id)
     }
   })
 })
