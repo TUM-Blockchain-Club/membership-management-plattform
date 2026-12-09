@@ -51,6 +51,14 @@ Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
 - Checks run when someone opens the page or presses Refresh. There is no schedule yet.
 - A new adapter must be added to `PLATFORMS` in `lib/accessOverview.ts` (a test enforces this). Put it in `CHECKED_PLATFORMS` once its access differences should be shown. If it returns an empty list without an optional secret, as Notion does, also treat that secret as needed in `hasCredentials`.
 
+## New Joiner Funnel
+
+`/joiners` onboards new joiners from a single Tally CSV export (re-uploadable to finish missing steps). It is visible and callable only by the active Head of IT, President, and Vice President (`can_manage_access_provisioning()`), checked before CSV parsing and before opening the vault.
+
+- `lib/server/joiners/googleAccounts.ts` uses a dedicated account client requesting `admin.directory.user` (keeping `DEFAULT_GOOGLE_WORKSPACE_SCOPES` on the group client untouched), exposes no delete or suspend methods, marks created accounts with `tbc-joiner:<memberId>`, and only resets starting passwords while the mark matches and the account has never signed in.
+- `lib/server/joiners/access.ts` evaluates stored rules for a single joiner, grants missing Google Groups (checking each group from the rules and routing missing groups like `research@` to the by-hand list) and Tally invites (all workspaces visible to the API key, or by-hand when disconnected), and puts Notion (`University Email`) and approval-gated items on the by-hand list. It never calls `revokeAccess`.
+- Local browser verification without live services uses `DEV_AUTH_BYPASS=true` with `JOINER_FUNNEL_FAKE_SERVICES=true`, which is hard-disabled whenever `NODE_ENV=production` or `VERCEL_ENV=production`.
+
 ## Keep Internal Details Out of This Repository
 
 This repository is public. Project IDs, account owners, partner or member emails, open access gaps and the Head of IT handover notes are kept outside it. Partner accounts that must keep Tally access are listed in the vault setting `tally.protected_emails`.

@@ -22,6 +22,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/access_provisioning_rules.sql` (main membership database; stores editable platform rules, per-member grants, and rule/grant audit history)
   - `supabase/access_provisioning_tally_active_members.sql` (main membership database; gives Active members and advisors Tally access)
   - `supabase/access_provisioning_notion_active_members.sql` (main membership database; gives Active members and advisors Notion access)
+  - `supabase/joiner_funnel.sql` (main membership database; `joiner_log` table and permission-checked atomic RPCs for `/joiners` onboarding)
   - `supabase/access_provisioning_secrets.sql` (standalone; applied to the dedicated isolated Access Provisioning Vault Supabase project, not the main membership database)
 - Import tooling:
   - `scripts/import-external-events-csv.mjs`
@@ -693,6 +694,27 @@ atomically by `commit_coffee_chat_pairing(uuid, jsonb)`.
 Private bucket. Uploads go through the authenticated Coffee Chat API, which
 verifies pair membership, permits JPEG/PNG/WebP images up to 5 MB, and uses the
 service-role client. Reads use one-hour signed URLs.
+
+### `public.joiner_log`
+
+Tracks onboarding funnel progress without storing PII, passwords, or form answers (`supabase/joiner_funnel.sql`).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `submission_id` | `text` | no | none | Primary key (trimmed non-empty Tally submission ID). |
+| `member_id` | `bigint` | no | none | Unique FK to `public.members_main(id)` with `on delete cascade`. |
+| `created_by` | `bigint` | yes | none | FK to `public.members_main(id)` with `on delete set null`. |
+| `created_at` | `timestamptz` | no | `now()` | Row creation timestamp. |
+| `google_account_created_at` | `timestamptz` | yes | none | Set once the Google Workspace account exists. |
+| `last_email_sent_at` | `timestamptz` | yes | none | Timestamp of the latest welcome/password email accepted by Mailgun. |
+| `last_email_sent_by` | `bigint` | yes | none | FK to `public.members_main(id)` with `on delete set null`. |
+| `access_granted_at` | `timestamptz` | yes | none | Set once all automated platform grants succeed. |
+
+RLS & RPCs:
+- RLS enabled; `SELECT` is limited to active leadership via `public.can_manage_access_provisioning()`. Direct table writes are revoked from `public`, `anon`, and `authenticated`.
+- `create_joiner_entry(p_submission_id text, p_member jsonb)`: `SECURITY DEFINER`, checks `auth.uid()` and `can_manage_access_provisioning()`, enforces the 8 self-selectable departments (rejecting `President` / `Vice President`), forces `Role = 'Core Member'` and `Status = 'Active'`, checks case-insensitive email uniqueness, and atomically inserts `members_main` + `joiner_log` (idempotent on `p_submission_id`).
+- `update_joiner_entry(p_submission_id text, p_tbc_email text, p_clear_tbc_email boolean, p_private_email text, p_department text)`: `SECURITY DEFINER`, updates only funnel-created members and enforces step locks (`TBC Email` until `google_account_created_at`, `Private Email` while `"UUID"` is null, `Department` until `access_granted_at`).
+- `mark_joiner_step(p_submission_id text, p_step text)`: `SECURITY DEFINER`, records `'google_account_created'`, `'email_sent'`, or `'access_granted'`.
 
 ## Known Documentation And Type Gaps
 

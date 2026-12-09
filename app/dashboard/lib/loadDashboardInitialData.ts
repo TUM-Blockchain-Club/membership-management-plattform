@@ -5,8 +5,13 @@ import { getRequestMember } from '@/lib/server/requestMember'
 import { canManageAccessProvisioning } from '@/lib/server/access-provisioning/policy'
 import { hasLocalDevBypassSpecialAccess } from '@/lib/devBypass'
 import { coffeeChatsDemoEnabled, demoDashboardMember } from '@/lib/coffee-chats'
-import { FAKE_DEV_LEADER_MEMBER, isJoinerFakeModeEnabled } from '@/lib/server/joiners/services'
 import type { DashboardMember } from '@/app/components/dashboard/types'
+
+const joinerFakeDevEnabled =
+  typeof process !== 'undefined' &&
+  process.env.NODE_ENV !== 'production' &&
+  process.env.VERCEL_ENV !== 'production' &&
+  process.env.JOINER_FUNNEL_FAKE_SERVICES === 'true'
 
 export const loadDashboardInitialData = cache(async (): Promise<DashboardInitialData> => {
   if (coffeeChatsDemoEnabled) return {
@@ -15,9 +20,15 @@ export const loadDashboardInitialData = cache(async (): Promise<DashboardInitial
     hasSpecialAccess: true, viewedMemberHasSpecialAccess: true,
   }
   const { member, user, supabase, dataClient, isDevBypass, error } = await getRequestMember()
-  if (!member && isDevBypass && isJoinerFakeModeEnabled()) {
+  if (!member && isDevBypass && joinerFakeDevEnabled) {
     const fakeMember = {
-      ...FAKE_DEV_LEADER_MEMBER,
+      id: 9001,
+      Name: 'Lead Example',
+      Role: 'Board Member',
+      Status: 'Active',
+      Department: 'IT & Development',
+      'TBC Email': 'head.it@tum-blockchain.com',
+      'Private Email': 'head.it@example.invalid',
       created_at: '2026-01-01T00:00:00.000Z',
       'Project/Task': null,
       'Area of Expertise': null,

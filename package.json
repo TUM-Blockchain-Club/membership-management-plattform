@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "pnpm test:members && pnpm test:dashboard && pnpm test:admin-access && pnpm test:nft && pnpm test:coffee-chats-api && pnpm test:access-provisioning && playwright test --config=playwright.unit.config.ts",
+    "test": "pnpm test:members && pnpm test:dashboard && pnpm test:admin-access && pnpm test:nft && pnpm test:coffee-chats-api && pnpm test:access-provisioning && pnpm test:joiners && playwright test --config=playwright.unit.config.ts",
     "test:access-provisioning": "node --test tests/access-provisioning/*.test.mjs tests/access-overview-api.test.mjs",
     "test:members": "node --test tests/member-access.test.mjs",
     "test:coffee-chats": "playwright test --config=playwright.unit.config.ts tests/coffee-chats.spec.ts",
@@ -22,7 +22,7 @@
     "bench:members:browser": "node scripts/bench-members-browser.mjs",
     "test:admin-access": "node --test tests/admin-access.test.mjs",
     "test:dashboard": "node --test tests/dashboard-loading.test.mjs tests/event-grants-api.test.mjs tests/coffee-chat-round-api.test.mjs",
-    "test:joiners": "node --test tests/joiners-csv-address.test.mjs tests/joiner-funnel-db.test.mjs"
+    "test:joiners": "node --test tests/joiners-csv-address.test.mjs tests/joiner-funnel-db.test.mjs tests/joiners-google-accounts.test.mjs tests/joiners-email.test.mjs tests/joiners-access.test.mjs tests/joiners-preview.test.mjs tests/joiners-process.test.mjs tests/joiners-api.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
