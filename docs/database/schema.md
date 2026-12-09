@@ -17,6 +17,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/nft_requests.sql`
   - `supabase/newsletter_projects.sql`
   - `supabase/coffee_chats.sql`
+  - `supabase/public_members.sql`
 - Import tooling:
   - `scripts/import-external-events-csv.mjs`
 
@@ -66,6 +67,15 @@ Constraints and indexes:
 
 - Primary key: `Members_TUM_pkey` on `id`.
 - Unique index: `members_main_tbc_email_unique` on `"TBC Email"`.
+- Grants: direct `anon` privileges are revoked by `supabase/public_members.sql`; `anon` reads public member profiles exclusively through `public.public_members`.
+
+### `public.public_members` (view)
+
+Read-only public projection of visible members from `public.members_main` (`supabase/public_members.sql`), serving as the club website's only member source after Strapi retirement.
+
+Columns: `id`, `name`, `group` (`board` | `core` | `alumni` | `advisor` | `honorary`), `title` (`President` | `Vice President` | `null`), `department`, `picture_url` (`https://` URLs in `member-pictures` only), `linkedin`, `github`, `twitter`, `instagram`.
+
+Runs with view-owner rights (`security_invoker = false`) intentionally so `anon` can `SELECT` from the view without any access to `public.members_main` (the Supabase advisor's `security_definer_view` finding is expected).
 
 ### `public.events`
 

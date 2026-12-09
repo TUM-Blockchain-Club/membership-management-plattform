@@ -35,6 +35,14 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Makes every `Passive` member an `Ex-Core Member` through a trigger on `public.members_main`; board members are exempt.
   - Backfills rows that are already `Passive`.
 
+- `public_members.sql`
+  - Creates the read-only `public.public_members` view, which is the public club website's only member source now that Strapi is retired.
+  - Exposes only public columns: `id`, `name`, `group`, `title` (`President` or `Vice President` when stored in `"Department"`), `department` (null for board titles), `picture_url` (UTF-8 decoded `"Picture"` only when it is an `https://` URL in the `member-pictures` bucket), `linkedin`, `github`, `twitter`, and `instagram` (trimmed, empty → null). No private member columns are included.
+  - Maps visible members by `"Status"` (and `"Role"` for active board members): `Active` + `Board Member` → `board`, `Active` → `core`, `Alumni` → `alumni`, `Advisor` → `advisor`, `Honorary` → `honorary`. All other statuses (`Passive`, `Left`, `Kicked out`, trainees, unknown, null) are omitted.
+  - Grants `SELECT` on `public.public_members` to `anon` and `authenticated` (plus `service_role`) and revokes all privileges on `public.members_main` from `anon`.
+  - Intentionally runs with its owner's rights (`security_invoker = false`) so it can read past RLS on `public.members_main` as the sole public window onto the table. The Supabase advisor's `security_definer_view` finding on `public.public_members` is expected.
+  - Covered by `tests/public-members.test.mjs`, which runs the file in an in-memory Postgres (PGlite) as part of `pnpm test`.
+
 - The former `Strapi Webhook` on `members_main` (posted every member change to the
   `hello-world` Edge Function, which no longer answered) was removed on
   2026-11-25, together with its function and Vault secret.
