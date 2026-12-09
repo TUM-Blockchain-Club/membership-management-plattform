@@ -12,7 +12,6 @@ export type ManagedPlatformId =
   | "vercel"
   | "vaultwarden"
   | "supabase"
-  | "strapi"
   | "mailgun"
   | "plausible"
   | "google-workspace"
@@ -26,7 +25,6 @@ export const MANAGED_PLATFORM_IDS: readonly ManagedPlatformId[] = [
   "vercel",
   "vaultwarden",
   "supabase",
-  "strapi",
   "mailgun",
   "plausible",
   "google-workspace",
@@ -620,40 +618,6 @@ export function evaluateDesiredEntitlements(
           targetRole: latestGrant?.role?.trim() || "Developer",
           metadata: {
             ...mergedMeta,
-            policySource: "explicit_grant",
-          },
-        })
-        break
-      }
-
-      case "strapi": {
-        // Flat access — all content databases, no per-collection segmentation.
-        if (isLeadership) {
-          entitlements.push({
-            memberId: member.id,
-            email,
-            targetRole: "Super Admin",
-            metadata: {
-              ...mergedMeta,
-              accessScope: "all_content",
-              governanceRole: govRole,
-              policySource: "leadership",
-            },
-          })
-          break
-        }
-
-        if (!hasExplicitGrant) {
-          break
-        }
-
-        entitlements.push({
-          memberId: member.id,
-          email,
-          targetRole: latestGrant?.role?.trim() || "Editor",
-          metadata: {
-            ...mergedMeta,
-            accessScope: "all_content",
             policySource: "explicit_grant",
           },
         })

@@ -16,7 +16,7 @@ Within the Membership Management Platform, internal feature permissions are cent
 
 ### 1.2 External IT Infrastructure Scope
 
-External IT infrastructure platforms (**GitHub Organization**, **Vercel (via Vaultwarden Shared Seat)**, **Vaultwarden**, **Supabase**, **Strapi**, **Mailgun**, and **Plausible**) cannot enforce Supabase RLS directly. Instead, the **Central Access Provisioning Engine** under `lib/server/access-provisioning/` bridges `public.members_main` and explicit grants to each service via a plug-and-play `AccessAdapter` contract.
+External IT infrastructure platforms (**GitHub Organization**, **Vercel (via Vaultwarden Shared Seat)**, **Vaultwarden**, **Supabase**, **Mailgun**, and **Plausible**) cannot enforce Supabase RLS directly. Instead, the **Central Access Provisioning Engine** under `lib/server/access-provisioning/` bridges `public.members_main` and explicit grants to each service via a plug-and-play `AccessAdapter` contract.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
@@ -35,12 +35,12 @@ External IT infrastructure platforms (**GitHub Organization**, **Vercel (via Vau
 │  - Fetches credentials strictly from isolated Vault (`tbc-access-vault`)     │
 │  - Runs adapter.dryRunDiff() -> adapter.grantAccess() / revokeAccess()       │
 │  - Protects break-glass accounts (`it@tum-blockchain.com`, `owner`)          │
-└────┬──────────┬──────────────┬──────────┬──────────┬──────────┬──────────┬───┘
-     │          │              │          │          │          │          │
-     ▼          ▼              ▼          ▼          ▼          ▼          ▼
- [GitHub]  [Vercel] ───► [Vaultwarden] [Supabase] [Strapi]  [Mailgun] [Plausible]
- (GitHub   (Vaultwarden   (Bitwarden    (Mgmt API) (Admin    (Hybrid   (Manual
-  App)      Collection)    Public API)              API)      Audit)    Task)
+└────┬──────────┬──────────────┬──────────────┬──────────────┬──────────────┬──┘
+     │          │              │              │              │              │
+     ▼          ▼              ▼              ▼              ▼              ▼
+ [GitHub]  [Vercel] ───► [Vaultwarden]   [Supabase]     [Mailgun]      [Plausible]
+ (GitHub   (Vaultwarden   (Bitwarden     (Mgmt API)     (Hybrid        (Manual
+  App)      Collection)    Public API)                   Audit)         Task)
 ```
 
 ### 1.3 Finalized TBC Governance & Policy Rules
@@ -50,7 +50,7 @@ Encoded in [policy.ts](../../lib/server/access-provisioning/policy.ts):
 1. **Provisioning Authority (`canManageAccessProvisioning`)**:
    - Active **Head of IT**, **President**, and **Vice President** have full access to infrastructure platforms (except Mailgun's Head-of-IT-only default) and can grant/revoke access for other members across **all** platforms (including Mailgun).
 2. **Default Access = NONE Across All Platforms**:
-   - No regular member or non-leadership Board Member receives automatic access to `github`, `vercel`, `vaultwarden`, `supabase`, `strapi`, `mailgun`, or `plausible` without an explicit grant.
+   - No regular member or non-leadership Board Member receives automatic access to `github`, `vercel`, `vaultwarden`, `supabase`, `mailgun`, or `plausible` without an explicit grant.
    - Any member whose `Status` is not `Active` (`Passive`, `Left`, `Kicked out`, `Alumni`, `Honorary`, `Advisor`) **always** evaluates to zero entitlements—even if a stale explicit grant exists.
 3. **Dry-Run Diff & Safety Guardrails (`computeAccessDiff`)**:
    - Before any mutation, every adapter executes `dryRunDiff(desired, ctx)` against live `listAccess(ctx)` state, producing `{ toGrant, toRevoke, toUpdate, manualTasks, unchangedCount, unmappedIdentities, protectedSkipped }`.
@@ -105,7 +105,7 @@ Adapter credentials are isolated from the main membership database in a **dedica
 | Layer | Mechanism | What Lives Here | Why |
 | --- | --- | --- | --- |
 | **Bootstrap Secrets** | Vercel Environment Variables (`sensitive` / `encrypted`) | `ACCESS_VAULT_SUPABASE_URL`, `ACCESS_VAULT_SUPABASE_SERVICE_ROLE_KEY`, plus main-app `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` | Required before connecting to either Supabase project. Separating `ACCESS_VAULT_*` guarantees complete blast-radius isolation from the main membership DB. |
-| **Adapter Credentials** | **Isolated Supabase Vault** (`tbc-access-vault` / `vault.secrets`) | GitHub App ID / Installation ID / Private Key / Org, Vaultwarden Base URL / Client ID / Client Secret / Vercel Collection ID, optional Vercel Team Audit Token & Team ID, Supabase `sbp_` PAT & Org Slug, Strapi Base URL & v5 Admin Token (or v4 credentials), Mailgun API Key & Region | Encrypted at rest via `pgsodium` using an internal server-managed master key never exposed to SQL. Supports **in-place secret rotation** via `upsert_provisioning_secret()` without redeploying Vercel. |
+| **Adapter Credentials** | **Isolated Supabase Vault** (`tbc-access-vault` / `vault.secrets`) | GitHub App ID / Installation ID / Private Key / Org, Vaultwarden Base URL / Client ID / Client Secret / Vercel Collection ID, optional Vercel Team Audit Token & Team ID, Supabase `sbp_` PAT & Org Slug, Mailgun API Key & Region | Encrypted at rest via `pgsodium` using an internal server-managed master key never exposed to SQL. Supports **in-place secret rotation** via `upsert_provisioning_secret()` without redeploying Vercel. |
 
 ### 2.3 Access Boundaries (Strict `service_role`-Only Isolation)
 
@@ -117,7 +117,7 @@ Adapter credentials are isolated from the main membership database in a **dedica
 ### 2.4 Rotation & Handover Procedures
 
 - **In-Place Rotation**: Call `upsert_provisioning_secret(p_name, p_secret, p_description)` on `tbc-access-vault`; every upsert/delete appends to `public.access_provisioning_secret_audit` without ever logging secret values.
-- **Short-Lived Runtime Tokens**: GitHub App (1-hour installation access tokens minted from RS256 App JWT), Vaultwarden (OAuth2 `client_credentials` bearer token), and Strapi v4 (ephemeral Admin JWT) avoid storing static bearer tokens where possible.
+- **Short-Lived Runtime Tokens**: GitHub App (1-hour installation access tokens minted from RS256 App JWT) and Vaultwarden (OAuth2 `client_credentials` bearer token) avoid storing static bearer tokens where possible.
 - **Board Handover Checklist**: Transfer Vaultwarden `admin` / break-glass ownership, rotate `it@tum-blockchain.com` credentials and long-lived Vault secrets, and run `dryRunDiff` across all adapters to verify health.
 
 ---
@@ -197,22 +197,7 @@ Adapter credentials are isolated from the main membership database in a **dedica
 
 ---
 
-### 3.5 Strapi
-
-#### Finalized TBC Access Policy
-- **Flat Content Access (No Segmentation)**: Every granted Strapi user has uniform access across all content databases—there is no per-collection RBAC segmentation.
-- **Head of IT, President, Vice President**: `Super Admin` (protected + approval-gated).
-- **Explicitly Granted Active Members**: Uniform flat `Editor` role (all content databases).
-- **Safe Deactivation Only**: Revocation **always** calls `PUT /admin/users/:id` with `{ isActive: false }` rather than `DELETE`, preserving `createdBy`/`updatedBy` authorship history on content entries and enabling clean reactivation.
-
-#### API & Adapter Design (`adapters/strapi/`)
-- **Decision**: **Automated Admin API Adapter** (`id: 'strapi'`, `mode: 'automated'`, `identityKey: 'email'`).
-- **Auth**: Prefers Strapi v5 Admin Token (`strapi.admin_token`) with automatic fallback to Strapi v4 `POST /admin/login` JWT (`strapi.admin_email` + `strapi.admin_password`) against `strapi.base_url`. (Content API Tokens are rejected on `/admin/*`.)
-- **Endpoints**: `GET /admin/roles`, `GET /admin/users`, `POST /admin/users`, `PUT /admin/users/:id`.
-
----
-
-### 3.6 Mailgun (EU Account Users)
+### 3.5 Mailgun (EU Account Users)
 
 #### Finalized TBC Access Policy
 - **Head of IT Only by Default**: **Only** the active Head of IT receives automatic default Mailgun access (`admin`).
@@ -226,7 +211,7 @@ Adapter credentials are isolated from the main membership database in a **dedica
 
 ---
 
-### 3.7 Plausible Analytics (Self-Hosted CE)
+### 3.6 Plausible Analytics (Self-Hosted CE)
 
 #### Finalized TBC Access Policy
 - Self-hosted Plausible CE on Carle (`https://plausible.rbg.tum-blockchain.com`) runs with `DISABLE_REGISTRATION=invite_only` and lacks Enterprise `/api/v1/sites/guests` HTTP provisioning APIs.
@@ -248,7 +233,6 @@ Adapter credentials are isolated from the main membership database in a **dedica
 | **Vercel (Shared Seat)** | `vercel` | Automated (Vaultwarden) | Head of IT, President, VP (`vaultwarden_collection_member`) | `vaultwarden_collection_member` (Vercel collection) | Vaultwarden Public API + optional Vercel read-only audit token | 1 Pro seat (`it@`); NEVER invites `$20/mo` seats; optional 1-seat drift audit |
 | **Vaultwarden** | `vaultwarden` | Automated | Head of IT, President, VP (`admin`) | `user` + granted `collections[]` | Organization Public API (`client_credentials`) | Protects `owner` & `it@`; collection updates preserve unrelated collections |
 | **Supabase** | `supabase` | Hybrid | Head of IT, President, VP (`Administrator`) | `Developer` | Scoped `sbp_` PAT (`it@`) in isolated Vault | Protects `Owner` (`it@`); approval gate for `Owner`/`Administrator` |
-| **Strapi** | `strapi` | Automated | Head of IT, President, VP (`Super Admin`) | `Editor` (flat all-content access) | v5 Admin Token or v4 Admin JWT | Safe deactivation ONLY (`isActive: false`); protects `Super Admin` |
 | **Mailgun** | `mailgun` | Hybrid (Audit + Manual) | **Head of IT only** (`admin`); Pres/VP can still grant | `developer` | `MAILGUN_API_KEY` (Basic Auth, `api.eu.mailgun.net`) | Automated `/v5/users` drift detection + tracked Control Panel tasks |
 | **Plausible CE** | `plausible` | Manual Task | Head of IT, President, VP (`admin`) | `viewer` | Carle superadmin (`it@`) in Vaultwarden | `DISABLE_REGISTRATION=invite_only`; tracked manual checklist |
 
@@ -257,7 +241,7 @@ Adapter credentials are isolated from the main membership database in a **dedica
 1. **Completed — Core Engine, Isolated Vault, Policy Engine, & All Adapters**:
    - Plug-and-play core (`types.ts`, `diff.ts`, `secrets.ts`, `registry.ts`, `policy.ts`, `adapters/manual-task`, `adapters/_template`).
    - Standalone Vault SQL migration (`supabase/access_provisioning_secrets.sql`) deployed on isolated project `tbc-access-vault` with strict `ACCESS_VAULT_SUPABASE_*` isolation.
-   - All 7 platform adapters (`github`, `vercel`, `vaultwarden`, `supabase`, `strapi`, `mailgun`, `plausible`) + `manual-task`, contract test harness (`tests/access-provisioning/`), and read-only CLI (`scripts/run-adapter-dry-run.mjs`).
+   - All 6 core infrastructure adapters (`github`, `vercel`, `vaultwarden`, `supabase`, `mailgun`, `plausible`) plus additional platform adapters (`google-workspace`, `notion`, `tally`, `whatsapp`, `ghost`) + `manual-task`, contract test harness (`tests/access-provisioning/`), and read-only CLI (`scripts/run-adapter-dry-run.mjs`).
    - Member `GitHub` handle column (`supabase/members_github_username.sql`), profile editor, and membership card links.
 2. **Next — Database Persistence & Admin Dashboard UI**:
    - Add main-DB tables for explicit access grants (`access_provisioning_grants`), manual task tracking, and append-only provisioning execution audit logs.

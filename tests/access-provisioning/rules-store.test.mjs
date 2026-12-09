@@ -92,21 +92,6 @@ const SEEDED_TBC_RULES = [
   makeRule('supabase', 'governance_role', 'vice_president', 'Administrator'),
   makeRule('supabase', 'explicit_grant', '*', 'Developer'),
 
-  // Strapi (flat access)
-  makeRule('strapi', 'default', '*', null, { accessScope: 'all_content' }),
-  makeRule('strapi', 'governance_role', 'head_of_it', 'Super Admin', {
-    accessScope: 'all_content',
-  }),
-  makeRule('strapi', 'governance_role', 'president', 'Super Admin', {
-    accessScope: 'all_content',
-  }),
-  makeRule('strapi', 'governance_role', 'vice_president', 'Super Admin', {
-    accessScope: 'all_content',
-  }),
-  makeRule('strapi', 'explicit_grant', '*', 'Editor', {
-    accessScope: 'all_content',
-  }),
-
   // Mailgun (Head of IT ONLY by default)
   makeRule('mailgun', 'default', '*', null),
   makeRule('mailgun', 'governance_role', 'head_of_it', 'admin'),
@@ -303,7 +288,7 @@ describe('loadAccessProvisioningState', () => {
       ],
       grants: [
         makeGrant(5, 'github', null, null),
-        makeGrant(4, 'strapi', 'Editor', { note: 'marketing' }),
+        makeGrant(4, 'supabase', 'Developer', { note: 'marketing' }),
         makeGrant(6, 'github', 'member', {}, { active: false }),
       ],
     })
@@ -388,7 +373,6 @@ describe('evaluateEntitlementsFromStoredRules', () => {
       makeGrant(5, 'vercel'),
       makeGrant(5, 'vaultwarden', null, { collections: ['vercel', 'dns'] }),
       makeGrant(5, 'supabase'),
-      makeGrant(4, 'strapi'),
       makeGrant(2, 'mailgun', 'admin'), // President explicitly granted Mailgun
       makeGrant(5, 'mailgun'), // inherits 'developer'
     ]
@@ -477,22 +461,9 @@ describe('evaluateEntitlementsFromStoredRules', () => {
           e.metadata?.collection === 'vercel',
       ),
     )
-
-    // Strapi flat access
-    const strapiDesired = evaluateEntitlementsFromStoredRules(
-      SAMPLE_MEMBERS,
-      SEEDED_TBC_RULES,
-      grants,
-      'strapi',
-    )
-    assert.equal(strapiDesired.find((e) => e.memberId === 4)?.targetRole, 'Editor')
-    assert.equal(
-      strapiDesired.find((e) => e.memberId === 4)?.metadata?.accessScope,
-      'all_content',
-    )
   })
 
-  test('dynamically reflects DB rule edits without code deploys (department rule, Strapi role update, and brand-new future tool "discord")', () => {
+  test('dynamically reflects DB rule edits without code deploys (department rule, Plausible role update, and brand-new future tool "discord")', () => {
     // 1. Add a department rule in DB granting IT & Development members automatic Supabase Developer access
     const rulesWithItDept = [
       ...SEEDED_TBC_RULES,
@@ -514,20 +485,20 @@ describe('evaluateEntitlementsFromStoredRules', () => {
     // Passive IT member (id 7) must STILL be denied despite matching department!
     assert.equal(supaDesired.some((e) => e.memberId === 7), false)
 
-    // 2. Edit Strapi explicit_grant rule in DB from 'Editor' -> 'Content Manager' (version 2)
-    const editedStrapiRules = SEEDED_TBC_RULES.map((r) =>
-      r.platform_id === 'strapi' && r.subject_type === 'explicit_grant'
-        ? { ...r, target_role: 'Content Manager', version: 2 }
+    // 2. Edit Plausible explicit_grant rule in DB from 'viewer' -> 'editor' (version 2)
+    const editedPlausibleRules = SEEDED_TBC_RULES.map((r) =>
+      r.platform_id === 'plausible' && r.subject_type === 'explicit_grant'
+        ? { ...r, target_role: 'editor', version: 2 }
         : r,
     )
-    const strapiDesired = evaluateEntitlementsFromStoredRules(
+    const plausibleDesired = evaluateEntitlementsFromStoredRules(
       SAMPLE_MEMBERS,
-      editedStrapiRules,
-      [makeGrant(4, 'strapi')],
-      'strapi',
+      editedPlausibleRules,
+      [makeGrant(4, 'plausible')],
+      'plausible',
     )
-    const mktBoard = strapiDesired.find((e) => e.memberId === 4)
-    assert.equal(mktBoard?.targetRole, 'Content Manager')
+    const mktBoard = plausibleDesired.find((e) => e.memberId === 4)
+    assert.equal(mktBoard?.targetRole, 'editor')
     assert.equal(mktBoard?.metadata?.ruleVersion, 2)
 
     // 3. Add a brand-new future tool ('discord') purely via DB rule rows — zero TypeScript edits!

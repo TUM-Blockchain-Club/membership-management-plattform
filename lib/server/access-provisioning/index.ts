@@ -134,12 +134,6 @@ export {
 } from "./adapters/supabase"
 
 export {
-  createStrapiAdapter,
-  strapiAdapter,
-  type StrapiAdapterOptions,
-} from "./adapters/strapi"
-
-export {
   createMailgunAdapter,
   mailgunAdapter,
   type MailgunAdapterOptions,

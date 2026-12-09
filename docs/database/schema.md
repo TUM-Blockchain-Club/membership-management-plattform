@@ -22,6 +22,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/access_provisioning_rules.sql` (main membership database; stores editable platform rules, per-member grants, and rule/grant audit history)
   - `supabase/access_provisioning_tally_active_members.sql` (main membership database; gives Active members and advisors Tally access)
   - `supabase/access_provisioning_notion_active_members.sql` (main membership database; gives Active members and advisors Notion access)
+  - `supabase/access_provisioning_remove_strapi.sql` (main membership database; disables previously seeded Strapi rules and revokes active Strapi grants)
   - `supabase/access_provisioning_secrets.sql` (standalone; applied to the dedicated isolated Access Provisioning Vault Supabase project, not the main membership database)
 - Import tooling:
   - `scripts/import-external-events-csv.mjs`
@@ -408,7 +409,7 @@ Stores declarative, versioned Central Access Provisioning Engine rules in the ma
 | `subject_type` | `text` | no | none | Check-constrained to `default`, `governance_role`, `department`, or `explicit_grant`. |
 | `subject_value` | `text` | no | none | Non-empty subject key (e.g. `*`, `head_of_it`, `president`, `vice_president`, or a department name). |
 | `target_role` | `text` | yes | none | Platform role to assign (`null` means no automatic access / deny). |
-| `metadata` | `jsonb` | no | `{}` | Rule metadata JSON object (e.g. `{"teams":["members"]}`, `{"backedBy":"vaultwarden","collection":"vercel"}`, `{"accessScope":"all_content"}`). |
+| `metadata` | `jsonb` | no | `{}` | Rule metadata JSON object (e.g. `{"teams":["members"]}`, `{"backedBy":"vaultwarden","collection":"vercel"}`). |
 | `enabled` | `boolean` | no | `true` | Soft toggle for disabling a rule without deleting history. |
 | `version` | `integer` | no | `1` | Monotonically incremented by `upsert_access_provisioning_rule`. |
 | `updated_by` | `bigint` | yes | none | References `members_main(id)` (`on delete set null`). |

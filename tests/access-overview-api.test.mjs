@@ -63,7 +63,7 @@ test('checks exactly the requested platform and is never cached', async () => {
 })
 
 test('only the supported platforms can be checked', async () => {
-  for (const platform of ['tally', 'strapi', 'manual-task', '__proto__']) assert.equal((await get(platform)).status, 404)
+  for (const platform of ['tally', 'mailgun', 'manual-task', '__proto__']) assert.equal((await get(platform)).status, 404)
   assert.equal(vaultTouched, false)
 })
 

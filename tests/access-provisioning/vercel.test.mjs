@@ -52,7 +52,7 @@ function createCombinedMock({
   vaultwardenCollections = [
     { id: VERCEL_COLLECTION_ID, name: 'Vercel Pro (it@tum-blockchain.com)' },
     { id: 'col_finance', name: 'Finance Tools' },
-    { id: 'col_strapi', name: 'Strapi CMS' },
+    { id: 'col_mailgun', name: 'Mailgun EU' },
   ],
   vercelTeamMembers = [
     {
@@ -240,7 +240,7 @@ const contractVaultwardenMembers = [
     accessAll: false,
     collections: [
       {
-        id: 'col_strapi',
+        id: 'col_mailgun',
         readOnly: false,
         hidePasswords: false,
         manage: false,
@@ -363,7 +363,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
               manage: false,
             },
             {
-              id: 'col_strapi',
+              id: 'col_mailgun',
               readOnly: false,
               hidePasswords: false,
               manage: false,
@@ -418,13 +418,13 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
       false,
     )
 
-    // Verify Alice received col_vercel while keeping col_finance and col_strapi
+    // Verify Alice received col_vercel while keeping col_finance and col_mailgun
     const aliceAfterGrant = mock.state.vaultwardenMembers.find(
       (m) => m.email === 'alice@tum-blockchain.com',
     )
     assert.deepEqual(
       aliceAfterGrant.collections.map((c) => c.id),
-      ['col_finance', 'col_strapi', VERCEL_COLLECTION_ID],
+      ['col_finance', 'col_mailgun', VERCEL_COLLECTION_ID],
     )
 
     // Verify Carol was invited to Vaultwarden with ONLY col_vercel
@@ -480,7 +480,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
               manage: false,
             },
             {
-              id: 'col_strapi',
+              id: 'col_mailgun',
               readOnly: false,
               hidePasswords: false,
               manage: false,
@@ -534,7 +534,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
       [],
     )
 
-    // Alice still has col_finance and col_strapi, and lost ONLY VERCEL_COLLECTION_ID
+    // Alice still has col_finance and col_mailgun, and lost ONLY VERCEL_COLLECTION_ID
     const alice = mock.state.vaultwardenMembers.find(
       (m) => m.id === 'mem_alice',
     )
@@ -547,7 +547,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
         manage: false,
       },
       {
-        id: 'col_strapi',
+        id: 'col_mailgun',
         readOnly: false,
         hidePasswords: false,
         manage: false,

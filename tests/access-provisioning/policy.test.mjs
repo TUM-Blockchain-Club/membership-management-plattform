@@ -194,7 +194,7 @@ describe('Default NONE access & inactive member revocation', () => {
       assert.equal(memberIds.includes(7), false, `${platform} must not auto-grant Research Core Member`)
     }
 
-    // Across ALL 12 platforms, Passive / Left / Kicked out NEVER get access
+    // Across ALL 11 platforms, Passive / Left / Kicked out NEVER get access
     for (const platform of MANAGED_PLATFORM_IDS) {
       const memberIds = all[platform].map((e) => e.memberId)
       assert.equal(memberIds.includes(8), false, `${platform} must not grant Passive member`)
@@ -207,7 +207,7 @@ describe('Default NONE access & inactive member revocation', () => {
     const staleGrants = [
       { memberId: 8, platformId: 'github', role: 'member' },
       { memberId: 9, platformId: 'supabase', role: 'Administrator' },
-      { memberId: 10, platformId: 'strapi', role: 'Editor' },
+      { memberId: 10, platformId: 'ghost', role: 'editor' },
       { memberId: 8, platformId: 'vercel' },
       { memberId: 9, platformId: 'mailgun', role: 'admin' },
       { memberId: 10, platformId: 'vaultwarden', metadata: { collections: ['col-1'] } },
@@ -229,8 +229,8 @@ describe('Default NONE access & inactive member revocation', () => {
       { memberId: 5, platformId: 'supabase', role: 'Developer', active: false },
       {
         memberId: 4,
-        platformId: 'strapi',
-        role: 'Editor',
+        platformId: 'ghost',
+        role: 'editor',
         expiresAt: '2026-12-08T11:59:59.000Z',
       },
       {
@@ -248,7 +248,7 @@ describe('Default NONE access & inactive member revocation', () => {
       false,
     )
     assert.equal(
-      evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'strapi', { now }).some(
+      evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'ghost', { now }).some(
         (e) => e.memberId === 4,
       ),
       false,
@@ -399,22 +399,6 @@ describe('Platform-specific TBC policy rules', () => {
     assert.equal(desired.find((e) => e.memberId === 3)?.targetRole, 'Administrator')
     assert.equal(desired.find((e) => e.memberId === 5)?.targetRole, 'Developer')
     assert.equal(desired.find((e) => e.memberId === 4)?.targetRole, 'Administrator')
-  })
-
-  test('strapi: flat access (no segmentation) -> leadership Super Admin, explicit members uniform Editor (or explicit role)', () => {
-    const grants = [
-      { memberId: 4, platformId: 'strapi' },
-      { memberId: 5, platformId: 'strapi', role: 'Author' },
-    ]
-    const desired = evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'strapi')
-
-    assert.equal(desired.find((e) => e.memberId === 1)?.targetRole, 'Super Admin')
-    assert.equal(desired.find((e) => e.memberId === 2)?.targetRole, 'Super Admin')
-    assert.equal(desired.find((e) => e.memberId === 3)?.targetRole, 'Super Admin')
-    assert.equal(desired.find((e) => e.memberId === 4)?.targetRole, 'Editor')
-    assert.equal(desired.find((e) => e.memberId === 4)?.metadata?.accessScope, 'all_content')
-    assert.equal(desired.find((e) => e.memberId === 5)?.targetRole, 'Author')
-    assert.equal(desired.find((e) => e.memberId === 5)?.metadata?.accessScope, 'all_content')
   })
 
   test('mailgun: ONLY Head of IT gets automatic default access; President & VP do NOT unless explicitly granted, yet all 3 can grant access', () => {

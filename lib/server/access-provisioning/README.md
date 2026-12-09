@@ -1,6 +1,6 @@
 # Central Access Provisioning Engine
 
-Plug-and-play core foundation for reconciling TBC membership entitlements against external tools (GitHub, Vercel, Supabase, Strapi, Mailgun, Plausible, Notion, Discord, Vaultwarden, and future platforms).
+Plug-and-play core foundation for reconciling TBC membership entitlements against external tools (GitHub, Vercel, Supabase, Mailgun, Plausible, Notion, Discord, Vaultwarden, and future platforms).
 
 ## Folder Layout
 
@@ -23,7 +23,7 @@ Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
 
 ## Add a New Tool Adapter in 4 Steps
 
-1. **Create your adapter folder**: copy `adapters/_template/index.ts` to `adapters/<platform>/index.ts` using a lowercase slug (`^[a-z0-9][a-z0-9-]{1,63}$`, e.g. `vercel`, `github`, `strapi`).
+1. **Create your adapter folder**: copy `adapters/_template/index.ts` to `adapters/<platform>/index.ts` using a lowercase slug (`^[a-z0-9][a-z0-9-]{1,63}$`, e.g. `vercel`, `github`, `supabase`).
    - For tools without write APIs (e.g. Plausible, Notion, Figma), reuse `createManualTaskAdapter({ id, displayName, ownerRole, runbookUrl, listAccessFn? })` instead of writing boilerplate.
 2. **Implement the `AccessAdapter` interface**:
    - Implement `listAccess(ctx)`, `dryRunDiff(desired, ctx)` (delegating to `computeAccessDiff`), `grantAccess(items, ctx)`, `revokeAccess(items, ctx)`, and optional `healthCheck(ctx)`.
@@ -35,7 +35,7 @@ Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
 
 ## Secret Naming Conventions
 
-- Secret names must match `^[a-z0-9][a-z0-9._-]{1,127}$` (e.g. `vercel.team.token`, `github.org.pat`, `strapi.admin.jwt`).
+- Secret names must match `^[a-z0-9][a-z0-9._-]{1,127}$` (e.g. `vercel.team.token`, `github.org.pat`, `supabase.management_pat`).
 - Secrets are owned by club role accounts (never personal accounts) and stored in a **dedicated, isolated Access Provisioning Vault Supabase project** provisioned with `supabase/access_provisioning_secrets.sql` (`get_provisioning_secret`).
 - Configure the isolated Vault connection via server-only `ACCESS_VAULT_SUPABASE_URL` and `ACCESS_VAULT_SUPABASE_SERVICE_ROLE_KEY`. `getAccessVaultAdminClient()` intentionally **never** falls back to the main membership database's `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`.
 - In **production** (`NODE_ENV=production` or `allowEnvFallback: false`), `createSupabaseVaultSecretProvider()` fails closed if the isolated Vault client is unconfigured or Vault RPC errors.

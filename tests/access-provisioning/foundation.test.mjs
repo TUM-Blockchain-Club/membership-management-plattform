@@ -38,7 +38,7 @@ describe('isValidAdapterId & isValidSecretName', () => {
       'github',
       'manual-task',
       'a1',
-      'strapi-cms-v5',
+      'ghost-blog-v5',
       'a'.repeat(64),
     ]) {
       assert.equal(isValidAdapterId(valid), true, `expected valid: ${valid}`)
@@ -71,7 +71,7 @@ describe('isValidAdapterId & isValidSecretName', () => {
     for (const valid of [
       'vercel.team.token',
       'github_org_pat',
-      'strapi-admin-jwt',
+      'mailgun-api-key',
       'ab',
       `a${'b'.repeat(127)}`,
     ]) {
@@ -839,14 +839,13 @@ describe('createAdapterRegistry & defaultAdapterRegistry', () => {
     )
   })
 
-  test('defaultAdapterRegistry comes pre-populated with manual-task and all 12 platform adapters (13 total)', () => {
+  test('defaultAdapterRegistry comes pre-populated with manual-task and all 11 platform adapters (12 total)', () => {
     const expectedIds = [
       'manual-task',
       'github',
       'vercel',
       'vaultwarden',
       'supabase',
-      'strapi',
       'mailgun',
       'plausible',
       'google-workspace',

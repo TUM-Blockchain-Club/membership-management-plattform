@@ -12,7 +12,6 @@ export const CHECKED_PLATFORMS = [
 export const PLATFORMS = [
   ...CHECKED_PLATFORMS,
   { id: 'tally', name: 'Tally' },
-  { id: 'strapi', name: 'Strapi' },
   { id: 'mailgun', name: 'Mailgun' },
   { id: 'plausible', name: 'Plausible' },
   { id: 'ghost', name: 'Ghost' },

@@ -475,7 +475,7 @@ revoke all on function public.set_access_provisioning_grant(bigint, text, boolea
 grant execute on function public.set_access_provisioning_grant(bigint, text, boolean, text, jsonb, timestamptz)
   to authenticated;
 
--- Idempotent seed of TBC's baseline access rules across all 7 managed platforms.
+-- Idempotent seed of TBC's baseline access rules across all managed platforms.
 -- Reapplying this migration never overwrites rules customized after initial seeding.
 with seeded as (
   insert into public.access_provisioning_rules (
@@ -514,13 +514,6 @@ with seeded as (
     ('supabase', 'governance_role', 'president', 'Administrator', '{}'::jsonb),
     ('supabase', 'governance_role', 'vice_president', 'Administrator', '{}'::jsonb),
     ('supabase', 'explicit_grant', '*', 'Developer', '{}'::jsonb),
-
-    -- Strapi Admin Panel (flat full-content access, no per-collection segmentation).
-    ('strapi', 'default', '*', null, '{"accessScope":"all_content"}'::jsonb),
-    ('strapi', 'governance_role', 'head_of_it', 'Super Admin', '{"accessScope":"all_content"}'::jsonb),
-    ('strapi', 'governance_role', 'president', 'Super Admin', '{"accessScope":"all_content"}'::jsonb),
-    ('strapi', 'governance_role', 'vice_president', 'Super Admin', '{"accessScope":"all_content"}'::jsonb),
-    ('strapi', 'explicit_grant', '*', 'Editor', '{"accessScope":"all_content"}'::jsonb),
 
     -- Mailgun (EU Account Users): ONLY Head of IT receives automatic default access;
     -- President & VP can grant access to others and receive access only if explicitly granted.
