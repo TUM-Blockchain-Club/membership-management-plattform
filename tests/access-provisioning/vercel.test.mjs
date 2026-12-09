@@ -711,4 +711,162 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
     assert.equal(resAuthFail.ok, false)
     assert.match(resAuthFail.details ?? '', /401/)
   })
+
+  test('works natively with dani-garcia/vaultwarden Personal API Key and normalizes vaultwarden_collection_member policy role', async () => {
+    const nativeOrgId = 'org-tbc-native-uuid'
+    const nativeVercelColId = 'col-it-and-dev-uuid'
+    const nativeMembers = [
+      {
+        id: 'mem_owner',
+        email: 'it@tum-blockchain.com',
+        type: 0,
+        status: 2,
+        groups: [],
+        collections: [],
+      },
+      {
+        id: 'mem_head_of_it',
+        email: 'head-of-it@tum-blockchain.com',
+        type: 1,
+        status: 2,
+        groups: [],
+        collections: [],
+      },
+      {
+        id: 'mem_dev',
+        email: 'dev@tum-blockchain.com',
+        type: 2,
+        status: 2,
+        groups: ['grp_it'],
+        collections: [
+          {
+            id: nativeVercelColId,
+            readOnly: false,
+            hidePasswords: false,
+            manage: false,
+          },
+          {
+            id: 'col_other',
+            readOnly: true,
+            hidePasswords: false,
+            manage: false,
+          },
+        ],
+      },
+    ]
+
+    const requests = []
+    const nativeFetch = async (url, init = {}) => {
+      const method = (init.method ?? 'GET').toUpperCase()
+      const parsed = new URL(url)
+      const bodyText = typeof init.body === 'string' ? init.body : undefined
+      requests.push({ method, pathname: parsed.pathname, search: parsed.search })
+
+      if (method === 'POST' && parsed.pathname === '/identity/connect/token') {
+        const params = new URLSearchParams(bodyText ?? '')
+        assert.equal(params.get('scope'), 'api')
+        return jsonResponse({ access_token: 'native_tok', expires_in: 3600 })
+      }
+      if (init.headers?.Authorization !== 'Bearer native_tok') {
+        return jsonResponse({ message: 'Unauthorized' }, { status: 401 })
+      }
+      if (
+        method === 'GET' &&
+        parsed.pathname === `/api/organizations/${nativeOrgId}/collections`
+      ) {
+        return jsonResponse({
+          data: [
+            { id: nativeVercelColId, organizationId: nativeOrgId, name: '2.enc' },
+          ],
+        })
+      }
+      if (
+        method === 'GET' &&
+        parsed.pathname === `/api/organizations/${nativeOrgId}/users`
+      ) {
+        return jsonResponse({ data: nativeMembers })
+      }
+      if (
+        method === 'PUT' &&
+        parsed.pathname === `/api/organizations/${nativeOrgId}/users/mem_dev`
+      ) {
+        const body = JSON.parse(bodyText ?? '{}')
+        nativeMembers[2].collections = body.collections
+        nativeMembers[2].groups = body.groups
+        return new Response(null, { status: 200 })
+      }
+      return jsonResponse({ message: `Unhandled ${method} ${parsed.pathname}` }, { status: 404 })
+    }
+
+    const adapter = createVercelAdapter({ fetchFn: nativeFetch })
+    const ctx = {
+      secrets: createInMemorySecretProvider({
+        'vaultwarden.base_url': 'https://password.tum-blockchain.com',
+        'vaultwarden.client_id': 'user.it-owner-uuid',
+        'vaultwarden.client_secret': 'vw_personal_secret',
+        'vaultwarden.organization_id': nativeOrgId,
+        'vaultwarden.vercel_collection_id': nativeVercelColId,
+      }),
+      dryRun: false,
+    }
+
+    const health = await adapter.healthCheck(ctx)
+    assert.equal(health.ok, true)
+    assert.match(health.details ?? '', new RegExp(nativeVercelColId))
+
+    // Real DB policy rule uses targetRole: 'vaultwarden_collection_member'
+    const diff = await adapter.dryRunDiff(
+      [
+        {
+          memberId: 10,
+          email: 'head-of-it@tum-blockchain.com',
+          targetRole: 'vaultwarden_collection_member',
+        },
+        {
+          memberId: 11,
+          email: 'dev@tum-blockchain.com',
+          targetRole: 'vaultwarden_collection_member',
+        },
+        {
+          memberId: 12,
+          email: 'new-vp@tum-blockchain.com',
+          targetRole: 'vaultwarden_collection_member',
+        },
+      ],
+      ctx,
+    )
+
+    // Both existing members match without false wrongRole updates, and it@ owner is protected
+    assert.equal(diff.unchangedCount, 2)
+    assert.deepEqual(diff.toUpdate, [])
+    assert.deepEqual(
+      diff.toGrant.map((g) => g.identifier),
+      ['new-vp@tum-blockchain.com'],
+    )
+    assert.deepEqual(diff.toRevoke, [])
+    assert.deepEqual(diff.protectedSkipped, ['it@tum-blockchain.com'])
+
+    // Revoking dev removes ONLY the Vercel collection and preserves col_other + grp_it
+    const revokeRes = await adapter.revokeAccess(
+      [
+        {
+          action: 'revoke',
+          identifier: 'dev@tum-blockchain.com',
+          externalId: 'mem_dev',
+          reason: 'Revoked Vercel collection',
+        },
+      ],
+      ctx,
+    )
+    assert.equal(revokeRes[0].outcome, 'applied')
+    assert.deepEqual(
+      nativeMembers[2].collections.map((c) => c.id),
+      ['col_other'],
+    )
+    assert.deepEqual(nativeMembers[2].groups, ['grp_it'])
+    assert.equal(
+      requests.some((r) => r.method === 'DELETE'),
+      false,
+    )
+  })
 })

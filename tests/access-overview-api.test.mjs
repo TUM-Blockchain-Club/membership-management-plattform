@@ -67,10 +67,12 @@ test('only the supported platforms can be checked', async () => {
   assert.equal(vaultTouched, false)
 })
 
-test('vaultwarden is a supported checked platform', async () => {
-  const response = await get('vaultwarden')
-  assert.equal(response.status, 200)
-  assert.deepEqual(checks, ['vaultwarden'])
+test('vaultwarden and vercel are supported checked platforms', async () => {
+  const vwResponse = await get('vaultwarden')
+  assert.equal(vwResponse.status, 200)
+  const vercelResponse = await get('vercel')
+  assert.equal(vercelResponse.status, 200)
+  assert.deepEqual(checks, ['vaultwarden', 'vercel'])
 })
 
 test('reports not connected when the vault is not configured', async () => {

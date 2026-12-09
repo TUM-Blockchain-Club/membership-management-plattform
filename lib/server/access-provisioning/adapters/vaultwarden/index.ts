@@ -613,7 +613,11 @@ function resolveCollectionAssignmentForItem(
   } else if (desiredNorm === "manage" || desiredNorm === "manager") {
     readOnly = false
     manage = true
-  } else if (desiredNorm === "member" || desiredNorm === "user") {
+  } else if (
+    desiredNorm === "member" ||
+    desiredNorm === "user" ||
+    desiredNorm === "vaultwarden_collection_member"
+  ) {
     readOnly = defaults.readOnly ?? false
     manage = defaults.manage ?? false
   }
@@ -636,6 +640,28 @@ function resolveCollectionAssignmentForItem(
     hidePasswords,
     manage,
   }
+}
+
+function normalizeCollectionDesiredRole(role: string): string {
+  const normalized = normalizeIdentifier(role)
+  if (
+    normalized === "vaultwarden_collection_member" ||
+    normalized === "user" ||
+    normalized === "member"
+  ) {
+    return "member"
+  }
+  if (
+    normalized === "readonly" ||
+    normalized === "read_only" ||
+    normalized === "viewer"
+  ) {
+    return "read_only"
+  }
+  if (normalized === "manager" || normalized === "manage") {
+    return "manage"
+  }
+  return role
 }
 
 function deriveCollectionMemberRole(
@@ -1700,10 +1726,14 @@ export function createVaultwardenCollectionAdapter(
       ctx: AdapterContext,
     ): Promise<AccessDiff> {
       const actual = await adapter.listAccess(ctx)
+      const normalizedDesired = desired.map((entry) => ({
+        ...entry,
+        targetRole: normalizeCollectionDesiredRole(entry.targetRole),
+      }))
       return computeAccessDiff({
         adapterId: config.id,
         identityKey: adapter.identityKey,
-        desired,
+        desired: normalizedDesired,
         actual,
         protectedIdentifiers,
         protectedRoles,
