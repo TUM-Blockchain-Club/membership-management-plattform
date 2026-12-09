@@ -19,6 +19,7 @@ import {
   MailIcon,
   PenLineIcon,
   UserIcon,
+  UserPlusIcon,
   UsersIcon,
 } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -92,6 +93,7 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
     items: [
       { key: 'admin-access', label: 'Admin Access', icon: ShieldCheckIcon },
       { key: 'access-overview', label: 'Access Overview', icon: KeyRoundIcon },
+      { key: 'joiners', label: 'New Joiners', icon: UserPlusIcon },
       { key: 'event-grants', label: 'Event Grants', icon: CalendarIcon },
       { key: 'stats', label: 'Statistics', icon: BarChart3Icon },
       { key: 'link-analytics', label: 'Link Analytics', icon: LinkIcon },
@@ -143,7 +145,7 @@ export function DashboardSidebar({
   const memberEmail = member?.['TBC Email'] || 'TBC member account'
   const isItemVisible = (item: NavigationItem) => {
     if (item.key === 'event-grants') return showGrantAdminTab
-    if (item.key === 'access-overview') return showAccessOverviewTab
+    if (item.key === 'access-overview' || item.key === 'joiners') return showAccessOverviewTab
     if (item.key === 'admin-access') return showAdminAccessTab
     if (item.key === 'coffee-chats-admin') return showCoffeeChatsAdminTab
     if (item.key === 'nft-approvals') return showNftApprovalsTab

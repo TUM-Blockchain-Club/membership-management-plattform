@@ -33,6 +33,7 @@ export type DashboardStats = {
 export type DashboardTab =
   | 'event-grants'
   | 'access-overview'
+  | 'joiners'
   | 'admin-access'
   | 'home'
   | 'profile'

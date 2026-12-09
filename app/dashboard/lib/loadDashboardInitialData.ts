@@ -5,6 +5,8 @@ import { getRequestMember } from '@/lib/server/requestMember'
 import { canManageAccessProvisioning } from '@/lib/server/access-provisioning/policy'
 import { hasLocalDevBypassSpecialAccess } from '@/lib/devBypass'
 import { coffeeChatsDemoEnabled, demoDashboardMember } from '@/lib/coffee-chats'
+import { FAKE_DEV_LEADER_MEMBER, isJoinerFakeModeEnabled } from '@/lib/server/joiners/services'
+import type { DashboardMember } from '@/app/components/dashboard/types'
 
 export const loadDashboardInitialData = cache(async (): Promise<DashboardInitialData> => {
   if (coffeeChatsDemoEnabled) return {
@@ -13,6 +15,33 @@ export const loadDashboardInitialData = cache(async (): Promise<DashboardInitial
     hasSpecialAccess: true, viewedMemberHasSpecialAccess: true,
   }
   const { member, user, supabase, dataClient, isDevBypass, error } = await getRequestMember()
+  if (!member && isDevBypass && isJoinerFakeModeEnabled()) {
+    const fakeMember = {
+      ...FAKE_DEV_LEADER_MEMBER,
+      created_at: '2026-01-01T00:00:00.000Z',
+      'Project/Task': null,
+      'Area of Expertise': null,
+      Picture: null,
+      Uni: 'TUM',
+      'Semester Joined': 'WS2025',
+      Degree: 'Master',
+      Phone: null,
+      Linkedin: null,
+      GitHub: null,
+      Telegram: null,
+      Discord: null,
+      Instagram: null,
+      Twitter: null,
+      'Size Merch': null,
+    } as DashboardMember
+    return {
+      allMembers: [], events: [], member: fakeMember, message: null,
+      hasSpecialAccess: false, viewedMemberHasSpecialAccess: false,
+      canManageCoffeeChats: false, canManageGrants: false,
+      canManageNewsletter: false, canManageNftRequests: false,
+      canViewAccessOverview: true,
+    }
+  }
   if (!member) return {
     allMembers: [], events: [], member: null, canManageNftRequests: false,
     hasSpecialAccess: false, viewedMemberHasSpecialAccess: false,

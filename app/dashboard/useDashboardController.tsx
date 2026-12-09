@@ -129,7 +129,9 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   }, [activeTab, loading, router, showAdminAccessTab])
 
   useEffect(() => {
-    if (!loading && activeTab === 'access-overview' && !showAccessOverviewTab) router.replace(TAB_ROUTES.home)
+    if (!loading && (activeTab === 'access-overview' || activeTab === 'joiners') && !showAccessOverviewTab) {
+      router.replace(TAB_ROUTES.home)
+    }
   }, [activeTab, loading, router, showAccessOverviewTab])
 
   useEffect(() => {
