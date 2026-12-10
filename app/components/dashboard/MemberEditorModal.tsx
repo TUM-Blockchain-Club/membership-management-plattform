@@ -5,7 +5,7 @@ import {
   SaveIcon,
   StarIcon,
 } from 'lucide-react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -124,7 +124,7 @@ export function MemberEditorModal({
                 'size-20 ring-2 ring-offset-2 ring-offset-background',
                 avatarRingClass(roleLabel, statusLabel),
               )}>
-                {pictureUrl && <AvatarImage src={pictureUrl} alt={displayName} />}
+                <AvatarLazyImage src={pictureUrl} displaySize={80} alt={displayName} loading="eager" />
                 <AvatarFallback className={cn(
                   'bg-gradient-to-br text-white font-bold text-2xl',
                   avatarGradientClass(roleLabel, statusLabel),

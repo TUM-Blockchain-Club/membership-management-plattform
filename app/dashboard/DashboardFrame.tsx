@@ -1,12 +1,12 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { ViewTransition, type ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 import dynamic from 'next/dynamic'
-import DashboardPageLoading from '@/app/(dashboard)/loading'
+import { DashboardPageSkeleton } from '@/app/components/dashboard/DashboardPageSkeleton'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
-import { Spinner } from '@/components/ui/spinner'
 import { DashboardFooter } from '@/app/components/dashboard/DashboardFooter'
 import {
   DashboardSidebar,
@@ -31,14 +31,7 @@ export function DashboardFrame({
   children: ReactNode
   dashboard: DashboardController
 }) {
-  if (dashboard.loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Spinner className="text-white" />
-      </div>
-    )
-  }
-
+  const pathname = usePathname()
   return (
     <div className="min-h-screen bg-background">
       <SidebarProvider>
@@ -46,6 +39,7 @@ export function DashboardFrame({
           member={dashboard.member}
           activeTab={dashboard.activeTab}
           onTabChange={dashboard.handleTabChange}
+          onPrefetchTab={dashboard.prefetchTabData}
           onSignOut={dashboard.handleSignOut}
           onTitleClick={dashboard.handleTitleClick}
           canUseMemberViewToggle={dashboard.canUseMemberViewToggle}
@@ -70,7 +64,9 @@ export function DashboardFrame({
 
           <DashboardTopbar activeTab={dashboard.activeTab} />
 
-          <div className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 md:py-12">
+          {/* min-h-svh keeps the footer below the fold while route data loads, so it
+              never jumps down when content arrives (was CLS 0.07 on /members). */}
+          <div aria-busy={dashboard.routeDataLoading || undefined} className="relative z-10 mx-auto min-h-svh w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 md:py-12">
             {dashboard.message && (
               <div className="mx-auto max-w-4xl">
                 <Alert
@@ -93,7 +89,12 @@ export function DashboardFrame({
                   <Button variant="outline" onClick={dashboard.retryRouteData}>Try again</Button>
                 </AlertDescription>
               </Alert>
-            ) : dashboard.routeDataLoading ? <DashboardPageLoading /> : children}
+            ) : (
+              // Keyed by route so each navigation exits the old page and enters the new one.
+              <ViewTransition key={pathname} enter="page-enter" exit="page-exit" default="none">
+                <div>{dashboard.routeDataLoading ? <DashboardPageSkeleton /> : children}</div>
+              </ViewTransition>
+            )}
 
             {dashboard.showMemberEditorModal && (
               dashboard.effectiveCanManageBoardTools ||

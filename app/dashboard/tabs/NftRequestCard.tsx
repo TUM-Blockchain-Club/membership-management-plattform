@@ -2,7 +2,7 @@
 "use client"
 
 import { useState } from "react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarLazyImage } from "@/components/ui/avatar"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -121,7 +121,7 @@ export function NftRequestCard({
         <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3">
           <Avatar size="lg">
             {request.memberAvatar && (
-              <AvatarImage src={`${request.memberAvatar}?v=${new Date().getTime()}`} alt={request.memberName} />
+              <AvatarLazyImage src={request.memberAvatar} displaySize={40} alt={request.memberName} />
             )}
             <AvatarFallback className="border border-white/10 bg-white/5 text-xs font-semibold text-white/80">
               {request.memberInitials}

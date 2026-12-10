@@ -1,8 +1,18 @@
 import type { NextConfig } from "next";
 
+// Member, event and newsletter images live in public Supabase Storage buckets.
+// Allowlisting them lets `/_next/image` serve resized WebP copies (see lib/images.ts).
+const supabaseHostname = (() => {
+  try {
+    return process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname : null
+  } catch {
+    return null
+  }
+})()
+
 const nextConfig: NextConfig = {
   experimental: {
-    optimizePackageImports: ['lucide-react'],
+    optimizePackageImports: ['lucide-react', 'date-fns'],
   },
   // NFT artwork fonts are loaded by fontconfig (native), so tracing cannot see them.
   outputFileTracingIncludes: {
@@ -10,6 +20,8 @@ const nextConfig: NextConfig = {
   },
   allowedDevOrigins: ['178.105.221.156'],
   images: {
+    // Uploads get a new `?t=` URL when replaced, so optimized copies can be kept long.
+    minimumCacheTTL: 2678400, // 31 days
     remotePatterns: [
       {
         protocol: 'https',
@@ -17,6 +29,9 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
+      ...(supabaseHostname
+        ? [{ protocol: 'https' as const, hostname: supabaseHostname, port: '', pathname: '/storage/v1/object/public/**' }]
+        : []),
     ],
   },
 };

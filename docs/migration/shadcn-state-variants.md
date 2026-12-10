@@ -89,9 +89,10 @@ which read `--radix-accordion-content-height`, plus the opt-in `no-scrollbar`,
   already use them. So does the `tabs.tsx` change on `feature/yearbook`, so
   that branch merges cleanly with this fix. Registry-style short variants are
   preferred for new code because they keep `components/ui/` close to upstream.
-- Base UI components (`combobox.tsx`) and `@shadcn/react/questionnaire` set
-  `data-open`, `data-checked` etc. directly. The custom variants still match
-  them through their second selector.
+- Base UI components and `@shadcn/react/questionnaire` set `data-open`,
+  `data-checked` etc. directly; the custom variants match them through their
+  second selector. (The unused `combobox.tsx` and `questionnaire.tsx` and
+  both libraries were removed on 2026-12-10.)
 - The custom variants treat `data-*="false"` as off. A wrapper may therefore
   pass booleans straight through (`data-active={isActive}`). The sidebar's
   `isActive || undefined` remains correct.
