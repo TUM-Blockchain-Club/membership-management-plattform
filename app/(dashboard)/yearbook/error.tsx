@@ -17,7 +17,7 @@ export default function YearbookError({
   }, [error])
 
   return (
-    <Empty className="border">
+    <Empty className="border border-dashed border-border bg-card/40">
       <EmptyHeader>
         <EmptyMedia variant="icon"><AlertCircleIcon /></EmptyMedia>
         <EmptyTitle>The yearbook could not be loaded</EmptyTitle>

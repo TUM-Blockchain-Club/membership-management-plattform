@@ -67,7 +67,7 @@ function CreateEditionCard({ onCreated }: { onCreated: (edition: YearbookEdition
   }
 
   return (
-    <Card>
+    <Card className="ring-border">
       <CardHeader>
         <CardTitle>Open a new yearbook</CardTitle>
         <CardDescription>Members can join and write messages as soon as it is open. Only one yearbook can be open at a time.</CardDescription>
@@ -83,7 +83,7 @@ function CreateEditionCard({ onCreated }: { onCreated: (edition: YearbookEdition
           <FieldDescription>After the deadline nobody can join or edit. You can also close it manually.</FieldDescription>
         </Field>
       </CardContent>
-      <CardFooter className="justify-end">
+      <CardFooter className="justify-end border-border bg-muted/30">
         <Button onClick={create} disabled={saving || !title.trim()}>
           <BookHeartIcon data-icon="inline-start" />
           {saving ? 'Opening…' : 'Open yearbook'}
@@ -95,7 +95,7 @@ function CreateEditionCard({ onCreated }: { onCreated: (edition: YearbookEdition
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border p-4">
+    <div className="rounded-xl bg-muted/30 p-4 ring-1 ring-border">
       <p className="text-2xl font-semibold tabular-nums">{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
     </div>
@@ -156,7 +156,7 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
       {!hasOpenEdition && <CreateEditionCard onCreated={(edition) => router.push(`/yearbook/admin?edition=${edition.id}`)} />}
 
       {!selected ? (
-        <Empty className="border">
+        <Empty className="border border-dashed border-border bg-card/40">
           <EmptyHeader>
             <EmptyMedia variant="icon"><BookHeartIcon /></EmptyMedia>
             <EmptyTitle>No yearbooks yet</EmptyTitle>
@@ -165,11 +165,16 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
         </Empty>
       ) : (
         <>
-          <Card>
+          <Card className="ring-border">
             <CardHeader>
               <CardTitle className="flex flex-wrap items-center gap-2">
                 {selected.title}
-                <Badge variant={selected.status === 'open' ? 'default' : 'secondary'}>{selected.status === 'open' ? 'Open' : 'Closed'}</Badge>
+                <Badge
+                  variant={selected.status === 'open' ? 'outline' : 'secondary'}
+                  className={selected.status === 'open' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400' : undefined}
+                >
+                  {selected.status === 'open' ? 'Open' : 'Closed'}
+                </Badge>
               </CardTitle>
               <CardDescription>
                 Created {format(new Date(selected.createdAt), 'd MMM yyyy')}
@@ -198,7 +203,7 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                 <Stat label="Photos" value={data.stats.photos} />
               </div>
 
-              <div className="flex flex-col gap-2.5 rounded-lg border bg-muted/20 p-4">
+              <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-muted/20 p-4">
                 <div>
                   <p className="text-sm font-medium">Export for design &amp; print</p>
                   <p className="mt-0.5 text-sm text-muted-foreground">
@@ -254,7 +259,7 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                 </Button>
               </div>
             </CardContent>
-            <CardFooter className="justify-end">
+            <CardFooter className="justify-end border-border bg-muted/30">
               {selected.status === 'open' ? (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -290,18 +295,18 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
             </CardFooter>
           </Card>
 
-          <Card>
+          <Card className="ring-border">
             <CardHeader>
               <CardTitle>Participants</CardTitle>
               <CardDescription>Members who opted in. Each gets a printed page.</CardDescription>
             </CardHeader>
             <CardContent>
               {data.participants.length === 0 ? (
-                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Nobody has joined yet.</p>
+                <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">Nobody has joined yet.</p>
               ) : (
                 <Table>
-                  <TableHeader>
-                    <TableRow>
+                  <TableHeader className="[&_tr]:border-border">
+                    <TableRow className="border-border">
                       <TableHead>Member</TableHead>
                       <TableHead className="text-center">Photo</TableHead>
                       <TableHead className="text-center">Quote</TableHead>
@@ -311,7 +316,7 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                   </TableHeader>
                   <TableBody>
                     {data.participants.map((participant) => (
-                      <TableRow key={participant.memberId}>
+                      <TableRow key={participant.memberId} className="border-border">
                         <TableCell>
                           <p className="font-medium">{participant.name}</p>
                           <p className="text-xs text-muted-foreground">{participant.department || 'No department'}</p>
@@ -328,7 +333,7 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="ring-border">
             <CardHeader>
               <CardTitle>Messages</CardTitle>
               <CardDescription>Review messages before print. Removing one deletes it and its photo permanently.</CardDescription>
@@ -341,13 +346,13 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
             </CardHeader>
             <CardContent>
               {visibleEntries.length === 0 ? (
-                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
                   {data.entries.length === 0 ? 'No messages yet.' : 'No messages match your search.'}
                 </p>
               ) : (
                 <Table>
-                  <TableHeader>
-                    <TableRow>
+                  <TableHeader className="[&_tr]:border-border">
+                    <TableRow className="border-border">
                       <TableHead>From → To</TableHead>
                       <TableHead>Message</TableHead>
                       <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
@@ -355,7 +360,7 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                   </TableHeader>
                   <TableBody>
                     {visibleEntries.map((entry) => (
-                      <TableRow key={entry.id}>
+                      <TableRow key={entry.id} className="border-border">
                         <TableCell className="align-top">
                           <p className="font-medium">{entry.authorName}</p>
                           <p className="text-xs text-muted-foreground">→ {entry.subjectName}</p>

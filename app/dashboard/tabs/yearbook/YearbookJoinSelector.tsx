@@ -59,14 +59,14 @@ export function YearbookJoinSelector({ edition, participantCount }: { edition: Y
 
   if (skipped) {
     return (
-      <Card className="max-w-3xl">
+      <Card className="max-w-3xl ring-border">
         <CardHeader>
           <CardTitle>No problem, you&apos;re not in {edition.title}</CardTitle>
           <CardDescription>
             Nothing was saved. If you change your mind before the yearbook closes, you can still join.
           </CardDescription>
         </CardHeader>
-        <CardFooter>
+        <CardFooter className="border-border bg-muted/30">
           <Button variant="outline" onClick={() => { setSkipped(false); setChoice('join') }}>
             I changed my mind
           </Button>
@@ -76,7 +76,7 @@ export function YearbookJoinSelector({ edition, participantCount }: { edition: Y
   }
 
   return (
-    <Card className="max-w-3xl">
+    <Card className="max-w-3xl ring-border">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <BookHeartIcon className="size-5 text-primary" />
@@ -100,8 +100,10 @@ export function YearbookJoinSelector({ edition, participantCount }: { edition: Y
                 disabled={busy}
                 onClick={() => setChoice(value)}
                 className={cn(
-                  'flex flex-col gap-2 rounded-lg border p-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
-                  selected ? 'border-primary bg-primary/10' : 'hover:bg-muted/50',
+                  'flex cursor-pointer flex-col gap-2 rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60',
+                  selected
+                    ? 'border-primary bg-primary/10'
+                    : 'border-border bg-muted/20 hover:border-foreground/20 hover:bg-muted/40',
                 )}
               >
                 <span className="flex items-center gap-2 font-medium">
@@ -121,7 +123,7 @@ export function YearbookJoinSelector({ edition, participantCount }: { edition: Y
           })}
         </div>
       </CardContent>
-      <CardFooter className="flex flex-wrap items-center justify-between gap-3">
+      <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-border bg-muted/30">
         <p className="text-xs text-muted-foreground">
           Only pages of members who join are printed, with messages from other members who joined.
         </p>

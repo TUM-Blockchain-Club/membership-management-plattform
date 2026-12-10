@@ -1,15 +1,22 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { ImagePlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
+import { openPhoto } from '@/lib/profile-photo'
 import { cn } from '@/lib/utils'
 import { prepareYearbookPhoto } from './yearbookClient'
 
+// Loaded on first use so the cropper adds nothing until a member crops their yearbook portrait.
+const PhotoCropDialog = dynamic(() =>
+  import('@/app/components/dashboard/PhotoCropDialog').then((mod) => mod.PhotoCropDialog),
+)
+
 export type YearbookPhotoValue = {
-  /** Newly chosen photo in its original pixel dimensions. */
+  /** Newly chosen photo (cropped when cropPortrait is enabled, otherwise original pixel dimensions). */
   file: File | null
   /** Object URL for previewing `file`; owned and revoked by YearbookPhotoField. */
   previewUrl: string | null
@@ -19,7 +26,7 @@ export type YearbookPhotoValue = {
 
 export const EMPTY_PHOTO_VALUE: YearbookPhotoValue = { file: null, previewUrl: null, removed: false }
 
-/** Photo picker with natural-aspect preview and drag-and-drop. */
+/** Photo picker with natural-aspect preview, drag-and-drop and optional square portrait cropper. */
 export function YearbookPhotoField({
   label,
   description,
@@ -28,6 +35,7 @@ export function YearbookPhotoField({
   onChange,
   onError,
   disabled,
+  cropPortrait = false,
   previewMaxHeightClass = 'max-h-52',
 }: {
   label: string
@@ -37,12 +45,15 @@ export function YearbookPhotoField({
   onChange: (value: YearbookPhotoValue) => void
   onError: (message: string) => void
   disabled?: boolean
+  /** When true, opens the member portrait cropper before accepting the chosen photo. */
+  cropPortrait?: boolean
   previewMaxHeightClass?: string
 }) {
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [preparing, setPreparing] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [pendingCrop, setPendingCrop] = useState<{ file: File; url: string } | null>(null)
   const [dimensions, setDimensions] = useState<{ url: string; width: number; height: number } | null>(null)
   const latestPreview = useRef<string | null>(null)
 
@@ -54,6 +65,11 @@ export function YearbookPhotoField({
   useEffect(() => () => {
     if (latestPreview.current) URL.revokeObjectURL(latestPreview.current)
   }, [])
+
+  // Release the temporary cropper object URL once replaced, confirmed or dismissed.
+  useEffect(() => () => {
+    if (pendingCrop) URL.revokeObjectURL(pendingCrop.url)
+  }, [pendingCrop])
 
   const shownUrl = value.previewUrl ?? (value.removed ? null : currentUrl)
   const shownDimensions = shownUrl && dimensions?.url === shownUrl ? dimensions : null
@@ -68,14 +84,24 @@ export function YearbookPhotoField({
     if (!file || !interactive) return
     setPreparing(true)
     try {
-      const prepared = await prepareYearbookPhoto(file)
-      replaceValue({ file: prepared, previewUrl: URL.createObjectURL(prepared), removed: false })
+      if (cropPortrait) {
+        const readable = await openPhoto(file)
+        setPendingCrop({ file: readable, url: URL.createObjectURL(readable) })
+      } else {
+        const prepared = await prepareYearbookPhoto(file)
+        replaceValue({ file: prepared, previewUrl: URL.createObjectURL(prepared), removed: false })
+      }
     } catch (error) {
       onError(error instanceof Error ? error.message : 'Could not use that photo.')
     } finally {
       setPreparing(false)
       if (inputRef.current) inputRef.current.value = ''
     }
+  }
+
+  function handleCropped(photo: File) {
+    replaceValue({ file: photo, previewUrl: URL.createObjectURL(photo), removed: false })
+    setPendingCrop(null)
   }
 
   function handleDrop(event: React.DragEvent) {
@@ -136,7 +162,7 @@ export function YearbookPhotoField({
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
           className={cn(
-            'relative flex min-h-28 w-full flex-col items-center justify-center overflow-hidden rounded-lg border bg-muted/25 p-2 transition-colors',
+            'relative flex min-h-28 w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/25 p-2 transition-colors',
             dragging && 'border-primary bg-primary/5',
           )}
         >
@@ -172,13 +198,13 @@ export function YearbookPhotoField({
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
           className={cn(
-            'group relative flex w-full items-center gap-3.5 rounded-lg border border-dashed bg-muted/20 px-4 py-3.5 text-left transition-colors outline-none',
+            'group relative flex w-full items-center gap-3.5 rounded-xl border border-dashed border-border bg-muted/20 px-4 py-3.5 text-left transition-colors outline-none',
             interactive && 'cursor-pointer hover:border-primary/60 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring',
             dragging && 'border-primary bg-primary/10',
             disabled && 'cursor-default opacity-60',
           )}
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors group-hover:text-foreground">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors group-hover:text-foreground">
             {preparing ? <Spinner /> : <ImagePlusIcon className="size-4" />}
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -188,7 +214,9 @@ export function YearbookPhotoField({
             <span className="text-xs text-muted-foreground">
               {disabled
                 ? 'The yearbook is read-only.'
-                : 'Click or drag & drop · Original dimensions preserved for print'}
+                : cropPortrait
+                  ? 'Click or drag & drop · Crop and zoom to fit'
+                  : 'Click or drag & drop · Original dimensions preserved for print'}
             </span>
           </span>
         </button>
@@ -203,6 +231,16 @@ export function YearbookPhotoField({
             </span>
           )}
         </FieldDescription>
+      )}
+
+      {pendingCrop && (
+        <PhotoCropDialog
+          file={pendingCrop.file}
+          imageUrl={pendingCrop.url}
+          cropShape="rect"
+          onCancel={() => setPendingCrop(null)}
+          onCropped={handleCropped}
+        />
       )}
     </Field>
   )

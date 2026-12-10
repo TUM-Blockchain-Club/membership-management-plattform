@@ -77,26 +77,28 @@ test('members who left the club cannot receive messages', () => {
   expect(isWritableSubjectStatus('Kicked out')).toBe(false)
 })
 
-test('directory prioritizes written members, then active members, then alphabetical', () => {
+test('directory prioritizes joined members, then active members, then alphabetical', () => {
   expect(isActiveMemberStatus('Active')).toBe(true)
   expect(isActiveMemberStatus(' active ')).toBe(true)
   expect(isActiveMemberStatus('Alumni')).toBe(false)
   expect(isActiveMemberStatus('Passive')).toBe(false)
   expect(isActiveMemberStatus(null)).toBe(false)
 
-  const sorted = sortYearbookDirectoryMembers(
-    [
-      { id: 1, name: 'Aaron Alumni', isActive: false },
-      { id: 2, name: 'Zara Active', isActive: true },
-      { id: 3, name: 'Ben Active', isActive: true },
-      { id: 4, name: 'Clara Passive', isActive: false },
-      { id: 5, name: 'David Written Alumni', isActive: false },
-      { id: 6, name: 'Eva Written Active', isActive: true },
-    ],
-    new Set([5, 6]),
-  )
+  const input = [
+    { id: 1, name: 'Aaron Alumni', isActive: false, isParticipant: false },
+    { id: 2, name: 'Zara Active', isActive: true, isParticipant: false },
+    { id: 3, name: 'Ben Active', isActive: true, isParticipant: false },
+    { id: 4, name: 'Clara Passive', isActive: false, isParticipant: false },
+    { id: 5, name: 'David Joined Alumni', isActive: false, isParticipant: true },
+    { id: 6, name: 'eva Joined Active', isActive: true, isParticipant: true },
+    { id: 7, name: 'Alex Joined Active', isActive: true, isParticipant: true },
+    { id: 8, name: 'Berta Joined Honorary', isActive: false, isParticipant: true },
+  ]
 
-  expect(sorted.map((member) => member.id)).toEqual([6, 5, 3, 2, 1, 4])
+  const sorted = sortYearbookDirectoryMembers(input)
+
+  expect(sorted.map((member) => member.id)).toEqual([7, 6, 8, 5, 3, 2, 1, 4])
+  expect(input[0].id).toBe(1)
 })
 
 test('print pages only include messages between participants', () => {

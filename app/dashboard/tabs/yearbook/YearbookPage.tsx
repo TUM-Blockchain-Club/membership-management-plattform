@@ -3,63 +3,24 @@
 import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { format } from 'date-fns'
 import { BookHeartIcon, LockIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import type { YearbookEdition, YearbookHomeData, YearbookMemberSummary, YearbookWrittenEntry } from '@/lib/yearbook'
+import type { YearbookHomeData, YearbookMemberSummary, YearbookWrittenEntry } from '@/lib/yearbook'
 import { YearbookDirectory } from './YearbookDirectory'
 import { YearbookEntryDialog } from './YearbookEntryDialog'
 import { YearbookJoinSelector } from './YearbookJoinSelector'
 import { YearbookMyPage } from './YearbookMyPage'
 import { YearbookReceived } from './YearbookReceived'
 
-function EditionSummary({
-  edition,
-  writable,
-  participantCount,
-  writtenCount,
-  receivedCount,
-}: {
-  edition: YearbookEdition
-  writable: boolean
-  participantCount: number
-  writtenCount?: number
-  receivedCount?: number
-}) {
-  return (
-    <Card className="py-4">
-      <CardHeader className="gap-1.5">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <BookHeartIcon className="size-5 text-primary" />
-          {edition.title}
-        </CardTitle>
-        <CardDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span>{participantCount} member{participantCount === 1 ? '' : 's'} in the yearbook</span>
-          {edition.closesAt && (
-            <span>· {writable ? 'Closes' : 'Closed'} {format(new Date(edition.closesAt), "d MMM yyyy 'at' HH:mm")}</span>
-          )}
-          {typeof writtenCount === 'number' && (
-            <span>· {writtenCount} written</span>
-          )}
-          {typeof receivedCount === 'number' && (
-            <span>· {receivedCount} received</span>
-          )}
-        </CardDescription>
-        <CardAction>
-          <Badge variant={writable ? 'default' : 'secondary'}>{writable ? 'Open' : 'Closed'}</Badge>
-        </CardAction>
-      </CardHeader>
-    </Card>
-  )
-}
-
 type WrittenOverrides = Map<number, YearbookWrittenEntry | null>
 const NO_OVERRIDES: WrittenOverrides = new Map()
+
+const TAB_TRIGGER_CLASS =
+  'cursor-pointer select-none px-3 outline-none transition-none focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-none group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none dark:data-[state=active]:border-border dark:data-[state=active]:bg-card'
 
 export function YearbookPage({ data }: { data: YearbookHomeData }) {
   const router = useRouter()
@@ -85,7 +46,7 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
 
   if (!data.edition) {
     return (
-      <Empty className="border">
+      <Empty className="border border-dashed border-border bg-card/40">
         <EmptyHeader>
           <EmptyMedia variant="icon"><BookHeartIcon /></EmptyMedia>
           <EmptyTitle>The yearbook isn&apos;t open yet</EmptyTitle>
@@ -107,14 +68,11 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
   if (!participation) {
     if (!isWritable) {
       return (
-        <div className="flex flex-col gap-6">
-          <EditionSummary edition={edition} writable={false} participantCount={data.participantCount} />
-          <Alert>
-            <LockIcon />
-            <AlertTitle>{edition.title} is closed</AlertTitle>
-            <AlertDescription>You didn&apos;t join this yearbook. It is now being prepared for print.</AlertDescription>
-          </Alert>
-        </div>
+        <Alert className="border-border bg-card">
+          <LockIcon />
+          <AlertTitle>{edition.title} is closed</AlertTitle>
+          <AlertDescription>You didn&apos;t join this yearbook. It is now being prepared for print.</AlertDescription>
+        </Alert>
       )
     }
     return <YearbookJoinSelector edition={edition} participantCount={data.participantCount} />
@@ -124,43 +82,34 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
   const printableReceived = data.received.filter((entry) => entry.isPrintable).length
 
   return (
-    <div className="flex flex-col gap-5">
-      <EditionSummary
-        edition={edition}
-        writable={isWritable}
-        participantCount={data.participantCount}
-        writtenCount={written.length}
-        receivedCount={data.received.length}
-      />
-
+    <div className="flex flex-col gap-6">
       {!isWritable && (
-        <Alert>
+        <Alert className="border-border bg-card">
           <LockIcon />
           <AlertTitle>The yearbook is closed</AlertTitle>
           <AlertDescription>Messages and pages are locked while the yearbook is prepared for print.</AlertDescription>
         </Alert>
       )}
 
-      <Tabs defaultValue="write" className="gap-4">
+      <Tabs defaultValue="write" className="gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
-            <TabsTrigger value="write">Write messages</TabsTrigger>
-            <TabsTrigger value="page">My page</TabsTrigger>
-            <TabsTrigger value="received">
-              About me
+          <TabsList className="ring-1 ring-border">
+            <TabsTrigger value="write" className={TAB_TRIGGER_CLASS}>Write messages</TabsTrigger>
+            <TabsTrigger value="page" className={TAB_TRIGGER_CLASS}>
+              My page
               {data.received.length > 0 && <Badge variant="secondary" className="ml-1">{data.received.length}</Badge>}
             </TabsTrigger>
           </TabsList>
         </div>
 
-        <TabsContent value="write" className="flex flex-col gap-3">
+        <TabsContent value="write" className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground">
             Pick anyone in TBC and write them a message. You have written {written.length} so far.
           </p>
           <YearbookDirectory members={data.members} written={written} onSelect={setSelected} />
         </TabsContent>
 
-        <TabsContent value="page">
+        <TabsContent value="page" className="flex flex-col gap-8">
           <YearbookMyPage
             key={`${participation.quote ?? ''}|${participation.portraitUrl ?? ''}`}
             viewer={data.viewer}
@@ -169,13 +118,19 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
             writable={isWritable}
             onChanged={refresh}
           />
-        </TabsContent>
 
-        <TabsContent value="received" className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
-            Messages from members who aren&apos;t in the yearbook are marked &ldquo;Not printed&rdquo; until they join.
-          </p>
-          <YearbookReceived entries={data.received} />
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">About me</h2>
+                {data.received.length > 0 && <Badge variant="secondary">{data.received.length}</Badge>}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Messages from members who aren&apos;t in the yearbook are marked &ldquo;Not printed&rdquo; until they join.
+              </p>
+            </div>
+            <YearbookReceived entries={data.received} />
+          </section>
         </TabsContent>
       </Tabs>
 
