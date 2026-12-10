@@ -3,10 +3,10 @@
 export const YEARBOOK_MAX_ENTRY_LENGTH = 600
 export const YEARBOOK_MAX_QUOTE_LENGTH = 200
 export const YEARBOOK_MAX_TITLE_LENGTH = 80
-/** Uploads are resized in the browser first; this stays under Vercel's 4.5 MB body limit. */
+/** Keeps uploads under Vercel's 4.5 MB request body limit while preserving original dimensions. */
 export const YEARBOOK_MAX_UPLOAD_BYTES = 4 * 1024 * 1024
-/** Long edge after resizing. ~2400 px prints sharply at roughly 20 cm wide. */
-export const YEARBOOK_PHOTO_MAX_EDGE = 2400
+/** Matches the `yearbook-photos` Supabase Storage bucket limit (5 MB). */
+export const YEARBOOK_STORAGE_MAX_BYTES = 5 * 1024 * 1024
 export const YEARBOOK_PHOTO_BUCKET = 'yearbook-photos'
 /** Members with these statuses are no longer part of the club and cannot be written about. */
 export const YEARBOOK_EXCLUDED_STATUSES = ['Left', 'Kicked out'] as const
@@ -26,6 +26,8 @@ export type YearbookMemberSummary = {
   name: string
   department: string | null
   pictureUrl: string | null
+  status: string | null
+  isActive: boolean
   isParticipant: boolean
 }
 
@@ -73,6 +75,8 @@ export type YearbookExportMessage = {
   authorName: string
   body: string
   photoUrl: string | null
+  /** Relative file path inside a ZIP dump, when bundled. */
+  photoFile?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -84,6 +88,8 @@ export type YearbookExportPage = {
   quote: string | null
   /** Yearbook portrait if uploaded, otherwise the member profile picture. */
   portraitUrl: string | null
+  /** Relative file path inside a ZIP dump, when bundled. */
+  portraitFile?: string | null
   messages: YearbookExportMessage[]
 }
 
@@ -185,6 +191,27 @@ export function isWritableSubjectStatus(status: string | null | undefined): bool
   return !YEARBOOK_EXCLUDED_STATUSES.includes(status as typeof YEARBOOK_EXCLUDED_STATUSES[number])
 }
 
+export function isActiveMemberStatus(status: string | null | undefined): boolean {
+  return status?.trim().toLowerCase() === 'active'
+}
+
+/**
+ * Orders the member directory so written members stay at the top, active members
+ * always appear before non-active members, and ties stay alphabetical.
+ */
+export function sortYearbookDirectoryMembers<T extends Pick<YearbookMemberSummary, 'id' | 'name' | 'isActive'>>(
+  members: readonly T[],
+  writtenIds: { has(id: number): boolean },
+): T[] {
+  return [...members].sort((a, b) => {
+    const writtenDiff = Number(writtenIds.has(b.id)) - Number(writtenIds.has(a.id))
+    if (writtenDiff !== 0) return writtenDiff
+    const activeDiff = Number(b.isActive) - Number(a.isActive)
+    if (activeDiff !== 0) return activeDiff
+    return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })
+  })
+}
+
 type ExportParticipant = {
   memberId: number
   name: string
@@ -262,36 +289,113 @@ export const YEARBOOK_CSV_HEADER = [
   'message_created_at',
 ] as const
 
+export const YEARBOOK_BUNDLE_CSV_HEADER = [
+  ...YEARBOOK_CSV_HEADER.slice(0, 5),
+  'page_portrait_file',
+  ...YEARBOOK_CSV_HEADER.slice(5, 9),
+  'message_photo_file',
+  'message_created_at',
+] as const
+
 /** One row per printable message; participants without messages still get one row for their page. */
-export function toYearbookCsv(pages: YearbookExportPage[]): string {
-  const rows: string[] = [YEARBOOK_CSV_HEADER.join(',')]
+export function toYearbookCsv(pages: YearbookExportPage[], options?: { includeLocalFiles?: boolean }): string {
+  const includeFiles = Boolean(options?.includeLocalFiles)
+  const rows: string[] = [(includeFiles ? YEARBOOK_BUNDLE_CSV_HEADER : YEARBOOK_CSV_HEADER).join(',')]
   for (const page of pages) {
-    const pageCells = [page.memberId, page.name, page.department, page.quote, page.portraitUrl]
+    const pageCells = includeFiles
+      ? [page.memberId, page.name, page.department, page.quote, page.portraitUrl, page.portraitFile ?? '']
+      : [page.memberId, page.name, page.department, page.quote, page.portraitUrl]
     if (page.messages.length === 0) {
-      rows.push([...pageCells, '', '', '', '', ''].map(csvCell).join(','))
+      rows.push([...pageCells, ...(includeFiles ? ['', '', '', '', '', ''] : ['', '', '', '', ''])].map(csvCell).join(','))
       continue
     }
     for (const message of page.messages) {
-      rows.push([
-        ...pageCells,
-        message.id,
-        message.authorName,
-        message.body,
-        message.photoUrl,
-        message.createdAt,
-      ].map(csvCell).join(','))
+      rows.push(
+        (includeFiles
+          ? [
+              ...pageCells,
+              message.id,
+              message.authorName,
+              message.body,
+              message.photoUrl,
+              message.photoFile ?? '',
+              message.createdAt,
+            ]
+          : [
+              ...pageCells,
+              message.id,
+              message.authorName,
+              message.body,
+              message.photoUrl,
+              message.createdAt,
+            ]
+        )
+          .map(csvCell)
+          .join(','),
+      )
     }
   }
   // BOM so Excel opens UTF-8 names and umlauts correctly.
-  return `﻿${rows.join('\r\n')}\r\n`
+  return `\uFEFF${rows.join('\r\n')}\r\n`
 }
 
-export function yearbookExportFileName(edition: Pick<YearbookEdition, 'title'>, extension: 'csv' | 'json'): string {
-  const slug = edition.title
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'yearbook'
-  return `${slug}.${extension}`
+export function yearbookSlug(value: string, fallback = 'yearbook'): string {
+  return (
+    value
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || fallback
+  )
+}
+
+export type YearbookExportFormat = 'csv' | 'json' | 'zip' | 'photos'
+
+export function yearbookExportFileName(edition: Pick<YearbookEdition, 'title'>, format: YearbookExportFormat): string {
+  const slug = yearbookSlug(edition.title, 'yearbook')
+  if (format === 'zip') return `${slug}-export.zip`
+  if (format === 'photos') return `${slug}-photos.zip`
+  return `${slug}.${format}`
+}
+
+export function yearbookMemberFolder(page: Pick<YearbookExportPage, 'memberId' | 'name'>): string {
+  return `pages/${yearbookSlug(page.name, 'member')}-${page.memberId}`
+}
+
+export function yearbookMessagePhotoFileName(
+  index: number,
+  message: Pick<YearbookExportMessage, 'id' | 'authorName'>,
+  extension = 'jpg',
+): string {
+  const num = String(index + 1).padStart(2, '0')
+  const author = yearbookSlug(message.authorName, 'author')
+  const shortId = message.id.replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'msg'
+  return `${num}-${author}-${shortId}.${extension}`
+}
+
+/** Human-readable plain-text sheet for a single participant's page inside the designer ZIP dump. */
+export function formatYearbookPageText(page: YearbookExportPage): string {
+  const lines: string[] = [
+    page.name,
+    '='.repeat(Math.max(page.name.length, 12)),
+    `Member ID: ${page.memberId}`,
+  ]
+  if (page.department) lines.push(`Department: ${page.department}`)
+  if (page.quote) lines.push(`Quote: "${page.quote}"`)
+  if (page.portraitFile) lines.push(`Portrait file: ${page.portraitFile}`)
+  lines.push(`Messages: ${page.messages.length}`, '')
+
+  if (page.messages.length === 0) {
+    lines.push('(No printable messages yet.)')
+  } else {
+    page.messages.forEach((message, index) => {
+      lines.push(`--- Message ${index + 1} from ${message.authorName} ---`)
+      lines.push(message.body)
+      if (message.photoFile) lines.push(`Photo: ${message.photoFile}`)
+      lines.push('')
+    })
+  }
+
+  return `${lines.join('\n').trimEnd()}\n`
 }

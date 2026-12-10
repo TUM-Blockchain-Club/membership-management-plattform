@@ -8,18 +8,26 @@ import { getRequestMember } from '@/lib/server/requestMember'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import {
   buildYearbookPages,
+  formatYearbookPageText,
+  isActiveMemberStatus,
   isEditionWritable,
   isWritableSubjectStatus,
+  sortYearbookDirectoryMembers,
+  toYearbookCsv,
   YEARBOOK_MAX_UPLOAD_BYTES,
   YEARBOOK_PHOTO_BUCKET,
-  YEARBOOK_PHOTO_MAX_EDGE,
+  YEARBOOK_STORAGE_MAX_BYTES,
+  yearbookMemberFolder,
+  yearbookMessagePhotoFileName,
   type YearbookEdition,
   type YearbookEditionStatus,
   type YearbookExport,
+  type YearbookExportPage,
   type YearbookAdminData,
   type YearbookHomeData,
   YearbookValidationError,
 } from '@/lib/yearbook'
+import { createZipStream, type ZipEntry } from '@/lib/server/zipStream'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AdminClient = SupabaseClient<any, 'public', any>
@@ -162,21 +170,30 @@ export async function signPhotoPaths(
   )
 }
 
+const PHOTO_JPEG_QUALITIES = [92, 86, 80, 72] as const
+
 /**
- * Re-encodes an uploaded photo: applies EXIF rotation, strips metadata (including
- * GPS location), caps the long edge and stores a JPEG. Rejects non-images.
+ * Re-encodes an uploaded photo while keeping its exact original pixel dimensions:
+ * applies EXIF rotation, flattens alpha onto white, strips metadata (including GPS)
+ * and stores a JPEG. Rejects non-images.
  */
 export async function processYearbookPhoto(file: File): Promise<Buffer> {
   if (file.size === 0) throw new YearbookError('The selected photo is empty.', 400)
   if (file.size > YEARBOOK_MAX_UPLOAD_BYTES) throw new YearbookError('Photos must be 4 MB or smaller.', 400)
   const input = Buffer.from(await file.arrayBuffer())
   try {
-    return await sharp(input, { limitInputPixels: 50_000_000 })
-      .rotate()
-      .resize(YEARBOOK_PHOTO_MAX_EDGE, YEARBOOK_PHOTO_MAX_EDGE, { fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 88, mozjpeg: true })
-      .toBuffer()
-  } catch {
+    let output: Buffer | null = null
+    for (const quality of PHOTO_JPEG_QUALITIES) {
+      output = await sharp(input, { limitInputPixels: 100_000_000 })
+        .rotate()
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality, mozjpeg: true })
+        .toBuffer()
+      if (output.byteLength <= YEARBOOK_STORAGE_MAX_BYTES) return output
+    }
+    throw new YearbookError('This photo is too large to store at full resolution (max 5 MB).', 400)
+  } catch (error) {
+    if (error instanceof YearbookError) throw error
     throw new YearbookError('That file is not a supported image. Use a JPEG, PNG or WebP photo.', 400)
   }
 }
@@ -266,15 +283,20 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
     participation: own
       ? { joinedAt: own.joined_at, quote: own.quote, portraitUrl: signedUrl(own.portrait_path) }
       : null,
-    members: directory
-      .filter((row) => row.id !== viewer.memberId)
-      .map((row) => ({
-        id: row.id,
-        name: row.Name!.trim(),
-        department: row.Department,
-        pictureUrl: getPictureUrl(row.Picture),
-        isParticipant: participantIds.has(row.id),
-      })),
+    members: sortYearbookDirectoryMembers(
+      directory
+        .filter((row) => row.id !== viewer.memberId)
+        .map((row) => ({
+          id: row.id,
+          name: row.Name!.trim(),
+          department: row.Department,
+          pictureUrl: getPictureUrl(row.Picture),
+          status: row.Status,
+          isActive: isActiveMemberStatus(row.Status),
+          isParticipant: participantIds.has(row.id),
+        })),
+      new Set(),
+    ),
     written: written.map((entry) => ({
       id: entry.id,
       subjectId: entry.subject_id,
@@ -392,12 +414,71 @@ export async function loadYearbookAdminData(admin: AdminClient, editionId?: stri
   }
 }
 
-/** Print/export data. Photo links are signed for `expiresIn` seconds. */
-export async function loadYearbookExport(
+const EXTERNAL_IMAGE_TIMEOUT_MS = 8_000
+const EXTERNAL_IMAGE_MAX_BYTES = 10 * 1024 * 1024
+
+function isSafeExternalImageUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== 'https:') return false
+    const host = parsed.hostname.toLowerCase()
+    if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return false
+    // Reject literal IPv4 private/loopback/link-local addresses and IPv6 literals.
+    if (host.includes(':') || host.startsWith('[')) return false
+    if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host)) return false
+    return true
+  } catch {
+    return false
+  }
+}
+
+function extensionFromContentType(contentType: string | null): string {
+  const mime = (contentType ?? '').split(';')[0].trim().toLowerCase()
+  if (mime === 'image/png') return 'png'
+  if (mime === 'image/webp') return 'webp'
+  if (mime === 'image/gif') return 'gif'
+  if (mime === 'image/avif') return 'avif'
+  return 'jpg'
+}
+
+async function downloadStoragePhoto(admin: AdminClient, path: string): Promise<Uint8Array | null> {
+  const { data, error } = await admin.storage.from(YEARBOOK_PHOTO_BUCKET).download(path)
+  if (error || !data) {
+    console.warn('[yearbook] could not download storage photo for export', path, error?.message)
+    return null
+  }
+  return new Uint8Array(await data.arrayBuffer())
+}
+
+async function fetchExternalPortrait(url: string): Promise<{ bytes: Uint8Array; extension: string } | null> {
+  if (!isSafeExternalImageUrl(url)) return null
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(EXTERNAL_IMAGE_TIMEOUT_MS), redirect: 'follow' })
+    if (!response.ok) return null
+    const contentType = response.headers.get('content-type')
+    if (!contentType || !contentType.toLowerCase().startsWith('image/')) return null
+    const contentLength = Number(response.headers.get('content-length') ?? 0)
+    if (Number.isFinite(contentLength) && contentLength > EXTERNAL_IMAGE_MAX_BYTES) return null
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (bytes.byteLength === 0 || bytes.byteLength > EXTERNAL_IMAGE_MAX_BYTES) return null
+    return { bytes, extension: extensionFromContentType(contentType) }
+  } catch {
+    return null
+  }
+}
+
+type ExportRawData = {
+  exportData: YearbookExport
+  portraitPathByMember: Map<number, string>
+  fallbackPortraitUrlByMember: Map<number, string>
+  entryPhotoPathById: Map<string, string>
+}
+
+async function loadYearbookExportRaw(
   admin: AdminClient,
   editionId: string,
   expiresIn = EXPORT_PHOTO_URL_SECONDS,
-): Promise<YearbookExport | null> {
+): Promise<ExportRawData | null> {
   const { data: editionRow, error } = await admin.from('yb_editions').select(EDITION_COLUMNS).eq('id', editionId).maybeSingle()
   if (error) throw editionLoadError(error)
   if (!editionRow) return null
@@ -430,6 +511,22 @@ export async function loadYearbookExport(
     expiresIn,
   )
 
+  const portraitPathByMember = new Map<number, string>()
+  const fallbackPortraitUrlByMember = new Map<number, string>()
+  for (const row of participants) {
+    if (row.portrait_path) {
+      portraitPathByMember.set(row.member_id, row.portrait_path)
+    } else {
+      const profilePicture = getPictureUrl(members.get(row.member_id)?.Picture)
+      if (profilePicture) fallbackPortraitUrlByMember.set(row.member_id, profilePicture)
+    }
+  }
+
+  const entryPhotoPathById = new Map<string, string>()
+  for (const entry of printable) {
+    if (entry.photo_path) entryPhotoPathById.set(entry.id, entry.photo_path)
+  }
+
   const pages = buildYearbookPages(
     participants.map((row) => {
       const member = members.get(row.member_id)
@@ -453,11 +550,171 @@ export async function loadYearbookExport(
   )
 
   return {
-    edition,
-    generatedAt: new Date().toISOString(),
-    participantCount: pages.length,
-    messageCount: pages.reduce((total, page) => total + page.messages.length, 0),
-    pages,
+    exportData: {
+      edition,
+      generatedAt: new Date().toISOString(),
+      participantCount: pages.length,
+      messageCount: pages.reduce((total, page) => total + page.messages.length, 0),
+      pages,
+    },
+    portraitPathByMember,
+    fallbackPortraitUrlByMember,
+    entryPhotoPathById,
+  }
+}
+
+/** Print/export data. Photo links are signed for `expiresIn` seconds. */
+export async function loadYearbookExport(
+  admin: AdminClient,
+  editionId: string,
+  expiresIn = EXPORT_PHOTO_URL_SECONDS,
+): Promise<YearbookExport | null> {
+  const raw = await loadYearbookExportRaw(admin, editionId, expiresIn)
+  return raw?.exportData ?? null
+}
+
+/**
+ * Streams a ZIP archive containing original-dimension photos organized by member,
+ * optionally bundled with CSV, JSON and per-member text sheets for manual layout design.
+ */
+export async function createYearbookZipStream(
+  admin: AdminClient,
+  editionId: string,
+  mode: 'zip' | 'photos',
+): Promise<{ edition: YearbookEdition; stream: ReadableStream<Uint8Array> } | null> {
+  const raw = await loadYearbookExportRaw(admin, editionId)
+  if (!raw) return null
+
+  const { exportData, portraitPathByMember, fallbackPortraitUrlByMember, entryPhotoPathById } = raw
+  const encoder = new TextEncoder()
+  const includeDataFiles = mode === 'zip'
+
+  async function* generateEntries(): AsyncGenerator<ZipEntry> {
+    const now = new Date()
+    const bundledPages: YearbookExportPage[] = []
+    let portraitCount = 0
+    let messagePhotoCount = 0
+    const skipped: string[] = []
+
+    for (const page of exportData.pages) {
+      const folder = yearbookMemberFolder(page)
+      let portraitFile: string | null = null
+
+      const storedPortraitPath = portraitPathByMember.get(page.memberId)
+      if (storedPortraitPath) {
+        const bytes = await downloadStoragePhoto(admin, storedPortraitPath)
+        if (bytes) {
+          portraitFile = `${folder}/portrait.jpg`
+          portraitCount++
+          yield { name: portraitFile, data: bytes, modifiedAt: now }
+        } else {
+          skipped.push(`Portrait for ${page.name} (#${page.memberId}): storage file unavailable`)
+        }
+      } else {
+        const fallbackUrl = fallbackPortraitUrlByMember.get(page.memberId)
+        if (fallbackUrl) {
+          const fetched = await fetchExternalPortrait(fallbackUrl)
+          if (fetched) {
+            portraitFile = `${folder}/portrait.${fetched.extension}`
+            portraitCount++
+            yield { name: portraitFile, data: fetched.bytes, modifiedAt: now }
+          } else {
+            skipped.push(`Profile picture for ${page.name} (#${page.memberId}): could not fetch external URL`)
+          }
+        }
+      }
+
+      const bundledMessages = []
+      for (let i = 0; i < page.messages.length; i++) {
+        const message = page.messages[i]
+        let photoFile: string | null = null
+        const entryPhotoPath = entryPhotoPathById.get(message.id)
+        if (entryPhotoPath) {
+          const bytes = await downloadStoragePhoto(admin, entryPhotoPath)
+          if (bytes) {
+            photoFile = `${folder}/${yearbookMessagePhotoFileName(i, message, 'jpg')}`
+            messagePhotoCount++
+            yield { name: photoFile, data: bytes, modifiedAt: now }
+          } else {
+            skipped.push(`Photo on message ${message.id} (${message.authorName} -> ${page.name}): storage file unavailable`)
+          }
+        }
+        bundledMessages.push({ ...message, photoFile })
+      }
+
+      const bundledPage: YearbookExportPage = {
+        ...page,
+        portraitFile,
+        messages: bundledMessages,
+      }
+      bundledPages.push(bundledPage)
+
+      if (includeDataFiles) {
+        yield {
+          name: `${folder}/page.txt`,
+          data: encoder.encode(formatYearbookPageText(bundledPage)),
+          modifiedAt: now,
+          compress: true,
+        }
+      }
+    }
+
+    if (includeDataFiles) {
+      const bundledExport: YearbookExport = { ...exportData, pages: bundledPages }
+      yield {
+        name: 'yearbook.json',
+        data: encoder.encode(`${JSON.stringify(bundledExport, null, 2)}\n`),
+        modifiedAt: now,
+        compress: true,
+      }
+      yield {
+        name: 'yearbook.csv',
+        data: encoder.encode(toYearbookCsv(bundledPages, { includeLocalFiles: true })),
+        modifiedAt: now,
+        compress: true,
+      }
+    }
+
+    const readmeLines = [
+      `${exportData.edition.title} — Yearbook ${includeDataFiles ? 'Full Export' : 'Photos Export'}`,
+      '='.repeat(exportData.edition.title.length + 28),
+      `Generated at: ${exportData.generatedAt}`,
+      `Participants: ${exportData.participantCount}`,
+      `Printable messages: ${exportData.messageCount}`,
+      `Portraits included: ${portraitCount}`,
+      `Message photos included: ${messagePhotoCount}`,
+      '',
+      'Folder structure:',
+      '  pages/<member-name>-<member-id>/',
+      '    portrait.<ext>                        Member yearbook portrait (or profile picture fallback)',
+      '    <nn>-<author-name>-<message-id>.jpg   Original-dimension photo attached to a message',
+      ...(includeDataFiles
+        ? [
+            '    page.txt                              Readable summary of the member page and messages',
+            '',
+            'Top-level data files:',
+            '  yearbook.csv   Spreadsheet with all pages, messages and local photo paths',
+            '  yearbook.json  Structured JSON with all pages, messages and local photo paths',
+          ]
+        : []),
+      '',
+      'All uploaded yearbook photos are stored and exported in their original dimensions with EXIF metadata stripped.',
+    ]
+    if (skipped.length > 0) {
+      readmeLines.push('', 'Skipped files:', ...skipped.map((line) => `  - ${line}`))
+    }
+
+    yield {
+      name: 'README.txt',
+      data: encoder.encode(`${readmeLines.join('\n')}\n`),
+      modifiedAt: now,
+      compress: true,
+    }
+  }
+
+  return {
+    edition: exportData.edition,
+    stream: createZipStream(generateEntries()),
   }
 }
 

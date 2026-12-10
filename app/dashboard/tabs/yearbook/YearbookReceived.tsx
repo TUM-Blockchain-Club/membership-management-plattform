@@ -24,7 +24,7 @@ export function YearbookReceived({ entries }: { entries: YearbookReceivedEntry[]
   }
 
   return (
-    <div className="columns-1 gap-4 sm:columns-2 [&>*]:mb-4">
+    <div className="columns-1 gap-4 md:columns-2 xl:columns-3 [&>*]:mb-4">
       {entries.map((entry) => (
         <Card key={entry.id} className="break-inside-avoid gap-3 py-4">
           <CardContent className="flex flex-col gap-3 px-4">
@@ -46,7 +46,12 @@ export function YearbookReceived({ entries }: { entries: YearbookReceivedEntry[]
             {entry.photoUrl && (
               // Signed Supabase URLs cannot use the static next/image allowlist.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={entry.photoUrl} alt={`Photo from ${entry.author.name}`} loading="lazy" className="w-full rounded-md object-cover" />
+              <img
+                src={entry.photoUrl}
+                alt={`Photo from ${entry.author.name}`}
+                loading="lazy"
+                className="h-auto w-full rounded-md"
+              />
             )}
           </CardContent>
         </Card>

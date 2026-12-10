@@ -6,8 +6,10 @@ import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import {
+  ArchiveIcon,
   BookHeartIcon,
   DownloadIcon,
+  FolderArchiveIcon,
   ImageIcon,
   LockIcon,
   PrinterIcon,
@@ -196,13 +198,28 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                 <Stat label="Photos" value={data.stats.photos} />
               </div>
 
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-medium">Export for print</p>
-                <p className="text-sm text-muted-foreground">
-                  Includes one page per participant with messages from other participants. Photo links in CSV and JSON stay valid for 7 days.
-                </p>
+              <div className="flex flex-col gap-2.5 rounded-lg border bg-muted/20 p-4">
+                <div>
+                  <p className="text-sm font-medium">Export for design &amp; print</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    Includes one page per participant with messages from other participants. ZIP exports group all original-dimension
+                    portraits and message photos into per-member folders; photo links in CSV and JSON stay valid for 7 days.
+                  </p>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   <Button asChild>
+                    <a href={`/api/yearbook/editions/${selected.id}/export?format=zip`} download>
+                      <FolderArchiveIcon data-icon="inline-start" />
+                      Full dump (ZIP)
+                    </a>
+                  </Button>
+                  <Button variant="outline" asChild>
+                    <a href={`/api/yearbook/editions/${selected.id}/export?format=photos`} download>
+                      <ArchiveIcon data-icon="inline-start" />
+                      Photos only (ZIP)
+                    </a>
+                  </Button>
+                  <Button variant="outline" asChild>
                     <Link href={`/print/yearbook/${selected.id}`} target="_blank" rel="noopener">
                       <PrinterIcon data-icon="inline-start" />
                       Print view (PDF)
