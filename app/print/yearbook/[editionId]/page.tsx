@@ -87,9 +87,9 @@ export default async function YearbookPrintPage({ params }: { params: Promise<{ 
           <section key={page.memberId} className="sheet flex min-h-[297mm] w-[210mm] flex-col gap-6 bg-white p-[14mm] shadow-lg">
             <div className="flex items-center gap-6 border-b border-neutral-200 pb-6">
               {page.portraitUrl ? (
-                // Signed storage URLs and member pictures come from several hosts.
+                // Signed storage URLs and member pictures come from several hosts; keep original aspect ratio for print.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={page.portraitUrl} alt="" className="size-40 shrink-0 rounded-xl object-cover" />
+                <img src={page.portraitUrl} alt="" className="max-h-48 max-w-48 h-auto w-auto shrink-0 rounded-xl object-contain" />
               ) : (
                 <div className="flex size-40 shrink-0 items-center justify-center rounded-xl bg-neutral-200 text-4xl font-semibold text-neutral-500">
                   {initials(page.name)}
@@ -111,7 +111,7 @@ export default async function YearbookPrintPage({ params }: { params: Promise<{ 
                     <p className="whitespace-pre-line text-sm leading-relaxed">{message.body}</p>
                     {message.photoUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={message.photoUrl} alt="" className="mt-3 w-full rounded-md object-cover" />
+                      <img src={message.photoUrl} alt="" className="mt-3 h-auto w-full rounded-md" />
                     )}
                     <p className="mt-3 text-right text-xs font-medium text-neutral-500">– {message.authorName}</p>
                   </article>

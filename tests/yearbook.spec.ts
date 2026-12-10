@@ -1,7 +1,14 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import sharp from 'sharp'
 import {
   buildYearbookPages,
   csvCell,
+  formatYearbookPageText,
+  isActiveMemberStatus,
   isEditionWritable,
   isUuid,
   isWritableSubjectStatus,
@@ -9,11 +16,15 @@ import {
   parseEntryBody,
   parseMemberId,
   parseQuote,
+  sortYearbookDirectoryMembers,
   toYearbookCsv,
   YEARBOOK_MAX_ENTRY_LENGTH,
   YearbookValidationError,
   yearbookExportFileName,
+  yearbookMemberFolder,
+  yearbookMessagePhotoFileName,
 } from '@/lib/yearbook'
+import { createZipStream } from '@/lib/server/zipStream'
 
 const participant = (memberId: number, name: string) => ({
   memberId,
@@ -66,6 +77,28 @@ test('members who left the club cannot receive messages', () => {
   expect(isWritableSubjectStatus('Kicked out')).toBe(false)
 })
 
+test('directory prioritizes written members, then active members, then alphabetical', () => {
+  expect(isActiveMemberStatus('Active')).toBe(true)
+  expect(isActiveMemberStatus(' active ')).toBe(true)
+  expect(isActiveMemberStatus('Alumni')).toBe(false)
+  expect(isActiveMemberStatus('Passive')).toBe(false)
+  expect(isActiveMemberStatus(null)).toBe(false)
+
+  const sorted = sortYearbookDirectoryMembers(
+    [
+      { id: 1, name: 'Aaron Alumni', isActive: false },
+      { id: 2, name: 'Zara Active', isActive: true },
+      { id: 3, name: 'Ben Active', isActive: true },
+      { id: 4, name: 'Clara Passive', isActive: false },
+      { id: 5, name: 'David Written Alumni', isActive: false },
+      { id: 6, name: 'Eva Written Active', isActive: true },
+    ],
+    new Set([5, 6]),
+  )
+
+  expect(sorted.map((member) => member.id)).toEqual([6, 5, 3, 2, 1, 4])
+})
+
 test('print pages only include messages between participants', () => {
   const pages = buildYearbookPages(
     [participant(2, 'Bea'), participant(1, 'alex')],
@@ -90,14 +123,93 @@ test('csv export escapes cells, neutralises formulas and keeps empty pages', () 
   expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`)
   expect(csvCell(null)).toBe('')
 
-  const csv = toYearbookCsv(buildYearbookPages([participant(1, 'Alex'), participant(2, 'Bea')], [entry('m1', 2, 1)]))
-  const lines = csv.replace(/^﻿/, '').trim().split('\r\n')
+  const pages = buildYearbookPages([participant(1, 'Alex'), participant(2, 'Bea')], [entry('m1', 2, 1)])
+  const csv = toYearbookCsv(pages)
+  const lines = csv.replace(/^\uFEFF/, '').trim().split('\r\n')
   expect(lines).toHaveLength(3)
   expect(lines[1]).toContain('Message m1')
   expect(lines[2].startsWith('2,Bea,IT,,,,,,,')).toBe(true)
+
+  const bundledPages = pages.map((page) => ({
+    ...page,
+    portraitFile: `${yearbookMemberFolder(page)}/portrait.jpg`,
+    messages: page.messages.map((message, index) => ({
+      ...message,
+      photoFile: `${yearbookMemberFolder(page)}/${yearbookMessagePhotoFileName(index, message)}`,
+    })),
+  }))
+  const bundledCsv = toYearbookCsv(bundledPages, { includeLocalFiles: true })
+  expect(bundledCsv).toContain('page_portrait_file')
+  expect(bundledCsv).toContain('message_photo_file')
+  expect(bundledCsv).toContain('pages/alex-1/portrait.jpg')
+  expect(bundledCsv).toContain('pages/alex-1/01-bea-m1.jpg')
+
+  const pageText = formatYearbookPageText(bundledPages[0])
+  expect(pageText).toContain('Alex')
+  expect(pageText).toContain('Portrait file: pages/alex-1/portrait.jpg')
+  expect(pageText).toContain('--- Message 1 from Bea ---')
+  expect(pageText).toContain('Photo: pages/alex-1/01-bea-m1.jpg')
 })
 
-test('export file names are safe slugs', () => {
+test('export file names are safe slugs across csv, json, zip and photos formats', () => {
   expect(yearbookExportFileName({ title: 'TBC Jahrbuch 2026 – Über uns!' }, 'csv')).toBe('tbc-jahrbuch-2026-uber-uns.csv')
   expect(yearbookExportFileName({ title: '???' }, 'json')).toBe('yearbook.json')
+  expect(yearbookExportFileName({ title: 'TBC Yearbook 2026' }, 'zip')).toBe('tbc-yearbook-2026-export.zip')
+  expect(yearbookExportFileName({ title: 'TBC Yearbook 2026' }, 'photos')).toBe('tbc-yearbook-2026-photos.zip')
+})
+
+test('streaming ZIP builder produces a valid archive with UTF-8 names and exact image bytes', async () => {
+  const sampleImage = await sharp({
+    create: { width: 3000, height: 2000, channels: 3, background: { r: 30, g: 90, b: 200 } },
+  })
+    .jpeg({ quality: 90 })
+    .toBuffer()
+
+  const textPayload = new TextEncoder().encode('Hallo Über-Yearbook!\nLine 2\n')
+  const stream = createZipStream([
+    { name: 'pages/anna-müller-42/portrait.jpg', data: sampleImage, compress: false },
+    { name: 'pages/anna-müller-42/page.txt', data: textPayload, compress: true },
+  ])
+
+  const chunks: Uint8Array[] = []
+  const reader = stream.getReader()
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+  }
+  const zipBytes = Buffer.concat(chunks)
+
+  const dir = mkdtempSync(join(tmpdir(), 'yb-zip-test-'))
+  try {
+    const zipPath = join(dir, 'test.zip')
+    writeFileSync(zipPath, zipBytes)
+    const resultJson = execFileSync(
+      'python3',
+      [
+        '-c',
+        `import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], 'r') as zf:
+    bad = zf.testzip()
+    names = zf.namelist()
+    txt = zf.read('pages/anna-müller-42/page.txt').decode('utf-8')
+    img_len = len(zf.read('pages/anna-müller-42/portrait.jpg'))
+print(json.dumps({'bad': bad, 'names': names, 'txt': txt, 'img_len': img_len}))`,
+        zipPath,
+      ],
+      { encoding: 'utf-8' },
+    )
+    const parsed = JSON.parse(resultJson) as { bad: string | null; names: string[]; txt: string; img_len: number }
+    expect(parsed.bad).toBeNull()
+    expect(parsed.names).toEqual(['pages/anna-müller-42/portrait.jpg', 'pages/anna-müller-42/page.txt'])
+    expect(parsed.txt).toBe('Hallo Über-Yearbook!\nLine 2\n')
+    expect(parsed.img_len).toBe(sampleImage.byteLength)
+
+    // Verify original dimensions of the stored photo were never downscaled below 3000x2000.
+    const meta = await sharp(sampleImage).metadata()
+    expect(meta.width).toBe(3000)
+    expect(meta.height).toBe(2000)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -10,10 +10,13 @@ each other, add photos, and the board exports everything for print.
    time" saves nothing, so the member can still join later.
 2. **Write messages.** Participants see every club member (except `Left` and
    `Kicked out`) with search and filters (in the yearbook, not written yet,
-   written). Each author has one message per member, up to 600 characters with
-   one optional photo, and can edit or delete it while the edition is open.
-   Members who have not joined can still be written about; the dialog says the
-   message is only printed if they join.
+   written). Written members stay at the top and `Active` members are
+   prioritized before non-active members (`Alumni`, `Passive`, etc.). The
+   initial view shows 48 members with one "Show all members" button to expand
+   the full directory in a single click. Each author has one message per member,
+   up to 600 characters with one optional photo, and can edit or delete it while
+   the edition is open. Members who have not joined can still be written about;
+   the dialog says the message is only printed if they join.
 3. **My page.** Participants set an optional yearbook photo (falls back to the
    profile picture) and a quote (≤ 200 characters), with a preview. Leaving
    removes the page and portrait; written messages stay saved but are excluded
@@ -32,8 +35,17 @@ can open one edition at a time, set or change the deadline, close and reopen it,
 review participants (portrait, quote, messages received and written) and remove
 messages. Exports:
 
+- **Full dump (ZIP)** (`?format=zip`): streaming ZIP archive grouped into
+  per-member folders (`pages/<member>-<id>/`) with original-dimension portraits
+  (yearbook upload or profile picture fallback), original-dimension message
+  photos, per-member `page.txt` sheets, plus top-level `yearbook.csv` and
+  `yearbook.json` referencing the local file paths.
+- **Photos only (ZIP)** (`?format=photos`): streaming ZIP archive with all
+  original-dimension portraits and message photos in the same per-member folder
+  structure.
 - **Print view** (`/print/yearbook/[editionId]`): cover page plus one A4 page per
-  participant with portrait, quote and messages, laid out for "Save as PDF".
+  participant with portrait, quote and messages (photos kept in original aspect
+  ratios), laid out for "Save as PDF".
 - **CSV**: one row per printable message, plus one row per participant without
   messages. Cells are formula-escaped and UTF-8 with BOM.
 - **JSON**: the same pages as structured data for a designer or layout tool.
@@ -50,10 +62,13 @@ author is also a participant. Photo links in CSV/JSON are signed for 7 days.
 - Every mutation re-checks that the edition is open and before its deadline, and
   that the author is a participant. Authors can delete only their own messages;
   admins can remove any message at any time.
-- Photos are downsized in the browser, then re-encoded with `sharp` on the
-  server: EXIF rotation applied, metadata (including GPS) stripped, long edge
-  ≤ 2400 px, JPEG. Objects live in the private `yearbook-photos` bucket and are
-  only ever served through signed URLs. Replaced or removed photos are deleted.
+- Photos are uploaded and stored in their exact original pixel dimensions
+  (never cropped or downscaled). In the browser, HEIC or oversized files are
+  converted at 1:1 dimensions to stay under Vercel's 4.5 MB body cap; on the
+  server, `sharp` applies EXIF orientation, strips metadata (including GPS), and
+  re-encodes as JPEG at the same original dimensions. Objects live in the
+  private `yearbook-photos` bucket and are only ever served through signed URLs
+  or admin ZIP exports. Replaced or removed photos are deleted.
 - The member directory uses plain lazy `<img>` tags, not eager avatar
   preloading.
 
@@ -69,6 +84,5 @@ tables, the yearbook pages show a "not set up yet" state and log the reason.
 
 ## Not in this draft
 
-- A ZIP download of original photos (exports contain signed links instead).
 - Reactions/likes, comment threads, or per-subject hiding of messages.
 - Email reminders before the deadline.

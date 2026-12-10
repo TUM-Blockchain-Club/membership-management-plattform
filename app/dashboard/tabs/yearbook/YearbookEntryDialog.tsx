@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { InfoIcon, Trash2Icon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -89,45 +90,57 @@ export function YearbookEntryDialog({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
-      <DialogContent className="flex max-h-[90dvh] max-w-lg flex-col gap-0 overflow-hidden p-0" showCloseButton={!busy}>
-        <DialogHeader className="shrink-0 border-b p-5 pr-12">
+      <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col gap-0 overflow-hidden p-0" showCloseButton={!busy}>
+        <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
           <div className="flex items-center gap-3">
-            <YearbookMemberPhoto name={member.name} src={member.pictureUrl} className="size-11 text-sm" />
-            <div className="min-w-0 text-left">
-              <DialogTitle className="truncate">{entry ? 'Your message for' : 'Write for'} {member.name}</DialogTitle>
-              <DialogDescription className="truncate">{member.department || 'TBC member'}</DialogDescription>
+            <YearbookMemberPhoto name={member.name} src={member.pictureUrl} className="size-10 text-sm" />
+            <div className="min-w-0 flex-1 text-left">
+              <div className="flex flex-wrap items-center gap-2">
+                <DialogTitle className="truncate">{entry ? 'Your message for' : 'Write for'} {member.name}</DialogTitle>
+                {!member.isParticipant && (
+                  <Badge variant="outline" className="text-[11px] text-muted-foreground">Not joined</Badge>
+                )}
+              </div>
+              <DialogDescription className="truncate">
+                {[member.department || 'TBC member', !member.isActive && member.status ? member.status : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {!member.isParticipant && (
-            <Alert>
-              <InfoIcon />
-              <AlertDescription>
+            <Alert className="border-border/80 bg-muted/30 px-3 py-2">
+              <InfoIcon className="size-4 text-muted-foreground" />
+              <AlertDescription className="text-xs leading-relaxed">
                 {firstName} hasn&apos;t joined the yearbook yet. Your message is saved and will only be printed if they join.
               </AlertDescription>
             </Alert>
           )}
 
-          <Field>
-            <FieldLabel htmlFor="yearbook-entry-body">Message</FieldLabel>
+          <Field className="gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel htmlFor="yearbook-entry-body">Message</FieldLabel>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {body.length}/{YEARBOOK_MAX_ENTRY_LENGTH}
+              </span>
+            </div>
             <Textarea
               id="yearbook-entry-body"
               value={body}
               onChange={(event) => setBody(event.target.value)}
               maxLength={YEARBOOK_MAX_ENTRY_LENGTH}
-              rows={6}
+              rows={4}
+              className="min-h-26 resize-y"
               disabled={!writable || busy}
               placeholder={`A memory, an inside joke or what you'll miss about ${firstName}…`}
             />
-            <FieldDescription className="flex justify-between gap-3">
-              <span>
-                {member.isParticipant
-                  ? `${firstName} can read it on their yearbook page before it goes to print.`
-                  : 'Keep it kind: it ends up in print.'}
-              </span>
-              <span className="tabular-nums">{body.length}/{YEARBOOK_MAX_ENTRY_LENGTH}</span>
+            <FieldDescription className="text-xs">
+              {member.isParticipant
+                ? `${firstName} can read it on their yearbook page before it goes to print.`
+                : 'Keep it kind: it ends up in print.'}
             </FieldDescription>
           </Field>
 
@@ -139,10 +152,11 @@ export function YearbookEntryDialog({
             onChange={setPhoto}
             onError={(message) => toast.error(message)}
             disabled={!writable || busy}
+            previewMaxHeightClass="max-h-48"
           />
         </div>
 
-        <DialogFooter className="mx-0 mb-0 shrink-0 sm:justify-between">
+        <DialogFooter className="mx-0 mb-0 shrink-0 px-5 py-3.5 sm:justify-between">
           {entry && writable ? (
             <Button variant="outline" className="text-destructive" onClick={remove} disabled={busy}>
               <Trash2Icon data-icon="inline-start" />

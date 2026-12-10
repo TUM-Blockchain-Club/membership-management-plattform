@@ -16,12 +16,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { YEARBOOK_MAX_QUOTE_LENGTH, type YearbookHomeData, type YearbookParticipation } from '@/lib/yearbook'
-import { YearbookMemberPhoto } from './YearbookMemberPhoto'
 import { EMPTY_PHOTO_VALUE, YearbookPhotoField, type YearbookPhotoValue } from './YearbookPhotoField'
-import { yearbookRequest } from './yearbookClient'
+import { getInitials, yearbookRequest } from './yearbookClient'
 
 export function YearbookMyPage({
   viewer,
@@ -79,8 +78,8 @@ export function YearbookMyPage({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <Card>
+    <div className="grid items-start gap-6 lg:grid-cols-12">
+      <Card className="lg:col-span-7">
         <CardHeader>
           <CardTitle>Your page</CardTitle>
           <CardDescription>This is what goes next to the messages about you in the printed yearbook.</CardDescription>
@@ -98,10 +97,15 @@ export function YearbookMyPage({
             onChange={setPortrait}
             onError={(message) => toast.error(message)}
             disabled={!writable || busy}
-            aspect="aspect-square max-w-64"
+            previewMaxHeightClass="max-h-56"
           />
-          <Field>
-            <FieldLabel htmlFor="yearbook-quote">Your quote</FieldLabel>
+          <Field className="gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel htmlFor="yearbook-quote">Your quote</FieldLabel>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {quote.length}/{YEARBOOK_MAX_QUOTE_LENGTH}
+              </span>
+            </div>
             <Textarea
               id="yearbook-quote"
               value={quote}
@@ -111,9 +115,6 @@ export function YearbookMyPage({
               disabled={!writable || busy}
               placeholder="A motto, a favourite saying or your best TBC moment"
             />
-            <FieldDescription className="flex justify-end tabular-nums">
-              {quote.length}/{YEARBOOK_MAX_QUOTE_LENGTH}
-            </FieldDescription>
           </Field>
         </CardContent>
         {writable && (
@@ -144,7 +145,7 @@ export function YearbookMyPage({
         )}
       </Card>
 
-      <Card className="bg-muted/20">
+      <Card className="bg-muted/20 lg:col-span-5">
         <CardHeader>
           <CardTitle>Preview</CardTitle>
           <CardDescription>
@@ -154,13 +155,23 @@ export function YearbookMyPage({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col items-center gap-3 rounded-lg border bg-background p-6 text-center">
-            <YearbookMemberPhoto
-              name={viewer.name}
-              src={previewPortrait}
-              rounded="lg"
-              className="size-32 text-2xl"
-            />
+          <div className="flex flex-col items-center gap-3.5 rounded-lg border bg-background p-6 text-center">
+            {previewPortrait ? (
+              // Signed Supabase URLs and member pictures come from several hosts.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={previewPortrait}
+                alt={viewer.name}
+                className="max-h-52 h-auto w-auto max-w-full rounded-lg object-contain"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex size-28 items-center justify-center rounded-lg bg-muted text-2xl font-medium text-muted-foreground"
+              >
+                {getInitials(viewer.name)}
+              </span>
+            )}
             <p className="text-lg font-semibold">{viewer.name}</p>
             {quote.trim() ? (
               <p className="max-w-sm text-sm italic text-muted-foreground">&ldquo;{quote.trim()}&rdquo;</p>

@@ -59,7 +59,7 @@ export function YearbookJoinSelector({ edition, participantCount }: { edition: Y
 
   if (skipped) {
     return (
-      <Card>
+      <Card className="max-w-3xl">
         <CardHeader>
           <CardTitle>No problem, you&apos;re not in {edition.title}</CardTitle>
           <CardDescription>
@@ -76,7 +76,7 @@ export function YearbookJoinSelector({ edition, participantCount }: { edition: Y
   }
 
   return (
-    <Card>
+    <Card className="max-w-3xl">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <BookHeartIcon className="size-5 text-primary" />

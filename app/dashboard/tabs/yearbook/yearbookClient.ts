@@ -1,6 +1,7 @@
 'use client'
 
-import { YEARBOOK_MAX_UPLOAD_BYTES, YEARBOOK_PHOTO_MAX_EDGE } from '@/lib/yearbook'
+import { decodePhoto, isHeicPhoto, openPhoto } from '@/lib/profile-photo'
+import { YEARBOOK_MAX_UPLOAD_BYTES } from '@/lib/yearbook'
 
 /** Sends a request to the yearbook API and throws the server's message on failure. */
 export async function yearbookRequest<T = { ok: true }>(url: string, init: RequestInit): Promise<T> {
@@ -16,41 +17,59 @@ function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob>
   })
 }
 
+const SERVER_NATIVE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const UPLOAD_JPEG_QUALITIES = [0.92, 0.85, 0.78, 0.7, 0.6, 0.5] as const
+
 /**
- * Downscales a photo in the browser before upload so phone photos stay under the
- * upload limit. The server re-encodes again and strips all metadata.
+ * Prepares a yearbook photo for upload while preserving its exact original pixel
+ * dimensions (never cropping or downscaling). Converts HEIC or oversized files to
+ * JPEG at 1:1 dimensions so uploads stay within the 4 MB request limit; the server
+ * applies EXIF orientation and strips metadata at the same original dimensions.
  */
 export async function prepareYearbookPhoto(file: File): Promise<File> {
-  if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) {
+  const heic = await isHeicPhoto(file)
+  if (!heic && !file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) {
     throw new Error('Choose an image file.')
   }
 
-  let bitmap: ImageBitmap
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  } catch {
-    throw new Error("Your browser can't read this photo format. Try a JPEG or PNG.")
+  const readable = heic ? await openPhoto(file) : file
+
+  // Verify the browser can decode the image and read its exact original dimensions.
+  const bitmap = await decodePhoto(readable)
+  const originalWidth = bitmap.width
+  const originalHeight = bitmap.height
+
+  // If the file is already a server-supported format under the upload cap, send it directly
+  // without an extra browser re-encode so maximum quality is preserved.
+  if (!heic && SERVER_NATIVE_TYPES.has(readable.type) && readable.size <= YEARBOOK_MAX_UPLOAD_BYTES) {
+    bitmap.close()
+    return readable
   }
 
-  const scale = Math.min(1, YEARBOOK_PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  canvas.width = Math.max(1, originalWidth)
+  canvas.height = Math.max(1, originalHeight)
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('Could not prepare the photo.')
+  if (!context) {
+    bitmap.close()
+    throw new Error('Could not prepare the photo.')
+  }
   // JPEG has no transparency; print on white rather than black.
   context.fillStyle = '#ffffff'
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
 
-  let quality = 0.9
-  let blob = await canvasToBlob(canvas, quality)
-  while (blob.size > YEARBOOK_MAX_UPLOAD_BYTES && quality > 0.5) {
-    quality -= 0.15
-    blob = await canvasToBlob(canvas, quality)
+  let blob: Blob | null = null
+  for (const quality of UPLOAD_JPEG_QUALITIES) {
+    const candidate = await canvasToBlob(canvas, quality)
+    blob = candidate
+    if (candidate.size <= YEARBOOK_MAX_UPLOAD_BYTES) break
   }
-  if (blob.size > YEARBOOK_MAX_UPLOAD_BYTES) throw new Error('This photo is too large. Try a smaller one.')
+
+  if (!blob || blob.size > YEARBOOK_MAX_UPLOAD_BYTES) {
+    throw new Error('This photo is too large to upload at full resolution (max 4 MB).')
+  }
 
   const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo'
   return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' })
@@ -67,4 +86,3 @@ export function getInitials(name: string): string {
       .toUpperCase() || 'TBC'
   )
 }
-

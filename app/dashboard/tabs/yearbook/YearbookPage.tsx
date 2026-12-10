@@ -18,17 +18,37 @@ import { YearbookJoinSelector } from './YearbookJoinSelector'
 import { YearbookMyPage } from './YearbookMyPage'
 import { YearbookReceived } from './YearbookReceived'
 
-function EditionSummary({ edition, writable, participantCount }: { edition: YearbookEdition; writable: boolean; participantCount: number }) {
+function EditionSummary({
+  edition,
+  writable,
+  participantCount,
+  writtenCount,
+  receivedCount,
+}: {
+  edition: YearbookEdition
+  writable: boolean
+  participantCount: number
+  writtenCount?: number
+  receivedCount?: number
+}) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+    <Card className="py-4">
+      <CardHeader className="gap-1.5">
+        <CardTitle className="flex items-center gap-2 text-lg">
           <BookHeartIcon className="size-5 text-primary" />
           {edition.title}
         </CardTitle>
-        <CardDescription>
-          {participantCount} member{participantCount === 1 ? '' : 's'} in the yearbook
-          {edition.closesAt && ` · ${writable ? 'Closes' : 'Closed'} ${format(new Date(edition.closesAt), "d MMM yyyy 'at' HH:mm")}`}
+        <CardDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{participantCount} member{participantCount === 1 ? '' : 's'} in the yearbook</span>
+          {edition.closesAt && (
+            <span>· {writable ? 'Closes' : 'Closed'} {format(new Date(edition.closesAt), "d MMM yyyy 'at' HH:mm")}</span>
+          )}
+          {typeof writtenCount === 'number' && (
+            <span>· {writtenCount} written</span>
+          )}
+          {typeof receivedCount === 'number' && (
+            <span>· {receivedCount} received</span>
+          )}
         </CardDescription>
         <CardAction>
           <Badge variant={writable ? 'default' : 'secondary'}>{writable ? 'Open' : 'Closed'}</Badge>
@@ -104,8 +124,14 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
   const printableReceived = data.received.filter((entry) => entry.isPrintable).length
 
   return (
-    <div className="flex flex-col gap-6">
-      <EditionSummary edition={edition} writable={isWritable} participantCount={data.participantCount} />
+    <div className="flex flex-col gap-5">
+      <EditionSummary
+        edition={edition}
+        writable={isWritable}
+        participantCount={data.participantCount}
+        writtenCount={written.length}
+        receivedCount={data.received.length}
+      />
 
       {!isWritable && (
         <Alert>
@@ -116,17 +142,19 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
       )}
 
       <Tabs defaultValue="write" className="gap-4">
-        <TabsList>
-          <TabsTrigger value="write">Write messages</TabsTrigger>
-          <TabsTrigger value="page">My page</TabsTrigger>
-          <TabsTrigger value="received">
-            About me
-            {data.received.length > 0 && <Badge variant="secondary" className="ml-1">{data.received.length}</Badge>}
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <TabsList>
+            <TabsTrigger value="write">Write messages</TabsTrigger>
+            <TabsTrigger value="page">My page</TabsTrigger>
+            <TabsTrigger value="received">
+              About me
+              {data.received.length > 0 && <Badge variant="secondary" className="ml-1">{data.received.length}</Badge>}
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
-        <TabsContent value="write">
-          <p className="mb-4 text-sm text-muted-foreground">
+        <TabsContent value="write" className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
             Pick anyone in TBC and write them a message. You have written {written.length} so far.
           </p>
           <YearbookDirectory members={data.members} written={written} onSelect={setSelected} />
@@ -143,8 +171,8 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
           />
         </TabsContent>
 
-        <TabsContent value="received">
-          <p className="mb-4 text-sm text-muted-foreground">
+        <TabsContent value="received" className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
             Messages from members who aren&apos;t in the yearbook are marked &ldquo;Not printed&rdquo; until they join.
           </p>
           <YearbookReceived entries={data.received} />
