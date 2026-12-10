@@ -295,7 +295,6 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
           isActive: isActiveMemberStatus(row.Status),
           isParticipant: participantIds.has(row.id),
         })),
-      new Set(),
     ),
     written: written.map((entry) => ({
       id: entry.id,

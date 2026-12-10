@@ -91,15 +91,22 @@ export function YearbookEntryDialog({
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
       <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col gap-0 overflow-hidden p-0" showCloseButton={!busy}>
-        <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
+        <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-12">
           <div className="flex items-center gap-3">
             <YearbookMemberPhoto name={member.name} src={member.pictureUrl} className="size-10 text-sm" />
             <div className="min-w-0 flex-1 text-left">
               <div className="flex flex-wrap items-center gap-2">
                 <DialogTitle className="truncate">{entry ? 'Your message for' : 'Write for'} {member.name}</DialogTitle>
-                {!member.isParticipant && (
-                  <Badge variant="outline" className="text-[11px] text-muted-foreground">Not joined</Badge>
-                )}
+                <Badge
+                  variant="outline"
+                  className={
+                    member.isParticipant
+                      ? 'border-emerald-500/25 bg-emerald-500/10 text-[11px] text-emerald-400'
+                      : 'text-[11px] text-muted-foreground'
+                  }
+                >
+                  {member.isParticipant ? 'Joined' : 'Not joined'}
+                </Badge>
               </div>
               <DialogDescription className="truncate">
                 {[member.department || 'TBC member', !member.isActive && member.status ? member.status : null]
@@ -112,7 +119,7 @@ export function YearbookEntryDialog({
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {!member.isParticipant && (
-            <Alert className="border-border/80 bg-muted/30 px-3 py-2">
+            <Alert className="border-border bg-muted/30 px-3 py-2">
               <InfoIcon className="size-4 text-muted-foreground" />
               <AlertDescription className="text-xs leading-relaxed">
                 {firstName} hasn&apos;t joined the yearbook yet. Your message is saved and will only be printed if they join.
@@ -156,7 +163,7 @@ export function YearbookEntryDialog({
           />
         </div>
 
-        <DialogFooter className="mx-0 mb-0 shrink-0 px-5 py-3.5 sm:justify-between">
+        <DialogFooter className="mx-0 mb-0 shrink-0 border-border bg-muted/30 px-5 py-3.5 sm:justify-between">
           {entry && writable ? (
             <Button variant="outline" className="text-destructive" onClick={remove} disabled={busy}>
               <Trash2Icon data-icon="inline-start" />

@@ -79,7 +79,7 @@ export function YearbookMyPage({
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-12">
-      <Card className="lg:col-span-7">
+      <Card className="ring-border lg:col-span-7">
         <CardHeader>
           <CardTitle>Your page</CardTitle>
           <CardDescription>This is what goes next to the messages about you in the printed yearbook.</CardDescription>
@@ -97,6 +97,7 @@ export function YearbookMyPage({
             onChange={setPortrait}
             onError={(message) => toast.error(message)}
             disabled={!writable || busy}
+            cropPortrait
             previewMaxHeightClass="max-h-56"
           />
           <Field className="gap-2">
@@ -118,7 +119,7 @@ export function YearbookMyPage({
           </Field>
         </CardContent>
         {writable && (
-          <CardFooter className="flex flex-wrap justify-between gap-3">
+          <CardFooter className="flex flex-wrap justify-between gap-3 border-border bg-muted/30">
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="ghost" className="text-muted-foreground" disabled={busy}>
@@ -145,7 +146,7 @@ export function YearbookMyPage({
         )}
       </Card>
 
-      <Card className="bg-muted/20 lg:col-span-5">
+      <Card className="ring-border lg:col-span-5">
         <CardHeader>
           <CardTitle>Preview</CardTitle>
           <CardDescription>
@@ -155,7 +156,7 @@ export function YearbookMyPage({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col items-center gap-3.5 rounded-lg border bg-background p-6 text-center">
+          <div className="flex flex-col items-center gap-3.5 rounded-xl border border-border bg-background/60 p-6 text-center">
             {previewPortrait ? (
               // Signed Supabase URLs and member pictures come from several hosts.
               // eslint-disable-next-line @next/next/no-img-element
@@ -167,7 +168,7 @@ export function YearbookMyPage({
             ) : (
               <span
                 aria-hidden="true"
-                className="flex size-28 items-center justify-center rounded-lg bg-muted text-2xl font-medium text-muted-foreground"
+                className="flex size-28 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500/25 via-indigo-500/15 to-muted text-2xl font-semibold text-foreground/80"
               >
                 {getInitials(viewer.name)}
               </span>

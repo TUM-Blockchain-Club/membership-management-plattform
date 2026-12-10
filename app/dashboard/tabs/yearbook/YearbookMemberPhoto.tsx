@@ -12,21 +12,28 @@ export function YearbookMemberPhoto({
   name,
   src,
   className,
+  fallbackClassName,
   rounded = 'full',
 }: {
   name: string
   src: string | null
   className?: string
-  rounded?: 'full' | 'lg'
+  fallbackClassName?: string
+  rounded?: 'full' | 'lg' | 'none'
 }) {
   const [failed, setFailed] = useState(false)
-  const shape = rounded === 'full' ? 'rounded-full' : 'rounded-lg'
+  const shape = rounded === 'full' ? 'rounded-full' : rounded === 'lg' ? 'rounded-lg' : ''
 
   if (!src || failed) {
     return (
       <span
         aria-hidden="true"
-        className={cn('flex shrink-0 items-center justify-center bg-muted font-medium text-muted-foreground', shape, className)}
+        className={cn(
+          'flex shrink-0 items-center justify-center bg-muted font-medium text-muted-foreground',
+          shape,
+          className,
+          fallbackClassName,
+        )}
       >
         {getInitials(name)}
       </span>

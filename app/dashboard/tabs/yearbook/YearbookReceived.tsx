@@ -11,7 +11,7 @@ import { YearbookMemberPhoto } from './YearbookMemberPhoto'
 export function YearbookReceived({ entries }: { entries: YearbookReceivedEntry[] }) {
   if (entries.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="border border-dashed border-border bg-card/40">
         <EmptyHeader>
           <EmptyMedia variant="icon"><MessageSquareHeartIcon /></EmptyMedia>
           <EmptyTitle>No messages yet</EmptyTitle>
@@ -26,7 +26,7 @@ export function YearbookReceived({ entries }: { entries: YearbookReceivedEntry[]
   return (
     <div className="columns-1 gap-4 md:columns-2 xl:columns-3 [&>*]:mb-4">
       {entries.map((entry) => (
-        <Card key={entry.id} className="break-inside-avoid gap-3 py-4">
+        <Card key={entry.id} className="break-inside-avoid gap-3 py-4 ring-border">
           <CardContent className="flex flex-col gap-3 px-4">
             <div className="flex items-center gap-3">
               <YearbookMemberPhoto name={entry.author.name} src={entry.author.pictureUrl} className="size-9 text-xs" />

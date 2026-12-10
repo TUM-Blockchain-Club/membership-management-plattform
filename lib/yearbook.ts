@@ -196,16 +196,16 @@ export function isActiveMemberStatus(status: string | null | undefined): boolean
 }
 
 /**
- * Orders the member directory so written members stay at the top, active members
- * always appear before non-active members, and ties stay alphabetical.
+ * Orders the member directory so members who joined the yearbook come first,
+ * active members always appear before non-active members within each group,
+ * and ties stay alphabetical.
  */
-export function sortYearbookDirectoryMembers<T extends Pick<YearbookMemberSummary, 'id' | 'name' | 'isActive'>>(
-  members: readonly T[],
-  writtenIds: { has(id: number): boolean },
-): T[] {
+export function sortYearbookDirectoryMembers<
+  T extends Pick<YearbookMemberSummary, 'name' | 'isActive' | 'isParticipant'>,
+>(members: readonly T[]): T[] {
   return [...members].sort((a, b) => {
-    const writtenDiff = Number(writtenIds.has(b.id)) - Number(writtenIds.has(a.id))
-    if (writtenDiff !== 0) return writtenDiff
+    const joinedDiff = Number(b.isParticipant) - Number(a.isParticipant)
+    if (joinedDiff !== 0) return joinedDiff
     const activeDiff = Number(b.isActive) - Number(a.isActive)
     if (activeDiff !== 0) return activeDiff
     return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })
