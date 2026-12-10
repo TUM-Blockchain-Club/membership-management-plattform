@@ -493,7 +493,7 @@ Special-access emails are currently encoded in DB policies and app-side admin ch
 
 | Bucket | Public | Purpose |
 | --- | --- | --- |
-| `member-pictures` | yes | Member profile pictures. |
+| `member-pictures` | yes | Member profile pictures. JPEG, PNG or WebP under 5 MB once `supabase/member_pictures_limits.sql` is applied. |
 | `event-images` | yes | External event card images. |
 | `event-qr-codes` | yes | Event check-in QR codes. |
 | `link-redirect-images` | no | Private board-uploaded visual references for QR/link placements. |

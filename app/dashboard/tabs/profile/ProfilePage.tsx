@@ -9,7 +9,7 @@ import {
   StarIcon,
   UserRoundIcon,
 } from 'lucide-react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -130,9 +130,7 @@ export function ProfilePage({
       <CardContent className="flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6">
         <div className="flex shrink-0 flex-col items-center gap-2">
           <Avatar className={cn('size-24 ring-2 ring-offset-2 ring-offset-background', avatarRingClass(roleLabel, statusLabel))}>
-            {pictureUrl && (
-              <AvatarImage src={pictureUrl} alt={viewedMember?.Name || 'Member'} />
-            )}
+            <AvatarLazyImage src={pictureUrl} displaySize={96} alt={viewedMember?.Name || 'Member'} loading="eager" fetchPriority="high" />
             <AvatarFallback className={cn('bg-gradient-to-br text-2xl font-bold text-white', avatarGradientClass(roleLabel, statusLabel))}>
               {initials}
             </AvatarFallback>

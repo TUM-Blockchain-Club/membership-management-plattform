@@ -11,9 +11,11 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+// Only a few admin views use the mono face; don't let it compete with the UI font for an early preload.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {

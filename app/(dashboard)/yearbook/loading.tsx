@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export default function YearbookLoading() {
   return (
-    <div className="flex flex-col gap-6" aria-label="Loading the yearbook">
+    <div className="flex flex-col gap-6" role="status" aria-busy="true" aria-label="Loading the yearbook">
       <Skeleton className="h-8 w-56 max-w-full" />
       <div className="@container">
         <div className="grid grid-cols-2 gap-3 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5">

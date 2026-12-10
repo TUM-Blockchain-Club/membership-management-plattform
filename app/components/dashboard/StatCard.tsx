@@ -10,7 +10,7 @@ export function StatCard({ title, value, icon, color }: { title: string; value: 
   }
 
   return (
-    <Card className={`bg-gradient-to-br ${colorClasses[color as keyof typeof colorClasses]} border backdrop-blur-md py-0`}>
+    <Card className={`bg-gradient-to-br ${colorClasses[color as keyof typeof colorClasses]} border py-0`}>
       <CardContent className="p-3 sm:p-4 md:p-6">
         <div className="flex items-center justify-between">
         <div>

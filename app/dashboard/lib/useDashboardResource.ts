@@ -7,10 +7,14 @@ export function useDashboardResource<T>(resource: 'members' | 'events', enabled:
   const [data, setData] = useState<T[]>()
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // Set when the user shows intent (hovering or focusing the tab link), so the
+  // request is already in flight when the route mounts.
+  const [prefetched, setPrefetched] = useState(false)
   const loaded = data !== undefined
+  const active = enabled || prefetched
 
   useEffect(() => {
-    if (!enabled || loaded) return
+    if (!active || loaded) return
     const controller = new AbortController()
     async function load() {
       try {
@@ -25,12 +29,13 @@ export function useDashboardResource<T>(resource: 'members' | 'events', enabled:
     }
     void load()
     return () => controller.abort()
-  }, [enabled, loaded, resource, attempt])
+  }, [active, loaded, resource, attempt])
 
   const updateData = useCallback((update: SetStateAction<T[]>) => {
     // Profile edits before the directory loads must not mark an empty list as loaded.
     setData(previous => previous === undefined ? previous : typeof update === 'function' ? update(previous) : update)
   }, [])
   const retry = useCallback(() => { setError(null); setAttempt(value => value + 1) }, [])
-  return { data, setData: updateData, error, loading: enabled && !loaded && !error, retry }
+  const prefetch = useCallback(() => setPrefetched(true), [])
+  return { data, setData: updateData, error, loading: enabled && !loaded && !error, retry, prefetch }
 }

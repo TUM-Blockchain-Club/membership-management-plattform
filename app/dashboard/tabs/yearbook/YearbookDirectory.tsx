@@ -145,7 +145,7 @@ export function YearbookDirectory({
                     onClick={() => onSelect(member)}
                     aria-label={`${entry ? 'Edit your message for' : 'Write a message for'} ${member.name} (${member.isParticipant ? 'Joined' : 'Not joined'})`}
                     className={cn(
-                      'group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl bg-card text-left transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl bg-card text-left transition outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       entry
                         ? 'ring-2 ring-emerald-400/70 hover:ring-emerald-400'
                         : member.isParticipant
@@ -174,7 +174,7 @@ export function YearbookDirectory({
                         <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1">
                           <Badge
                             variant="outline"
-                            className="h-5 border-emerald-400/50 bg-black/75 px-2 text-[11px] font-medium text-emerald-300 backdrop-blur-md"
+                            className="h-5 border-emerald-400/50 bg-black/75 px-2 text-[11px] font-medium text-emerald-300"
                           >
                             <CheckIcon data-icon="inline-start" />
                             Written

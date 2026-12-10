@@ -3,7 +3,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export default function CoffeeChatsLoading() {
   return (
-    <div className="flex flex-col gap-6" aria-label="Loading Coffee Chats">
+    <div className="flex flex-col gap-6" role="status" aria-busy="true" aria-label="Loading Coffee Chats">
       <Card>
         <CardHeader>
           <Skeleton className="h-5 w-40" />

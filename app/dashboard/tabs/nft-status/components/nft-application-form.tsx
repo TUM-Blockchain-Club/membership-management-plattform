@@ -236,7 +236,7 @@ function NftGenerationKit({
                 {copiedPrompt ? 'Copied to clipboard!' : 'Click to copy'}
               </span>
             </span>
-            <span className="line-clamp-4 text-xs text-wrap italic text-gray-400 transition-all group-hover:line-clamp-none">
+            <span className="line-clamp-4 text-xs text-wrap italic text-gray-400 transition group-hover:line-clamp-none">
               &quot;Create a premium NFT profile avatar for a member of the TBC(tum blockchain club)... (Click to copy full prompt)&quot;
             </span>
           </span>

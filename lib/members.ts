@@ -1,6 +1,9 @@
 import { supabase } from './supabase'
 import type { Member } from './types/database.types'
 
+const MEMBER_PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MEMBER_PICTURE_MAX_BYTES = 5 * 1024 * 1024
+
 export const memberService = {
   getAllMembers: async () => {
     const { data, error } = await supabase
@@ -93,6 +96,15 @@ export const memberService = {
   },
 
   uploadProfilePicture: async (userId: string, file: File, existingPictureUrl?: string) => {
+    // The cropper already produces a JPEG of at most 800px; this guards every
+    // other path. Mirrors supabase/member_pictures_limits.sql.
+    if (!MEMBER_PICTURE_TYPES.includes(file.type)) {
+      return { data: null, error: new Error('Profile photos must be JPEG, PNG or WebP.') }
+    }
+    if (file.size > MEMBER_PICTURE_MAX_BYTES) {
+      return { data: null, error: new Error('Profile photos must be smaller than 5 MB.') }
+    }
+
     let fileName: string
     const fileExt = file.name.split('.').pop()
     

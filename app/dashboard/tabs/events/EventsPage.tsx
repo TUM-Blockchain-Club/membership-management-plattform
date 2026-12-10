@@ -39,6 +39,7 @@ import {
 } from '@/components/ui/select'
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import { EventEditorDialog, type EventEditorDraft } from './EventEditorDialog'
+import { getResponsiveImageProps } from '@/lib/images'
 
 const PRIORITY_OPTIONS = [
   { value: 'P1', label: 'P1 🚀' },
@@ -433,7 +434,7 @@ export function EventsPage({
                     <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-semibold text-muted-foreground">
                       {pictureUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={pictureUrl} alt="" className="size-full object-cover" />
+                        <img {...getResponsiveImageProps(pictureUrl, 36)} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
                       ) : (
                         initial
                       )}
