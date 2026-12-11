@@ -1,3 +1,4 @@
+import { requestPictureWall } from './picture-wall-client'
 import { supabase } from './supabase'
 import type { Member } from './types/database.types'
 
@@ -82,7 +83,10 @@ export const memberService = {
       .eq('id', id)
       .select()
       .single()
-    
+
+    // A new picture gets the shared wall behind it in the background (docs/architecture/member-picture-wall.md).
+    if (!error && updates.Picture) requestPictureWall(id)
+
     return { data, error }
   },
 
