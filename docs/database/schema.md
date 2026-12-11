@@ -493,7 +493,7 @@ Special-access emails are currently encoded in DB policies and app-side admin ch
 
 | Bucket | Public | Purpose |
 | --- | --- | --- |
-| `member-pictures` | yes | Member profile pictures. JPEG, PNG or WebP under 5 MB once `supabase/member_pictures_limits.sql` is applied. |
+| `member-pictures` | yes | Member profile pictures. JPEG, PNG or WebP under 5 MB once `supabase/member_pictures_limits.sql` is applied. New uploads are replaced by a `<id>-wall-<timestamp>.jpg` version by the picture-wall job; the upload stays. |
 | `event-images` | yes | External event card images. |
 | `event-qr-codes` | yes | Event check-in QR codes. |
 | `link-redirect-images` | no | Private board-uploaded visual references for QR/link placements. |
@@ -643,6 +643,29 @@ Private bucket limited to JPEG objects up to 5 MB. The browser downsizes photos
 before upload (4 MB request cap); the server re-encodes them with `sharp`
 (EXIF rotation applied, metadata including GPS stripped, long edge ≤ 2400 px).
 Pages use one-hour signed URLs, the print view two hours, CSV/JSON exports seven days.
+
+## Member Picture Wall (`supabase/member_picture_wall.sql`)
+
+Server-only: RLS is enabled without policies and `anon`/`authenticated` have no grants. `POST /api/member-pictures/wall`
+and `lib/server/picture-wall/job.ts` use the service role. See `docs/architecture/member-picture-wall.md`.
+
+### `public.member_picture_jobs`
+
+One row per automatic "same wall for everyone" run on a profile picture. It is the audit trail and the rate limit.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` | Primary key. |
+| `member_id` | `bigint` | `members_main.id`, cascades on delete. |
+| `status` | `text` | `processing`, `done`, `skipped`, `rejected` or `failed`. A partial unique index allows one `processing` job per member. |
+| `reason` | `text` | Why it was skipped, rejected or failed (for example `already-on-wall`, `ai-changed-person`, `spend-limit`, `picture-changed`). |
+| `source_url`, `source_sha256` | `text` | The picture that was processed. The file stays in storage, so the member's own photo can be restored. |
+| `result_url`, `result_sha256` | `text` | The processed picture (`member-pictures/<id>-wall-<timestamp>.jpg`) when `done`. |
+| `metrics` | `jsonb` | Numbers behind the quality checks. |
+| `cost_usd` | `numeric(8,4)` | OpenAI cost of the run. |
+| `created_at`, `finished_at` | `timestamptz` | |
+
+Indexes: `(member_id, created_at desc)`, `(created_at desc)`, `(member_id, result_sha256)`.
 
 ## Known Documentation And Type Gaps
 
