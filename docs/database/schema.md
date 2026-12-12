@@ -49,6 +49,7 @@ Current live count: 139 rows.
 | `Phone` | `text` | yes | none | Phone number. |
 | `Private Email` | `text` | yes | none | Personal email. |
 | `TBC Email` | `text` | yes | none | Unique TBC email used for auth/member matching. Changed only by board members or admins. |
+| `University Email` | `text` | yes | none | University email. Members edit their own; not exposed through `public_members`. |
 | `Linkedin` | `text` | yes | none | LinkedIn URL or handle. |
 | `Telegram` | `text` | yes | none | Telegram handle. |
 | `Discord` | `text` | yes | none | Discord handle. |
