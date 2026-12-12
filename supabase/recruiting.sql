@@ -216,7 +216,7 @@ insert into public.recruiting_form_versions(version,definition) values (1, $form
     {
       "key": "motivation_remote",
       "step": "about_you",
-      "label": "We are a club located in Munich, with our activities primarily in-person. Knowing that, what is you motivation for applying to the club?",
+      "label": "We are a club located in Munich, with our activities primarily in-person. Knowing that, what is your motivation for applying to the club?",
       "help": null,
       "type": "long_text",
       "required": true,
@@ -531,7 +531,7 @@ insert into public.recruiting_form_versions(version,definition) values (1, $form
       "help": null,
       "type": "consent",
       "required": true,
-      "checkboxLabel": "I understand the the information provided by me is subject to the Privacy Policy and that my answers and personal data is stored for the application process.",
+      "checkboxLabel": "I understand that the information provided by me is subject to the Privacy Policy and that my answers and personal data is stored for the application process.",
       "maps_to": "privacy_consent_at"
     }
   ]
