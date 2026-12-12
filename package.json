@@ -22,7 +22,16 @@
     "bench:members:browser": "node scripts/bench-members-browser.mjs",
     "bench:pages:browser": "node scripts/bench-pages-browser.mjs",
     "test:admin-access": "node --test tests/admin-access.test.mjs",
-    "test:dashboard": "node --test tests/dashboard-loading.test.mjs tests/event-grants-api.test.mjs tests/coffee-chat-round-api.test.mjs"
+    "test:dashboard": "node --test tests/dashboard-loading.test.mjs tests/event-grants-api.test.mjs tests/coffee-chat-round-api.test.mjs",
+    "local:start": "node scripts/local-stack/stack.mjs start",
+    "local:stop": "node scripts/local-stack/stack.mjs stop",
+    "local:status": "node scripts/local-stack/stack.mjs status",
+    "local:reset": "node scripts/local-stack/stack.mjs reset",
+    "local:env": "node scripts/local-stack/stack.mjs env",
+    "local:psql": "node scripts/local-stack/stack.mjs psql",
+    "local:apply": "node scripts/local-stack/stack.mjs apply",
+    "local:session": "node scripts/local-stack/stack.mjs session",
+    "local:selftest": "node scripts/local-stack/selftest.mjs"
   },
   "dependencies": {
     "@metaplex-foundation/mpl-core": "^1.10.0",

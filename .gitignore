@@ -49,3 +49,6 @@ next-env.d.ts
 .agents/
 
 .claude/
+
+# local Supabase stand-in (scripts/local-stack)
+.local-stack/
