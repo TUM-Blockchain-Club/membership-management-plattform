@@ -31,6 +31,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent worktrees and local Supabase stand-in data live inside the checkout.
+    ".claude/**",
+    ".local-stack/**",
   ]),
 ]);
 
