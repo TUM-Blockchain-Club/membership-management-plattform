@@ -51,7 +51,6 @@ export function escapeHtml(value: string): string {
 export function safeHttpUrl(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
-  // eslint-disable-next-line no-control-regex
   if (!trimmed || trimmed.length > 2000 || /[\s\u0000-\u001f\u007f<>"'`\\]/.test(trimmed)) return null
   let parsed: URL
   try {
@@ -256,7 +255,6 @@ export function renderEmail(
   const names = new Set<string>()
   collectVariables(template.subject, names)
   collectVariables(template.body_md, names)
-  // eslint-disable-next-line no-control-regex
   const subject = fillPlain(template.subject, variables).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s{2,}/g, ' ').trim()
   const text = fillPlain(template.body_md.replace(/\r\n?/g, '\n'), variables)
   const html = wrapEmailLayout(renderBodyHtml(template.body_md, variables), subject, options)
