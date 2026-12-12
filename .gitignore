@@ -49,3 +49,6 @@ next-env.d.ts
 .agents/
 
 .claude/
+
+# real recruiting exports (personal data) never enter the repository
+imports/
