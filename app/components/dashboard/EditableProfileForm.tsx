@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import UniversityAutocomplete from '@/app/components/UniversityAutocomplete'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -85,6 +85,7 @@ const FIELD_SECTIONS: Section[] = [
     icon: <MailIcon />,
     fields: [
       { key: 'TBC Email',       label: 'TBC Email',      type: 'email',  placeholder: 'member@tbc.email' },
+      { key: 'University Email',label: 'University Email',type: 'email', placeholder: 'you@tum.de' },
       { key: 'Private Email',   label: 'Private Email',  type: 'email',  placeholder: 'Your personal email' },
       { key: 'Phone',           label: 'Phone',          type: 'tel',    placeholder: '+49 123 456789' },
     ],
@@ -158,11 +159,6 @@ export function EditableProfileForm({
                 <span className="text-muted-foreground [&_svg]:size-4">{section.icon}</span>
                 <CardTitle className="text-sm font-semibold">{section.title}</CardTitle>
               </div>
-              {section.title === 'Contact' && (
-                <CardDescription className="hidden max-w-xs text-right text-xs sm:block">
-                  Stored for internal member communication only.
-                </CardDescription>
-              )}
             </CardHeader>
             <CardContent>
               <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -222,12 +218,6 @@ export function EditableProfileForm({
                         />
                       )}
 
-                      {/* Read-only hint */}
-                      {isLocked && (
-                        <FieldDescription className="text-[11px]">
-                          Only admins can change this field.
-                        </FieldDescription>
-                      )}
                       {isInitialDepartmentChoice && (
                         <FieldDescription className="text-[11px]">
                           Choose carefully. After saving, only board members can change this field.
@@ -237,12 +227,6 @@ export function EditableProfileForm({
                   )
                 })}
               </FieldGroup>
-
-              {section.title === 'Contact' && (
-                <CardDescription className="mt-1 text-xs sm:hidden">
-                  Stored for internal member communication only.
-                </CardDescription>
-              )}
             </CardContent>
           </Card>
         )

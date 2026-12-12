@@ -32,6 +32,7 @@ export function useProfileSections(viewedMember: DashboardMember | null): Profil
         icon: <MailIcon className="size-5" />,
         fields: [
           { label: 'TBC Email', value: toDisplayString(current?.['TBC Email'], 'No email provided') },
+          { label: 'University Email', value: toDisplayString(current?.['University Email'], 'Not provided') },
           { label: 'Private Email', value: toDisplayString(current?.['Private Email'], 'Not provided') },
           { label: 'Phone', value: toDisplayString(current?.Phone, 'Not provided') },
         ],
