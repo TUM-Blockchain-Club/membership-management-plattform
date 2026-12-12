@@ -297,7 +297,7 @@ function insert(table, rows, conflict = 'do nothing') {
  * `includeMembers` is false; the cycle insert creates its partition through the trigger.
  */
 export function fixtureToSql(fixture, { includeMembers = true } = {}) {
-  const members = fixture.members.map(({ booking_url: _bookingUrl, ...member }) => member)
+  const members = fixture.members.map((member) => Object.fromEntries(Object.entries(member).filter(([key]) => key !== 'booking_url')))
   return [
     'begin;',
     includeMembers ? insert('members_main', members) : '',

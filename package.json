@@ -22,6 +22,8 @@
     "bench:members:browser": "node scripts/bench-members-browser.mjs",
     "bench:pages:browser": "node scripts/bench-pages-browser.mjs",
     "test:admin-access": "node --test tests/admin-access.test.mjs",
+    "test:recruiting": "playwright test --config=playwright.unit.config.ts tests/recruiting-domain.spec.ts",
+    "test:recruiting:db": "node tests/recruiting-database.mjs",
     "test:dashboard": "node --test tests/dashboard-loading.test.mjs tests/event-grants-api.test.mjs tests/coffee-chat-round-api.test.mjs"
   },
   "dependencies": {

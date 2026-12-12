@@ -477,7 +477,7 @@ try {
     assert.equal(review(BOARD, 'submitted', { ...scores, motivation: 5 }).field, 'scores')
     assert.equal(review(BOARD, 'submitted', { ...scores, motivation: 2.5 }).field, 'scores')
     assert.equal(review(BOARD, 'submitted', { ...scores, charisma: 2 }).field, 'scores')
-    const { motivation: _dropped, ...partial } = scores
+    const partial = Object.fromEntries(Object.entries(scores).filter(([criterion]) => criterion !== 'motivation'))
     assert.equal(review(BOARD, 'submitted', partial).field, 'scores')
     assert.equal(review(BOARD, 'submitted', scores, 'maybe').field, 'recommendation')
     assert.equal(review(BOARD, 'submitted', scores, 'yes', 'x'.repeat(2001)).field, 'comment')
