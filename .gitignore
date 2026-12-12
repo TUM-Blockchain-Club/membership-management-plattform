@@ -52,3 +52,6 @@ next-env.d.ts
 
 # real recruiting exports (personal data) never enter the repository
 imports/
+
+# local Supabase stand-in (scripts/local-stack)
+.local-stack/
