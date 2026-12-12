@@ -38,6 +38,11 @@ test('only supported scopes, real booleans and numeric member ids reach the muta
   const call=calls.find(c=>c.name==='set_admin_access')
   assert.equal(JSON.stringify(call.args),JSON.stringify({p_member_id:2,p_scope:'newsletter',p_enabled:true}))
 })
+test('the recruiting scope can be granted through admin access',async()=>{
+  board=true;calls=[]
+  assert.equal((await route.PATCH(req({memberId:3,scope:'recruiting',enabled:true}))).status,200)
+  assert.equal(JSON.stringify(calls.find(c=>c.name==='set_admin_access').args),JSON.stringify({p_member_id:3,p_scope:'recruiting',p_enabled:true}))
+})
 test('old feature-specific endpoints cannot assign or expose administrators',async()=>{
   for(const file of ['app/api/coffee-chats/admins/route.ts','app/api/nft-requests/admins/route.ts']){
     const retired=load(file,{'next/server':{NextResponse:{json:Response.json}}})

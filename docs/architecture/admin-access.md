@@ -9,7 +9,8 @@ Normal Member View hides the entry and redirects away from this workspace.
 ## Authority and audit
 
 `admin_assignments` is the single source for delegated scopes: `coffee_chats`,
-`nfts`, `newsletter`. The database's existing feature-access functions delegate
+`nfts`, `newsletter`, `grants`, `yearbook` and `recruiting` (added by
+`supabase/recruiting.sql`). The database's existing feature-access functions delegate
 to `check_email_has_admin_scope`. Newsletter API/RLS and its sidebar/page now use
 the same effective permission. The general Special Access mechanism still serves
 unrelated features, but is no longer an ongoing source of Coffee Chats or Mail

@@ -18,6 +18,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/newsletter_projects.sql`
   - `supabase/coffee_chats.sql`
   - `supabase/public_members.sql`
+  - `supabase/recruiting.sql`
 - Import tooling:
   - `scripts/import-external-events-csv.mjs`
 
@@ -667,6 +668,62 @@ One row per automatic "same wall for everyone" run on a profile picture. It is t
 | `created_at`, `finished_at` | `timestamptz` | |
 
 Indexes: `(member_id, created_at desc)`, `(created_at desc)`, `(member_id, result_sha256)`.
+
+## Recruiting (`supabase/recruiting.sql`)
+
+Server-only like the Yearbook: RLS on every table without policies, no `anon`/`authenticated`
+privileges, access through guarded `/api/recruiting/*` routes with the service role. The website uses
+only the anon RPCs and view below. Contracts: `docs/recruiting/contracts.md`; plan:
+`docs/recruiting/plan.md`. Apply after `admin_access.sql`, `event_grants.sql` and `yearbook.sql`;
+safe to re-run. Later epochs add `supabase/recruiting_e<N>_*.sql` files and their own subsections.
+
+Also adds:
+
+- `members_main.booking_url text` (https only, ≤ 500 characters): the member's interview booking link.
+- Admin scope `recruiting` in `admin_assignments`/`admin_access_audit`, `check_email_has_admin_scope`,
+  `set_admin_access` and `check_email_can_manage_recruiting(email)`.
+
+### Tables
+
+| Table | Purpose and key columns |
+| --- | --- |
+| `recruiting_settings` | Key/value; `website_base_url` (default `https://www.tum-blockchain.com`) builds withdraw links. |
+| `recruiting_form_versions` | `version` PK, `definition jsonb` (version 1 = `lib/recruiting/form-v1.json`). |
+| `recruiting_cycles` | `id` slug PK (`^(wise\|sose)-[0-9]{4}(-[0-9]{2})?$`), `name`, `opens_at < closes_at <= screening_due_at`, `form_version`, `automation_enabled`, `created_by`. Exclusion constraint: no two `[opens_at, closes_at)` ranges overlap. Insert trigger creates and locks down the partition. |
+| `recruiting_applications` | `PARTITION BY LIST (cycle_id)`, one partition `recruiting_applications_<slug>` per cycle. PK `(cycle_id, id)`; unique per cycle: `email_normalized`, `reference` (`TBC-S27-7K2QF`), `idempotency_key`. Answers: typed columns (see plan 6.2), `answers jsonb` (essays), `department_ratings jsonb`. `cv_path`, `cv_status` (`pending_check`, `ok`, `invalid`, `missing`). Pipeline: `stage` (`applied`, `invited`, `scheduled`, `interviewed`), `outcome` (`accepted`, `rejected`, `withdrawn`), `outcome_at`, `outcome_by`, `final_department`, `rejection_reason`, `owner_member_id`, `co_interviewer_member_ids bigint[]`, `interview_at`. Email: `gmail_thread_id`, `last_outbound_at`, `last_inbound_at`, `follow_up_count`, `next_follow_up_at`, `unresponsive_at`. `withdraw_token_hash` (SHA-256). `updated_at` is bumped by trigger except for email/CV bookkeeping columns. Indexes: `(cycle_id, stage, outcome)`, `id`, token hash, idempotency key, `cv_path`, thread, email, `next_follow_up_at`. |
+| `recruiting_reviews` | `application_id`, `reviewer_member_id`, `kind` (`board`; `ai` reserved), `state` (`submitted`, `skipped`), `scores jsonb` (5 rubric keys, 1–4), `recommendation` (`strong_no`…`strong_yes`), `comment`. Unique `(application_id, reviewer_member_id, kind)`. |
+| `recruiting_potential_marks` | PK `(application_id, member_id)`. |
+| `recruiting_notes` | `author_member_id`, `body` (1–5000). |
+| `recruiting_messages` | Outbox and inbound headers: `direction` (`out`, `in`), `template_key`, `variables jsonb` snapshot, `to_email`, `from_email`, `subject`, `body_html`, `body_text`, `triggered_by_member_id`, `state` (`queued`, `sending`, `sent`, `failed`; `received` for inbound), `attempts`, `next_attempt_at`, `claimed_at`, `last_error`, `gmail_message_id` (unique), `gmail_thread_id`, `sent_at`, `received_at`. |
+| `recruiting_email_templates` | `key` PK (7 keys), `subject`, `body_md`, `updated_by`, `updated_at`. Seeded defaults. |
+| `recruiting_events` | Timeline: `cycle_id`, `application_id` (null for cycle events), `actor_member_id` (null for applicant/system), `type`, `payload`. |
+| `recruiting_saved_views` | `owner_member_id`, `name`, `shared`, `position`, `config jsonb`. |
+| `recruiting_gmail_sync` | Singleton (`id = true`): `history_id`, `synced_at`, `last_error`. |
+| `recruiting_submission_attempts` | `fingerprint_hash`, `created_at`; submission throttle (rows older than a day are pruned). |
+
+Child tables carry `cycle_id` + `application_id` with a composite FK to `recruiting_applications`
+(cascade on delete).
+
+### View and functions
+
+- `recruiting_public_cycle` (granted to `anon`): the open cycle, else the next upcoming, else the most
+  recently closed; `id`, `name`, `opens_at`, `closes_at`, `phase`, `form_version`, `form_definition`.
+- Anon (website): `recruiting_submit_application`, `recruiting_withdraw_preview`,
+  `recruiting_withdraw_application`.
+- Service role only: `recruiting_member_can`, `recruiting_cycle_phase`, `recruiting_create_cycle`,
+  `recruiting_update_cycle_dates`, `recruiting_set_booking_url`, `recruiting_transition`,
+  `recruiting_add_manual_application`, `recruiting_submit_review`, `recruiting_toggle_potential`,
+  `recruiting_add_note`, `recruiting_update_template`, `recruiting_claim_messages`,
+  `recruiting_mark_message_sent`, `recruiting_mark_message_failed`, plus internal helpers.
+- All security-definer functions use `set search_path = ''`.
+
+### Storage Bucket `recruiting-cvs`
+
+Private, 5 MB, `application/pdf`. Policy `recruiting cvs anon upload to incoming` lets `anon` insert
+objects named `incoming/<name>.pdf` only (signed upload URLs from the website). CVs are served only
+through signed URLs from guarded platform routes.
+
+Tests: `pnpm test:recruiting:db` (throwaway PostgreSQL cluster, Unix socket only).
 
 ## Known Documentation And Type Gaps
 
