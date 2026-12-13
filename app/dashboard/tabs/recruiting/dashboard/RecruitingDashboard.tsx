@@ -67,7 +67,7 @@ export function RecruitingDashboard({ initial, canManageCycles }: { initial: Rec
 
       {metrics.totals.applications === 0 ? (
         <>
-          <KeyNumbers cycle={cycle} metrics={metrics} />
+          <KeyNumbers cycle={cycle} metrics={metrics} datesOnly />
           <Empty className="border border-dashed border-border bg-card/40" data-testid="dashboard-empty">
             <EmptyHeader>
               <EmptyMedia variant="icon"><InboxIcon /></EmptyMedia>
@@ -98,10 +98,18 @@ export function RecruitingDashboard({ initial, canManageCycles }: { initial: Rec
   )
 }
 
-function KeyNumbers({ cycle, metrics }: { cycle: NonNullable<RecruitingDashboardResponse['cycle']>; metrics: RecruitingDashboardMetrics }) {
+function KeyNumbers({ cycle, metrics, datesOnly = false }: { cycle: NonNullable<RecruitingDashboardResponse['cycle']>; metrics: RecruitingDashboardMetrics; datesOnly?: boolean }) {
   const { totals } = metrics
   const [applicationsTile, screeningTile] = deadlineTiles(cycle, metrics.generated_at)
   const decisions = totals.accepted + totals.rejected
+  if (datesOnly) {
+    return (
+      <section aria-label="Semester dates" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="key-numbers">
+        <StatTile testId="kpi-closes" label={applicationsTile.label} value={applicationsTile.value} detail={applicationsTile.detail} />
+        <StatTile testId="kpi-screening" label={screeningTile.label} value={screeningTile.value} detail={screeningTile.detail} />
+      </section>
+    )
+  }
   return (
     <section aria-labelledby="key-numbers-title" className="flex flex-col gap-3">
       <h2 id="key-numbers-title" className="text-lg font-semibold text-foreground">Key numbers</h2>
@@ -132,7 +140,7 @@ function KeyNumbers({ cycle, metrics }: { cycle: NonNullable<RecruitingDashboard
           testId="kpi-potential"
           label="Marked potential"
           value={formatInteger(totals.potential_marked)}
-          detail={`${formatInteger(totals.potential_two_plus)} by 2 or more members`}
+          detail={`Open applications; ${formatInteger(totals.potential_two_plus)} by 2 or more members`}
         />
       </div>
     </section>
