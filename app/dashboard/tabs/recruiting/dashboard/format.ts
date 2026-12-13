@@ -82,3 +82,16 @@ export function deadlineTiles(
 }
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${formatInteger(count)} ${count === 1 ? one : many}`
+
+/**
+ * Detail line of the "Decision emails sent" tile. Semesters without automatic emails (the imported
+ * WiSe 2026/27) were emailed outside the platform, so they never count as "not emailed yet".
+ */
+export function decisionEmailsDetail(
+  totals: { accepted: number; rejected: number; decisions_not_emailed: number },
+  automationEnabled: boolean,
+): string {
+  if (!automationEnabled) return 'Emails are off for this semester'
+  if (totals.decisions_not_emailed) return `${plural(totals.decisions_not_emailed, 'decision')} not emailed yet`
+  return totals.accepted + totals.rejected ? 'Every decision emailed' : 'No decisions yet'
+}
