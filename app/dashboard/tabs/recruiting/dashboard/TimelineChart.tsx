@@ -149,10 +149,10 @@ export function TimelineChart({ days, closesOn, total }: { days: TimelineDay[]; 
               {/* Closing date reference line */}
               {closesX !== null && (
                 <g>
-                  <line x1={closesX} x2={closesX} y1={PAD.top - 2} y2={dailyBase} stroke="currentColor" className="text-muted-foreground" strokeWidth={1.5} strokeDasharray="6 4" />
+                  <line x1={closesX} x2={closesX} y1={PAD.top - 4} y2={dailyBase} stroke="currentColor" className="text-muted-foreground" strokeWidth={1.5} strokeDasharray="6 4" />
                   <text
-                    x={closesX + (closesX > width - 90 ? -4 : 4)}
-                    y={PAD.top + 8}
+                    x={closesX + (closesX > width - 90 ? 0 : 4)}
+                    y={PAD.top - 7}
                     textAnchor={closesX > width - 90 ? 'end' : 'start'}
                     className="fill-muted-foreground text-[10px]"
                   >

@@ -22,14 +22,14 @@ export function FunnelCard({ funnel, cycleId }: { funnel: RecruitingDashboardMet
   const max = Math.max(1, ...funnel.map((step) => step.count))
   return (
     <DashboardCard id="funnel" title="Pipeline" description="Applications by status now; reached counts everyone who got at least this far.">
-      <Table className="table-fixed">
+      <Table className="table-fixed max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="w-28 pl-0">Status</TableHead>
+            <TableHead className="w-24 pl-0 sm:w-28">Status</TableHead>
             <TableHead><span className="sr-only">Bar</span></TableHead>
             <TableHead className="w-12 text-right">Now</TableHead>
-            <TableHead className="w-16 text-right">Reached</TableHead>
-            <TableHead className="w-16 pr-0 text-right" title="Reached, as a share of the previous step">Conv.</TableHead>
+            <TableHead className="w-14 text-right sm:w-16" title="Got at least this far">Reached</TableHead>
+            <TableHead className="w-12 pr-0 text-right sm:w-16" title="Reached, as a share of the previous step">Conv.</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -126,26 +126,26 @@ export function CoverageCard({ coverage }: { coverage: RecruitingDashboardMetric
 export function DepartmentsCard({ departments, cycleId }: { departments: RecruitingDashboardMetrics['departments']; cycleId: string }) {
   return (
     <DashboardCard id="departments" title="By department" description="Interest from the applicants' 0–5 ratings; accepted by final department.">
-      <Table>
+      <Table className="max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="pl-0">Department</TableHead>
-            <TableHead className="min-w-32">Avg. interest</TableHead>
-            <TableHead className="text-right" title="Applications that rated it 4 or 5">Rated 4–5</TableHead>
-            <TableHead className="text-right" title="Applications whose highest rating is this department">Top choice</TableHead>
-            <TableHead className="pr-0 text-right">Accepted</TableHead>
+            <TableHead className="sm:min-w-32"><span className="sm:hidden">Avg.</span><span className="max-sm:hidden">Avg. interest</span></TableHead>
+            <TableHead className="text-right" title="Applications that rated it 4 or 5"><Short short="4–5" long="Rated 4–5" /></TableHead>
+            <TableHead className="text-right" title="Applications whose highest rating is this department"><span className="sm:hidden">Top</span><span className="max-sm:hidden">Top choice</span></TableHead>
+            <TableHead className="pr-0 text-right"><span className="sm:hidden">Acc.</span><span className="max-sm:hidden">Accepted</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {departments.map((row) => (
             <TableRow key={row.department} className="hover:bg-transparent">
-              <TableCell className="pl-0">
+              <TableCell className="pl-0 max-sm:whitespace-normal">
                 <Link href={departmentHref(cycleId, row.department)} className={linkClass}>{row.department}</Link>
               </TableCell>
               <TableCell>
                 <span className="flex items-center gap-2">
                   <span className="w-7 tabular-nums">{formatDecimal(row.average_interest)}</span>
-                  <MeterBar value={row.average_interest ?? 0} max={5} className="max-w-24" />
+                  <MeterBar value={row.average_interest ?? 0} max={5} className="max-w-24 max-sm:hidden" />
                 </span>
               </TableCell>
               <TableCell className="text-right tabular-nums">{formatInteger(row.rated_high)}</TableCell>
@@ -159,25 +159,30 @@ export function DepartmentsCard({ departments, cycleId }: { departments: Recruit
   )
 }
 
+/** A column header that abbreviates on phones. */
+function Short({ short, long }: { short: string; long: string }) {
+  return <><span className="sm:hidden" aria-hidden>{short}</span><span className="max-sm:sr-only">{long}</span></>
+}
+
 // ---------------------------------------------------------------------------------------------
 // Owners
 // ---------------------------------------------------------------------------------------------
 
 export function OwnersCard({ owners, cycleId }: { owners: RecruitingDashboardMetrics['owners']; cycleId: string }) {
   return (
-    <DashboardCard id="owners" title="By interview owner" description="Whoever sent the invite or acceptance owns the applicant. Counts include everyone who got at least that far.">
+    <DashboardCard id="owners" title="By interview owner" description="Whoever sent the invite or acceptance owns the applicant. Counts include everyone who got at least that far; waiting means waiting on us.">
       {owners.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nobody owns an application yet. The first interview invite makes its sender the owner.</p>
       ) : (
-        <Table>
+        <Table className="max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-0">Owner</TableHead>
-              <TableHead className="text-right">Invited</TableHead>
-              <TableHead className="text-right">Scheduled</TableHead>
-              <TableHead className="text-right">Interviewed</TableHead>
-              <TableHead className="text-right">Accepted</TableHead>
-              <TableHead className="pr-0 text-right" title="Owned applications currently waiting on the board">Waiting on them</TableHead>
+              <TableHead className="text-right" title="Invited"><Short short="Inv." long="Invited" /></TableHead>
+              <TableHead className="text-right" title="Scheduled"><Short short="Sch." long="Scheduled" /></TableHead>
+              <TableHead className="text-right" title="Interviewed"><Short short="Int." long="Interviewed" /></TableHead>
+              <TableHead className="text-right" title="Accepted"><Short short="Acc." long="Accepted" /></TableHead>
+              <TableHead className="pr-0 text-right" title="Owned applications currently waiting on the board"><Short short="Wait." long="Waiting" /></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -185,8 +190,8 @@ export function OwnersCard({ owners, cycleId }: { owners: RecruitingDashboardMet
               <TableRow key={row.member_id} className="hover:bg-transparent">
                 <TableCell className="pl-0">
                   <Link href={ownerHref(cycleId, row.member_id)} className={cn(linkClass, 'flex items-center gap-2')}>
-                    <MemberAvatar name={row.name} pictureUrl={row.picture_url} />
-                    <span className="truncate">{row.name}</span>
+                    <MemberAvatar name={row.name} pictureUrl={row.picture_url} className="max-sm:hidden" />
+                    <span className="max-w-40 truncate max-sm:max-w-24">{row.name}</span>
                   </Link>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{formatInteger(row.invited)}</TableCell>

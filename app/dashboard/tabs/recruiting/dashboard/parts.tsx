@@ -67,9 +67,9 @@ export function StatTile({ label, value, detail, testId }: { label: string; valu
 const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || '?'
 
-export function MemberAvatar({ name, pictureUrl }: { name: string; pictureUrl: string | null }) {
+export function MemberAvatar({ name, pictureUrl, className }: { name: string; pictureUrl: string | null; className?: string }) {
   return (
-    <Avatar size="sm" aria-hidden>
+    <Avatar size="sm" aria-hidden className={className}>
       <AvatarLazyImage src={pictureUrl} displaySize={24} />
       <AvatarFallback className="text-[0.625rem]">{initials(name)}</AvatarFallback>
     </Avatar>

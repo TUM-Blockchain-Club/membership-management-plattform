@@ -77,7 +77,7 @@ function AttentionBlock({ group, cycleId }: { group: AttentionGroup; cycleId: st
         <Icon aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: config.color }} />
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 id={headingId} className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
-            <span className="truncate">{config.title}</span>
+            <span className="min-w-0">{config.title}</span>
             <span className="shrink-0 tabular-nums text-muted-foreground">{formatInteger(group.count)}</span>
           </h3>
           <p className="text-xs text-muted-foreground">{config.description}</p>
