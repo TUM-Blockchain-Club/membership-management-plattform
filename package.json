@@ -33,7 +33,8 @@
     "local:session": "node scripts/local-stack/stack.mjs session",
     "local:selftest": "node scripts/local-stack/selftest.mjs",
     "test:recruiting": "playwright test --config=playwright.unit.config.ts tests/recruiting-domain.spec.ts",
-    "test:recruiting:db": "node tests/recruiting-database.mjs"
+    "test:recruiting:db": "node tests/recruiting-database.mjs",
+    "test:recruiting:mail": "node --test tests/recruiting-mail.test.mjs"
   },
   "dependencies": {
     "@metaplex-foundation/mpl-core": "^1.10.0",
