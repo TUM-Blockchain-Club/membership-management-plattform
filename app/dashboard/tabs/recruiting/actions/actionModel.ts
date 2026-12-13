@@ -118,7 +118,7 @@ export const isApplicationUuid = (value: unknown): value is string => typeof val
 /** `{ action: 'reject' | 'mark_potential', items: { id, expected_updated_at }[], payload? }`. */
 export function parseBulkRequest(body: unknown): ParsedBulkRequest {
   if (!isObject(body)) return { ok: false, field: 'body', message: 'Send a JSON object.' }
-  const action = body.action
+  const action = body.action as RecruitingBulkAction
   if (typeof action !== 'string' || !(RECRUITING_BULK_ACTIONS as readonly string[]).includes(action)) {
     return { ok: false, field: 'action', message: 'Bulk actions are "reject" and "mark_potential".' }
   }
