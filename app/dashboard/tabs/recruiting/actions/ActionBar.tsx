@@ -69,7 +69,7 @@ function MemberName({ member }: { member: RecruitingMemberSummary | undefined })
 function ActionButton({ model, running, onClick }: { model: ActionButtonModel; running: RecruitingAction | null; onClick: () => void }) {
   const Icon = ICONS[model.action]
   const busy = running === model.action
-  const variant = model.kind === 'primary' ? 'default' : model.action === 'reject' ? 'destructive' : 'outline'
+  const variant = model.kind === 'primary' ? 'default' : model.action === 'reject' && model.enabled ? 'destructive' : 'outline'
   const button = (
     <Button
       type="button"
