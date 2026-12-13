@@ -34,7 +34,8 @@
     "local:selftest": "node scripts/local-stack/selftest.mjs",
     "test:recruiting": "playwright test --config=playwright.unit.config.ts tests/recruiting-domain.spec.ts",
     "test:recruiting:db": "node tests/recruiting-database.mjs",
-    "test:recruiting:e2e": "playwright test --config=playwright.recruiting.config.ts"
+    "test:recruiting:e2e": "playwright test --config=playwright.recruiting.config.ts",
+    "test:recruiting:workspace": "node --test tests/recruiting-workspace-api.test.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
