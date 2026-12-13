@@ -111,7 +111,8 @@ export function ActionBar({ application, onChanged, showAssignees = true }: Acti
   const menu = buttons.filter((button) => button.kind === 'menu')
 
   // Board drag → `?intent=<action>`: start the same flow once, then drop only the `intent` param.
-  const intent = searchParams?.get('intent') ?? null
+  // Only the bar of the application named in `?app=` reacts (a page may render several bars).
+  const intent = searchParams?.get('app') === application.id ? searchParams.get('intent') : null
   useEffect(() => {
     if (!intent || !context) return
     const key = `${application.id}:${intent}`
