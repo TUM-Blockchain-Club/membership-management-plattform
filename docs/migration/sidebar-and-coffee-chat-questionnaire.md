@@ -21,7 +21,10 @@ through the existing member update path. At least one interest is required;
 other details and pairing exclusions remain optional. Round signup remains a
 separate action on the current-round page.
 
-The Radix questionnaire wrapper uses the official `@shadcn/react/questionnaire`
+> 2026-12-10: the Coffee Chat preferences view no longer imports this wrapper;
+> `components/ui/questionnaire.tsx` and `@shadcn/react` were removed as unused.
+
+The Radix questionnaire wrapper used the official `@shadcn/react/questionnaire`
 primitive. Its optional unanswered steps use the primitive's skip action:
 "Continue" advances past optional profile details, and "Save preferences"
 submits an empty exclusion step. Both populated and empty exclusion selections

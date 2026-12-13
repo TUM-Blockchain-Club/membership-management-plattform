@@ -262,6 +262,7 @@ export function useDashboardEvents(
     eventsLoading: resource.loading,
     eventsError: resource.error,
     retryEvents: resource.retry,
+    prefetchEvents: resource.prefetch,
     events,
     handleEventRegistration,
     handleCreateExternalEvent,

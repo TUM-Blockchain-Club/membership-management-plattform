@@ -1,8 +1,0 @@
-export { ProfileTab } from './ProfileTab'
-export { MembersTab } from './MembersTab'
-export { StatsTab } from './StatsTab'
-export { EventsTab } from './EventsTab'
-export * from './NftApprovalsTab'
-export { NftStatusTab } from './NftStatusTab'
-export { CoffeeChatsTab } from './CoffeeChatsTab'
-export { AttendanceTab } from './AttendanceTab'

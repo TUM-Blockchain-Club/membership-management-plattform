@@ -3,8 +3,6 @@
 
 begin;
 
-alter table public.members_main disable trigger "Strapi Webhook";
-
 insert into public.members_main ("Name", "TBC Email", "Role", "Department")
 values
   ('Department Test Member', 'member-department-once@example.invalid', 'Core Member', null),
@@ -58,6 +56,30 @@ exception
 end;
 $$;
 
+do $$
+begin
+  update public.members_main
+  set "Status" = 'Active'
+  where "TBC Email" = 'member-department-once@example.invalid';
+
+  raise exception 'A member changed their own status.';
+exception
+  when insufficient_privilege then null;
+end;
+$$;
+
+do $$
+begin
+  update public.members_main
+  set "TBC Email" = 'renamed-department-once@example.invalid'
+  where "TBC Email" = 'member-department-once@example.invalid';
+
+  raise exception 'A member changed their own TBC email.';
+exception
+  when insufficient_privilege then null;
+end;
+$$;
+
 select set_config(
   'request.jwt.claims',
   '{"email":"board-department-once@example.invalid","role":"authenticated"}',
@@ -65,7 +87,7 @@ select set_config(
 );
 
 update public.members_main
-set "Department" = 'Marketing'
+set "Department" = 'Marketing', "Status" = 'Active'
 where "TBC Email" = 'member-department-once@example.invalid';
 
 do $$
@@ -75,8 +97,9 @@ begin
     from public.members_main
     where "TBC Email" = 'member-department-once@example.invalid'
       and "Department" = 'Marketing'
+      and "Status" = 'Active'
   ) then
-    raise exception 'Board department correction did not persist.';
+    raise exception 'Board department and status correction did not persist.';
   end if;
 end;
 $$;

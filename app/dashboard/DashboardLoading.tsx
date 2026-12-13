@@ -6,7 +6,7 @@ export function DashboardLoading() {
       <div className="fixed inset-0 grid-background pointer-events-none" />
 
       <div className="relative z-10">
-        <header className="border-b border-white/10 backdrop-blur-md">
+        <header className="border-b border-white/10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
             <Skeleton className="h-8 w-40 bg-white/10" />
             <Skeleton className="mt-2 h-4 w-56 bg-white/5" />

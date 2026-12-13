@@ -11,7 +11,7 @@ export function NftRequestPanel({ state }: NftStatusSectionsProps) {
   const { existingRequest, hasMintedNft, loadingExistingRequest } = state
 
   return (
-    <Card className="mt-6 border-white/10 bg-white/5 backdrop-blur-md">
+    <Card className="mt-6 border-white/10 bg-white/5">
       <CardHeader>
         <CardTitle className="text-xl font-bold text-white">
           {existingRequest ? (hasMintedNft ? 'Your Minted Membership NFT' : 'Your NFT Request Summary') : 'NFT Application Form'}

@@ -41,6 +41,7 @@ export interface Member {
   Phone: string | null;
   'Private Email': string | null;
   'TBC Email': string | null;
+  'University Email': string | null;
   Linkedin: string | null;
   GitHub: string | null;
   Telegram: string | null;

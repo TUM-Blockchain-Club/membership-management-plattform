@@ -1,5 +1,7 @@
 # Members Grid Loading And Dropdown
 
+> Superseded in part on 2026-12-10: the V2 directory no longer uses the virtualized list, the overscan setting and probe were removed, and avatars load through `AvatarLazyImage`. See `performance-audit-2026-12-10.md`.
+
 ## Context
 
 The `/members` route can feel uneven while loading because it combines server data loading, client hydration, grid rendering, image decoding, and filter/sort work on the same user-visible path.

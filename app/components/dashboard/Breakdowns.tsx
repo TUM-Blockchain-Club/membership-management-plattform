@@ -22,7 +22,7 @@ export function DepartmentBreakdown({ members }: { members: DashboardMember[] })
   const totalCount = members.filter(m => m.Department).length
 
   return (
-    <Card className="bg-white/5 backdrop-blur-md">
+    <Card className="bg-white/5">
       <CardHeader className="flex-row items-center justify-between gap-3">
         <CardTitle className="text-base sm:text-lg md:text-xl font-bold text-white">Department Distribution</CardTitle>
         <Badge variant="outline" className="text-white/50">{sortedDepts.length} departments</Badge>
@@ -62,7 +62,7 @@ export function StatusBreakdown({ members }: { members: DashboardMember[] }) {
   const totalCount = members.length
 
   return (
-    <Card className="bg-white/5 backdrop-blur-md">
+    <Card className="bg-white/5">
       <CardHeader className="flex-row items-center justify-between gap-3">
         <CardTitle className="text-base sm:text-lg md:text-xl font-bold text-white">Member Status</CardTitle>
         <Badge variant="outline" className="text-white/50">{totalCount} total</Badge>

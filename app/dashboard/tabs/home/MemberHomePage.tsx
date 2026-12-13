@@ -3,6 +3,7 @@
 import type { DashboardEvent } from '@/app/components/dashboard/types'
 import Link from 'next/link'
 import Image from 'next/image'
+import { isOptimizableImageUrl } from '@/lib/images'
 import { use } from 'react'
 import {
   TriangleAlertIcon,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react'
 import { DashboardContext } from '@/app/dashboard/DashboardContext'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -185,7 +186,7 @@ export function MemberHomePage({
           <CardHeader>
             <div className="flex items-center gap-3">
               <Avatar size="lg">
-                {pictureUrl && <AvatarImage src={pictureUrl} alt={member?.Name || 'Member'} />}
+                <AvatarLazyImage src={pictureUrl} displaySize={40} alt={member?.Name || 'Member'} loading="eager" />
                 <AvatarFallback>{initials(member?.Name)}</AvatarFallback>
               </Avatar>
               <div className="min-w-0">
@@ -251,7 +252,7 @@ export function MemberHomePage({
                           fill
                           sizes="128px"
                           className="object-cover"
-                          unoptimized
+                          unoptimized={!isOptimizableImageUrl(event.image_url)}
                         />
                       </div>
                     )}

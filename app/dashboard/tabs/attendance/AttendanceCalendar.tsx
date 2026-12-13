@@ -58,7 +58,7 @@ export function AttendanceCalendar({ attendance, emptyMessage }: Props) {
   const goToday = () => setAnchor(new Date())
 
   return (
-    <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-xl sm:rounded-2xl overflow-hidden">
+    <div className="bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl overflow-hidden">
       <div className="border-b border-white/10 px-4 sm:px-6 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2">
           <button

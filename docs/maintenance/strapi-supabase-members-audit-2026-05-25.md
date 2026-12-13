@@ -49,14 +49,14 @@ Active-status mismatch:
 
 | Supabase id | Name | Email | Strapi status | Supabase role | Supabase status |
 |---:|---|---|---|---|---|
-| 92 | Lukas Heine | lukas.heine@tum-blockchain.com | core | Ex-Core Member | Alumni |
+| 92 | Lukas Heine | <redacted> | core | Ex-Core Member | Alumni |
 
 Supabase active members not present in Strapi:
 
 | Supabase id | Name | Email | Department |
 |---:|---|---|---|
-| 97 | Maximilian Rentz | maximilian.rentz@tum-blockchain.com | Legal & Finance |
-| 127 | Timo Zhao | timo.zhao@tum-blockchain.com | Legal & Finance |
+| 97 | Maximilian Rentz | <redacted> | Legal & Finance |
+| 127 | Timo Zhao | <redacted> | Legal & Finance |
 
 ## LinkedIn Comparison
 
@@ -64,19 +64,19 @@ Among the 132 matched members, there was one LinkedIn difference:
 
 | Supabase id | Name | Email | Strapi LinkedIn | Supabase LinkedIn |
 |---:|---|---|---|---|
-| 47 | Deniz Yavas | deniz.yavas@tum-blockchain.com | `https://www.linkedin.com/in/denizyavasxyz/` | blank |
+| 47 | Deniz Yavas | <redacted> | `https://www.linkedin.com/in/denizyavasxyz/` | blank |
 
 ## Supabase Rows Missing In Strapi
 
 | Supabase id | Name | Email | Status | Role | Department | LinkedIn |
 |---:|---|---|---|---|---|---|
-| 97 | Maximilian Rentz | maximilian.rentz@tum-blockchain.com | Active | Core Member | Legal & Finance | `https://www.linkedin.com/in/maximilian-rentz/` |
-| 127 | Timo Zhao | timo.zhao@tum-blockchain.com | Active | Core Member | Legal & Finance | blank |
-| 149 | ttt | ttt@tum-blockchain.com | blank | GUEST | blank | blank |
-| 153 | Ali | aaaaaali@tum-blockchain.com | blank | blank | blank | blank |
+| 97 | Maximilian Rentz | <redacted> | Active | Core Member | Legal & Finance | `https://www.linkedin.com/in/maximilian-rentz/` |
+| 127 | Timo Zhao | <redacted> | Active | Core Member | Legal & Finance | blank |
+| 149 | ttt | <redacted> | blank | GUEST | blank | blank |
+| 153 | Ali | <redacted> | blank | blank | blank | blank |
 | 154 | t | blank | Left | blank | blank | blank |
 | 0 | admin | blank | blank | blank | blank | blank |
-| 181 | anton.kazarinov | anton.kazarinov@tum-blockchain.com | blank | GUEST | Industry | blank |
+| 181 | anton.kazarinov | <redacted> | blank | GUEST | Industry | blank |
 
 ## Notes
 
@@ -123,7 +123,7 @@ Image presence discrepancy:
 
 | Supabase id | Name | Supabase email | Strapi image | Supabase image |
 |---:|---|---|---|---|
-| 71 | Indrakshee Mukherjee | indrakshee.mukherjee@tum-blockchain.com | yes | no |
+| 71 | Indrakshee Mukherjee | <redacted> | yes | no |
 
 LinkedIn after cleanup:
 

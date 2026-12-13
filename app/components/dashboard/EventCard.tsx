@@ -14,6 +14,7 @@ import {
   UsersIcon,
 } from 'lucide-react'
 import Image from 'next/image'
+import { isOptimizableImageUrl } from '@/lib/images'
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -202,14 +203,15 @@ export function ExternalEventCard({
   const frameClass = priorityFrameClass(priority)
   const image = imageUrl ? (
     <div className="relative h-full min-h-52 w-full overflow-hidden bg-muted">
-      <Image src={imageUrl} alt="" fill sizes="(min-width: 1024px) 190px, 33vw" className="scale-110 object-cover opacity-25 blur-xl" unoptimized />
+      {/* The backdrop is blurred, so a tiny optimized copy looks identical. */}
+      <Image src={imageUrl} alt="" fill sizes="48px" className="scale-110 object-cover opacity-25 blur-xl" unoptimized={!isOptimizableImageUrl(imageUrl)} />
       <Image
         src={imageUrl}
         alt=""
         fill
         sizes="(min-width: 1024px) 190px, 33vw"
         className="object-contain p-2 sm:p-3"
-        unoptimized
+        unoptimized={!isOptimizableImageUrl(imageUrl)}
       />
     </div>
   ) : null

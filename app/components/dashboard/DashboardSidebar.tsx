@@ -1,11 +1,12 @@
 'use client'
 
-import type { ComponentType, SVGProps } from 'react'
+import { memo, type ComponentType, type SVGProps } from 'react'
 import Link from 'next/link'
 import { TAB_ROUTES } from '@/app/dashboard/lib/routes'
 import Image from 'next/image'
 import {
   BarChart3Icon,
+  BookHeartIcon,
   BadgeCheckIcon,
   CalendarIcon,
   ChevronsUpDownIcon,
@@ -20,7 +21,7 @@ import {
   UserIcon,
   UsersIcon,
 } from 'lucide-react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -52,6 +53,8 @@ type DashboardNavigationProps = {
   member: DashboardMember | null
   activeTab: DashboardTab
   onTabChange: (tab: DashboardTab) => void
+  /** Starts loading a tab's data on hover/focus, before the click lands. */
+  onPrefetchTab: (tab: DashboardTab) => void
   onSignOut: () => void
   onTitleClick: () => void
   canUseMemberViewToggle: boolean
@@ -61,6 +64,7 @@ type DashboardNavigationProps = {
   showCoffeeChatsAdminTab: boolean
   showNftApprovalsTab: boolean
   showNewsletterTab: boolean
+  showYearbookAdminTab: boolean
   forceMemberView: boolean
   onToggleMemberView: (enabled: boolean) => void
   pictureUrl: string | null
@@ -78,6 +82,7 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
     items: [
       { key: 'home', label: 'Home', icon: HouseIcon },
       { key: 'coffee-chats', label: 'Coffee Chats', icon: CoffeeIcon },
+      { key: 'yearbook', label: 'Yearbook', icon: BookHeartIcon },
       { key: 'members', label: 'All Members', icon: UsersIcon },
       { key: 'events', label: 'Events', icon: CalendarIcon },
       { key: 'attendance', label: 'Attendance', icon: BadgeCheckIcon },
@@ -95,6 +100,7 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
       { key: 'coffee-chats-admin', label: 'Coffee Chats Admin', icon: CoffeeIcon },
       { key: 'nft-approvals', label: 'NFT Approvals', icon: HexagonIcon },
       { key: 'newsletter', label: 'Newsletter', icon: MailIcon },
+      { key: 'yearbook-admin', label: 'Yearbook Admin', icon: BookHeartIcon },
     ],
   },
 ]
@@ -117,10 +123,13 @@ function getInitials(name: string | null | undefined) {
   return initials?.toUpperCase() || 'TBC'
 }
 
-export function DashboardSidebar({
+// Memoized: the shell re-renders on every dashboard state change (e.g. each
+// directory search keystroke); the sidebar's props rarely change.
+export const DashboardSidebar = memo(function DashboardSidebar({
   member,
   activeTab,
   onTabChange,
+  onPrefetchTab,
   onSignOut,
   onTitleClick,
   canUseMemberViewToggle,
@@ -130,6 +139,7 @@ export function DashboardSidebar({
   showCoffeeChatsAdminTab,
   showNftApprovalsTab,
   showNewsletterTab,
+  showYearbookAdminTab,
   forceMemberView,
   onToggleMemberView,
   pictureUrl,
@@ -144,6 +154,7 @@ export function DashboardSidebar({
     if (item.key === 'nft-approvals') return showNftApprovalsTab
     if (item.key === 'link-analytics') return showLinkAnalyticsTab
     if (item.key === 'newsletter') return showNewsletterTab
+    if (item.key === 'yearbook-admin') return showYearbookAdminTab
     return true
   }
 
@@ -207,7 +218,12 @@ export function DashboardSidebar({
                             aria-current={activeTab === item.key ? 'page' : undefined}
                             className="h-9 px-3 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:px-2"
                           >
-                            <Link href={TAB_ROUTES[item.key]} onNavigate={() => { if (isMobile) setOpenMobile(false) }}>
+                            <Link
+                              href={TAB_ROUTES[item.key]}
+                              onNavigate={() => { if (isMobile) setOpenMobile(false) }}
+                              onPointerEnter={() => onPrefetchTab(item.key)}
+                              onFocus={() => onPrefetchTab(item.key)}
+                            >
                               <Icon />
                               <span>{item.label}</span>
                             </Link>
@@ -235,7 +251,7 @@ export function DashboardSidebar({
               >
                 <DropdownMenuTrigger>
                   <Avatar size="sm">
-                    {pictureUrl && <AvatarImage src={pictureUrl} alt={memberName} />}
+                    <AvatarLazyImage src={pictureUrl} displaySize={32} alt={memberName} loading="eager" />
                     <AvatarFallback>{getInitials(member?.Name)}</AvatarFallback>
                   </Avatar>
                   <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
@@ -294,9 +310,9 @@ export function DashboardSidebar({
       <SidebarRail />
     </Sidebar>
   )
-}
+})
 
-export function DashboardTopbar({ activeTab }: { activeTab: DashboardTab }) {
+export const DashboardTopbar = memo(function DashboardTopbar({ activeTab }: { activeTab: DashboardTab }) {
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-6">
       <SidebarTrigger className="-ml-1" />
@@ -306,4 +322,4 @@ export function DashboardTopbar({ activeTab }: { activeTab: DashboardTab }) {
       </div>
     </header>
   )
-}
+})

@@ -3,7 +3,7 @@
 import { MemberSocialLinks } from './MemberSocialLinks'
 import { memo, useCallback } from 'react'
 import { EditIcon } from 'lucide-react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -99,25 +99,23 @@ export const MemberCardV2 = memo(function MemberCardV2({
     : 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
 
   return (
-    <Card data-member-card className="h-full overflow-hidden py-0 transition-colors hover:border-muted-foreground/30">
+    <Card data-member-card className="h-full overflow-hidden py-0 transition-colors [contain-intrinsic-size:auto_176px] [content-visibility:auto] hover:border-muted-foreground/30">
       <CardContent className="grid min-h-44 h-full grid-cols-[34%_minmax(0,1fr)] p-0">
 
         {/* ── Identity row ─────────────────────────────────── */}
         <div className="flex items-center justify-center py-4 pl-4">
           <Avatar className={cn('aspect-square h-auto w-full rounded-full ring-2', avatarRingClass(roleLabel, statusLabel))}>
-            {pictureUrl && (
-              <AvatarImage
-                className="rounded-full object-cover object-center"
-                src={pictureUrl}
-                alt={member?.Name || 'Member'}
-                decoding="async"
-                loading={imageLoading}
-                fetchPriority={isOwnProfile ? 'high' : 'low'}
-              />
-            )}
             <AvatarFallback className={cn('bg-gradient-to-br text-foreground font-bold text-3xl', avatarFallbackClass(roleLabel, statusLabel))}>
               {initials}
             </AvatarFallback>
+            <AvatarLazyImage
+              className="object-center"
+              src={pictureUrl}
+              displaySize={160}
+              alt={member?.Name || 'Member'}
+              loading={imageLoading}
+              fetchPriority={isOwnProfile ? 'high' : 'low'}
+            />
           </Avatar>
         </div>
 

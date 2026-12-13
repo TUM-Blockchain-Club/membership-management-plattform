@@ -10,7 +10,7 @@
 }
 .stage { position: relative; padding: 26px 20px 18px; perspective: 1200px; }
 .aura { position: absolute; inset: 15% -10% 3%; background: radial-gradient(ellipse, #672eb332, transparent 65%); pointer-events: none; }
-.float { perspective: 1200px; position: relative; animation: levitate 8s ease-in-out infinite; }
+.float { perspective: 1200px; position: relative; }
 .object {
   display: block; width: 100%; aspect-ratio: 0.72; padding: 0; border: 0;
   background: transparent; color: #f6f8fa; cursor: pointer;
@@ -20,7 +20,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .object:focus-visible { outline: 2px solid var(--ring); }
-.turn { display: block; position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 850ms cubic-bezier(.22,1,.36,1); }
+.turn { display: block; position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 600ms cubic-bezier(.22,1,.36,1); }
 .turn[data-flipped='true'] { transform: rotateY(180deg); }
 .face {
   position: absolute; inset: 0; display: flex; flex-direction: column;
@@ -41,8 +41,7 @@
 .symbolShadow { background: #190b28; transform: translate(5px,9px); }
 .symbol {
   background: linear-gradient(135deg,#f7edff 5%,#bf8fe9 23%,#f2e8ff 34%,#8752c2 43%,#b29add 53%,#efd6eb 63%,#d4b7f5 77%,#fcf3ff 90%);
-  background-size: 220% 220%; filter: drop-shadow(0 1px 0 #fff8);
-  animation: alloy 12s ease-in-out infinite;
+  background-size: 220% 220%; background-position: 50% 50%; filter: drop-shadow(0 1px 0 #fff8);
 }
 .orbit, .orbitTwo { position: absolute; inset: 4%; border: 1px solid #d5b8ef35; border-radius: 50%; transform: rotate(-32deg) scaleY(.64); }
 .orbitTwo { inset: -3%; transform: rotate(48deg) scaleY(.64); border-color: #d5b8ef20; }
@@ -76,11 +75,7 @@
 .compact .backSymbol { width: 26px; height: 26px; margin-bottom: 0; }
 .compact .backNote { display: none; }
 .compact .hint { font-size: 12px; }
-.root[data-visible='false'] * { animation-play-state: paused !important; }
-@keyframes levitate { 0%,100% { transform: translateY(0) rotateZ(-2deg); } 50% { transform: translateY(-7px) rotateZ(0deg); } }
-@keyframes alloy { 0%,100% { background-position: 0% 30%; } 50% { background-position: 100% 70%; } }
 @media (prefers-reduced-motion: reduce) {
-  .float, .symbol { animation: none; }
   .object { transform: none; transition: none; }
   .turn { transition: none; }
 }

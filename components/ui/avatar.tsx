@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Avatar as AvatarPrimitive } from "radix-ui"
 
+import { getResponsiveImageProps } from "@/lib/images"
 import { cn } from "@/lib/utils"
 
 function Avatar({
@@ -34,6 +35,66 @@ function AvatarImage({
       data-slot="avatar-image"
       className={cn(
         "aspect-square size-full rounded-full object-cover",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+/**
+ * A member photo that loads natively and lazily. Radix's AvatarImage preloads
+ * every source with `new Image()` (ignoring `loading="lazy"`), which made
+ * /members download every photo at full size on open. This renders a real
+ * <img> over AvatarFallback, sized for `displaySize` CSS pixels through the
+ * image optimizer, and fades in once decoded instead of popping in.
+ */
+function AvatarLazyImage({
+  src,
+  displaySize,
+  className,
+  alt = "",
+  loading = "lazy",
+  onLoad,
+  onError,
+  ...props
+}: Omit<React.ComponentProps<"img">, "src" | "srcSet" | "sizes"> & {
+  src: string | null | undefined
+  /** Rendered width in CSS pixels; picks the 1x/2x optimizer widths. */
+  displaySize: number
+}) {
+  const [result, setResult] = React.useState<{ src: string; status: "loaded" | "error" } | null>(null)
+  const status = src && result?.src === src ? result.status : "loading"
+
+  // A cached image can finish before hydration attaches onLoad.
+  const imageRef = React.useCallback((node: HTMLImageElement | null) => {
+    if (src && node?.complete && node.naturalWidth > 0) {
+      setResult((current) => (current?.src === src ? current : { src, status: "loaded" }))
+    }
+  }, [src])
+
+  if (!src || status === "error") return null
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- lazy, optimizer-sized avatar layered over the fallback
+    <img
+      ref={imageRef}
+      data-slot="avatar-image"
+      {...getResponsiveImageProps(src, displaySize)}
+      alt={alt}
+      loading={loading}
+      decoding="async"
+      onLoad={(event) => {
+        setResult({ src, status: "loaded" })
+        onLoad?.(event)
+      }}
+      onError={(event) => {
+        setResult({ src, status: "error" })
+        onError?.(event)
+      }}
+      className={cn(
+        "absolute inset-0 size-full rounded-full object-cover transition-opacity duration-200 ease-out motion-reduce:transition-none",
+        status === "loaded" ? "opacity-100" : "opacity-0",
         className
       )}
       {...props}
@@ -105,6 +166,7 @@ function AvatarGroupCount({
 export {
   Avatar,
   AvatarImage,
+  AvatarLazyImage,
   AvatarFallback,
   AvatarGroup,
   AvatarGroupCount,

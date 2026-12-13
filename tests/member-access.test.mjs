@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   canEditDashboardMember,
   canEditProfileField,
+  getEditableMemberPayload,
 } from '../app/dashboard/lib/memberUtils.ts'
 
 test('board members can edit members from every department', () => {
@@ -93,4 +94,21 @@ test('members cannot use an empty department to edit another profile', () => {
     }),
     false
   )
+})
+
+test('members can add, change and clear their own university email', () => {
+  assert.equal(
+    canEditProfileField({
+      fieldKey: 'University Email',
+      isOwnProfile: true,
+      currentValue: null,
+      hasSpecialAccess: false,
+      isBoardMember: false,
+      targetHasSpecialAccess: false,
+    }),
+    true
+  )
+  for (const value of ['you@tum.de', '']) {
+    assert.deepEqual(getEditableMemberPayload({ 'University Email': value }), { 'University Email': value })
+  }
 })

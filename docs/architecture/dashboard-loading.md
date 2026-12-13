@@ -12,6 +12,9 @@ Reference: https://vercel.com/docs/functions/configuring-functions/region
 - Home queries only the next two non-ended events and does not load event registrations or interest rosters. Its event summary runs concurrently with the Coffee Chat summary.
 - Members, Statistics and Attendance load the directory on demand. Events loads its full listing on demand. `/api/dashboard/data` verifies the current user/member, permits only these two named resources, and uses the user-scoped Supabase client/RLS. The existing localhost-only profiling bypass remains available.
 - Loaded collections belong to the mounted dashboard shell and are reused across tabs. Mutations update these collections. Leaving the shell discards them. Failed requests show an explicit retry action; leaving a loading tab aborts its request. Profile edits before directory loading do not mark an empty directory as loaded.
+- Hovering or focusing a sidebar link starts that tab's collection request (`prefetchTabData` → `useDashboardResource().prefetch`), so Members/Events data is usually in flight or loaded before the click. The prefetched state stays in the mounted shell like any other loaded collection.
+- `proxy.ts` verifies the session with `auth.getClaims()` (local ES256 JWKS verification, refreshing an expired session) instead of a Supabase Auth round trip per request. It only routes; pages and API routes keep authorizing with `getUser()` and RLS.
+- While route data loads, the frame shows `DashboardPageSkeleton` (revealed after 150 ms) and keeps the content area at least one viewport tall so the footer cannot shift.
 - Sidebar destinations use Next.js Links composed with Radix SidebarMenuButton. Next.js performs its default route prefetching; dynamic routes can prefetch the layout/loading boundary without eagerly fetching every collection. Mobile navigation closes the drawer; modified clicks retain native link behavior.
 
 ## Verification
@@ -20,14 +23,10 @@ Reference: https://vercel.com/docs/functions/configuring-functions/region
 
 Browser checks should cover Home → Members → Events → Members, direct entry to collection routes, failed loads/retry, and a persistent sidebar without document reloads. Performance conclusions require authenticated navigation timing on the deployed preview; local bypass tests validate behavior but do not measure production authentication latency.
 
-The Home and NFT status collectible responds to mouse movement across the page.
-Tilt is measured from the card center, bounded to 6°/8°, and applied through CSS
-variables in one scheduled animation frame per pointer update. It does not cause
-React rerenders or run a continuous JS animation loop. Hidden/offscreen cards
-reset, and reduced-motion and touch users do not receive page-driven tilt.
-The personal draft keeps its existing direct-hover interaction.
-
-Direct NFT hover takes precedence over page-wide tilt and retains the original
-8°/11° local rotation and full-range spotlight. The floating wrapper applies
-perspective directly to the rotating card, preserving reliable pointer hit testing. Outside the card, page-relative
-6°/8° motion resumes; both modes remain independent of the decorative levitation.
+The Home and NFT status collectible tilts toward the pointer only while it is
+hovered (up to 8°/11°, with a moving spotlight) and resets when the pointer
+leaves. It does not track the pointer across the page and has no idle
+animation; the earlier page-wide tilt, levitation and animated metallic
+gradient were removed on 2026-12-10 as distracting and as a continuous paint
+cost. Clicking or pressing Enter flips it (600 ms); Escape flips it back.
+Touch and reduced-motion users get no tilt.

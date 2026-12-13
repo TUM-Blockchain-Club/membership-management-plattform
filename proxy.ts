@@ -77,9 +77,12 @@ export async function proxy(request: NextRequest) {
     },
   })
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // getClaims verifies the session JWT locally against the project's cached ES256
+  // JWKS (and refreshes an expired session), instead of calling Supabase Auth on
+  // every page, RSC navigation and API request like getUser does. This proxy only
+  // routes; pages and API routes still authorize with getUser and RLS.
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const user = claimsData?.claims ?? null
 
   if (isRootRoute) {
     const targetUrl = request.nextUrl.clone()

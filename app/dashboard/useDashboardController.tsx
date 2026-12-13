@@ -46,7 +46,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const allMembers = membersResource.data ?? initialData.allMembers
   const setAllMembers = membersResource.setData
 
-  const [loading] = useState(false)
   const [editing, setEditing] = useState(false)
   const [editedMember, setEditedMember] = useState<EditableMember | null>(null)
   const [saving, setSaving] = useState(false)
@@ -74,6 +73,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     eventsLoading,
     eventsError,
     retryEvents,
+    prefetchEvents,
     handleCreateExternalEvent,
     handleEventRegistration,
     handleUpdateExternalEvent,
@@ -105,6 +105,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const showPlatformAccess = initialData.canViewAccessOverview === true && !forceMemberView
   const showAccessOverviewTab = showPlatformAccess || showAdminAccess
   const showNewsletterTab = (effectiveIsBoardMember || initialData.canManageNewsletter === true) && !forceMemberView
+  const showYearbookAdminTab = (effectiveIsBoardMember || initialData.canManageYearbook === true) && !forceMemberView
   const canManageCoffeeChats = canShowCoffeeChatAdmin({
     forceMemberView,
     isBoardMember: member?.Role === 'Board Member',
@@ -126,32 +127,38 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   }, [])
 
   useEffect(() => {
-    if (!loading && activeTab === 'access-overview' && !showAccessOverviewTab) router.replace(TAB_ROUTES.home)
-  }, [activeTab, loading, router, showAccessOverviewTab])
+    if (activeTab === 'access-overview' && !showAccessOverviewTab) router.replace(TAB_ROUTES.home)
+  }, [activeTab, router, showAccessOverviewTab])
 
   useEffect(() => {
-    if (!loading && activeTab === 'coffee-chats-admin' && !canManageCoffeeChats) {
+    if (activeTab === 'coffee-chats-admin' && !canManageCoffeeChats) {
       router.replace(TAB_ROUTES['coffee-chats'])
     }
-  }, [activeTab, loading, router, canManageCoffeeChats])
+  }, [activeTab, router, canManageCoffeeChats])
 
   useEffect(() => {
-    if (!loading && activeTab === 'nft-approvals' && !showNftApprovalsTab) {
+    if (activeTab === 'nft-approvals' && !showNftApprovalsTab) {
       router.replace(TAB_ROUTES['nft-status'])
     }
-  }, [activeTab, loading, router, showNftApprovalsTab])
+  }, [activeTab, router, showNftApprovalsTab])
 
   useEffect(() => {
-    if (!loading && activeTab === 'link-analytics' && !showLinkAnalyticsTab) {
+    if (activeTab === 'link-analytics' && !showLinkAnalyticsTab) {
       router.replace(TAB_ROUTES.profile)
     }
-  }, [activeTab, loading, router, showLinkAnalyticsTab])
+  }, [activeTab, router, showLinkAnalyticsTab])
 
   useEffect(() => {
-    if (!loading && activeTab === 'newsletter' && !showNewsletterTab) {
+    if (activeTab === 'newsletter' && !showNewsletterTab) {
       router.replace(TAB_ROUTES.profile)
     }
-  }, [activeTab, loading, router, showNewsletterTab])
+  }, [activeTab, router, showNewsletterTab])
+
+  useEffect(() => {
+    if (activeTab === 'yearbook-admin' && !showYearbookAdminTab) {
+      router.replace(TAB_ROUTES.yearbook)
+    }
+  }, [activeTab, router, showYearbookAdminTab])
 
   const handleSignOut = useCallback(async () => {
     await auth.signOut()
@@ -306,14 +313,15 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   }, [activeTab, member])
 
   const handleInputChange = useCallback((field: string, value: string | number | null) => {
-    setEditedMember((prev) =>
-      prev
-        ? {
-            ...prev,
-            [field]: value === '' ? null : value,
-          }
-        : prev
-    )
+    setEditedMember((prev) => {
+      if (!prev) return prev
+      const nextValue = value === '' ? null : value
+      const next = { ...prev, [field]: nextValue }
+      if (field === 'Status' && nextValue === 'Passive' && (prev.Role ?? '').trim() !== 'Board Member') {
+        next.Role = 'Ex-Core Member'
+      }
+      return next
+    })
   }, [])
 
   const handleSave = useCallback(async () => {
@@ -436,6 +444,13 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     router.push(TAB_ROUTES[tab])
   }, [router, showNftApprovalsTab, showAccessOverviewTab, canManageCoffeeChats, handleProfileTabSelected])
 
+  const prefetchMembers = membersResource.prefetch
+  const prefetchTabData = useCallback((tab: DashboardTab) => {
+    if (!member) return
+    if (tab === 'members' || tab === 'stats' || tab === 'attendance') prefetchMembers()
+    if (tab === 'events') prefetchEvents()
+  }, [member, prefetchEvents, prefetchMembers])
+
   const canViewRemovedMembers = effectiveIsBoardMember || effectiveHasSpecialAccess
 
   const {
@@ -504,11 +519,11 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     handleSignOut,
     handleTabChange,
     handleTitleClick,
+    prefetchTabData,
     handleViewParticipants,
     handleToggleInterest,
     handleViewInterestedMembers,
     hasSpecialAccess,
-    loading,
     member,
     canUseMemberViewToggle: hasSpecialAccess || isDashboardMemberAdmin(member),
     membersVisibleByRole,
@@ -542,6 +557,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     showPlatformAccess,
     showGrantAdminTab,
     showNewsletterTab,
+    showYearbookAdminTab,
     showNftApprovalsTab,
     showParticipantsModal,
     stats,

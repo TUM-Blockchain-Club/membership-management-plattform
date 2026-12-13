@@ -28,9 +28,9 @@ with check (
 );
 
 -- Enforce the managed-field rules below RLS as well. Members may choose an
--- initial department for their own row, while later department changes and all
--- role changes remain board/admin managed. Protecting Role prevents a member
--- from bypassing the department rule by promoting their own row first.
+-- initial department for their own row. Later department changes and all role,
+-- status and TBC email changes are board/admin managed. New managed fields need
+-- a check in this function and an entry in the trigger's column list below.
 create or replace function public.enforce_member_role_and_department_changes()
 returns trigger
 language plpgsql
@@ -59,16 +59,26 @@ begin
     false
   );
 
-  if new."Role" is distinct from old."Role"
-    and not actor_is_board
-    and not actor_has_special_access then
+  if actor_is_board or actor_has_special_access then
+    return new;
+  end if;
+
+  if new."Role" is distinct from old."Role" then
     raise exception 'Only board members or administrators can change member roles.'
       using errcode = '42501';
   end if;
 
-  if new."Department" is not distinct from old."Department"
-    or actor_is_board
-    or actor_has_special_access then
+  if new."Status" is distinct from old."Status" then
+    raise exception 'Only board members or administrators can change member status.'
+      using errcode = '42501';
+  end if;
+
+  if new."TBC Email" is distinct from old."TBC Email" then
+    raise exception 'Only board members or administrators can change the TBC email.'
+      using errcode = '42501';
+  end if;
+
+  if new."Department" is not distinct from old."Department" then
     return new;
   end if;
 
@@ -99,7 +109,7 @@ drop trigger if exists trg_enforce_member_role_and_department_changes
 on public.members_main;
 
 create trigger trg_enforce_member_role_and_department_changes
-before update of "Role", "Department" on public.members_main
+before update of "Role", "Department", "Status", "TBC Email" on public.members_main
 for each row
 execute function public.enforce_member_role_and_department_changes();
 

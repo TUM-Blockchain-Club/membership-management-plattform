@@ -418,6 +418,7 @@ export const demoDashboardMember = {
   Phone: null,
   'Private Email': 'yesi.demo@example.com',
   'TBC Email': 'yesi.demo@tum-blockchain.com',
+  'University Email': null,
   Linkedin: null,
   GitHub: null,
   Telegram: null,

@@ -28,7 +28,20 @@ For the live schema overview, table columns, relationships, RLS summary, storage
 - `members_board_access.sql`
   - Allows every board member to update members across all departments.
   - Replaces the previous matching-department update policy.
-  - Lets members choose their own department once when it is empty and protects later department and role changes in the database.
+  - Lets members choose their own department once when it is empty and keeps later department changes and all role, status and TBC email changes board/admin managed in the database.
+  - Covered by `tests/member-managed-fields.test.mjs`, which runs the file in an in-memory Postgres (PGlite) as part of `pnpm test`.
+
+- `members_passive_ex_core.sql`
+  - Makes every `Passive` member an `Ex-Core Member` through a trigger on `public.members_main`; board members are exempt.
+  - Backfills rows that are already `Passive`.
+
+- `public_members.sql`
+  - Creates the read-only `public.public_members` view, which is the public club website's only member source now that Strapi is retired.
+  - Exposes only public columns: `id`, `name`, `group`, `title` (`President` or `Vice President` when stored in `"Department"`), `department` (null for board titles), `picture_url` (UTF-8 decoded `"Picture"` only when it is an `https://` URL in the `member-pictures` bucket), `linkedin`, `github`, `twitter`, and `instagram` (trimmed, empty → null). No private member columns are included.
+  - Maps visible members by `"Status"` (and `"Role"` for active board members): `Active` + `Board Member` → `board`, `Active` → `core`, `Alumni` → `alumni`, `Advisor` → `advisor`, `Honorary` → `honorary`. All other statuses (`Passive`, `Left`, `Kicked out`, trainees, unknown, null) are omitted.
+  - Grants `SELECT` on `public.public_members` to `anon` and `authenticated` (plus `service_role`) and revokes all privileges on `public.members_main` from `anon`.
+  - Intentionally runs with its owner's rights (`security_invoker = false`) so it can read past RLS on `public.members_main` as the sole public window onto the table. The Supabase advisor's `security_definer_view` finding on `public.public_members` is expected.
+  - Covered by `tests/public-members.test.mjs`, which runs the file in an in-memory Postgres (PGlite) as part of `pnpm test`.
 
 - `members_university_email.sql`
   - Adds the nullable `"University Email"` column to `public.members_main`, used to match Notion accounts.
@@ -78,6 +91,11 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Enables the `supabase_vault` extension (`vault` schema) for central access provisioning credentials.
   - Creates the append-only `public.access_provisioning_secret_audit` table (RLS enabled, `service_role`-only `SELECT`, zero `anon`/`authenticated` policies or grants, never storing secret values).
   - Adds four `service_role`-only `SECURITY DEFINER` Vault RPCs (`get_provisioning_secret`, `upsert_provisioning_secret`, `list_provisioning_secret_names`, `delete_provisioning_secret`).
+
+- `yearbook.sql`
+  - Adds the `yearbook` admin scope (board members inherit it) and `check_email_can_manage_yearbook`.
+  - Creates server-only `yb_editions`, `yb_participants` and `yb_entries` tables.
+  - Creates the private `yearbook-photos` bucket used by guarded server-side uploads.
 
 ## Environment Variables
 

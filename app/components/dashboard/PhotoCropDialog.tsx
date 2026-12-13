@@ -22,11 +22,13 @@ const MAX_ZOOM = 4
 export function PhotoCropDialog({
   file,
   imageUrl,
+  cropShape = 'round',
   onCancel,
   onCropped,
 }: {
   file: File
   imageUrl: string
+  cropShape?: 'round' | 'rect'
   onCancel: () => void
   onCropped: (photo: File) => void
 }) {
@@ -64,8 +66,8 @@ export function PhotoCropDialog({
             zoom={zoom}
             maxZoom={MAX_ZOOM}
             aspect={1}
-            cropShape="round"
-            showGrid={false}
+            cropShape={cropShape}
+            showGrid={cropShape === 'rect'}
             onCropChange={setCrop}
             onZoomChange={setZoom}
             onCropComplete={(_, pixels) => setArea(pixels)}
@@ -85,7 +87,7 @@ export function PhotoCropDialog({
           />
         </label>
 
-        <DialogFooter>
+        <DialogFooter className="border-border bg-muted/30">
           <Button type="button" variant="outline" onClick={onCancel} disabled={cropping}>
             Cancel
           </Button>

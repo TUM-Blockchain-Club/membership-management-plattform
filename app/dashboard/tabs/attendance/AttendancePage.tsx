@@ -189,7 +189,7 @@ function BoardSection({ allMembers }: { allMembers: DashboardMember[] }) {
         />
       )}
 
-      <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-xl sm:rounded-2xl overflow-hidden">
+      <div className="bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl overflow-hidden">
         <div className="border-b border-white/10 px-4 sm:px-6 py-4 flex items-center justify-between flex-wrap gap-2">
           <div>
             <h3 className="text-lg font-semibold text-white">Lecture schedule</h3>
@@ -266,7 +266,7 @@ function ActiveLectureBlock({
   } = useEventAttendance(lecture.id)
 
   return (
-    <div className="bg-gradient-to-br from-blue-500/10 via-purple-500/5 to-blue-500/10 border border-blue-400/30 backdrop-blur-md rounded-xl sm:rounded-2xl overflow-hidden">
+    <div className="bg-gradient-to-br from-blue-500/10 via-purple-500/5 to-blue-500/10 border border-blue-400/30 rounded-xl sm:rounded-2xl overflow-hidden">
       <div className="border-b border-white/10 px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <div className="text-xs uppercase tracking-wider text-blue-300">
@@ -426,7 +426,7 @@ function MemberCalendarPicker({ allMembers }: { allMembers: DashboardMember[] })
   )
 
   return (
-    <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-xl sm:rounded-2xl overflow-hidden">
+    <div className="bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl overflow-hidden">
       <div className="border-b border-white/10 px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-white">View a member&apos;s calendar</h3>

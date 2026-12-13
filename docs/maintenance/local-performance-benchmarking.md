@@ -27,13 +27,11 @@ pnpm start
 
 ```bash
 NEXT_PUBLIC_LOG_WEB_VITALS=true
-NEXT_PUBLIC_MEMBERS_PERF_PROBE=true
-NEXT_PUBLIC_MEMBERS_OVERSCAN=6
 NEXT_PUBLIC_DASHBOARD_BACKGROUND_ANIMATION=false
 PERF_LOG_SERVER=true
 ```
 
-3. Watch the browser console for `[web-vitals]` and `[members-perf]` entries. This reports Next.js Web Vitals, Long Tasks, resource timings, mounted virtual rows/member cards, and scroll frame drops.
+3. Watch the browser console for `[web-vitals]` entries. (The `[members-perf]` probe was removed on 2026-12-10 with the unused virtualized list; for page-level numbers use `pnpm bench:pages:browser`, which fails when a budget is exceeded.)
 
 4. Inspect `/api/dashboard/data?resource=members` in the browser network panel. Directory data now loads separately from the persistent shell, so initial HTML timing alone does not measure directory readiness. See `docs/architecture/dashboard-loading.md` for the request boundaries.
 
@@ -56,9 +54,8 @@ The browser benchmark loads `/members?perf=1`, waits for network idle, scrolls t
 ## CPU Suspects
 
 - The global grid background is static by default. Continuous full-viewport background animation previously made idle CPU/GPU diagnosis noisy.
-- Member avatars should now start loading for mounted overscan rows, but large `Picture` payloads can still inflate server payload and hydration cost.
+- Member avatars load lazily through `AvatarLazyImage` at their displayed size; see `performance-audit-2026-12-10.md`.
 - `backdrop-blur`, large shadows, and full-card gradients can add paint/compositing cost on scroll.
-- Keep `NEXT_PUBLIC_MEMBERS_OVERSCAN` modest. High values can mount most of the directory and turn virtualization back into a large DOM problem.
 - Avoid broad manual avatar preloading. The browser benchmark showed 108 image resources after scrolling while only 22-28 member cards were mounted.
 
 ## Fixed CPU Regression

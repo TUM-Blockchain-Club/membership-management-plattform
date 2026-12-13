@@ -24,6 +24,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/access_provisioning_notion_active_members.sql` (main membership database; gives Active members and advisors Notion access)
   - `supabase/access_provisioning_remove_strapi.sql` (main membership database; disables previously seeded Strapi rules and revokes active Strapi grants)
   - `supabase/access_provisioning_secrets.sql` (standalone; applied to the dedicated isolated Access Provisioning Vault Supabase project, not the main membership database)
+  - `supabase/public_members.sql`
 - Import tooling:
   - `scripts/import-external-events-csv.mjs`
 
@@ -43,7 +44,7 @@ Current live count: 139 rows.
 | `created_at` | `timestamptz` | no | `now()` | Creation timestamp. |
 | `Name` | `text` | no | none | Display name. |
 | `Role` | `text` | yes | `Core Member` | New auth-provisioned members use the database default. Explicit Board/Ex-Core roles survive account linking. `members_default_role.sql` backfills Guest/empty roles only. |
-| `Status` | `text` | yes | none | Examples include `Active`, `Passive`, `Left`, `Kicked out`. |
+| `Status` | `text` | yes | none | Examples include `Active`, `Passive`, `Left`, `Kicked out`. Changed only by board members or admins. |
 | `Department` | `text` | yes | none | May contain comma-separated departments. `President` and `Vice President` are standalone values since the statute change and are assigned only by board members or admins. |
 | `Project/Task` | `text` | yes | none | Current project/task. |
 | `Area of Expertise` | `text` | yes | none | Free-form expertise text. |
@@ -54,8 +55,8 @@ Current live count: 139 rows.
 | `Bachelor/Master` | `text` | yes | none | Degree level. |
 | `Phone` | `text` | yes | none | Phone number. |
 | `Private Email` | `text` | yes | none | Personal email. |
-| `University Email` | `text` | yes | none | University email, used to match Notion accounts (`supabase/members_university_email.sql`). |
-| `TBC Email` | `text` | yes | none | Unique TBC email used for auth/member matching. |
+| `TBC Email` | `text` | yes | none | Unique TBC email used for auth/member matching. Changed only by board members or admins. |
+| `University Email` | `text` | yes | none | University email. Members edit their own; used to match Notion accounts; not exposed through `public_members` (`supabase/members_university_email.sql`). |
 | `Linkedin` | `text` | yes | none | LinkedIn URL or handle. |
 | `GitHub` | `text` | yes | none | GitHub username or profile URL (`supabase/members_github_username.sql`). |
 | `Telegram` | `text` | yes | none | Telegram handle. |
@@ -75,6 +76,15 @@ Constraints and indexes:
 
 - Primary key: `Members_TUM_pkey` on `id`.
 - Unique index: `members_main_tbc_email_unique` on `"TBC Email"`.
+- Grants: direct `anon` privileges are revoked by `supabase/public_members.sql`; `anon` reads public member profiles exclusively through `public.public_members`.
+
+### `public.public_members` (view)
+
+Read-only public projection of visible members from `public.members_main` (`supabase/public_members.sql`), serving as the club website's only member source after Strapi retirement.
+
+Columns: `id`, `name`, `group` (`board` | `core` | `alumni` | `advisor` | `honorary`), `title` (`President` | `Vice President` | `null`), `department`, `picture_url` (`https://` URLs in `member-pictures` only), `linkedin`, `github`, `twitter`, `instagram`.
+
+Runs with view-owner rights (`security_invoker = false`) intentionally so `anon` can `SELECT` from the view without any access to `public.members_main` (the Supabase advisor's `security_definer_view` finding is expected).
 
 ### `public.events`
 
@@ -196,7 +206,7 @@ conversion drops attendance. See `docs/architecture/attendance.md`.
 
 `admin_assignments` is the canonical delegated-permissions table. Its composite
 primary key is `(member_id, scope)` with scopes `coffee_chats`, `nfts`,
-`newsletter`; it also records `assigned_by` and `created_at`. Board members have
+`newsletter`, `grants`, `yearbook`; it also records `assigned_by` and `created_at`. Board members have
 automatic access without assignments. `admin_access_audit` stores immutable
 application-level grant/revoke/import history with target, scope, actor member
 and auth IDs, and timestamp.
@@ -495,6 +505,7 @@ RLS is enabled with no `anon` or `authenticated` policies or grants. All privile
 | `check_email_has_special_access(check_email text)` | `boolean` | Checks special access for a supplied email. |
 | `check_email_can_manage_newsletter(check_email text)` | `boolean` | Checks Board Member or delegated `newsletter` access. |
 | `check_email_can_manage_coffee_chats(check_email text)` | `boolean` | Checks Board Member or delegated `coffee_chats` access. |
+| `check_email_can_manage_yearbook(check_email text)` | `boolean` | Checks Board Member or delegated `yearbook` access. |
 | `check_email_can_manage_nft_requests(check_email text)` | `boolean` | Internal helper that checks NFT access for board members and explicitly assigned NFT administrators. |
 | `commit_coffee_chat_pairing(target_round_id uuid, pair_rows jsonb)` | `integer` | Locks an open round, validates participants, inserts all pairs, and advances the round atomically. Service-role only. |
 | `can_manage_nft_requests()` | `boolean` | Checks current-user NFT admin permissions. |
@@ -507,7 +518,8 @@ RLS is enabled with no `anon` or `authenticated` policies or grants. All privile
 | `delete_provisioning_secret(p_name text)` | `boolean` | Validates `p_name`, deletes matching rows from `vault.secrets`, appends `'deleted'` to `access_provisioning_secret_audit` when removed, and returns whether a row was deleted. `SECURITY DEFINER`, `search_path = ''`, service-role only. |
 | `allow_only_test_domain()` | `trigger` | Auth-related domain guard. |
 | `block_guest_core_updates_email()` | `trigger` | Prevents restricted email updates. |
-| `enforce_member_role_and_department_changes()` | `trigger` | Allows one initial self-selected department and keeps later department and role changes board/admin managed. |
+| `enforce_member_role_and_department_changes()` | `trigger` | Allows one initial self-selected department and keeps later department changes and all role, status and TBC email changes board/admin managed. |
+| `set_passive_members_ex_core()` | `trigger` | Sets `Role` to `Ex-Core Member` when a non-board member is `Passive` (`supabase/members_passive_ex_core.sql`). |
 | `handle_new_user_members_main()` | `trigger` | Auth/member sync helper. |
 | `handle_new_user_test()` | `trigger` | Test/new-user helper. |
 
@@ -520,8 +532,10 @@ This section summarizes the active policies. For exact SQL, inspect Supabase or 
 - Authenticated users can read `members_main`.
 - Users can update their own row where `"TBC Email"` matches their auth email.
 - Users may select their own department once while it is empty; later changes are rejected by a database trigger. `President` and `Vice President` are not in the self-selectable whitelist.
+- The same trigger allows only board members, special-access users and trusted database roles to change `Role`, `Status` and `"TBC Email"`.
 - Board members can insert members.
 - Board members can update members across all departments.
+- A database trigger makes `Passive` members `Ex-Core Member`; `Board Member` is exempt, and leaving `Passive` does not restore the earlier role.
 - Special-access emails can insert members and update all members.
 
 Special-access emails are currently encoded in DB policies and app-side admin checks. Keep them synchronized if changing authorization behavior.
@@ -598,12 +612,13 @@ Special-access emails are currently encoded in DB policies and app-side admin ch
 
 | Bucket | Public | Purpose |
 | --- | --- | --- |
-| `member-pictures` | yes | Member profile pictures. |
+| `member-pictures` | yes | Member profile pictures. JPEG, PNG or WebP under 5 MB once `supabase/member_pictures_limits.sql` is applied. New uploads are replaced by a `<id>-wall-<timestamp>.jpg` version by the picture-wall job; the upload stays. |
 | `event-images` | yes | External event card images. |
 | `event-qr-codes` | yes | Event check-in QR codes. |
 | `link-redirect-images` | no | Private board-uploaded visual references for QR/link placements. |
 | `newsletter-assets` | yes | Public reusable images inserted into Mailgun newsletter campaigns. |
 | `coffee-chat-selfies` | no | Private Coffee Chat meeting photos served with short-lived signed URLs. |
+| `yearbook-photos` | no | Private yearbook portraits and message photos, re-encoded server-side and served with short-lived signed URLs. |
 | `nft-request-images` | no | Private source portraits for membership NFT requests. |
 | `nft-public-assets` | yes | Public rendered NFT images and JSON metadata. |
 
@@ -694,6 +709,82 @@ atomically by `commit_coffee_chat_pairing(uuid, jsonb)`.
 Private bucket. Uploads go through the authenticated Coffee Chat API, which
 verifies pair membership, permits JPEG/PNG/WebP images up to 5 MB, and uses the
 service-role client. Reads use one-hour signed URLs.
+
+## Yearbook Tables (`supabase/yearbook.sql`)
+
+Server-only tables: RLS is enabled without policies and `anon`/`authenticated`
+have no grants. The guarded `/api/yearbook/*` routes and the `/yearbook` pages
+resolve the member, enforce the rules below and use the service role. See
+`docs/architecture/yearbook.md`.
+
+### `public.yb_editions`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` | Primary key. |
+| `title` | `text` | 1–80 characters. |
+| `status` | `text` | `open` or `closed`. A partial unique index allows only one open edition. |
+| `closes_at` | `timestamptz` | Optional deadline; after it nobody can join, write or edit. |
+| `created_by` | `bigint` | `members_main.id`, set null on delete. |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+### `public.yb_participants`
+
+The opt-in. Primary key `(edition_id, member_id)`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `quote` | `text` | Optional, at most 200 characters. |
+| `portrait_path` | `text` | Optional object path in `yearbook-photos`; the print falls back to `members_main.Picture`. |
+| `joined_at`, `updated_at` | `timestamptz` | |
+
+Leaving deletes the row and its portrait object.
+
+### `public.yb_entries`
+
+One message per author and subject per edition (`unique (edition_id, author_id, subject_id)`); authors edit it in place.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` | Primary key. |
+| `edition_id` | `uuid` | Cascades with the edition. |
+| `author_id`, `subject_id` | `bigint` | `members_main.id`; `author_id <> subject_id`. |
+| `body` | `text` | 1–600 characters after trimming. |
+| `photo_path` | `text` | Optional object path in `yearbook-photos`. |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+Only participants can write. Messages stay when their author leaves but are
+exported only when both author and subject are participants.
+
+### Storage Bucket `yearbook-photos`
+
+Private bucket limited to JPEG objects up to 5 MB. The browser downsizes photos
+before upload (4 MB request cap); the server re-encodes them with `sharp`
+(EXIF rotation applied, metadata including GPS stripped, long edge ≤ 2400 px).
+Pages use one-hour signed URLs, the print view two hours, CSV/JSON exports seven days.
+
+## Member Picture Wall (`supabase/member_picture_wall.sql`)
+
+Server-only: RLS is enabled without policies and `anon`/`authenticated` have no grants. `POST /api/member-pictures/wall`
+and `lib/server/picture-wall/job.ts` use the service role. See `docs/architecture/member-picture-wall.md`.
+
+### `public.member_picture_jobs`
+
+One row per automatic "same wall for everyone" run on a profile picture. It is the audit trail and the rate limit.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` | Primary key. |
+| `member_id` | `bigint` | `members_main.id`, cascades on delete. |
+| `status` | `text` | `processing`, `done`, `skipped`, `rejected` or `failed`. A partial unique index allows one `processing` job per member. |
+| `reason` | `text` | Why it was skipped, rejected or failed (for example `already-on-wall`, `ai-changed-person`, `spend-limit`, `picture-changed`). |
+| `source_url`, `source_sha256` | `text` | The picture that was processed. The file stays in storage, so the member's own photo can be restored. |
+| `result_url`, `result_sha256` | `text` | The processed picture (`member-pictures/<id>-wall-<timestamp>.jpg`) when `done`. |
+| `metrics` | `jsonb` | Numbers behind the quality checks. |
+| `cost_usd` | `numeric(8,4)` | OpenAI cost of the run. |
+| `created_at`, `finished_at` | `timestamptz` | |
+
+Indexes: `(member_id, created_at desc)`, `(created_at desc)`, `(member_id, result_sha256)`.
 
 ## Known Documentation And Type Gaps
 
