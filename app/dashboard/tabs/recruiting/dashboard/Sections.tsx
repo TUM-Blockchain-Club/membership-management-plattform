@@ -1,0 +1,265 @@
+'use client'
+
+// Dashboard sections below "Needs attention": pipeline funnel, review coverage, departments,
+// owners and availability. Every chart has its numbers printed next to it (tables or figures), so
+// nothing is readable only by hover or colour.
+import Link from 'next/link'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { RECRUITING_REQUIRED_REVIEWS } from '@/lib/recruiting/constants'
+import { cn } from '@/lib/utils'
+import { formatDecimal, formatInteger, formatPercent, plural } from './format'
+import { departmentHref, ownerHref, statusHref, type RecruitingDashboardMetrics, type YesNoCounts } from './metrics'
+import { DashboardCard, Legend, MemberAvatar, MeterBar, SegmentedBar, VIZ } from './parts'
+
+const linkClass = 'rounded-sm text-foreground underline-offset-4 transition-colors duration-100 hover:underline'
+const EXITS = new Set(['rejected', 'withdrawn'])
+
+// ---------------------------------------------------------------------------------------------
+// Funnel
+// ---------------------------------------------------------------------------------------------
+
+export function FunnelCard({ funnel, cycleId }: { funnel: RecruitingDashboardMetrics['funnel']; cycleId: string }) {
+  const max = Math.max(1, ...funnel.map((step) => step.count))
+  return (
+    <DashboardCard id="funnel" title="Pipeline" description="Applications by status now; reached counts everyone who got at least this far.">
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-28 pl-0">Status</TableHead>
+            <TableHead><span className="sr-only">Bar</span></TableHead>
+            <TableHead className="w-12 text-right">Now</TableHead>
+            <TableHead className="w-16 text-right">Reached</TableHead>
+            <TableHead className="w-16 pr-0 text-right" title="Reached, as a share of the previous step">Conv.</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {funnel.map((step) => {
+            const exit = EXITS.has(step.status)
+            return (
+              <TableRow key={step.status} className={cn('hover:bg-transparent', step.status === 'rejected' && 'border-t-2 border-t-border')}>
+                <TableCell className="truncate pl-0">
+                  <Link href={statusHref(cycleId, step.status)} className={cn(linkClass, exit && 'text-muted-foreground')}>{step.label}</Link>
+                </TableCell>
+                <TableCell><MeterBar value={step.count} max={max} color={exit ? VIZ.muted : VIZ.series1} /></TableCell>
+                <TableCell className="text-right tabular-nums">{formatInteger(step.count)}</TableCell>
+                <TableCell className="text-right tabular-nums text-muted-foreground">{step.reached === null ? '' : formatInteger(step.reached)}</TableCell>
+                <TableCell className="pr-0 text-right tabular-nums text-muted-foreground">{step.conversion === null ? '' : formatPercent(step.conversion)}</TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+    </DashboardCard>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Review coverage
+// ---------------------------------------------------------------------------------------------
+
+export function CoverageCard({ coverage }: { coverage: RecruitingDashboardMetrics['coverage'] }) {
+  const [zero, one, enough] = coverage.by_count
+  const segments = [
+    { key: '0', label: 'No reviews', value: zero, color: VIZ.ramp[0] },
+    { key: '1', label: '1 review', value: one, color: VIZ.ramp[1] },
+    { key: '2', label: `${RECRUITING_REQUIRED_REVIEWS}+ reviews`, value: enough, color: VIZ.ramp[2], textColor: '#0b0b0b' },
+  ]
+  const maxLoad = Math.max(1, ...coverage.reviewers.map((row) => row.reviewed + row.skipped))
+  return (
+    <DashboardCard
+      id="coverage"
+      title="Review coverage"
+      description={coverage.active
+        ? `${plural(coverage.active, 'open application')}; ${plural(coverage.missing_reviews, 'review')} still missing.`
+        : 'No open applications.'}
+    >
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-2">
+          <SegmentedBar tall segments={segments} label="Open applications by number of reviews" />
+          <ul className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
+            {segments.map((segment) => (
+              <li key={segment.key} className="flex items-center gap-1.5">
+                <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: segment.color }} />
+                <span className="truncate">{segment.label}</span>
+                <span className="ml-auto tabular-nums text-foreground">{formatInteger(segment.value)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-medium text-foreground">Reviews per member</h3>
+            <Legend items={[{ label: 'Reviewed', color: VIZ.series1 }, { label: 'Skipped', color: VIZ.muted }]} />
+          </div>
+          {coverage.reviewers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nobody has reviewed yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5" data-testid="reviewers">
+              {coverage.reviewers.map((row) => (
+                <li key={row.member_id} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <MemberAvatar name={row.name} pictureUrl={row.picture_url} />
+                    <span className="truncate text-sm text-foreground">{row.name}</span>
+                  </span>
+                  <span className="flex h-2 gap-[2px] max-sm:col-span-2 max-sm:row-start-2" aria-hidden>
+                    <span className="rounded-l-[4px] last:rounded-r-[4px]" style={{ width: `${(row.reviewed / maxLoad) * 100}%`, backgroundColor: VIZ.series1, display: row.reviewed ? undefined : 'none' }} />
+                    <span className="rounded-r-[4px] first:rounded-l-[4px]" style={{ width: `${(row.skipped / maxLoad) * 100}%`, backgroundColor: VIZ.muted, display: row.skipped ? undefined : 'none' }} />
+                  </span>
+                  <span className="text-right text-xs tabular-nums text-muted-foreground max-sm:col-start-2 max-sm:row-start-1">
+                    <span className="text-sm text-foreground">{formatInteger(row.reviewed)}</span>
+                    {row.skipped > 0 && <> · {formatInteger(row.skipped)} skipped</>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </DashboardCard>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Departments
+// ---------------------------------------------------------------------------------------------
+
+export function DepartmentsCard({ departments, cycleId }: { departments: RecruitingDashboardMetrics['departments']; cycleId: string }) {
+  return (
+    <DashboardCard id="departments" title="By department" description="Interest from the applicants' 0–5 ratings; accepted by final department.">
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="pl-0">Department</TableHead>
+            <TableHead className="min-w-32">Avg. interest</TableHead>
+            <TableHead className="text-right" title="Applications that rated it 4 or 5">Rated 4–5</TableHead>
+            <TableHead className="text-right" title="Applications whose highest rating is this department">Top choice</TableHead>
+            <TableHead className="pr-0 text-right">Accepted</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {departments.map((row) => (
+            <TableRow key={row.department} className="hover:bg-transparent">
+              <TableCell className="pl-0">
+                <Link href={departmentHref(cycleId, row.department)} className={linkClass}>{row.department}</Link>
+              </TableCell>
+              <TableCell>
+                <span className="flex items-center gap-2">
+                  <span className="w-7 tabular-nums">{formatDecimal(row.average_interest)}</span>
+                  <MeterBar value={row.average_interest ?? 0} max={5} className="max-w-24" />
+                </span>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{formatInteger(row.rated_high)}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatInteger(row.top_choice)}</TableCell>
+              <TableCell className="pr-0 text-right tabular-nums">{formatInteger(row.accepted)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </DashboardCard>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Owners
+// ---------------------------------------------------------------------------------------------
+
+export function OwnersCard({ owners, cycleId }: { owners: RecruitingDashboardMetrics['owners']; cycleId: string }) {
+  return (
+    <DashboardCard id="owners" title="By interview owner" description="Whoever sent the invite or acceptance owns the applicant. Counts include everyone who got at least that far.">
+      {owners.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nobody owns an application yet. The first interview invite makes its sender the owner.</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="pl-0">Owner</TableHead>
+              <TableHead className="text-right">Invited</TableHead>
+              <TableHead className="text-right">Scheduled</TableHead>
+              <TableHead className="text-right">Interviewed</TableHead>
+              <TableHead className="text-right">Accepted</TableHead>
+              <TableHead className="pr-0 text-right" title="Owned applications currently waiting on the board">Waiting on them</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {owners.map((row) => (
+              <TableRow key={row.member_id} className="hover:bg-transparent">
+                <TableCell className="pl-0">
+                  <Link href={ownerHref(cycleId, row.member_id)} className={cn(linkClass, 'flex items-center gap-2')}>
+                    <MemberAvatar name={row.name} pictureUrl={row.picture_url} />
+                    <span className="truncate">{row.name}</span>
+                  </Link>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{formatInteger(row.invited)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatInteger(row.scheduled)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatInteger(row.interviewed)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatInteger(row.accepted)}</TableCell>
+                <TableCell className="pr-0 text-right tabular-nums">
+                  <span className="inline-flex items-center gap-1.5">
+                    {row.waiting > 0 && <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: VIZ.warning }} />}
+                    {formatInteger(row.waiting)}
+                  </span>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </DashboardCard>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Availability
+// ---------------------------------------------------------------------------------------------
+
+const YES_NO_LEGEND = [
+  { label: 'Yes', color: VIZ.series1 },
+  { label: 'No', color: VIZ.series2 },
+  { label: 'Not answered', color: VIZ.muted },
+]
+
+function YesNoRow({ label, counts }: { label: string; counts: YesNoCounts }) {
+  const total = counts.yes + counts.no + counts.unknown
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="text-foreground">{label}</span>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {total === 0 ? 'none yet' : (
+            <>
+              <span className="text-sm text-foreground">{formatInteger(counts.yes)}</span> yes · {formatInteger(counts.no)} no
+              {counts.unknown > 0 && <> · {formatInteger(counts.unknown)} not answered</>}
+            </>
+          )}
+        </span>
+      </div>
+      <SegmentedBar
+        label={label}
+        segments={[
+          { key: 'yes', label: 'Yes', value: counts.yes, color: VIZ.series1 },
+          { key: 'no', label: 'No', value: counts.no, color: VIZ.series2 },
+          { key: 'unknown', label: 'Not answered', value: counts.unknown, color: VIZ.muted },
+        ]}
+      />
+    </div>
+  )
+}
+
+export function AvailabilityCard({ availability }: { availability: RecruitingDashboardMetrics['availability'] }) {
+  return (
+    <DashboardCard id="availability" title="Availability" action={<Legend items={YES_NO_LEGEND} className="justify-end" />}>
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3">
+          <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Onboarding weekend</h3>
+          <YesNoRow label="All applicants" counts={availability.onboarding.all} />
+          <YesNoRow label="Accepted" counts={availability.onboarding.accepted} />
+        </div>
+        <div className="flex flex-col gap-3">
+          <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">In Munich next semester</h3>
+          <YesNoRow label="All applicants" counts={availability.in_munich.all} />
+          <YesNoRow label="Accepted" counts={availability.in_munich.accepted} />
+        </div>
+      </div>
+    </DashboardCard>
+  )
+}
