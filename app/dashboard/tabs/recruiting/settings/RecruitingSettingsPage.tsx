@@ -15,14 +15,14 @@ import { CycleDialog } from './CycleDialog'
 import { formatBerlin } from './cycleForm'
 
 const PHASES: Record<RecruitingCyclePhase, { label: string; className: string; hint: string }> = {
-  upcoming: { label: 'Upcoming', className: 'border-sky-500/25 bg-sky-500/10 text-sky-400', hint: 'Not open yet' },
-  open: { label: 'Open', className: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400', hint: 'Taking applications' },
-  screening: { label: 'Screening', className: 'border-amber-500/25 bg-amber-500/10 text-amber-400', hint: 'Closed, reviews due' },
+  upcoming: { label: 'Upcoming', className: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-400', hint: 'Not open yet' },
+  open: { label: 'Open', className: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400', hint: 'Taking applications' },
+  screening: { label: 'Screening', className: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400', hint: 'Closed, reviews due' },
   closed: { label: 'Closed', className: 'border-border bg-muted text-muted-foreground', hint: 'Finished' },
 }
 
 export function PhaseBadge({ phase }: { phase: RecruitingCyclePhase }) {
-  return <Badge variant="outline" className={PHASES[phase].className}>{PHASES[phase].label}</Badge>
+  return <Badge variant="outline" className={PHASES[phase].className} title={PHASES[phase].hint}>{PHASES[phase].label}</Badge>
 }
 
 function DateItem({ label, value }: { label: string; value: string }) {

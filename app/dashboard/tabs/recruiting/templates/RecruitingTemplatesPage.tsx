@@ -260,7 +260,7 @@ export function RecruitingTemplatesPage({
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center gap-2">
               {definition.label}
-              {dirty && <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-400">Unsaved changes</Badge>}
+              {dirty && <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400">Unsaved changes</Badge>}
             </CardTitle>
             <CardDescription>Sent {definition.sentWhen.charAt(0).toLowerCase()}{definition.sentWhen.slice(1)}</CardDescription>
           </CardHeader>
@@ -303,7 +303,7 @@ export function RecruitingTemplatesPage({
                       const chip = (
                         <>
                           <code className="font-mono text-[11px]">{`{{${name}}}`}</code>
-                          {required.has(name) && <span className="text-[10px] font-medium text-amber-400">required</span>}
+                          {required.has(name) && <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">required</span>}
                         </>
                       )
                       return (
@@ -333,14 +333,14 @@ export function RecruitingTemplatesPage({
                     colorMode={colorMode}
                     height={EDITOR_HEIGHT}
                     invalid={Boolean(bodyError) || missing.length > 0}
-                    describedBy="template-body-help"
+                    describedBy={canEdit ? 'template-body-help' : undefined}
                     maxLength={RECRUITING_LIMITS.templateBodyMaxLength}
                   />
                 </div>
-                <FieldDescription id="template-body-help" className="flex flex-wrap justify-between gap-2 text-xs">
+                {canEdit && <FieldDescription id="template-body-help" className="flex flex-wrap justify-between gap-2 text-xs">
                   <span>Markdown: **bold**, *italic*, [link](https://…), - lists. A single line break stays a line break.</span>
                   <span className="tabular-nums">{draft.body_md.length}/{RECRUITING_LIMITS.templateBodyMaxLength}</span>
-                </FieldDescription>
+                </FieldDescription>}
               </TabsContent>
 
               <TabsContent value="preview">
@@ -359,10 +359,10 @@ export function RecruitingTemplatesPage({
               </Alert>
             )}
             {unknown.length > 0 && (
-              <Alert className="border-amber-500/30 text-amber-300">
+              <Alert className="border-amber-500/30 text-amber-700 dark:text-amber-300">
                 <AlertTriangleIcon />
                 <AlertTitle>Unknown variable{unknown.length > 1 ? 's' : ''}</AlertTitle>
-                <AlertDescription className="text-amber-200/80">
+                <AlertDescription className="text-amber-700/90 dark:text-amber-200/80">
                   {unknown.map((name) => `{{${name}}}`).join(', ')} {unknown.length > 1 ? 'are' : 'is'} not filled in for this email and will be left empty. Check the spelling or use one of the variables above.
                 </AlertDescription>
               </Alert>

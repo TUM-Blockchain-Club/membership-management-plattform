@@ -227,7 +227,7 @@ export function CycleDialog({
             return (
               <Field key={field} data-invalid={Boolean(message) || undefined}>
                 <FieldLabel htmlFor={`cycle-${field}`}>{label}</FieldLabel>
-                <DateTimePicker id={`cycle-${field}`} value={dates[field]} onChange={(value) => setDate(field, value)} disabled={saving} placeholder="Pick a date" />
+                <DateTimePicker id={`cycle-${field}`} value={dates[field]} onChange={(value) => setDate(field, value)} disabled={saving} placeholder="Pick a date" className="grid-cols-[minmax(0,1fr)_9.5rem]" />
                 {message ? <FieldError>{message}</FieldError> : <FieldDescription className="text-xs">{description}</FieldDescription>}
               </Field>
             )
