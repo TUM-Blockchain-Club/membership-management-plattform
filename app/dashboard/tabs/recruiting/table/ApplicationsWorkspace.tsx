@@ -1,0 +1,264 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import useSWR from 'swr'
+import type { RowSelectionState } from '@tanstack/react-table'
+import { DownloadIcon, RotateCcwIcon, SaveIcon, StarIcon, UserPlusIcon, XIcon } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import type { RecruitingFormDefinition } from '@/lib/recruiting/formDefinition'
+import type { RecruitingAction } from '@/lib/recruiting/pipeline'
+import type {
+  RecruitingApplicationListItem,
+  RecruitingApplicationsResponse,
+  RecruitingSavedViewRow,
+} from '@/lib/recruiting/types'
+import { ApplicationsBoard } from '../board/ApplicationsBoard'
+import { ManualAddDialog } from '../manual/ManualAddDialog'
+import { ApplicationPanel } from '../panel/ApplicationPanel'
+import { buildCsv, downloadCsv } from '../views/csv'
+import { filterRows } from '../views/filters'
+import { groupRows, sortRows } from '../views/process'
+import { buildRows, type RecruitingRow, type RecruitingViewContext } from '../views/rowModel'
+import { useViewState } from '../views/useViewState'
+import { useWorkspaceUrl } from '../views/useWorkspaceUrl'
+import { ViewTabs } from '../views/ViewTabs'
+import { ViewToolbar } from '../views/ViewToolbar'
+import { ApplicationsTable } from './ApplicationsTable'
+
+async function loadApplications(url: string): Promise<RecruitingApplicationsResponse> {
+  const response = await fetch(url, { cache: 'no-store' })
+  const payload = await response.json().catch(() => null)
+  if (!response.ok || !payload?.ok) throw new Error(payload?.message ?? 'Applications could not be loaded.')
+  return payload
+}
+
+export const applicationsKey = (cycleId: string) => `/api/recruiting/applications?cycle=${encodeURIComponent(cycleId)}`
+
+function isTypingTarget(target: EventTarget | null) {
+  const element = target as HTMLElement | null
+  if (!element) return false
+  return element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) || element.getAttribute('role') === 'combobox'
+}
+
+const anyOverlayOpen = () => Boolean(document.querySelector('[role="dialog"][data-state="open"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]'))
+
+export type ApplicationsWorkspaceProps = {
+  initial: RecruitingApplicationsResponse
+  savedViews: RecruitingSavedViewRow[]
+  formDefinition: RecruitingFormDefinition | null
+  /** Extra bulk actions (E6's "Reject selected"); receives the selected rows and a function that clears the selection. */
+  bulkActionsSlot?: (selected: RecruitingApplicationListItem[], clearSelection: () => void, refresh: () => void) => ReactNode
+}
+
+export function ApplicationsWorkspace({ initial, savedViews: initialViews, formDefinition, bulkActionsSlot }: ApplicationsWorkspaceProps) {
+  const key = applicationsKey(initial.cycle.id)
+  const { data, mutate, error } = useSWR(key, loadApplications, {
+    fallbackData: initial,
+    revalidateOnMount: false,
+    refreshInterval: 30_000,
+    revalidateOnFocus: true,
+    keepPreviousData: true,
+  })
+  const response = data ?? initial
+  const viewerId = response.viewer.member_id
+  const views = useViewState(initialViews, viewerId)
+  const { state, setState } = views
+  const { searchParams, update } = useWorkspaceUrl()
+  const activeId = searchParams.get('app')
+
+  // "now" advances with each data refresh so day counters stay current without an idle timer.
+  const now = useMemo(() => new Date(), [response]) // eslint-disable-line react-hooks/exhaustive-deps
+  const context: RecruitingViewContext = useMemo(() => ({ viewerId, members: response.members, now }), [viewerId, response.members, now])
+  const rows = useMemo(() => buildRows(response.items, now), [response.items, now])
+  const visible = useMemo(
+    () => sortRows(filterRows(rows, { filter: state.filter, chips: state.chips, search: state.search }, context), state.sorts, context),
+    [rows, state.filter, state.chips, state.search, state.sorts, context],
+  )
+  const groups = useMemo(() => (state.groupBy ? groupRows(visible, state.groupBy, context) : null), [visible, state.groupBy, context])
+  // Panel navigation follows what is on screen (group order when grouped).
+  const ordered = useMemo(() => (groups ? groups.flatMap((group) => group.rows) : visible), [groups, visible])
+
+  const [selection, setSelection] = useState<RowSelectionState>({})
+  const [pendingMarks, setPendingMarks] = useState<Set<string>>(new Set())
+  const [manualOpen, setManualOpen] = useState(false)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const selectedItems = useMemo(() => response.items.filter((item) => selection[item.id]), [response.items, selection])
+  const clearSelection = useCallback(() => setSelection({}), [])
+
+  const activeRow = activeId ? rows.find((row) => row.id === activeId) ?? null : null
+  const activeIndex = activeRow ? ordered.findIndex((row) => row.id === activeRow.id) : -1
+
+  const open = useCallback((id: string | null) => {
+    update({ app: id, intent: null }, activeId && id ? 'replace' : 'push')
+  }, [activeId, update])
+
+  const navigate = useCallback((offset: -1 | 1) => {
+    if (!ordered.length) return
+    const index = activeIndex === -1 ? (offset === 1 ? 0 : ordered.length - 1) : activeIndex + offset
+    const next = ordered[Math.max(0, Math.min(ordered.length - 1, index))]
+    if (next && next.id !== activeId) update({ app: next.id, intent: null })
+  }, [activeId, activeIndex, ordered, update])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return
+      if (event.key === 'Escape' && activeId && !anyOverlayOpen()) {
+        event.preventDefault()
+        open(null)
+      } else if ((event.key === 'j' || event.key === 'k') && !anyOverlayOpen()) {
+        if (!activeId) return
+        event.preventDefault()
+        navigate(event.key === 'j' ? 1 : -1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [activeId, navigate, open])
+
+  const refresh = useCallback(() => { void mutate() }, [mutate])
+
+  const togglePotential = useCallback(async (row: RecruitingRow) => {
+    setPendingMarks((current) => new Set(current).add(row.id))
+    const marked = row.item.potential_mark_member_ids.includes(viewerId)
+    // Optimistic: flip the viewer's mark locally, then confirm with the server's answer.
+    await mutate((current) => current && {
+      ...current,
+      items: current.items.map((item) => item.id !== row.id ? item : {
+        ...item,
+        potential_mark_member_ids: marked ? item.potential_mark_member_ids.filter((id) => id !== viewerId) : [...item.potential_mark_member_ids, viewerId],
+      }),
+    }, { revalidate: false })
+    try {
+      const result = await fetch(`/api/recruiting/applications/${row.id}/marks`, { method: 'POST' })
+      const payload = await result.json().catch(() => null)
+      if (!result.ok || !payload?.ok) throw new Error(payload?.message ?? 'The mark could not be saved.')
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'The mark could not be saved.')
+    } finally {
+      setPendingMarks((current) => { const next = new Set(current); next.delete(row.id); return next })
+      void mutate()
+    }
+  }, [mutate, viewerId])
+
+  async function bulkMarkPotential() {
+    const targets = selectedItems.filter((item) => !item.potential_mark_member_ids.includes(viewerId))
+    if (!targets.length) return toast.message('You already marked all selected applicants.')
+    setBulkBusy(true)
+    let failed = 0
+    for (let index = 0; index < targets.length; index += 4) {
+      const results = await Promise.all(targets.slice(index, index + 4).map((item) =>
+        fetch(`/api/recruiting/applications/${item.id}/marks`, { method: 'POST' }).then((result) => result.ok).catch(() => false)))
+      failed += results.filter((ok) => !ok).length
+    }
+    setBulkBusy(false)
+    await mutate()
+    if (failed) toast.error(`${failed} of ${targets.length} marks could not be saved.`)
+    else toast.success(`Marked ${targets.length} as potential.`)
+  }
+
+  function exportCsv() {
+    const source = selectedItems.length ? ordered.filter((row) => selection[row.id]) : ordered
+    const columns = state.columns
+    downloadCsv(`recruiting-${response.cycle.id}-${new Date().toISOString().slice(0, 10)}.csv`, buildCsv(source, columns, context))
+  }
+
+  function onBoardAction(row: RecruitingRow, action: RecruitingAction) {
+    // The action bar (E6) owns confirmations and emails; it can read `?intent=` to start this action.
+    update({ app: row.id, intent: action }, 'push')
+  }
+
+  const handlers = useMemo(() => ({ onTogglePotential: togglePotential, pendingMarks }), [togglePotential, pendingMarks])
+  const selectedCount = selectedItems.length
+
+  return (
+    <div className="flex flex-col gap-3" data-testid="applications-workspace">
+      <ViewTabs views={views} viewerId={viewerId} />
+      <ViewToolbar
+        state={state}
+        setState={setState}
+        members={response.members}
+        actions={formDefinition && (
+          <Button size="sm" onClick={() => setManualOpen(true)} data-testid="manual-add-open">
+            <UserPlusIcon data-icon="inline-start" /><span className="hidden sm:inline">Add applicant</span><span className="sm:hidden">Add</span>
+          </Button>
+        )}
+      />
+
+      <div className="flex min-h-7 flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <span data-testid="result-count">{visible.length} of {rows.length} applications</span>
+        {error && <span className="text-destructive">· Refresh failed, showing the last data</span>}
+        {views.modified && (
+          <span className="ml-auto flex flex-wrap items-center gap-1" data-testid="view-modified">
+            <span className="mr-1 text-xs">View changed</span>
+            <Button variant="ghost" size="xs" onClick={views.resetView}><RotateCcwIcon data-icon="inline-start" />Reset</Button>
+            {views.canUpdateActive && views.activeSaved && (
+              <Button variant="secondary" size="xs" onClick={() => views.updateView(views.activeSaved!.id, { config: state }).then(() => toast.success('View updated.')).catch((cause) => toast.error(cause.message))}>
+                <SaveIcon data-icon="inline-start" />Update “{views.activeSaved.name}”
+              </Button>
+            )}
+          </span>
+        )}
+      </div>
+
+      {selectedCount > 0 && (
+        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl bg-secondary px-3 py-2 text-sm shadow-lg ring-1 ring-border" role="toolbar" aria-label="Bulk actions" data-testid="bulk-bar">
+          <span className="font-medium">{selectedCount} selected</span>
+          <Button variant="outline" size="sm" disabled={bulkBusy} onClick={() => void bulkMarkPotential()}><StarIcon data-icon="inline-start" />Mark potential</Button>
+          <Button variant="outline" size="sm" onClick={exportCsv} data-testid="bulk-export"><DownloadIcon data-icon="inline-start" />Export CSV</Button>
+          {bulkActionsSlot?.(selectedItems, clearSelection, refresh)}
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={clearSelection}><XIcon data-icon="inline-start" />Clear</Button>
+        </div>
+      )}
+
+      {state.type === 'table' ? (
+        <ApplicationsTable
+          rows={visible}
+          groups={groups}
+          state={state}
+          setState={setState}
+          context={context}
+          selection={selection}
+          onSelectionChange={setSelection}
+          activeId={activeId}
+          onOpen={(id) => open(id)}
+          handlers={handlers}
+        />
+      ) : (
+        <ApplicationsBoard rows={visible} context={context} activeId={activeId} onOpen={(id) => open(id)} onBoardAction={onBoardAction} handlers={handlers} />
+      )}
+
+      {selectedCount === 0 && visible.length > 0 && (
+        <div className="flex justify-end">
+          <Button variant="ghost" size="sm" onClick={exportCsv}><DownloadIcon data-icon="inline-start" />Export {visible.length} as CSV</Button>
+        </div>
+      )}
+
+      {activeRow && (
+        <ApplicationPanel
+          key={activeRow.id}
+          row={activeRow}
+          formDefinition={formDefinition}
+          context={context}
+          position={{ index: Math.max(0, activeIndex), total: ordered.length }}
+          onClose={() => open(null)}
+          onNavigate={navigate}
+          onChanged={refresh}
+          onTogglePotential={togglePotential}
+          markPending={pendingMarks.has(activeRow.id)}
+        />
+      )}
+
+      {formDefinition && (
+        <ManualAddDialog
+          open={manualOpen}
+          onOpenChange={setManualOpen}
+          cycleId={response.cycle.id}
+          cycleName={response.cycle.name}
+          definition={formDefinition}
+          onAdded={(id) => { void mutate().then(() => open(id)) }}
+        />
+      )}
+    </div>
+  )
+}

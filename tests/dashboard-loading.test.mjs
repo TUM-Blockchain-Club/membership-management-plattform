@@ -52,6 +52,7 @@ test('shell loads no collections and reuses own special access instead of queryi
     }) },
     '@/lib/devBypass': { hasLocalDevBypassSpecialAccess: () => false },
     '@/lib/coffee-chats': { coffeeChatsDemoEnabled: false },
+    '@/lib/server/recruiting/access': { getRecruitingAccess: async () => ({ capabilities: { access: true }, bookingUrl: 'https://cal.example.invalid/x' }) },
   })
   const data = await initial.loadDashboardInitialData()
   assert.equal(data.allMembers.length, 0); assert.equal(data.events.length, 0)
@@ -59,6 +60,8 @@ test('shell loads no collections and reuses own special access instead of queryi
   assert.equal(rpcCalls.length, 6)
   assert.equal(rpcCalls.includes('check_email_can_manage_yearbook'), true)
   assert.equal(data.canManageYearbook, true)
+  assert.equal(data.canManageRecruiting, true)
+  assert.equal(data.recruitingBookingUrl, 'https://cal.example.invalid/x')
   assert.equal(rpcCalls.includes('check_email_has_special_access'), false)
 })
 test('Home limits upcoming events at the database and never fetches registration or interest lists', async () => {
