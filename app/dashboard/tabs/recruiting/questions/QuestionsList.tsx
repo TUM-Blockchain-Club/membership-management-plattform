@@ -5,7 +5,7 @@ import { describeCondition, describeConstraints, FIELD_TYPE_LABELS } from './des
 
 /** Read-only list of a semester's application form (plan 8.1). */
 export function QuestionsList({ definition, cycleName }: { definition: RecruitingFormDefinition; cycleName: string }) {
-  let number = 0
+  const numbers = new Map(definition.steps.flatMap((step) => definition.fields.filter((field) => field.step === step.key)).map((field, index) => [field.key, index + 1]))
   return (
     <div className="flex flex-col gap-4" data-testid="questions-page">
       <p className="text-sm text-muted-foreground">
@@ -24,12 +24,11 @@ export function QuestionsList({ definition, cycleName }: { definition: Recruitin
             <CardContent className="p-0">
               <ol className="divide-y divide-border">
                 {fields.map((field) => {
-                  number += 1
                   const condition = describeCondition(definition, field)
                   const constraints = describeConstraints(field)
                   return (
                     <li key={field.key} className="grid gap-2 px-4 py-3 sm:grid-cols-[2.5rem_1fr]">
-                      <span className="text-sm tabular-nums text-muted-foreground">{number}.</span>
+                      <span className="text-sm tabular-nums text-muted-foreground">{numbers.get(field.key)}.</span>
                       <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-start gap-2">
                           <p className="min-w-0 flex-1 font-medium text-foreground">{field.label}</p>
