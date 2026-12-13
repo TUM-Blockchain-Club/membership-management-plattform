@@ -23,14 +23,17 @@ export function findPsql() {
 /** postgresql://user:pass@host:port/db?sslmode=require&host=/socket/dir → libpq env vars. */
 export function databaseUrlToEnv(databaseUrl) {
   let parsed
+  // libpq allows an empty host (Unix socket, `?host=/dir`); WHATWG URL does not, so use a placeholder.
+  const placeholder = 'unix-socket.invalid'
+  const source = String(databaseUrl).replace(/^(postgres(?:ql)?:\/\/(?:[^/@]*@)?)(?=[/?]|$)/, `$1${placeholder}`)
   try {
-    parsed = new URL(databaseUrl)
+    parsed = new URL(source)
   } catch {
     throw new Error('DATABASE_URL is not a valid postgresql:// URL')
   }
   if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) throw new Error('DATABASE_URL must start with postgresql://')
   const env = {}
-  if (parsed.hostname) env.PGHOST = decodeURIComponent(parsed.hostname)
+  if (parsed.hostname && parsed.hostname !== placeholder) env.PGHOST = decodeURIComponent(parsed.hostname)
   if (parsed.port) env.PGPORT = parsed.port
   if (parsed.username) env.PGUSER = decodeURIComponent(parsed.username)
   if (parsed.password) env.PGPASSWORD = decodeURIComponent(parsed.password)
