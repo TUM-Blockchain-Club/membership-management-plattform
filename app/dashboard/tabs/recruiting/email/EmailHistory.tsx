@@ -1,12 +1,186 @@
 'use client'
 
-// STUB owned by E4 (email history with "Open in Gmail" links). Props are the final contract.
+// Email history of one application for the side panel (E4): chronological list of sent emails
+// and applicant replies (headers only), send state with Retry, "Open in Gmail" and a
+// waiting-on summary from lib/recruiting/indicators.ts.
+import { useState } from 'react'
+import useSWR from 'swr'
+import { toast } from 'sonner'
+import { ArrowDownLeft, ArrowUpRight, ExternalLink, RotateCw } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { getRecruitingIndicators, RECRUITING_UNRESPONSIVE_HINT } from '@/lib/recruiting/indicators'
+import { RECRUITING_TEMPLATE_DEFINITIONS } from '@/lib/recruiting/templateDefinitions'
+import type { RecruitingTemplateKey } from '@/lib/recruiting/constants'
+import type { RecruitingHistoryMessage, RecruitingMessagesResponse } from '@/lib/server/recruiting/mail/history'
+
 export type EmailHistoryProps = { applicationId: string }
 
+const fetcher = async (url: string): Promise<RecruitingMessagesResponse> => {
+  const response = await fetch(url, { cache: 'no-store' })
+  const body = await response.json().catch(() => null)
+  if (!response.ok || !body?.ok) throw new Error(body?.message ?? 'Could not load the email history.')
+  return body as RecruitingMessagesResponse
+}
+
+const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const formatDate = (value: string | null) => (value ? dateFormat.format(new Date(value)) : null)
+
+export const gmailThreadUrl = (mailbox: string, threadId: string) =>
+  `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(mailbox)}#all/${encodeURIComponent(threadId)}`
+
+function messageLabel(message: RecruitingHistoryMessage): string {
+  if (message.direction === 'in') return 'Reply from applicant'
+  if (!message.template_key) return 'Sent from Gmail'
+  return RECRUITING_TEMPLATE_DEFINITIONS[message.template_key as RecruitingTemplateKey]?.label ?? message.template_key
+}
+
+function StateBadge({ message }: { message: RecruitingHistoryMessage }) {
+  switch (message.state) {
+    case 'sent':
+      return <Badge variant="secondary">Sent</Badge>
+    case 'received':
+      return <Badge variant="secondary">Received</Badge>
+    case 'sending':
+      return <Badge variant="outline">Sending…</Badge>
+    case 'queued':
+      return <Badge variant="outline">{message.attempts > 0 ? 'Retrying' : 'Queued'}</Badge>
+    case 'failed':
+      return <Badge variant="destructive">Failed</Badge>
+    default:
+      return null
+  }
+}
+
 export function EmailHistory({ applicationId }: EmailHistoryProps) {
+  const url = `/api/recruiting/applications/${encodeURIComponent(applicationId)}/messages`
+  const { data, error, isLoading, mutate } = useSWR(url, fetcher, { revalidateOnFocus: false })
+  const [retrying, setRetrying] = useState<string | null>(null)
+
+  const retry = async (messageId: string) => {
+    setRetrying(messageId)
+    try {
+      const response = await fetch(`${url}/${encodeURIComponent(messageId)}/retry`, { method: 'POST' })
+      const body = await response.json().catch(() => null)
+      if (!response.ok || !body?.ok) throw new Error(body?.message ?? 'Could not retry the email.')
+      if (body.state === 'sent') toast.success('Email sent.')
+      else toast.message('Email queued again. It will be retried automatically.')
+      await mutate()
+    } catch (retryError) {
+      toast.error(retryError instanceof Error ? retryError.message : 'Could not retry the email.')
+    } finally {
+      setRetrying(null)
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <section aria-label="Email history" className="space-y-2">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
+      </section>
+    )
+  }
+  if (error || !data) {
+    return (
+      <section aria-label="Email history" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+        <span>{error instanceof Error ? error.message : 'Could not load the email history.'}</span>
+        <Button size="sm" variant="outline" onClick={() => mutate()}>Try again</Button>
+      </section>
+    )
+  }
+
+  const { application, messages, mailbox } = data
+  const indicators = getRecruitingIndicators(application)
+  const threadId = application.gmail_thread_id ?? [...messages].reverse().find((message) => message.gmail_thread_id)?.gmail_thread_id ?? null
+
+  let summary: string | null = null
+  if (indicators.waitingOn === 'applicant') {
+    summary = `Waiting on the applicant for ${indicators.daysWaiting ?? 0} day${indicators.daysWaiting === 1 ? '' : 's'}.`
+  } else if (indicators.waitingOn === 'board') {
+    summary = `Waiting on the board for ${indicators.daysWaiting ?? 0} day${indicators.daysWaiting === 1 ? '' : 's'}.`
+  }
+  const nextFollowUp = application.automation_enabled ? formatDate(application.next_follow_up_at) : null
+
   return (
-    <section data-recruiting-stub="email" data-application-id={applicationId} className="text-sm text-muted-foreground">
-      Email history is coming soon.
+    <section aria-label="Email history" className="space-y-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-medium">Emails</h3>
+        {threadId ? (
+          <Button asChild size="sm" variant="outline">
+            <a href={gmailThreadUrl(mailbox, threadId)} target="_blank" rel="noopener noreferrer">
+              <ExternalLink aria-hidden />
+              Open in Gmail
+            </a>
+          </Button>
+        ) : null}
+      </div>
+
+      {summary || indicators.unresponsive || nextFollowUp || !application.automation_enabled ? (
+        <div className="space-y-1 rounded-md border bg-muted/40 px-3 py-2 text-muted-foreground">
+          {summary ? (
+            <p className={indicators.tone === 'red' ? 'text-destructive' : indicators.tone === 'amber' ? 'text-amber-700 dark:text-amber-400' : undefined}>
+              {summary}
+            </p>
+          ) : null}
+          {indicators.unresponsive ? <p className="text-destructive">{RECRUITING_UNRESPONSIVE_HINT}</p> : null}
+          {nextFollowUp ? (
+            <p>Follow-up {Math.min(application.follow_up_count + 1, 2)} of 2 is due {nextFollowUp} unless they reply.</p>
+          ) : null}
+          {!application.automation_enabled ? <p>Automatic emails are off for this semester.</p> : null}
+        </div>
+      ) : null}
+
+      {messages.length === 0 ? (
+        <p className="text-muted-foreground">No emails yet.</p>
+      ) : (
+        <ol className="space-y-2">
+          {messages.map((message) => {
+            const inbound = message.direction === 'in'
+            const at = formatDate(message.sent_at ?? message.received_at ?? message.created_at)
+            return (
+              <li key={message.id} className="flex gap-3 rounded-md border px-3 py-2">
+                <span
+                  className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full ${inbound ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-primary/10 text-primary'}`}
+                  aria-label={inbound ? 'Received' : 'Sent'}
+                >
+                  {inbound ? <ArrowDownLeft className="size-3.5" aria-hidden /> : <ArrowUpRight className="size-3.5" aria-hidden />}
+                </span>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{messageLabel(message)}</span>
+                    {message.follow_up_number ? <Badge variant="outline">Follow-up {message.follow_up_number}</Badge> : null}
+                    <StateBadge message={message} />
+                  </div>
+                  {message.subject ? <p className="truncate text-muted-foreground" title={message.subject}>{message.subject}</p> : null}
+                  <p className="text-xs text-muted-foreground">
+                    {at}
+                    {message.state === 'queued' && message.attempts > 0 ? ` · next try ${formatDate(message.next_attempt_at)}` : ''}
+                    {message.attempts > 1 ? ` · ${message.attempts} attempts` : ''}
+                  </p>
+                  {(message.state === 'failed' || (message.state === 'queued' && message.last_error)) && message.last_error ? (
+                    <p className="text-xs break-words text-destructive">{message.last_error}</p>
+                  ) : null}
+                </div>
+                {message.state === 'failed' || (message.state === 'queued' && message.attempts > 0) ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="self-start"
+                    disabled={retrying === message.id}
+                    onClick={() => retry(message.id)}
+                  >
+                    <RotateCw aria-hidden className={retrying === message.id ? 'animate-spin' : undefined} />
+                    Retry
+                  </Button>
+                ) : null}
+              </li>
+            )
+          })}
+        </ol>
+      )}
     </section>
   )
 }

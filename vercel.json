@@ -3,6 +3,22 @@
     {
       "path": "/api/cron/nft-reconcile",
       "schedule": "17 3 * * *"
+    },
+    {
+      "path": "/api/cron/recruiting/outbox",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/recruiting/cv-check",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/recruiting/gmail-sync",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/recruiting/follow-ups",
+      "schedule": "23 * * * *"
     }
   ],
   "regions": [

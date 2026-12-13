@@ -725,6 +725,41 @@ through signed URLs from guarded platform routes.
 
 Tests: `pnpm test:recruiting:db` (throwaway PostgreSQL cluster, Unix socket only).
 
+### Recruiting email engine (E4, `supabase/recruiting_e4_mail.sql`)
+
+Apply after `supabase/recruiting.sql`; idempotent. Used by `lib/server/recruiting/mail/**` and the
+cron jobs `/api/cron/recruiting/{outbox,cv-check,gmail-sync,follow-ups}`.
+
+- Column `recruiting_messages.rfc_message_id text`: RFC Message-ID of a sent or received message
+  (threading of follow-ups via In-Reply-To/References). Inbound rows store headers only: Gmail ids,
+  addresses, `rfc_message_id`, `received_at`; never a subject or body.
+- Functions (security definer, `search_path = ''`, `service_role` only):
+  - `recruiting_mail_record_message(p_gmail_message_id, p_gmail_thread_id, p_direction, p_counterpart_email, p_from_email, p_to_email, p_rfc_message_id, p_at)`:
+    reply sync. Matches by thread, then by counterpart address among applications without outcome or
+    accepted in cycles that are not closed. `in` inserts a `received` row, sets `last_inbound_at`,
+    stops follow-ups (`next_follow_up_at`, `unresponsive_at` cleared when the reply is newer than our
+    last email) and logs `reply_received`; `out` (board reply written in Gmail) inserts a `sent` row
+    without template, sets `last_outbound_at`, logs `message_sent` with `via: 'gmail'`. Idempotent by
+    `gmail_message_id`. Returns `{ ok, status: recorded | duplicate | unmatched }`.
+  - `recruiting_mail_queue_follow_ups(p_now = now(), p_limit = 50)`: follow-ups (plan 10.4) with
+    `FOR UPDATE SKIP LOCKED`; queues `interview_invite_follow_up` / `acceptance_follow_up` with
+    `follow_up_number`, bumps `follow_up_count`, next run 4 days later; after two follow-ups and 4 more
+    days sets `unresponsive_at` (`marked_unresponsive`). Cycles with `automation_enabled = false` are
+    skipped. Logs `follow_up_queued`.
+  - `recruiting_mail_cancel_message(p_id, p_reason)`: `sending` → `failed` without retry (permanent
+    error, obsolete follow-up); logs `message_failed` with `cancelled: true`.
+  - `recruiting_mail_retry_message(p_actor_member_id, p_application_id, p_message_id)`: capability
+    `access`; `failed`/`queued` outbound message becomes due now.
+  - `recruiting_mail_set_cv_status(p_application_id, p_expected_path, p_status, p_cv_path)`: cv-check
+    result (`ok`, `invalid`, `missing`) for an application still `pending_check` at that path; logs
+    `cv_checked`.
+  - `recruiting_mail_stale_incoming_cvs(p_older_than = 24 hours, p_limit = 100)`: unreferenced
+    `recruiting-cvs/incoming/` objects older than the interval (cleanup candidates).
+- Direct service-role access: `recruiting_gmail_sync` (cursor), `recruiting_messages.rfc_message_id`,
+  reads of templates, applications and messages.
+
+Tests: `pnpm test:recruiting:mail` (isolated local stand-in + fake Google/Gmail server).
+
 ## Known Documentation And Type Gaps
 
 - `lib/types/database.types.ts` is a hand-written partial Supabase type map for member, newsletter, and Coffee Chat tables. It is not a full generated schema.
