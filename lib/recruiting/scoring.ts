@@ -54,8 +54,6 @@ export type ReviewAggregate = {
   discussionReasons: DiscussionReason[]
 }
 
-const POSITIVE: ReadonlySet<RecruitingRecommendation> = new Set(['yes', 'strong_yes'])
-
 /** Weighted mean of one review's rubric scores, or null when the rubric is incomplete. */
 export function reviewScore(scores: unknown, weights: RubricWeights = DEFAULT_RUBRIC_WEIGHTS): number | null {
   if (!isCompleteRubricScores(scores)) return null
