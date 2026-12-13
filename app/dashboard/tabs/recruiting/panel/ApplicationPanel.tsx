@@ -127,7 +127,7 @@ export function ApplicationPanel({ row, formDefinition, context, position, onClo
             </Button>
           </span>
         </div>
-        <ActionBar application={item} onChanged={refresh} />
+        <ActionBar application={item} onChanged={refresh} showAssignees={false} />
       </header>
 
       <Tabs defaultValue="application" className="min-h-0 flex-1 gap-0">

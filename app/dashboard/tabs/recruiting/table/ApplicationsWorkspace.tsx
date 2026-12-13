@@ -13,6 +13,7 @@ import type {
   RecruitingApplicationsResponse,
   RecruitingSavedViewRow,
 } from '@/lib/recruiting/types'
+import { BulkRejectButton } from '../actions/BulkRejectButton'
 import { ApplicationsBoard } from '../board/ApplicationsBoard'
 import { ManualAddDialog } from '../manual/ManualAddDialog'
 import { ApplicationPanel } from '../panel/ApplicationPanel'
@@ -206,7 +207,9 @@ export function ApplicationsWorkspace({ initial, savedViews: initialViews, formD
           <span className="font-medium">{selectedCount} selected</span>
           <Button variant="outline" size="sm" disabled={bulkBusy} onClick={() => void bulkMarkPotential()}><StarIcon data-icon="inline-start" />Mark potential</Button>
           <Button variant="outline" size="sm" onClick={exportCsv} data-testid="bulk-export"><DownloadIcon data-icon="inline-start" />Export CSV</Button>
-          {bulkActionsSlot?.(selectedItems, clearSelection, refresh)}
+          {bulkActionsSlot
+            ? bulkActionsSlot(selectedItems, clearSelection, refresh)
+            : <BulkRejectButton selected={selectedItems} onDone={() => { clearSelection(); refresh() }} />}
           <Button variant="ghost" size="sm" className="ml-auto" onClick={clearSelection}><XIcon data-icon="inline-start" />Clear</Button>
         </div>
       )}
