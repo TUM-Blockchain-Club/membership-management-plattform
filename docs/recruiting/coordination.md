@@ -48,8 +48,7 @@ building it in parallel. If something here conflicts with the plan, this file wi
   `lib/server/recruiting/mail/dispatch.ts` to send immediately; the per-minute cron retries. The
   rendered subject/body are stored on the row when sent.
 - **Env vars** (platform): `RECRUITING_GOOGLE_SERVICE_ACCOUNT` (JSON), `RECRUITING_MAILBOX`
-  (default `recruiting@tum-blockchain.com`), `RECRUITING_WEBSITE_URL` (default
-  `https://www.tum-blockchain.com`), `RECRUITING_GMAIL_API_BASE` (tests point it at a fake server),
+  (default `recruiting@tum-blockchain.com`), `RECRUITING_GMAIL_API_BASE` (tests point it at a fake server),
   `RECRUITING_GOOGLE_TOKEN_URL` (same), existing `CRON_SECRET`. Website: existing `SUPABASE_URL`,
   `SUPABASE_ANON_KEY`, new `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`,
   `TURNSTILE_VERIFY_URL` (tests point it at a fake). Add new ones to `.env.example`.
