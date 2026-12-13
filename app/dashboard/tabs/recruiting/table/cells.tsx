@@ -16,8 +16,10 @@ export type CellHandlers = {
   pendingMarks?: ReadonlySet<string>
 }
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-const dateTimeFormat = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+// German time, like the schedule and semester dialogs that enter these values (a board member
+// abroad must see the interview at the time that was agreed, not shifted to their zone).
+const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', day: '2-digit', month: 'short', year: 'numeric' })
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export const formatDate = (value: string | null) => (value ? dateFormat.format(new Date(value)) : '')
 export const formatDateTime = (value: string | null) => (value ? dateTimeFormat.format(new Date(value)) : '')
