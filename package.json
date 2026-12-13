@@ -36,7 +36,7 @@
     "test:recruiting:db": "node tests/recruiting-database.mjs",
     "test:recruiting:import": "node --test tests/recruiting-import.test.mjs",
     "test:recruiting:mail": "node --test tests/recruiting-mail.test.mjs",
-    "test:recruiting:api": "node --test tests/recruiting-reviews-api.test.mjs tests/recruiting-admin-api.test.mjs"
+    "test:recruiting:api": "node --test tests/recruiting-reviews-api.test.mjs tests/recruiting-admin-api.test.mjs tests/recruiting-dashboard-api.test.mjs"
   },
   "dependencies": {
     "@metaplex-foundation/mpl-core": "^1.10.0",
