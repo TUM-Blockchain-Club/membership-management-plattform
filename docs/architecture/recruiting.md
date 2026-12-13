@@ -114,6 +114,61 @@ Tests: `pnpm test:recruiting` (domain), `pnpm test:recruiting:db` (SQL against a
 cluster), `pnpm test:recruiting:import` (importer with synthetic CSV/XLSX). Tests only use synthetic
 data (`tests/fixtures/recruiting.mjs`, generated files); real applicant files never enter the repo.
 
+## End to end locally
+
+Production builds of both apps against one local stand-in, a fake Gmail and real sessions (how E9
+verified the whole flow). Pick your own ports; never point any of it at real infrastructure.
+
+```bash
+# 1. Database (platform checkout)
+export LOCAL_STACK_PORT_BASE=56000 LOCAL_STACK_DIR=$PWD/.local-stack
+pnpm local:reset
+pnpm local:psql -c "update recruiting_settings set value = 'http://localhost:3301' where key = 'website_base_url'"
+
+# 2. Fake Google token + Gmail API (prints three RECRUITING_* lines)
+node tests/helpers/fake-google.mjs 3199 > /tmp/fake-google.env &
+#    GET  http://127.0.0.1:3199/__fake/messages          everything sent (raw MIME included)
+#    POST http://127.0.0.1:3199/__fake/receive  {"from":"…","threadId":"…"}   an applicant reply
+
+# 3. Platform, production build, real auth (no DEV_AUTH_BYPASS)
+{ grep -v '^DEV_AUTH' .local-stack/platform.env; grep '^RECRUITING' /tmp/fake-google.env
+  echo CRON_SECRET=local-cron-secret; echo RECRUITING_WEBSITE_URL=http://localhost:3301; } > /tmp/platform.env
+set -a; . /tmp/platform.env; set +a
+pnpm build && pnpm start -p 3300 &
+curl -H "Cookie: $(pnpm -s local:session chris.muster@tum-blockchain.example)" http://localhost:3300/api/recruiting/cycles
+
+# 4. Website (/home/user/website), production build with Cloudflare's always-pass test keys
+set -a; . $LOCAL_STACK_DIR/website.env; set +a
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA \
+RECRUITING_FINGERPRINT_SALT=local pnpm build && pnpm start -p 3301 &
+
+# 5. Background jobs, by hand (Vercel cron in production)
+for job in cv-check outbox gmail-sync follow-ups; do
+  curl -H "Authorization: Bearer local-cron-secret" http://localhost:3300/api/cron/recruiting/$job; done
+```
+
+In a browser, add the cookie printed by `pnpm -s local:session <email>` for `localhost` (members 1–9
+are Board Members, 1 President, 2 VP; 10–12 have no access until an `admin_assignments` row with
+scope `recruiting` is added). Use `localhost`, not `127.0.0.1`, for both apps.
+
+Things to know:
+
+- Create the semester on `/recruiting/settings` (automation on). The website follows within about
+  a minute: its pages are cached for 60 s, so the first visit after a change can still show the
+  previous state.
+- The first `gmail-sync` run only stores Gmail's current history id; replies that arrived before it
+  are not matched. Run it once before injecting replies (production runs it every minute).
+- Interview invites and decisions start their own Gmail thread; only follow-ups continue the
+  invite or acceptance thread (`Re:` subject, `In-Reply-To`).
+- To make a follow-up due: `update recruiting_applications set next_follow_up_at = now() - interval '1 minute' where id = '…'`,
+  then run `follow-ups` (it sends at once). After the second follow-up the next due run marks the
+  application unresponsive.
+- `pnpm test:recruiting:e2e` (`tests/recruiting-e2e/`) drives the workspace with
+  `DEV_AUTH_BYPASS`; `pipeline-mail.e2e.ts` also checks the emails when
+  `RECRUITING_E2E_FAKE_GMAIL=http://127.0.0.1:3199` and `RECRUITING_E2E_MAIL_CYCLE=<semester with
+  automation on>` are set (start a second `pnpm start` with `DEV_AUTH_BYPASS=true` for it). The
+  website's own flow is `scripts/e2e/recruiting-apply.e2e.mjs` in the website repo.
+
 ## Importing a semester (WiSe 2026/27)
 
 The importer reads the Tally CSV export and the board tracker (`.xlsx` download of the Google Sheet)
