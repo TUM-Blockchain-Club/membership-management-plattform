@@ -42,6 +42,9 @@ export function parseOffsetTimestamp(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const text = value.trim()
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})$/i.test(text)) return null
+  const [year0, month0, day0] = text.slice(0, 10).split('-').map(Number)
+  // Date.parse rolls 30 Feb over to 2 Mar; refuse impossible calendar dates.
+  if (month0 < 1 || month0 > 12 || day0 < 1 || day0 > new Date(Date.UTC(year0, month0, 0)).getUTCDate()) return null
   const ms = Date.parse(text)
   if (!Number.isFinite(ms)) return null
   const year = new Date(ms).getUTCFullYear()
