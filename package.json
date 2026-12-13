@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "pnpm test:members && pnpm test:dashboard && pnpm test:admin-access && pnpm test:nft && pnpm test:coffee-chats-api && pnpm test:picture-wall && playwright test --config=playwright.unit.config.ts",
+    "test": "pnpm test:members && pnpm test:dashboard && pnpm test:admin-access && pnpm test:nft && pnpm test:coffee-chats-api && pnpm test:picture-wall && pnpm test:recruiting:api && playwright test --config=playwright.unit.config.ts",
     "test:members": "node --test tests/member-access.test.mjs tests/member-managed-fields.test.mjs tests/public-members.test.mjs",
     "test:coffee-chats": "playwright test --config=playwright.unit.config.ts tests/coffee-chats.spec.ts",
     "test:coffee-chats-api": "node --test tests/coffee-chats-api.test.mjs",
@@ -35,7 +35,8 @@
     "test:recruiting": "playwright test --config=playwright.unit.config.ts tests/recruiting-domain.spec.ts",
     "test:recruiting:db": "node tests/recruiting-database.mjs",
     "test:recruiting:import": "node --test tests/recruiting-import.test.mjs",
-    "test:recruiting:mail": "node --test tests/recruiting-mail.test.mjs"
+    "test:recruiting:mail": "node --test tests/recruiting-mail.test.mjs",
+    "test:recruiting:api": "node --test tests/recruiting-reviews-api.test.mjs"
   },
   "dependencies": {
     "@metaplex-foundation/mpl-core": "^1.10.0",
