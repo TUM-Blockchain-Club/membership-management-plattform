@@ -26,3 +26,13 @@
 - The Yearbook lives under `/yearbook` in the shared `(dashboard)` route group with its admin at `/yearbook/admin` and a standalone print view at `/print/yearbook/[editionId]`. It uses server-only `yb_editions`, `yb_participants`, `yb_entries` and the private `yearbook-photos` bucket. Apply `supabase/yearbook.sql` before deployment. Keep all yearbook table access in the guarded `/api/yearbook/*` routes and `lib/server/yearbook.ts`, re-encode photos server-side, serve them only through signed URLs, and export only messages where both author and subject joined.
 - `docs/database/schema.md` is the canonical database schema overview. Update it when changing Supabase tables, columns, policies, functions, storage buckets, or import workflows.
 - Solana membership NFTs use Metaplex Core and the lifecycle documented in `docs/architecture/solana-membership-nfts.md`. Keep signer code server-only, source portraits private, public metadata versioned, and every chain mutation represented in `nft_chain_operations`.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
