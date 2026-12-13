@@ -4,6 +4,7 @@
 // actions run directly, schedule opens the date dialog, accept/reject open the approval pop-up,
 // withdraw/reopen (and invite/interviewed when started from a drag) ask for a small confirm.
 import { useCallback, useState, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,8 +22,11 @@ import type { RecruitingApplicationListItem } from '@/lib/recruiting/types'
 import { RECRUITING_STATUS_LABELS, getRecruitingStatus } from '@/lib/recruiting/indicators'
 import type { RecruitingActionPayload } from './actionModel'
 import { ApprovalDialog } from './ApprovalDialog'
-import { ScheduleDialog } from './ScheduleDialog'
 import { reportActionResult, runRecruitingAction } from './useRecruitingAction'
+
+// The schedule dialog brings the date picker and the member combobox (about 40 KB gzipped); load
+// it on first use so the applications page stays within the JS budget (bench:pages:browser).
+const ScheduleDialog = dynamic(() => import('./ScheduleDialog').then((module) => module.ScheduleDialog), { ssr: false })
 
 export type FlowApplication = RecruitingApplicationListItem
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import useSWR from 'swr'
 import type { RowSelectionState } from '@tanstack/react-table'
 import { DownloadIcon, RotateCcwIcon, SaveIcon, StarIcon, UserPlusIcon, XIcon } from 'lucide-react'
@@ -14,8 +15,6 @@ import type {
   RecruitingSavedViewRow,
 } from '@/lib/recruiting/types'
 import { BulkRejectButton } from '../actions/BulkRejectButton'
-import { ApplicationsBoard } from '../board/ApplicationsBoard'
-import { ManualAddDialog } from '../manual/ManualAddDialog'
 import { ApplicationPanel } from '../panel/ApplicationPanel'
 import { buildCsv, downloadCsv } from '../views/csv'
 import { filterRows } from '../views/filters'
@@ -26,6 +25,11 @@ import { useWorkspaceUrl } from '../views/useWorkspaceUrl'
 import { ViewTabs } from '../views/ViewTabs'
 import { ViewToolbar } from '../views/ViewToolbar'
 import { ApplicationsTable } from './ApplicationsTable'
+
+// Loaded on first use (board layout, "Add applicant") so the table view stays within the JS budget
+// of `pnpm bench:pages:browser`: the board brings dnd-kit, the manual form every field type.
+const ApplicationsBoard = dynamic(() => import('../board/ApplicationsBoard').then((module) => module.ApplicationsBoard), { ssr: false })
+const ManualAddDialog = dynamic(() => import('../manual/ManualAddDialog').then((module) => module.ManualAddDialog), { ssr: false })
 
 async function loadApplications(url: string): Promise<RecruitingApplicationsResponse> {
   const response = await fetch(url, { cache: 'no-store' })
@@ -83,6 +87,9 @@ export function ApplicationsWorkspace({ initial, savedViews: initialViews, formD
   const [selection, setSelection] = useState<RowSelectionState>({})
   const [pendingMarks, setPendingMarks] = useState<Set<string>>(new Set())
   const [manualOpen, setManualOpen] = useState(false)
+  // Mounted from the first open on (keeps the draft when the dialog is closed and reopened).
+  const [manualUsed, setManualUsed] = useState(false)
+  if (manualOpen && !manualUsed) setManualUsed(true)
   const [bulkBusy, setBulkBusy] = useState(false)
   const selectedItems = useMemo(() => response.items.filter((item) => selection[item.id]), [response.items, selection])
   const clearSelection = useCallback(() => setSelection({}), [])
@@ -252,7 +259,7 @@ export function ApplicationsWorkspace({ initial, savedViews: initialViews, formD
         />
       )}
 
-      {formDefinition && (
+      {formDefinition && manualUsed && (
         <ManualAddDialog
           open={manualOpen}
           onOpenChange={setManualOpen}

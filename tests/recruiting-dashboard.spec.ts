@@ -15,6 +15,7 @@ import {
   type DashboardReview,
   type RecruitingDashboardMetrics,
 } from '../app/dashboard/tabs/recruiting/dashboard/metrics'
+import { decisionEmailsDetail } from '../app/dashboard/tabs/recruiting/dashboard/format'
 import { buildRecruitingFixture } from './fixtures/recruiting.mjs'
 
 // A small synthetic cycle whose every dashboard number is computed by hand in the comments below.
@@ -189,6 +190,14 @@ test.describe('recruiting dashboard metrics', () => {
     expect(topDepartment({ Research: 4, 'IT & Development': 4 })).toBe('IT & Development')
     expect(topDepartment({ Marketing: 0 })).toBeNull()
     expect(withReviewCounts(RAW, REVIEWS, MARKS).find((row) => row.id === 'C')?.review_count).toBe(1)
+  })
+
+  test('decision emails tile', () => {
+    expect(decisionEmailsDetail({ accepted: 1, rejected: 1, decisions_not_emailed: 1 }, true)).toBe('1 decision not emailed yet')
+    expect(decisionEmailsDetail({ accepted: 1, rejected: 1, decisions_not_emailed: 0 }, true)).toBe('Every decision emailed')
+    expect(decisionEmailsDetail({ accepted: 0, rejected: 0, decisions_not_emailed: 0 }, true)).toBe('No decisions yet')
+    // Imported semester: decisions were emailed outside the platform.
+    expect(decisionEmailsDetail({ accepted: 3, rejected: 2, decisions_not_emailed: 5 }, false)).toBe('Emails are off for this semester')
   })
 
   test('links into the applications table', () => {

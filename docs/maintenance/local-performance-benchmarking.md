@@ -87,3 +87,5 @@ PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 pnpm exec playwright install-d
 ```
 
 The browser benchmark script sets the same host-platform override before importing Playwright.
+If the bundled browser cannot be downloaded, point the page benchmark at an installed Chromium with
+`BENCH_CHROMIUM=/path/to/chrome` (for example a `chrome-headless-shell` under `/opt/pw-browsers`).

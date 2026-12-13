@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { cn } from '@/lib/utils'
 import { AttentionPanel } from './AttentionPanel'
-import { deadlineTiles, formatDateTime, formatInteger, formatRelative, formatTime, plural } from './format'
+import { deadlineTiles, decisionEmailsDetail, formatDateTime, formatInteger, formatRelative, formatTime } from './format'
 import type { RecruitingDashboardMetrics, RecruitingDashboardResponse } from './metrics'
 import { StatTile } from './parts'
 import { AvailabilityCard, CoverageCard, DepartmentsCard, FunnelCard, OwnersCard } from './Sections'
@@ -101,7 +101,6 @@ export function RecruitingDashboard({ initial, canManageCycles }: { initial: Rec
 function KeyNumbers({ cycle, metrics, datesOnly = false }: { cycle: NonNullable<RecruitingDashboardResponse['cycle']>; metrics: RecruitingDashboardMetrics; datesOnly?: boolean }) {
   const { totals } = metrics
   const [applicationsTile, screeningTile] = deadlineTiles(cycle, metrics.generated_at)
-  const decisions = totals.accepted + totals.rejected
   if (datesOnly) {
     return (
       <section aria-label="Semester dates" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="key-numbers">
@@ -134,7 +133,7 @@ function KeyNumbers({ cycle, metrics, datesOnly = false }: { cycle: NonNullable<
           testId="kpi-decision-emails"
           label="Decision emails sent"
           value={formatInteger(totals.decision_emails_sent)}
-          detail={totals.decisions_not_emailed ? `${plural(totals.decisions_not_emailed, 'decision')} not emailed yet` : decisions ? 'Every decision emailed' : 'No decisions yet'}
+          detail={decisionEmailsDetail(totals, cycle.automation_enabled)}
         />
         <StatTile
           testId="kpi-potential"
