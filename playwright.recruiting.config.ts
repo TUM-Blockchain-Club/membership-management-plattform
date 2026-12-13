@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test'
 //   RECRUITING_E2E_BASE_URL=http://localhost:3102 pnpm test:recruiting:e2e
 // The dev server must run with DEV_AUTH_BYPASS=true as a member with recruiting access and the
 // synthetic fixture (tests/fixtures/recruiting.mjs) loaded into the selected semester.
+// pipeline-mail.e2e.ts additionally needs RECRUITING_E2E_FAKE_GMAIL and RECRUITING_E2E_MAIL_CYCLE
+// (see docs/architecture/recruiting.md, "End to end locally").
 export default defineConfig({
   testDir: './tests/recruiting-e2e',
   testMatch: '**/*.e2e.ts',

@@ -3,7 +3,8 @@
 //
 // In tests:   const google = await startFakeGoogle({ publicKey }); ... google.close()
 // Local runs: node tests/helpers/fake-google.mjs [port]   (prints the env lines to use; it creates
-//             a throwaway service-account key so the platform can sign JWTs)
+//             a throwaway service-account key so the platform can sign JWTs; GET /__fake/messages
+//             lists what was sent, POST /__fake/receive injects an applicant reply)
 import { createServer } from 'node:http'
 import { createVerify, generateKeyPairSync } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
@@ -71,6 +72,10 @@ export async function startFakeGoogle({ publicKey, port = 0, mailbox = 'recruiti
     return message
   }
 
+  /** Simulates an email arriving in (or sent from Gmail by a board member out of) the mailbox. */
+  const receive = ({ from, to = mailbox, threadId, labelIds = ['INBOX', 'UNREAD'], subject = 'Re: hello', internalDate }) =>
+    addMessage({ threadId, labelIds, internalDate, headers: [{ name: 'From', value: from }, { name: 'To', value: to }, { name: 'Subject', value: subject }, { name: 'Date', value: new Date().toUTCString() }] })
+
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://fake')
@@ -85,6 +90,17 @@ export async function startFakeGoogle({ publicKey, port = 0, mailbox = 'recruiti
         const token = `fake-token-${state.tokenRequests}`
         state.tokens.add(token)
         return json(response, 200, { access_token: token, token_type: 'Bearer', expires_in: 3600 })
+      }
+      // Test-only inspection endpoints (no token; the server listens on 127.0.0.1 only):
+      //   GET  /__fake/messages            every message, oldest first, with the decoded raw email
+      //   POST /__fake/receive {from, threadId?, subject?}   an applicant reply arrives in the inbox
+      if (url.pathname === '/__fake/messages' && request.method === 'GET') {
+        return json(response, 200, { messages: [...state.messages.values()] })
+      }
+      if (url.pathname === '/__fake/receive' && request.method === 'POST') {
+        const { from, threadId, subject } = JSON.parse((await readBody(request)) || '{}')
+        if (!from) return json(response, 400, { error: 'from is required' })
+        return json(response, 200, receive({ from, threadId, subject }))
       }
       const auth = (request.headers.authorization ?? '').replace(/^Bearer /, '')
       if (!state.tokens.has(auth)) return json(response, 401, { error: { code: 401, status: 'UNAUTHENTICATED' } })
@@ -132,9 +148,7 @@ export async function startFakeGoogle({ publicKey, port = 0, mailbox = 'recruiti
     state,
     base,
     tokenUrl: `${base}/token`,
-    /** Simulates an email arriving in (or sent from Gmail by a board member out of) the mailbox. */
-    receive: ({ from, to = mailbox, threadId, labelIds = ['INBOX', 'UNREAD'], subject = 'Re: hello', internalDate }) =>
-      addMessage({ threadId, labelIds, internalDate, headers: [{ name: 'From', value: from }, { name: 'To', value: to }, { name: 'Subject', value: subject }, { name: 'Date', value: new Date().toUTCString() }] }),
+    receive,
     close: () => new Promise((resolve) => server.close(resolve)),
   }
 }
