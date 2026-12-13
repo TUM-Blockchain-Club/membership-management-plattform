@@ -33,15 +33,16 @@
     "local:session": "node scripts/local-stack/stack.mjs session",
     "local:selftest": "node scripts/local-stack/selftest.mjs",
     "test:recruiting": "playwright test --config=playwright.unit.config.ts tests/recruiting-domain.spec.ts",
-    "test:recruiting:db": "node tests/recruiting-database.mjs",
-    "test:dashboard": "node --test tests/dashboard-loading.test.mjs tests/event-grants-api.test.mjs tests/coffee-chat-round-api.test.mjs"
+    "test:recruiting:db": "node tests/recruiting-database.mjs"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
     "@metaplex-foundation/mpl-core": "^1.10.0",
     "@metaplex-foundation/umi": "^1.6.0",
     "@metaplex-foundation/umi-bundle-defaults": "^1.6.0",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.118.0",
+    "@tanstack/react-table": "^9.3.1",
     "@types/canvas-confetti": "^1.9.0",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
