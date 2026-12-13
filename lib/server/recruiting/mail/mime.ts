@@ -26,9 +26,7 @@ export type MimeMessageInput = {
 }
 
 const CRLF = '\r\n'
-// eslint-disable-next-line no-control-regex
 const stripControls = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()
-// eslint-disable-next-line no-control-regex
 const isPrintableAscii = (value: string) => /^[\u0020-\u007e]*$/.test(value)
 
 /** RFC 2047 B-encoded words, split on character boundaries so each word is ≤ 75 chars. */
