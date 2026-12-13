@@ -124,9 +124,11 @@ export function normalizeDegree(value, otherText) {
   const original = clean(value)
   const other = clean(otherText) || null
   const lowered = original.toLowerCase()
-  if (/^bachelor/.test(lowered) || lowered === 'bsc' || lowered === 'b.sc.') return { value: 'Bachelor', other: null, changed: original !== 'Bachelor' }
-  if (/^master/.test(lowered) || lowered === 'msc' || lowered === 'm.sc.') return { value: 'Master', other: null, changed: original !== 'Master' }
-  if (/^(phd|ph\.d\.?|doctor|doktor)/.test(lowered)) return { value: 'PhD', other: null, changed: original !== 'PhD' }
+  // Tally's option labels ("Bachelors", "Masters", "PhD") map 1:1 and are not "changed".
+  const changed = !['bachelor', 'bachelors', "bachelor's", 'master', 'masters', "master's", 'phd'].includes(lowered.replace(/[’]/g, "'"))
+  if (/^bachelor/.test(lowered) || lowered === 'bsc' || lowered === 'b.sc.') return { value: 'Bachelor', other: null, changed }
+  if (/^master/.test(lowered) || lowered === 'msc' || lowered === 'm.sc.') return { value: 'Master', other: null, changed }
+  if (/^(phd|ph\.d\.?|doctor|doktor)/.test(lowered)) return { value: 'PhD', other: null, changed }
   if (lowered === 'other') return { value: 'Other', other, changed: false, warning: other ? undefined : 'degree_other_missing' }
   if (!original) return { value: null, other: null, changed: false, warning: 'degree_missing' }
   return { value: 'Other', other: other ?? original, changed: true }
