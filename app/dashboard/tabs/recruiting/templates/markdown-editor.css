@@ -1,0 +1,105 @@
+/* Maps @uiw/react-md-editor onto the dashboard's design tokens so it follows the active theme
+   (light or dark) and looks like the other inputs. Loaded only with the Templates page editor. */
+.recruiting-md-editor.w-md-editor {
+  --md-editor-font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --md-editor-background-color: transparent;
+  --md-editor-box-shadow-color: var(--input);
+  --color-fg-default: var(--foreground);
+  --color-canvas-default: transparent;
+  --color-border-default: var(--input);
+  --color-neutral-muted: var(--muted);
+  --color-accent-fg: var(--foreground);
+  --color-danger-fg: var(--foreground);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg, 0.5rem);
+  box-shadow: none;
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+  transition-property: border-color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-standard, ease);
+}
+
+.dark .recruiting-md-editor.w-md-editor {
+  background-color: color-mix(in oklab, var(--input) 30%, transparent);
+}
+
+.recruiting-md-editor.w-md-editor:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.recruiting-md-editor .w-md-editor-toolbar {
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 4px 6px;
+  background-color: color-mix(in oklab, var(--muted) 60%, transparent);
+}
+
+.recruiting-md-editor .w-md-editor-toolbar li > button {
+  height: 28px;
+  min-width: 28px;
+  padding: 6px;
+  border-radius: calc(var(--radius-lg, 0.5rem) - 2px);
+  color: var(--muted-foreground);
+  transition-property: background-color, color;
+  transition-duration: 100ms;
+  transition-timing-function: var(--ease-standard, ease);
+}
+
+.recruiting-md-editor .w-md-editor-toolbar li > button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.recruiting-md-editor .w-md-editor-toolbar li > button:hover,
+.recruiting-md-editor .w-md-editor-toolbar li > button:focus-visible,
+.recruiting-md-editor .w-md-editor-toolbar li.active > button {
+  background-color: var(--muted);
+  color: var(--foreground);
+}
+
+.recruiting-md-editor .w-md-editor-toolbar li > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
+}
+
+.recruiting-md-editor .w-md-editor-toolbar-divider {
+  background-color: var(--border);
+}
+
+.recruiting-md-editor .w-md-editor-text {
+  padding: 12px 14px;
+}
+
+.recruiting-md-editor .w-md-editor-text,
+.recruiting-md-editor .w-md-editor-text-pre > code {
+  font-size: 13px !important;
+  line-height: 1.65 !important;
+}
+
+.recruiting-md-editor .w-md-editor-text-input {
+  caret-color: var(--foreground);
+}
+
+.recruiting-md-editor .w-md-editor-text-input::placeholder {
+  color: var(--muted-foreground);
+  -webkit-text-fill-color: var(--muted-foreground);
+}
+
+.recruiting-md-editor .w-md-editor-text-input::selection {
+  background-color: color-mix(in oklab, var(--primary) 35%, transparent);
+}
+
+.recruiting-md-editor .w-md-editor-bar {
+  opacity: 0.6;
+}
+
+.recruiting-md-editor .w-md-editor-bar svg {
+  color: var(--muted-foreground);
+}
+
+.recruiting-md-editor[data-readonly='true'] .w-md-editor-text-input {
+  cursor: default;
+}
