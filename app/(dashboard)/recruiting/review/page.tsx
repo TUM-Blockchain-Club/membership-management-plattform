@@ -1,0 +1,35 @@
+import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { ReviewQueuePage } from '@/app/dashboard/tabs/recruiting/screening/ReviewQueuePage'
+import { loadReviewQueue } from '@/app/dashboard/tabs/recruiting/screening/reviewData'
+import { getRecruitingAccess } from '@/lib/server/recruiting/access'
+import { RecruitingSetupError, resolveSelectedCycle } from '@/lib/server/recruiting/db'
+
+export const metadata: Metadata = {
+  title: 'Review applications – TBC Member Portal',
+  description: 'Review recruiting applications one at a time',
+}
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams
+  let data
+  try {
+    const access = await getRecruitingAccess()
+    if (!access) redirect('/signin')
+    if (!access.capabilities.access) redirect('/home')
+    const { cycle } = await resolveSelectedCycle(params.cycle, access.db)
+    data = await loadReviewQueue(access.db, cycle, access.member.id)
+  } catch (error) {
+    if (!(error instanceof RecruitingSetupError)) throw error
+    return (
+      <Alert className="border-border bg-card">
+        <AlertTitle>Recruiting isn&apos;t available</AlertTitle>
+        <AlertDescription>{error.message}</AlertDescription>
+      </Alert>
+    )
+  }
+
+  // Keyed by cycle so switching semesters starts a fresh session.
+  return <ReviewQueuePage key={data.cycle?.id ?? 'none'} initial={data} />
+}
