@@ -29,7 +29,7 @@ const newRule = (): FilterRule => ({ kind: 'rule', column: 'status', operator: '
 function ConjunctionSelect({ value, onChange, label }: { value: 'and' | 'or'; onChange: (value: 'and' | 'or') => void; label: string }) {
   return (
     <Select value={value} onValueChange={(next) => onChange(next as 'and' | 'or')}>
-      <SelectTrigger size="sm" aria-label={label} className="w-24"><SelectValue /></SelectTrigger>
+      <SelectTrigger size="sm" aria-label={label} className="w-30"><SelectValue /></SelectTrigger>
       <SelectContent>
         <SelectItem value="and">All (AND)</SelectItem>
         <SelectItem value="or">Any (OR)</SelectItem>
