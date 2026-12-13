@@ -36,7 +36,7 @@ export function BookingLinkGate({ children }: { children: ReactNode }) {
           onInteractOutside={(event) => event.preventDefault()}
           data-testid="booking-link-gate"
         >
-          <form onSubmit={submit} className="grid gap-4">
+          <form onSubmit={submit} className="grid gap-4" noValidate>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2"><CalendarClockIcon className="size-5 text-primary" />Add your interview booking link</DialogTitle>
               <DialogDescription>

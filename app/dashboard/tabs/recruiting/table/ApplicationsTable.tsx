@@ -127,7 +127,7 @@ export function ApplicationsTable({ rows, groups, state, setState, context, sele
             <td
               key={cell.id}
               style={{ width: cell.column.getSize(), left: id === 'name' ? SELECT_WIDTH : undefined }}
-              className={cn('overflow-hidden px-2 align-middle whitespace-nowrap', sticky, sticky && 'bg-background group-hover/row:bg-muted', activeId === row.id && sticky && 'bg-[color-mix(in_oklab,var(--primary)_10%,var(--background))]')}
+              className={cn('overflow-hidden px-2 align-middle whitespace-nowrap', sticky, sticky && 'bg-background group-hover/row:bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))]', activeId === row.id && sticky && 'bg-[color-mix(in_oklab,var(--primary)_10%,var(--background))]')}
               onClick={id === SELECT_ID ? (event) => event.stopPropagation() : undefined}
             >
               {id === SELECT_ID ? (

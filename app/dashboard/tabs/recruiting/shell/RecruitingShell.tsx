@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { RecruitingCycle } from '@/lib/recruiting/types'
@@ -67,7 +66,6 @@ export function RecruitingShell({
                 ))}
               </SelectContent>
             </Select>
-            <Badge variant="outline" className="hidden sm:inline-flex">{PHASE_LABELS[selected.phase]}</Badge>
           </div>
         )}
       </header>

@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import useSWR from 'swr'
 import { ChevronDownIcon, ChevronUpIcon, ExternalLinkIcon, MailIcon, StarIcon, XIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -63,7 +64,10 @@ export function ApplicationPanel({ row, formDefinition, context, position, onClo
     onChanged()
   }
 
-  return (
+  // Portalled to <body>: the dashboard content is its own stacking context below the top bar.
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false)
+  if (!mounted) return null
+  return createPortal(
     <aside
       aria-labelledby="application-panel-title"
       data-testid="application-panel"
@@ -151,7 +155,8 @@ export function ApplicationPanel({ row, formDefinition, context, position, onClo
           <TabsContent value="activity">{detail ? <ActivityTimeline detail={detail} /> : <PanelSkeleton />}</TabsContent>
         </div>
       </Tabs>
-    </aside>
+    </aside>,
+    document.body,
   )
 }
 

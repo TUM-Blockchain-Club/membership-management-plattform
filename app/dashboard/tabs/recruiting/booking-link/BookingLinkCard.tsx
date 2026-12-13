@@ -31,7 +31,7 @@ export function BookingLinkCard() {
         </div>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
           <Field data-invalid={error ? true : undefined} className="flex-1">
             <FieldLabel htmlFor="profile-booking-link" className="sr-only">Interview booking link</FieldLabel>
             <Input

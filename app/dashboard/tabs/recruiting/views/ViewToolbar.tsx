@@ -150,7 +150,7 @@ export function ColumnsMenu({ state, setState }: Pick<Props, 'state' | 'setState
 
 export function QuickChips({ state, setState }: Pick<Props, 'state' | 'setState'>) {
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick filters">
+    <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Quick filters">
       {QUICK_CHIPS.map((chip) => {
         const on = state.chips.includes(chip.id)
         return (
@@ -161,7 +161,7 @@ export function QuickChips({ state, setState }: Pick<Props, 'state' | 'setState'
             data-testid={`chip-${chip.id}`}
             onClick={() => setState({ ...state, chips: on ? state.chips.filter((id) => id !== chip.id) : [...state.chips, chip.id] })}
             className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors duration-100',
+              'inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors duration-100',
               on ? 'border-primary/60 bg-primary/15 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
             )}
           >

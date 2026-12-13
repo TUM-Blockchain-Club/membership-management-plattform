@@ -89,7 +89,7 @@ export function MemberStack({ ids, members, max = 3, label }: { ids: number[]; m
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="flex items-center gap-1.5" aria-label={`${label ?? ''}${names}`}>
-          <AvatarGroup>
+          <AvatarGroup className="-space-x-1">
             {ids.slice(0, max).map((id) => <MemberAvatar key={id} member={members[id]} />)}
             {ids.length > max && <AvatarGroupCount className="size-6 text-[10px]">+{ids.length - max}</AvatarGroupCount>}
           </AvatarGroup>

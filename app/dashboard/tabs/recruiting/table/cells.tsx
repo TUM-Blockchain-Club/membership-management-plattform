@@ -75,7 +75,7 @@ export function renderCell(columnId: string, row: RecruitingRow, context: Recrui
     case 'status':
       return <StatusBadge status={indicators.status} />
     case 'warnings':
-      return row.warnings.length ? <WarningBadges warnings={row.warnings} limit={2} className="flex-nowrap" /> : muted
+      return row.warnings.length ? <WarningBadges warnings={row.warnings} limit={1} className="flex-nowrap" /> : muted
     case 'knockout':
       return row.knockout ? <AlertTriangleIcon className="size-4 text-red-400" aria-label="Knockout warning" /> : muted
     case 'reviews': {
