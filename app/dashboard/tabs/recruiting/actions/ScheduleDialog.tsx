@@ -2,7 +2,7 @@
 
 // "Schedule interview" / "Reschedule": interview date and time in German time plus optional
 // co-interviewers (members with recruiting access, at most 5).
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CheckIcon, ChevronsUpDownIcon, XIcon } from 'lucide-react'
 import { DateTimePicker } from '@/components/date-picker'
 import { Badge } from '@/components/ui/badge'
@@ -99,22 +99,16 @@ function CoInterviewerSelect({ value, onChange, members, ownId, disabled }: {
 
 export function ScheduleDialog({ open, onOpenChange, application, onConfirm }: ScheduleDialogProps) {
   const { data: context } = useActionContext(open ? application.id : null)
-  const [local, setLocal] = useState('')
-  const [coIds, setCoIds] = useState<number[]>([])
+  // Mount the dialog per use (`{open && <ScheduleDialog … />}`): state starts from the application.
+  const [local, setLocal] = useState(() => isoToBerlinLocal(application.interview_at))
+  const [coIds, setCoIds] = useState<number[]>(() => application.co_interviewer_member_ids ?? [])
   const [busy, setBusy] = useState(false)
   const [attempted, setAttempted] = useState(false)
+  const [openedAt] = useState(() => Date.now())
   const reschedule = application.stage === 'scheduled'
 
-  useEffect(() => {
-    if (!open) return
-    setLocal(isoToBerlinLocal(application.interview_at))
-    setCoIds(application.co_interviewer_member_ids ?? [])
-    setAttempted(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset when (re)opened
-  }, [open, application.id])
-
   const iso = berlinLocalToIso(local)
-  const inPast = iso !== null && Date.parse(iso) < Date.now() - 60 * 60 * 1000
+  const inPast = iso !== null && Date.parse(iso) < openedAt - 60 * 60 * 1000
   const error = attempted && !iso ? 'Pick the interview date and time.' : null
 
   async function submit() {

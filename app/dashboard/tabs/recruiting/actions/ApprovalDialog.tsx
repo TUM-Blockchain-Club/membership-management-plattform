@@ -69,7 +69,8 @@ export function ApprovalDialog({ open, onOpenChange, action, applications, onCon
   const bulk = applications.length > 1
   const [preview, setPreview] = useState<RecruitingActionPreviewResponse | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
-  const [department, setDepartment] = useState<string>(NO_DEPARTMENT)
+  // Mount per use (`{open && <ApprovalDialog … />}`): the department starts at the top-rated one.
+  const [department, setDepartment] = useState<string>(() => topRatedDepartment(first?.department_ratings) ?? NO_DEPARTMENT)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const firstId = first?.id
@@ -77,15 +78,10 @@ export function ApprovalDialog({ open, onOpenChange, action, applications, onCon
   useEffect(() => {
     if (!open || !firstId) return
     let cancelled = false
-    setPreview(null)
-    setPreviewError(null)
-    setReason('')
-    setDepartment(topRatedDepartment(first?.department_ratings) ?? NO_DEPARTMENT)
     fetchActionPreview(firstId, action)
       .then((result) => { if (!cancelled) setPreview(result) })
       .catch((error: unknown) => { if (!cancelled) setPreviewError(error instanceof Error ? error.message : 'Could not load the email preview.') })
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the dialog opens for another application
   }, [open, firstId, action])
 
   const accept = action === 'accept'
