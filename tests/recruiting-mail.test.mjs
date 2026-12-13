@@ -25,8 +25,8 @@ const moduleCache = new Map()
 function loadTs(file) {
   const path = resolve(file)
   if (moduleCache.has(path)) return moduleCache.get(path).exports
-  const module = { exports: {} }
-  moduleCache.set(path, module)
+  const loaded = { exports: {} }
+  moduleCache.set(path, loaded)
   const code = ts.transpileModule(readFileSync(path, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText
@@ -36,8 +36,8 @@ function loadTs(file) {
     if (id.startsWith('.')) return loadTs(resolveTs(join(dirname(path), id)))
     return require(id)
   }
-  new Function('exports', 'require', 'module', '__filename', '__dirname', code)(module.exports, localRequire, module, path, dirname(path))
-  return module.exports
+  new Function('exports', 'require', 'module', '__filename', '__dirname', code)(loaded.exports, localRequire, loaded, path, dirname(path))
+  return loaded.exports
 }
 function resolveTs(base) {
   for (const candidate of [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts')]) {
@@ -216,7 +216,6 @@ test('MIME: headers, UTF-8 encoding, multipart parts, no header injection', () =
     assert.match(word, /^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/)
   }
   const decoded = subject.split(' ').map((word) => Buffer.from(word.slice(10, -2), 'base64').toString('utf8')).join('')
-  // eslint-disable-next-line no-control-regex
   assert.equal(decoded, ('Willkommen, Jürgen! 🎉 '.repeat(4) + '\r\nBcc: evil@example.invalid').replace(/[\u0000-\u001f]+/g, ' ').trim())
   const to = headers.find((h) => h.name === 'To').value
   assert.equal(Buffer.from(/\?B\?(.+)\?=/.exec(to)[1], 'base64').toString('utf8'), 'Jürgen "JJ" Groß')
