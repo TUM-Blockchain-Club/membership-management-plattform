@@ -156,7 +156,7 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
               data-focused={focused || undefined}
               onPointerDown={() => setFocus(index)}
               className={cn(
-                'rounded-lg border border-transparent px-3 py-2.5 transition-colors',
+                'rounded-lg border border-transparent px-3 py-2 transition-colors',
                 focused && 'border-border bg-muted/50',
                 invalid && 'border-destructive/50',
               )}
@@ -184,7 +184,8 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
                     <ToggleGroupItem
                       key={score}
                       value={String(score)}
-                      className="w-10 tabular-nums"
+                      size="lg"
+                      className="w-11 tabular-nums"
                       aria-label={`${score}: ${criterion.anchors[score]}`}
                       onPointerEnter={(event) => {
                         if (event.pointerType === 'mouse') setHover({ key: criterion.key, score })
@@ -195,17 +196,19 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
                   ))}
                 </ToggleGroup>
               </div>
-              <p className={cn('mt-1.5 min-h-4 text-xs', shown ? 'text-foreground/80' : 'text-muted-foreground/70')} aria-live="polite">
-                {shown ? (
-                  <>
-                    <span className="font-medium tabular-nums">{shown}</span> · {criterion.anchors[shown]}
-                  </>
-                ) : invalid ? (
-                  <span className="text-destructive">Pick a score.</span>
-                ) : (
-                  '1 weak · 4 outstanding'
-                )}
-              </p>
+              {(shown || invalid || focused) && (
+                <p className={cn('mt-1.5 min-h-4 text-xs', shown ? 'text-foreground/80' : 'text-muted-foreground/70')} aria-live="polite">
+                  {shown ? (
+                    <>
+                      <span className="font-medium tabular-nums">{shown}</span> · {criterion.anchors[shown]}
+                    </>
+                  ) : invalid ? (
+                    <span className="text-destructive">Pick a score.</span>
+                  ) : focused ? (
+                    '1 weak · 4 outstanding'
+                  ) : null}
+                </p>
+              )}
             </li>
           )
         })}
@@ -232,16 +235,16 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
         <ToggleGroup
           type="single"
           variant="outline"
-          spacing={0}
           value={recommendation ?? ''}
           onValueChange={(next) => {
             if (next) setRecommendation(next as RecruitingRecommendation)
           }}
+          spacing={1.5}
           aria-labelledby={`${commentId}-recommendation`}
-          className="grid w-full grid-cols-4"
+          className="grid w-full grid-cols-2"
         >
           {RECRUITING_RECOMMENDATIONS.map((value) => (
-            <ToggleGroupItem key={value} value={value} className={cn('min-w-0 px-1.5', RECOMMENDATION_SELECTED[value])}>
+            <ToggleGroupItem key={value} value={value} size="lg" className={cn('min-w-0 px-3', shortcuts && 'sm:justify-between', RECOMMENDATION_SELECTED[value])}>
               <span className="truncate">{RECOMMENDATION_LABELS[value]}</span>
               {shortcuts && <Kbd className="hidden sm:inline-flex">{RECOMMENDATION_SHORTCUTS[value]}</Kbd>}
             </ToggleGroupItem>

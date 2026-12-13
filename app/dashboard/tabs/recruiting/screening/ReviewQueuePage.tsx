@@ -145,7 +145,7 @@ export function ReviewQueuePage({ initial }: { initial: RecruitingReviewQueueRes
   )
 
   return (
-    <div ref={topRef} className="flex scroll-mt-4 flex-col gap-5">
+    <div ref={topRef} className="flex scroll-mt-20 flex-col gap-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Review applications</h1>
@@ -202,9 +202,12 @@ export function ReviewQueuePage({ initial }: { initial: RecruitingReviewQueueRes
             </EmptyMedia>
             <EmptyTitle>{items.length === 0 ? 'Nothing left to review' : remaining === 0 ? 'Queue done' : 'End of the queue'}</EmptyTitle>
             <EmptyDescription>
-              {items.length === 0 || remaining === 0
-                ? `You have reviewed or skipped every open application in ${cycle.name}. New applications show up here as they come in.`
-                : `${remaining} ${remaining === 1 ? 'application is' : 'applications are'} still waiting for your review.`}
+              {remaining > 0
+                ? `${remaining} ${remaining === 1 ? 'application is' : 'applications are'} still waiting for your review.`
+                : counts.total_active === 0
+                  ? `${cycle.name} has no open applications.`
+                  : `You have reviewed or skipped every open application in ${cycle.name}.`}
+              {remaining === 0 && cycle.phase === 'open' && ' New applications show up here as they come in.'}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent className={cn('flex-row flex-wrap justify-center')}>
