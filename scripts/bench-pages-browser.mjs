@@ -95,7 +95,8 @@ async function measure(browser, profile, pagePath) {
   }
 }
 
-const browser = await chromium.launch()
+// BENCH_CHROMIUM: a preinstalled Chromium when the bundled Playwright browser is not downloaded.
+const browser = await chromium.launch(process.env.BENCH_CHROMIUM ? { executablePath: process.env.BENCH_CHROMIUM } : {})
 const results = {}
 for (const [profileName, profile] of Object.entries(profiles)) {
   for (const pagePath of pages) {
