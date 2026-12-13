@@ -587,3 +587,10 @@ export function statusHref(cycleId: string, status: RecruitingStatus): string {
 export function departmentHref(cycleId: string, department: string): string {
   return tableHref(cycleId, 'all', { filter: where({ kind: 'rule', column: 'top_department', operator: 'is', value: department }) })
 }
+
+/** Body of `GET /api/recruiting/dashboard?cycle=<id>`; `cycle` and `metrics` are null when no semester exists. */
+export type RecruitingDashboardResponse = {
+  ok: true
+  cycle: RecruitingCycle | null
+  metrics: RecruitingDashboardMetrics | null
+}
