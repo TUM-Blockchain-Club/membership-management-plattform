@@ -577,6 +577,19 @@ try {
   }
   console.log('ok - outbox claim, sent, failed with backoff, SKIP LOCKED, stale lease')
 
+  // --- Form version 2 (date-independent onboarding question) --------------------------------------
+  {
+    const v2 = readFileSync('supabase/recruiting_e0_form_v2.sql', 'utf8')
+    sql(v2)
+    sql(v2)
+    assert.equal(scalar(`select form_version from public.recruiting_cycles where id = '${OPEN}'`), '1')
+    assert.equal(createCycle(PRESIDENT, 'sose-2031', iso(1000 * DAY), iso(1010 * DAY), iso(1020 * DAY)).ok, true)
+    assert.equal(scalar(`select form_version from public.recruiting_cycles where id = 'sose-2031'`), '2')
+    assert.deepEqual(JSON.parse(scalar(`select definition::text from public.recruiting_form_versions where version = 2`)),
+      JSON.parse(readFileSync('lib/recruiting/form-v2.json', 'utf8')))
+  }
+  console.log('ok - form version 2 applies twice and is the default for new cycles only')
+
   // --- Fixture loads cleanly ----------------------------------------------------------------------
   {
     const fixture = buildRecruitingFixture({ seed: 7, count: 30, cycleId: 'wise-2030-31', opensAt: '2030-10-01T08:00:00Z', closesAt: '2030-11-15T22:59:00Z', screeningDueAt: '2030-11-30T22:59:00Z' })
@@ -593,7 +606,7 @@ try {
   console.log('ok - synthetic fixture loads twice into its own partition')
 
   sql(migration)
-  assert.equal(scalar('select count(*) from public.recruiting_cycles'), '4')
+  assert.equal(scalar('select count(*) from public.recruiting_cycles'), '5')
   console.log('PASS: recruiting database')
 } finally {
   if (started) server('pg_ctl', ['-D', join(dir, 'data'), '-m', 'immediate', '-w', 'stop'])

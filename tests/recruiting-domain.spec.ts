@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 import { RECRUITING_DEPARTMENTS, RECRUITING_TEMPLATE_KEYS, isRecruitingCycleId, recruitingPartitionName } from '../lib/recruiting/constants'
-import { RECRUITING_FORM_V1, getStepFields, RECRUITING_FORM_STEPS } from '../lib/recruiting/formDefinition'
+import { RECRUITING_FORM_V1, RECRUITING_FORM_V2, getStepFields, RECRUITING_FORM_STEPS } from '../lib/recruiting/formDefinition'
 import { findDuplicateNameIds, getRecruitingWarnings, hasKnockoutWarning, looksLikeNotAStudent } from '../lib/recruiting/knockouts'
 import { getRecruitingIndicators, getRecruitingStatus, getWaitingTone } from '../lib/recruiting/indicators'
 import { getRecruitingCapabilities, canShowRecruitingWorkspace } from '../lib/recruiting/permissions'
@@ -27,6 +27,18 @@ const answers = (overrides: RecruitingAnswers = {}): RecruitingAnswers => ({
   university: 'TUM', subject: 'Informatics', degree: 'Bachelor', semester: '3', blockchain_connection: 'a',
   proud_projects: 'b', stand_out: 'c', hackathon_before: false, department_ratings: ratings, hours_per_week: 10,
   privacy_consent: true, ...overrides,
+})
+
+test('form v2 in SQL equals lib/recruiting/form-v2.json and only changes the onboarding question', () => {
+  const v2Sql = readFileSync('supabase/recruiting_e0_form_v2.sql', 'utf8')
+  const seeded = v2Sql.match(/\$form_v2\$\n([\s\S]*?)\n\$form_v2\$/)
+  expect(seeded).not.toBeNull()
+  expect(JSON.parse(seeded![1])).toEqual(RECRUITING_FORM_V2)
+  expect(RECRUITING_FORM_V2.version).toBe(2)
+  expect(RECRUITING_FORM_V2.fields.map((field) => field.key)).toEqual(RECRUITING_FORM_V1.fields.map((field) => field.key))
+  const changed = RECRUITING_FORM_V2.fields.filter((field, index) => JSON.stringify(field) !== JSON.stringify(RECRUITING_FORM_V1.fields[index]))
+  expect(changed.map((field) => field.key)).toEqual(['onboarding_available'])
+  expect(JSON.stringify(RECRUITING_FORM_V2)).not.toMatch(/2026/)
 })
 
 test('form v1 in SQL equals lib/recruiting/form-v1.json', () => {

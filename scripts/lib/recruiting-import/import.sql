@@ -45,9 +45,10 @@ begin
 
   select * into v_cycle from public.recruiting_cycles where id = v_cycle_id for update;
   if not found then
-    insert into public.recruiting_cycles(id, name, opens_at, closes_at, screening_due_at, automation_enabled, created_by)
+    -- Tally exports match form version 1 (the WiSe 26/27 questions), whatever the current default is.
+    insert into public.recruiting_cycles(id, name, opens_at, closes_at, screening_due_at, form_version, automation_enabled, created_by)
       values (v_cycle_id, p_doc->'cycle'->>'name', (p_doc->'cycle'->>'opens_at')::timestamptz,
-        (p_doc->'cycle'->>'closes_at')::timestamptz, (p_doc->'cycle'->>'screening_due_at')::timestamptz, false, v_actor)
+        (p_doc->'cycle'->>'closes_at')::timestamptz, (p_doc->'cycle'->>'screening_due_at')::timestamptz, 1, false, v_actor)
       returning * into v_cycle;
     insert into public.recruiting_events(cycle_id, actor_member_id, type, payload)
       values (v_cycle_id, v_actor, 'cycle_created', jsonb_build_object('name', v_cycle.name, 'source', 'import'));

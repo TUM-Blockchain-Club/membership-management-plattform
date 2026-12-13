@@ -4,6 +4,7 @@
 // Single source of truth: `form-v1.json`. `supabase/recruiting.sql` seeds the identical JSON into
 // `recruiting_form_versions` and `tests/recruiting-domain.spec.ts` checks that both match.
 import formV1 from './form-v1.json'
+import formV2 from './form-v2.json'
 
 export const RECRUITING_FORM_STEPS = ['about_you', 'studies', 'your_story', 'departments', 'cv_consent'] as const
 export type RecruitingFormStepKey = (typeof RECRUITING_FORM_STEPS)[number]
@@ -71,12 +72,15 @@ export type RecruitingAnswerValue = string | number | boolean | Record<string, n
 export type RecruitingAnswers = Record<string, RecruitingAnswerValue | undefined>
 
 export const RECRUITING_FORM_V1 = formV1 as RecruitingFormDefinition
+/** Version 2: version 1 with a date-independent onboarding question (`supabase/recruiting_e0_form_v2.sql`). */
+export const RECRUITING_FORM_V2 = formV2 as RecruitingFormDefinition
 
 export const RECRUITING_FORM_DEFINITIONS: Record<number, RecruitingFormDefinition> = {
   1: RECRUITING_FORM_V1,
+  2: RECRUITING_FORM_V2,
 }
 
-export const RECRUITING_CURRENT_FORM_VERSION = 1
+export const RECRUITING_CURRENT_FORM_VERSION = 2
 
 export function getFormDefinition(version: number): RecruitingFormDefinition | null {
   return RECRUITING_FORM_DEFINITIONS[version] ?? null

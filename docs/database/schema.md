@@ -787,3 +787,11 @@ pnpm build
 `supabase/event_grants.sql` adds optional `events.grant_url` and `event_grant_applications(event_id, member_id, created_at)`. The composite key prevents duplicate applications. RLS permits members to read/withdraw only their own applications and apply only to non-ended external events without an external grant link. Board members and the central `grants` scope can read all applications. No public applicant counts or lists are exposed. External form clicks are not recorded as completed applications.
 
 The central role assignment and audit scope constraints now include `grants`; only Board Members may assign this scope through `set_admin_access`.
+
+### Recruiting form version 2 (`supabase/recruiting_e0_form_v2.sql`)
+
+Adds `recruiting_form_versions` version 2 (`lib/recruiting/form-v2.json`): identical to version 1
+except that the onboarding question no longer names the WiSe 26/27 weekend. The migration sets
+`recruiting_cycles.form_version` to default to 2, so semesters created after it use version 2.
+Existing semesters keep their version, and the Tally importer always pins version 1. Apply it after
+`supabase/recruiting.sql`; it is idempotent.
