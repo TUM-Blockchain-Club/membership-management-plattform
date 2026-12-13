@@ -46,6 +46,7 @@ export function DashboardFrame({
           showLinkAnalyticsTab={dashboard.showLinkAnalyticsTab}
           showNewsletterTab={dashboard.showNewsletterTab}
           showYearbookAdminTab={dashboard.showYearbookAdminTab}
+          showRecruitingTab={dashboard.showRecruitingTab}
           showAdminAccessTab={dashboard.showAdminAccessTab}
           showGrantAdminTab={dashboard.showGrantAdminTab}
           showCoffeeChatsAdminTab={dashboard.canManageCoffeeChats}

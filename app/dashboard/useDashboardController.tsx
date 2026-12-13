@@ -22,6 +22,7 @@ import { memberService } from '@/lib/members'
 import { supabase } from '@/lib/supabase'
 import { canShowCoffeeChatAdmin } from '@/lib/coffee-chats'
 import { canManageBoardTools } from '@/lib/member-permissions'
+import { canShowRecruitingWorkspace } from '@/lib/recruiting/permissions'
 import type {
   DashboardMember,
   DashboardMessage,
@@ -68,6 +69,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const [creatingMember, setCreatingMember] = useState(false)
   const [showMemberEditorModal, setShowMemberEditorModal] = useState(false)
   const [forceMemberView, setForceMemberView] = useState(false)
+  const [recruitingBookingUrl, setRecruitingBookingUrl] = useState<string | null>(initialData.recruitingBookingUrl ?? null)
   const {
     events,
     eventsLoading,
@@ -104,6 +106,12 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const showAdminAccessTab = effectiveIsBoardMember
   const showNewsletterTab = (effectiveIsBoardMember || initialData.canManageNewsletter === true) && !forceMemberView
   const showYearbookAdminTab = (effectiveIsBoardMember || initialData.canManageYearbook === true) && !forceMemberView
+  const canManageRecruiting = initialData.canManageRecruiting === true
+  const showRecruitingTab = canShowRecruitingWorkspace({
+    isBoardMember: member?.Role?.trim() === 'Board Member' && canManageRecruiting,
+    hasRecruitingScope: canManageRecruiting,
+    forceMemberView,
+  })
   const canManageCoffeeChats = canShowCoffeeChatAdmin({
     forceMemberView,
     isBoardMember: member?.Role === 'Board Member',
@@ -157,6 +165,10 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
       router.replace(TAB_ROUTES.yearbook)
     }
   }, [activeTab, router, showYearbookAdminTab])
+
+  useEffect(() => {
+    if (activeTab === 'recruiting' && !showRecruitingTab) router.replace(TAB_ROUTES.home)
+  }, [activeTab, router, showRecruitingTab])
 
   const handleSignOut = useCallback(async () => {
     await auth.signOut()
@@ -554,6 +566,10 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     showGrantAdminTab,
     showNewsletterTab,
     showYearbookAdminTab,
+    showRecruitingTab,
+    canManageRecruiting,
+    recruitingBookingUrl,
+    setRecruitingBookingUrl,
     showNftApprovalsTab,
     showParticipantsModal,
     stats,

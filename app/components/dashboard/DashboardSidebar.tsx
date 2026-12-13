@@ -19,6 +19,7 @@ import {
   MailIcon,
   PenLineIcon,
   UserIcon,
+  UserPlusIcon,
   UsersIcon,
 } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
@@ -65,6 +66,7 @@ type DashboardNavigationProps = {
   showNftApprovalsTab: boolean
   showNewsletterTab: boolean
   showYearbookAdminTab: boolean
+  showRecruitingTab: boolean
   forceMemberView: boolean
   onToggleMemberView: (enabled: boolean) => void
   pictureUrl: string | null
@@ -101,6 +103,7 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
       { key: 'nft-approvals', label: 'NFT Approvals', icon: HexagonIcon },
       { key: 'newsletter', label: 'Newsletter', icon: MailIcon },
       { key: 'yearbook-admin', label: 'Yearbook Admin', icon: BookHeartIcon },
+      { key: 'recruiting', label: 'Recruiting', icon: UserPlusIcon },
     ],
   },
 ]
@@ -140,6 +143,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   showNftApprovalsTab,
   showNewsletterTab,
   showYearbookAdminTab,
+  showRecruitingTab,
   forceMemberView,
   onToggleMemberView,
   pictureUrl,
@@ -155,6 +159,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
     if (item.key === 'link-analytics') return showLinkAnalyticsTab
     if (item.key === 'newsletter') return showNewsletterTab
     if (item.key === 'yearbook-admin') return showYearbookAdminTab
+    if (item.key === 'recruiting') return showRecruitingTab
     return true
   }
 

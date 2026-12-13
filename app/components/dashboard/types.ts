@@ -48,6 +48,7 @@ export type DashboardTab =
   | 'attendance'
   | 'yearbook'
   | 'yearbook-admin'
+  | 'recruiting'
 
 export type DashboardMessage = {
   type: 'success' | 'error'
