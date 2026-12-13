@@ -36,7 +36,7 @@
     "test:recruiting:db": "node tests/recruiting-database.mjs",
     "test:recruiting:import": "node --test tests/recruiting-import.test.mjs",
     "test:recruiting:mail": "node --test tests/recruiting-mail.test.mjs",
-    "test:recruiting:api": "node --test tests/recruiting-reviews-api.test.mjs"
+    "test:recruiting:api": "node --test tests/recruiting-reviews-api.test.mjs tests/recruiting-admin-api.test.mjs"
   },
   "dependencies": {
     "@metaplex-foundation/mpl-core": "^1.10.0",
@@ -45,6 +45,7 @@
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.118.0",
     "@types/canvas-confetti": "^1.9.0",
+    "@uiw/react-md-editor": "^4.2.6",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
