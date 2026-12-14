@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server'
 import { runCvCheck } from '@/lib/server/recruiting/mail/cvCheck'
 import { processOutbox } from '@/lib/server/recruiting/mail/dispatch'
 import { runFollowUps } from '@/lib/server/recruiting/mail/followUps'
-import { syncGmail } from '@/lib/server/recruiting/mail/sync'
 
 // Recruiting background jobs (plan 11), scheduled in vercel.json. Same CRON_SECRET check as
-// /api/cron/nft-reconcile. Response: { ok, processed, ... } (no personal data).
+// /api/cron/nft-reconcile. Response: { ok, processed, ... } (no personal data). Replies arrive by
+// webhook instead (/api/recruiting/mail/inbound).
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const JOBS = {
   outbox: () => processOutbox(20),
   'cv-check': () => runCvCheck(20),
-  'gmail-sync': () => syncGmail(),
   'follow-ups': () => runFollowUps(new Date()),
 } as const
 

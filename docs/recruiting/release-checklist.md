@@ -33,27 +33,29 @@ Apply in this order. Each file is idempotent (safe to run twice).
        generator, and compare with the hand-written recruiting part.
 7. [ ] Update `docs/database/schema.md` "Current live count" lines if you track them.
 
-## 3. Google Workspace (recruiting@) **(you, as super admin)**
+## 3. recruiting@ Google Group and Mailgun **(you, as Workspace admin and Mailgun owner)**
 
-Follow `docs/maintenance/recruiting-gmail-setup.md`:
+Follow `docs/maintenance/recruiting-email-setup.md`:
 
-- [ ] `recruiting@tum-blockchain.com` exists as a licensed user mailbox.
-- [ ] Service account in the platform's Google Cloud project, Gmail API enabled.
-- [ ] Domain-wide delegation for its client ID with exactly
-      `https://www.googleapis.com/auth/gmail.send` and
-      `https://www.googleapis.com/auth/gmail.metadata`.
-- [ ] Board members who answer applicants have delegated access to the recruiting@ inbox in Gmail.
+- [ ] `recruiting@tum-blockchain.com` is a Google Group (not a user or alias): anyone on the web can
+      post, external members allowed, spam skips moderation; board members are members.
+- [ ] MX records for `mg.tum-blockchain.com` → `mxa.eu.mailgun.org`, `mxb.eu.mailgun.org`.
+- [ ] Mailgun route: match recipient `recruiting-inbound@mg.tum-blockchain.com` → store and notify
+      `https://<platform host>/api/recruiting/mail/inbound`, stop.
+- [ ] `recruiting-inbound@mg.tum-blockchain.com` added as a member of the group.
 
-## 4. Platform environment (Vercel, Production and Preview) **(you)**
+## 4. Platform environment (Vercel, Production) **(you)**
 
-- [ ] `RECRUITING_GOOGLE_SERVICE_ACCOUNT`: the service account's JSON key.
+- [ ] `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_REGION`: already set for the newsletter.
+- [ ] `MAILGUN_WEBHOOK_SIGNING_KEY`: Mailgun's HTTP webhook signing key (new).
 - [ ] `RECRUITING_MAILBOX`: `recruiting@tum-blockchain.com` (default).
 - [ ] `CRON_SECRET`: already set for the NFT cron; the recruiting crons use the same secret.
-- [ ] Leave `RECRUITING_GMAIL_API_BASE` and `RECRUITING_GOOGLE_TOKEN_URL` empty (test-only).
-- [ ] Vercel Pro picks up the new crons in `vercel.json` (outbox, cv-check and gmail-sync every
-      minute, follow-ups hourly). Check them under Settings → Cron Jobs after deploying.
+- [ ] Leave `RECRUITING_MAILGUN_API_BASE` empty (test-only). Delete any old
+      `RECRUITING_GOOGLE_SERVICE_ACCOUNT`, `RECRUITING_GMAIL_API_BASE`, `RECRUITING_GOOGLE_TOKEN_URL`.
+- [ ] Vercel Pro picks up the crons in `vercel.json` (outbox and cv-check every minute, follow-ups
+      hourly). Check them under Settings → Cron Jobs after deploying.
 - [ ] Preview deployments share the production database: the withdraw links in emails always point
-      at `recruiting_settings.website_base_url` (`https://www.tum-blockchain.com`).
+      at `recruiting_settings.website_base_url` (`https://tum-blockchain.com`).
 
 ## 5. Website environment (Vercel) **(you)**
 
@@ -64,7 +66,7 @@ Follow `docs/maintenance/recruiting-gmail-setup.md`:
       without storing IP addresses).
 - [ ] Existing `SUPABASE_URL` and `SUPABASE_ANON_KEY` stay as they are.
 - [ ] Privacy policy (`LINKS.privacyPolicy`) covers recruiting: what is stored, who sees it,
-      processors (Supabase, Vercel, Google, Cloudflare). Owned by Legal & Finance.
+      processors (Supabase, Vercel, Google, Mailgun, Cloudflare). Owned by Legal & Finance.
 
 ## 6. Deploy and first use
 
@@ -97,6 +99,7 @@ Follow `docs/maintenance/recruiting-gmail-setup.md`:
 - Retention and deletion of applicant data are out of scope (handled by the club).
 - AI screening, onboarding after acceptance, other cycle dates, calendar integration and
   notifications are out of scope (plan section 16).
-- Reply tracking reads Gmail headers only; replies are matched by thread, then by sender address.
+- Reply tracking reads headers only; replies are matched by thread, then by sender address. Board
+  replies are only seen when recruiting@ is in Cc ("Reply all").
 - The shared `DateTimePicker` shows the browser's own clock icon next to the component's icon
   (pre-existing, also on Attendance and Coffee Chats).

@@ -140,7 +140,7 @@ export async function findIneligibleCoInterviewers(db: RecruitingDbClient, ids: 
 }
 
 /**
- * Sends a freshly queued message now. `sent` on success; `queued` when Gmail is not configured or
+ * Sends a freshly queued message now. `sent` on success; `queued` when Mailgun is not configured or
  * the failure is transient (the per-minute cron retries); `failed` when the email engine gave up
  * (permanent error: bad recipient, missing variable).
  */

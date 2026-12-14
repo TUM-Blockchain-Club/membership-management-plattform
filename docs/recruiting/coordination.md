@@ -1,5 +1,9 @@
 # Recruiting build: coordination rules for agents
 
+> **Update 2026-12-14:** recruiting@ is now a Google Group and email goes through Mailgun, not the
+> Gmail API with a service account. Gmail-specific parts below are historical; the current setup is
+> `docs/maintenance/recruiting-email-setup.md`.
+
 Read `docs/recruiting/plan.md` first; this file adds the binding decisions and the rules for
 building it in parallel. If something here conflicts with the plan, this file wins.
 

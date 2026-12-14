@@ -281,8 +281,8 @@ kept only in the session scratch folder and deleted at handoff.
 - [ ] **CVs for WiSe 2026/27**: the person uploads them later. The importer supports `--cvs-dir` (files
       named `<Tally submission id>.pdf` or `<email>.pdf`) and needs `NEXT_PUBLIC_SUPABASE_URL` +
       `SUPABASE_SERVICE_ROLE_KEY` for the Storage upload. Tally's file URLs are signed and expire.
-- [ ] Vercel env vars and Google Workspace (recruiting@ service account): skipped for now by decision;
-      pushing to `feat/recruiting` triggers the preview deployment.
+- [ ] recruiting@ as a Google Group + Mailgun route and `MAILGUN_WEBHOOK_SIGNING_KEY` (session 5,
+      `docs/maintenance/recruiting-email-setup.md`). The Gmail service-account plan is dropped.
 - [ ] Cloudflare Turnstile keys on the website project (production refuses applications until set).
 - [ ] Privacy policy update (Legal & Finance), review the 7 email templates, grant the `recruiting`
       scope in Admin Access to non-board interviewers (Mohamed must not get it).
@@ -310,3 +310,23 @@ kept only in the session scratch folder and deleted at handoff.
   hash), `/membership/withdraw?token=…` shows a confirmation page on GET, only the button's POST
   withdraws, and withdrawal sets `outcome = 'withdrawn'` (no delete). Imported applications have no
   token, since they never received the confirmation email.
+
+## Session 5: 2026-12-14 (recruiting@ as a Google Group)
+
+Decision: no extra Google account. recruiting@ becomes a **Google Group** (board members are
+members). The Gmail API cannot send from or read a group, so the mail engine was changed:
+
+- Sending: Mailgun `messages.mime` (newsletter account, `mg.tum-blockchain.com`, EU), From/Reply-To
+  recruiting@, the group as hidden second envelope recipient. Our own Message-ID
+  (`<recruiting.<message uuid>@mg.tum-blockchain.com>`) is set before sending, so a retry asks the
+  Mailgun events API whether an earlier attempt went out (no double send).
+- Replies: the group has the member `recruiting-inbound@mg.tum-blockchain.com`; a Mailgun route
+  stores and notifies `POST /api/recruiting/mail/inbound` (HMAC-signed, `MAILGUN_WEBHOOK_SIGNING_KEY`).
+  Headers only; time from Mailgun's Received header. Board replies count when recruiting@ is in Cc.
+- Removed: Gmail client, Google service-account auth, `gmail-sync` cron (`vercel.json`), fake Google
+  server. No database migration: `gmail_message_id`/`gmail_thread_id` hold Message-IDs now,
+  `recruiting_gmail_sync` is unused.
+- UI: "Open in Gmail" → "Open in Google Groups" (group search for the applicant's address); board
+  replies are labelled "Reply from the board".
+- Tests: `test:recruiting:mail` 13/13 against the local stand-in (PostgREST 12.2.3 binary in session
+  scratch), with a fake Mailgun and signed notifications.

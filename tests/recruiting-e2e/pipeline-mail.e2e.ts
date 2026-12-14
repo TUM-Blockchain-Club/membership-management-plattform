@@ -1,15 +1,15 @@
 // Recruiting pipeline end to end with email (E9): invite → schedule → interviewed → accept and
-// reject through the approval dialog, checked against the fake Gmail server. Synthetic data only.
+// reject through the approval dialog, checked against the fake Mailgun server. Synthetic data only.
 //
 // Needs, besides what playwright.recruiting.config.ts describes:
-//   RECRUITING_E2E_FAKE_GMAIL   base URL of `node tests/helpers/fake-google.mjs <port>`, which the
-//                               platform uses (RECRUITING_GMAIL_API_BASE etc.)
+//   RECRUITING_E2E_FAKE_MAILGUN base URL of `node tests/helpers/fake-mailgun.mjs <port>`, which the
+//                               platform uses (RECRUITING_MAILGUN_API_BASE etc.)
 //   RECRUITING_E2E_MAIL_CYCLE   a semester with automatic emails on (any phase: applicants are
 //                               added manually)
 // Without both, the file is skipped. See docs/architecture/recruiting.md ("End to end locally").
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
-const FAKE_GMAIL = process.env.RECRUITING_E2E_FAKE_GMAIL?.replace(/\/$/, '')
+const FAKE_MAILGUN = process.env.RECRUITING_E2E_FAKE_MAILGUN?.replace(/\/$/, '')
 const CYCLE = process.env.RECRUITING_E2E_MAIL_CYCLE
 const BOOKING_LINK = 'https://cal.example.invalid/e2e-pipeline'
 const DEPARTMENTS = ['Marketing', 'Legal & Finance', 'Industry', 'IT & Development', 'Web3 Talents', 'External Affairs', 'Research']
@@ -17,16 +17,28 @@ const DEPARTMENTS = ['Marketing', 'Legal & Finance', 'Industry', 'IT & Developme
 test.describe.configure({ mode: 'serial' })
 // A board member abroad: interview times are entered and shown in German time regardless.
 test.use({ timezoneId: 'America/New_York' })
-test.skip(!FAKE_GMAIL || !CYCLE, 'set RECRUITING_E2E_FAKE_GMAIL and RECRUITING_E2E_MAIL_CYCLE')
+test.skip(!FAKE_MAILGUN || !CYCLE, 'set RECRUITING_E2E_FAKE_MAILGUN and RECRUITING_E2E_MAIL_CYCLE')
 
-type FakeMessage = { id: string; threadId: string; labelIds: string[]; headers: { name: string; value: string }[]; raw: string | null }
+type FakeSend = { id: string; to: string[]; mime: string }
+type FakeMessage = FakeSend & { headers: { name: string; value: string }[]; raw: string }
+
+/** Header block of a MIME message (continuation lines unfolded). */
+function parseHeaders(mime: string) {
+  const headers: { name: string; value: string }[] = []
+  for (const line of mime.split(/\r\n\r\n/)[0].split(/\r\n/)) {
+    if (/^[ \t]/.test(line) && headers.length) headers[headers.length - 1].value += line.replace(/^[ \t]+/, ' ')
+    else if (line.indexOf(':') > 0) headers.push({ name: line.slice(0, line.indexOf(':')), value: line.slice(line.indexOf(':') + 1).trim() })
+  }
+  return headers
+}
 
 const header = (message: FakeMessage, name: string) => message.headers.find((item) => item.name.toLowerCase() === name)?.value ?? ''
 
 async function sentTo(email: string): Promise<FakeMessage[]> {
-  const response = await fetch(`${FAKE_GMAIL}/__fake/messages`)
-  const { messages } = (await response.json()) as { messages: FakeMessage[] }
-  return messages.filter((message) => message.labelIds.includes('SENT') && header(message, 'to').includes(email))
+  const response = await fetch(`${FAKE_MAILGUN}/__fake/messages`)
+  const { messages } = (await response.json()) as { messages: FakeSend[] }
+  return messages.map((message) => ({ ...message, headers: parseHeaders(message.mime), raw: message.mime }))
+    .filter((message) => header(message, 'to').includes(email))
 }
 
 /** Decodes one MIME part (`text/plain` or `text/html`) of a raw message sent by the platform. */
@@ -100,6 +112,8 @@ test('invite, schedule, interviewed and accept send the right emails', async ({ 
   const [invite] = await sentTo(applicant.email)
   expect(header(invite, 'from')).toContain('recruiting@')
   expect(header(invite, 'reply-to')).toContain('recruiting@')
+  // The recruiting@ group gets every email as a second envelope recipient.
+  expect(invite.to).toContain('recruiting@tum-blockchain.com')
   const text = mimePart(invite.raw ?? '', 'text/plain')
   expect(text).toContain(BOOKING_LINK)
   expect(text).toContain('Pipeline')

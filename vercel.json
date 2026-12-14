@@ -13,10 +13,6 @@
       "schedule": "* * * * *"
     },
     {
-      "path": "/api/cron/recruiting/gmail-sync",
-      "schedule": "* * * * *"
-    },
-    {
       "path": "/api/cron/recruiting/follow-ups",
       "schedule": "23 * * * *"
     }

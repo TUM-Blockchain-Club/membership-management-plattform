@@ -1,7 +1,7 @@
 'use client'
 
 // Email history of one application for the side panel (E4): chronological list of sent emails
-// and applicant replies (headers only), send state with Retry, "Open in Gmail" and a
+// and applicant replies (headers only), send state with Retry, "Open in Google Groups" and a
 // waiting-on summary from lib/recruiting/indicators.ts.
 import { useState } from 'react'
 import useSWR from 'swr'
@@ -27,12 +27,17 @@ const fetcher = async (url: string): Promise<RecruitingMessagesResponse> => {
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const formatDate = (value: string | null) => (value ? dateFormat.format(new Date(value)) : null)
 
-export const gmailThreadUrl = (mailbox: string, threadId: string) =>
-  `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(mailbox)}#all/${encodeURIComponent(threadId)}`
+/** The recruiting@ Google Group's conversations with this applicant (search by their address). */
+export const groupConversationsUrl = (mailbox: string, applicantEmail: string) => {
+  const at = mailbox.lastIndexOf('@')
+  const group = encodeURIComponent(mailbox.slice(0, at))
+  const domain = encodeURIComponent(mailbox.slice(at + 1))
+  return `https://groups.google.com/a/${domain}/g/${group}/search?q=${encodeURIComponent(applicantEmail)}`
+}
 
 function messageLabel(message: RecruitingHistoryMessage): string {
   if (message.direction === 'in') return 'Reply from applicant'
-  if (!message.template_key) return 'Sent from Gmail'
+  if (!message.template_key) return 'Reply from the board'
   return RECRUITING_TEMPLATE_DEFINITIONS[message.template_key as RecruitingTemplateKey]?.label ?? message.template_key
 }
 
@@ -94,7 +99,6 @@ export function EmailHistory({ applicationId }: EmailHistoryProps) {
 
   const { application, messages, mailbox } = data
   const indicators = getRecruitingIndicators(application)
-  const threadId = application.gmail_thread_id ?? [...messages].reverse().find((message) => message.gmail_thread_id)?.gmail_thread_id ?? null
 
   let summary: string | null = null
   if (indicators.waitingOn === 'applicant') {
@@ -108,11 +112,11 @@ export function EmailHistory({ applicationId }: EmailHistoryProps) {
     <section aria-label="Email history" className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium">Emails</h3>
-        {threadId ? (
+        {messages.length > 0 && application.email ? (
           <Button asChild size="sm" variant="outline">
-            <a href={gmailThreadUrl(mailbox, threadId)} target="_blank" rel="noopener noreferrer">
+            <a href={groupConversationsUrl(mailbox, application.email)} target="_blank" rel="noopener noreferrer">
               <ExternalLink aria-hidden />
-              Open in Gmail
+              Open in Google Groups
             </a>
           </Button>
         ) : null}

@@ -7,7 +7,8 @@ full delivery plan live in `docs/recruiting/plan.md`; binding interfaces in
 Recruiting replaces the Tally form + Google Sheet + personal inboxes of earlier semesters with one
 pipeline: the club website writes applications straight into Supabase, the board works them in the
 `/recruiting` workspace of this platform, and every applicant email goes out from
-`recruiting@tum-blockchain.com` through the Gmail API.
+`recruiting@tum-blockchain.com` (a Google Group) through Mailgun. Replies reach the platform through
+a Mailgun route the group forwards to (`docs/maintenance/recruiting-email-setup.md`).
 
 ## Components
 
@@ -20,7 +21,8 @@ pipeline: the club website writes applications straight into Supabase, the board
 | Workspace UI | `app/(dashboard)/recruiting/**`, `app/dashboard/tabs/recruiting/**` | Table/board views, side panel, review queue, dashboard, questions, templates, semester settings. |
 | Form editor (experiment) | `/recruiting/questions/edit`, `supabase/recruiting_e11_form_editor.sql` | Board Members publish an edited copy of a semester's form as a new version before its first application (Puck). See `docs/recruiting/form-editor.md`. |
 | API routes | `app/api/recruiting/**` | Guarded by `requireRecruitingApi(capability)`; call the service-role RPCs with an explicit actor. |
-| Background jobs | `app/api/cron/recruiting/[job]` (scheduled in `vercel.json`) | Outbox, CV check, Gmail reply sync, follow-ups. |
+| Background jobs | `app/api/cron/recruiting/[job]` (scheduled in `vercel.json`) | Outbox, CV check, follow-ups. |
+| Inbound mail | `app/api/recruiting/mail/inbound` (Mailgun store-and-notify, signed) | Records applicant and board replies seen in the recruiting@ group, headers only. |
 | Importer | `scripts/import-recruiting-tally.mjs`, `scripts/lib/recruiting-import/**` | One-off import of a Tally export + board tracker (WiSe 2026/27). |
 
 ## Data flow
@@ -32,7 +34,8 @@ sequenceDiagram
   participant DB as Supabase (Postgres + Storage)
   participant P as Platform (/api/recruiting, service role)
   participant C as Cron (/api/cron/recruiting)
-  participant G as Gmail API (recruiting@)
+  participant G as Mailgun (sends as recruiting@)
+  participant R as recruiting@ Google Group
 
   A->>W: open /membership/apply
   W->>DB: select recruiting_public_cycle
@@ -46,7 +49,10 @@ sequenceDiagram
   P->>DB: recruiting_transition(actor, id, invite|schedule|...|accept|reject)
   DB-->>DB: state + event + queued email in one transaction
   P->>G: dispatchMessage(messageId) right away
-  C->>G: gmail-sync (headers only) → last_inbound_at
+  G->>R: hidden copy of every email
+  A->>R: applicant replies to recruiting@
+  R->>G: group member recruiting-inbound@mg… (Mailgun route)
+  G->>P: POST /api/recruiting/mail/inbound (signed, headers only) → last_inbound_at
   C->>DB: follow-ups after 4 and 8 days, then unresponsive
 ```
 
@@ -92,10 +98,9 @@ served only through short-lived signed URLs from a guarded route.
 | --- | --- | --- |
 | `outbox` | every minute | Send queued messages (website-queued and retries). |
 | `cv-check` | every minute | Check PDF bytes of new uploads, move them to `<cycle>/<application_id>.pdf`, set `cv_status`; delete unused `incoming/` objects older than a day. |
-| `gmail-sync` | every minute | Reply sync through the Gmail history API (metadata only). |
 | `follow-ups` | hourly | Queue follow-ups after 4 and 8 days, then mark unresponsive (only cycles with automation). |
 
-Gmail setup: `docs/maintenance/recruiting-gmail-setup.md`.
+Replies arrive by webhook, not cron. Email setup: `docs/maintenance/recruiting-email-setup.md`.
 
 ## Local development
 
@@ -117,7 +122,7 @@ data (`tests/fixtures/recruiting.mjs`, generated files); real applicant files ne
 
 ## End to end locally
 
-Production builds of both apps against one local stand-in, a fake Gmail and real sessions (how E9
+Production builds of both apps against one local stand-in, a fake Mailgun and real sessions (how E9
 verified the whole flow). Pick your own ports; never point any of it at real infrastructure.
 
 ```bash
@@ -126,13 +131,14 @@ export LOCAL_STACK_PORT_BASE=56000 LOCAL_STACK_DIR=$PWD/.local-stack
 pnpm local:reset
 pnpm local:psql -c "update recruiting_settings set value = 'http://localhost:3301' where key = 'website_base_url'"
 
-# 2. Fake Google token + Gmail API (prints three RECRUITING_* lines)
-node tests/helpers/fake-google.mjs 3199 > /tmp/fake-google.env &
-#    GET  http://127.0.0.1:3199/__fake/messages          everything sent (raw MIME included)
-#    POST http://127.0.0.1:3199/__fake/receive  {"from":"…","threadId":"…"}   an applicant reply
+# 2. Fake Mailgun API (prints the RECRUITING_MAILGUN_API_BASE and MAILGUN_* lines)
+node tests/helpers/fake-mailgun.mjs 3199 > /tmp/fake-mailgun.env &
+#    GET  http://127.0.0.1:3199/__fake/messages          everything sent (MIME and envelope recipients)
+#    Replies: POST a signed notification to /api/recruiting/mail/inbound (signedNotification() in
+#    tests/helpers/fake-mailgun.mjs builds one)
 
 # 3. Platform, production build, real auth (no DEV_AUTH_BYPASS)
-{ grep -v '^DEV_AUTH' .local-stack/platform.env; grep '^RECRUITING' /tmp/fake-google.env
+{ grep -v '^DEV_AUTH' .local-stack/platform.env; grep -E '^(RECRUITING|MAILGUN)' /tmp/fake-mailgun.env
   echo CRON_SECRET=local-cron-secret; echo RECRUITING_WEBSITE_URL=http://localhost:3301; } > /tmp/platform.env
 set -a; . /tmp/platform.env; set +a
 pnpm build && pnpm start -p 3300 &
@@ -144,7 +150,7 @@ NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA TURNSTILE_SECRET_KEY=1x0
 RECRUITING_FINGERPRINT_SALT=local pnpm build && pnpm start -p 3301 &
 
 # 5. Background jobs, by hand (Vercel cron in production)
-for job in cv-check outbox gmail-sync follow-ups; do
+for job in cv-check outbox follow-ups; do
   curl -H "Authorization: Bearer local-cron-secret" http://localhost:3300/api/cron/recruiting/$job; done
 ```
 
@@ -157,16 +163,14 @@ Things to know:
 - Create the semester with "New semester" in the semester selector or on `/recruiting/settings`
   (automation on). The website follows within about a minute: its pages are cached for 60 s, so the
   first visit after a change can still show the previous state.
-- The first `gmail-sync` run only stores Gmail's current history id; replies that arrived before it
-  are not matched. Run it once before injecting replies (production runs it every minute).
-- Interview invites and decisions start their own Gmail thread; only follow-ups continue the
+- Interview invites and decisions start their own thread; only follow-ups continue the
   invite or acceptance thread (`Re:` subject, `In-Reply-To`).
 - To make a follow-up due: `update recruiting_applications set next_follow_up_at = now() - interval '1 minute' where id = '…'`,
   then run `follow-ups` (it sends at once). After the second follow-up the next due run marks the
   application unresponsive.
 - `pnpm test:recruiting:e2e` (`tests/recruiting-e2e/`) drives the workspace with
   `DEV_AUTH_BYPASS`; `pipeline-mail.e2e.ts` also checks the emails when
-  `RECRUITING_E2E_FAKE_GMAIL=http://127.0.0.1:3199` and `RECRUITING_E2E_MAIL_CYCLE=<semester with
+  `RECRUITING_E2E_FAKE_MAILGUN=http://127.0.0.1:3199` and `RECRUITING_E2E_MAIL_CYCLE=<semester with
   automation on>` are set (start a second `pnpm start` with `DEV_AUTH_BYPASS=true` for it). The
   website's own flow is `scripts/e2e/recruiting-apply.e2e.mjs` in the website repo.
 

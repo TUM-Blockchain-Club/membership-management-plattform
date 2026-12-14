@@ -185,7 +185,9 @@ export type RecruitingMessageRow = {
   next_attempt_at: string
   claimed_at: string | null
   last_error: string | null
+  /** Historical name: the RFC Message-ID since recruiting@ became a Google Group sent via Mailgun. */
   gmail_message_id: string | null
+  /** Historical name: the conversation's thread id (the first Message-ID of the thread). */
   gmail_thread_id: string | null
   sent_at: string | null
   received_at: string | null
@@ -261,6 +263,7 @@ export type RecruitingSavedViewRow = {
   updated_at: string
 }
 
+/** Unused since replies arrive by Mailgun webhook; the table is kept (empty) for old deployments. */
 export type RecruitingGmailSyncRow = {
   id: boolean
   history_id: string | null

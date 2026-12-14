@@ -1,5 +1,9 @@
 # Recruiting on the Membership Platform: Architecture and Delivery Plan
 
+> **Update 2026-12-14:** recruiting@ is now a Google Group and email goes through Mailgun, not the
+> Gmail API with a service account. Gmail-specific parts below are historical; the current setup is
+> `docs/maintenance/recruiting-email-setup.md`.
+
 Status: **built locally** (all epochs E0–E8 merged into `feat/recruiting`; website on its own
 `feat/recruiting`). Release steps: `docs/recruiting/release-checklist.md`. The assumptions in
 section 15 were resolved with their defaults (see `docs/recruiting/coordination.md` §1).

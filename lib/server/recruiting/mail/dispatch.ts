@@ -9,13 +9,13 @@ import type { RecruitingEmailTemplateRow } from '@/lib/recruiting/types'
 import { findMissingVariables, renderEmail } from '@/lib/recruiting/templates'
 import { claimMessages, getRecruitingDb, markMessageFailed, markMessageSent } from '../db'
 import { getMailConfig, isPlainEmail, type MailConfig } from './config'
-import { GmailApiError, gmailGetMetadata, gmailListByLabel, gmailSend, headerValue } from './gmail'
-import { buildMimeMessage, isMessageId, toGmailRaw } from './mime'
+import { MailgunApiError, mailgunSendMime, mailgunWasAccepted } from './mailgun'
+import { buildMimeMessage, isMessageId } from './mime'
 import { cancelMessage, getMessageState, setRfcMessageId, type MailMessageRow } from './store'
 
 export type DispatchResult = { ok: boolean; error?: string }
 
-/** Header carrying our message id: lets a retry detect that a previous attempt already went out. */
+/** Header carrying our message id: marks the group's copy of a platform email as our own when it comes back inbound. */
 export const OUTBOX_HEADER = 'X-TBC-Recruiting-Message'
 
 const FOLLOW_UP_PARENTS: Partial<Record<RecruitingTemplateKey, RecruitingTemplateKey[]>> = {
@@ -51,8 +51,8 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 function isPermanent(error: unknown): boolean {
   if (error instanceof PermanentError) return true
-  // 400 from Gmail = the message itself is unacceptable (bad recipient, malformed raw).
-  if (error instanceof GmailApiError) return error.status === 400
+  // 400 from Mailgun = the message itself is unacceptable (bad recipient, malformed MIME).
+  if (error instanceof MailgunApiError) return error.status === 400
   // Everything else (auth/delegation not ready, 5xx, timeouts, database) is retried with backoff.
   return false
 }
@@ -74,7 +74,7 @@ const messageTime = (message: ThreadMessage) => Date.parse(message.sent_at ?? me
 
 type Threading = { threadId: string; subject: string; inReplyTo: string | null; references: string[] }
 
-/** Follow-ups continue the Gmail thread of the email they follow up. */
+/** Follow-ups continue the thread (In-Reply-To/References) of the email they follow up. */
 async function findThreading(message: MailMessageRow): Promise<Threading | null> {
   const parents = message.template_key ? FOLLOW_UP_PARENTS[message.template_key] : undefined
   if (!parents) return null
@@ -90,32 +90,18 @@ async function findThreading(message: MailMessageRow): Promise<Threading | null>
   if (!parent?.gmail_thread_id) return null
   const thread = rows.filter((row) => row.gmail_thread_id === parent.gmail_thread_id).sort((a, b) => messageTime(a) - messageTime(b))
   const ids = thread.map((row) => row.rfc_message_id).filter(isMessageId)
-  // Gmail only keeps a message in a thread when the subject matches: reuse the thread's subject.
+  // Mail clients group by subject too: reuse the thread's subject.
   const root = thread.find((row) => row.subject)?.subject ?? parent.subject ?? ''
   const subject = /^re:/i.test(root) ? root : `Re: ${root}`
   return { threadId: parent.gmail_thread_id, subject, inReplyTo: ids.at(-1) ?? null, references: ids }
 }
 
-/** After an uncertain earlier attempt: was this message already sent? (metadata scope: list SENT, read one header) */
-async function findAlreadySent(config: MailConfig, messageId: string): Promise<{ id: string; threadId: string } | null> {
-  const list = await gmailListByLabel(config, 'SENT', 15)
-  for (const candidate of list.messages ?? []) {
-    const metadata = await gmailGetMetadata(config, candidate.id, [OUTBOX_HEADER])
-    if (headerValue(metadata, OUTBOX_HEADER)?.trim() === messageId) return { id: metadata.id, threadId: metadata.threadId }
-  }
-  return null
-}
-
-async function fetchRfcMessageId(config: MailConfig, gmailId: string): Promise<string | null> {
-  try {
-    const metadata = await gmailGetMetadata(config, gmailId, ['Message-ID'])
-    const value = headerValue(metadata, 'Message-ID')?.trim() ?? null
-    return isMessageId(value) ? value : null
-  } catch (error) {
-    console.warn('[recruiting-mail] could not read Message-ID after send', { error: errorText(error) })
-    return null
-  }
-}
+/**
+ * Our Message-ID for a queued message: fixed before the first attempt, so a retry can ask Mailgun
+ * whether an earlier, uncertain attempt already went out. It is also the message's provider id
+ * (`gmail_message_id`) and, for a new conversation, the thread id.
+ */
+export const outboxMessageId = (config: MailConfig, messageId: string) => `<recruiting.${messageId}@${config.mailgunDomain}>`
 
 async function sendClaimed(config: MailConfig, message: MailMessageRow): Promise<DispatchResult> {
   try {
@@ -141,23 +127,27 @@ async function sendClaimed(config: MailConfig, message: MailMessageRow): Promise
 
     const threading = await findThreading(message)
     const subject = threading?.subject ?? rendered.subject
-    const raw = toGmailRaw(buildMimeMessage({
+    const rfcMessageId = outboxMessageId(config, message.id)
+    const mime = buildMimeMessage({
       from: { email: config.mailbox, name: 'TUM Blockchain Club' },
       to: { email: to, name: application.full_name },
       replyTo: config.mailbox,
       subject,
+      messageId: rfcMessageId,
       text: rendered.text,
       html: rendered.html,
       inReplyTo: threading?.inReplyTo ?? null,
       references: threading?.references ?? [],
       extraHeaders: { [OUTBOX_HEADER]: message.id },
-    }))
+    })
 
-    const previous = message.attempts > 1 ? await findAlreadySent(config, message.id) : null
-    const sent = previous ?? await gmailSend(config, raw, threading?.threadId ?? null)
-    const rfcMessageId = await fetchRfcMessageId(config, sent.id)
+    const alreadySent = message.attempts > 1 && await mailgunWasAccepted(config, rfcMessageId)
+    // The group is a second envelope recipient (not a visible Cc): the board sees every email in
+    // recruiting@, and the applicant only sees the club's address.
+    const sent = alreadySent ? { id: rfcMessageId } : await mailgunSendMime(config, [to, config.mailbox], mime)
+    const providerId = isMessageId(sent.id) ? sent.id : rfcMessageId
     const marked = await markMessageSent({
-      id: message.id, gmailMessageId: sent.id, gmailThreadId: sent.threadId, subject,
+      id: message.id, gmailMessageId: providerId, gmailThreadId: threading?.threadId ?? providerId, subject,
       html: rendered.html, text: rendered.text, fromEmail: config.mailbox,
     })
     if (!marked.ok) {
@@ -165,7 +155,7 @@ async function sendClaimed(config: MailConfig, message: MailMessageRow): Promise
       console.warn('[recruiting-mail] sent but could not mark sent', { messageId: message.id, error: marked.error })
       return { ok: true }
     }
-    if (rfcMessageId) await setRfcMessageId(message.id, rfcMessageId).catch((error) => console.warn('[recruiting-mail] rfc id not stored', { error: errorText(error) }))
+    await setRfcMessageId(message.id, providerId).catch((error) => console.warn('[recruiting-mail] rfc id not stored', { error: errorText(error) }))
     return { ok: true }
   } catch (error) {
     const reason = errorText(error)
@@ -180,7 +170,7 @@ async function sendClaimed(config: MailConfig, message: MailMessageRow): Promise
   }
 }
 
-/** Sends one queued message now. `{ ok: true }` once it is sent (also if it was sent already). */
+/** Sends one queued message now through Mailgun. `{ ok: true }` once it is sent (also if it was sent already). */
 export async function dispatchMessage(messageId: string): Promise<DispatchResult> {
   try {
     const config = getMailConfig()

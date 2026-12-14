@@ -1,5 +1,9 @@
 # Handout: take the recruiting system live
 
+> **Update 2026-12-14:** recruiting@ is now a Google Group and email goes through Mailgun, not the
+> Gmail API with a service account. Gmail-specific parts below are historical; the current setup is
+> `docs/maintenance/recruiting-email-setup.md`.
+
 You are an agent with access to the club's connectors (Supabase, Vercel, Tally, GitHub) and you are
 taking over a recruiting system that another agent team built and tested **locally only**. Your job
 is to connect it to the real infrastructure safely. Read this whole file before doing anything.

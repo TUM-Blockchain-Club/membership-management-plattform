@@ -13,6 +13,8 @@ export type RecruitingHistoryMessage = Omit<RecruitingMessageRow, 'body_html' | 
 
 export type RecruitingHistoryApplication = RecruitingIndicatorInput & {
   id: string
+  /** For the Google Groups search link. */
+  email: string
   gmail_thread_id: string | null
   follow_up_count: number
   next_follow_up_at: string | null
@@ -27,7 +29,7 @@ export type RecruitingMessagesResponse = {
 }
 
 const MESSAGE_COLUMNS = 'id, cycle_id, application_id, direction, template_key, variables, subject, triggered_by_member_id, state, attempts, next_attempt_at, claimed_at, last_error, gmail_message_id, gmail_thread_id, sent_at, received_at, created_at, updated_at'
-const APPLICATION_COLUMNS = 'id, cycle_id, stage, outcome, submitted_at, interview_at, last_outbound_at, last_inbound_at, unresponsive_at, gmail_thread_id, follow_up_count, next_follow_up_at'
+const APPLICATION_COLUMNS = 'id, cycle_id, email, stage, outcome, submitted_at, interview_at, last_outbound_at, last_inbound_at, unresponsive_at, gmail_thread_id, follow_up_count, next_follow_up_at'
 
 const time = (message: { sent_at: string | null; received_at: string | null; created_at: string }) =>
   Date.parse(message.sent_at ?? message.received_at ?? message.created_at)

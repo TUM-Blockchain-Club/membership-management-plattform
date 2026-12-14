@@ -1,6 +1,6 @@
 import 'server-only'
 
-// RFC 5322 / 2045 / 2047 message builder for the Gmail API `raw` field: multipart/alternative
+// RFC 5322 / 2045 / 2047 message builder for Mailgun's messages.mime endpoint: multipart/alternative
 // with a UTF-8 text and HTML part (base64), encoded-word headers for non-ASCII, CRLF line ends.
 // Header values are stripped of CR/LF so no value can inject headers.
 import { randomBytes } from 'node:crypto'
@@ -13,6 +13,8 @@ export type MimeMessageInput = {
   to: MimeAddress
   replyTo?: string | null
   subject: string
+  /** Our own RFC Message-ID (with angle brackets): known before sending, so retries can be checked. */
+  messageId?: string | null
   text: string
   html: string
   /** RFC Message-ID (with angle brackets) of the message this one answers. */
@@ -82,6 +84,7 @@ export function buildMimeMessage(input: MimeMessageInput): string {
   if (input.replyTo) headers.push(`Reply-To: ${formatAddress({ email: input.replyTo })}`)
   headers.push(`Subject: ${encodeHeaderText(input.subject)}`)
   headers.push(`Date: ${(input.date ?? new Date()).toUTCString().replace('GMT', '+0000')}`)
+  if (isMessageId(input.messageId)) headers.push(`Message-ID: ${input.messageId.trim()}`)
   if (isMessageId(input.inReplyTo)) headers.push(`In-Reply-To: ${input.inReplyTo.trim()}`)
   const references = (input.references ?? []).map((id) => id.trim()).filter(isMessageId)
   if (references.length) headers.push(`References: ${references.slice(-20).join(`${CRLF} `)}`)
@@ -109,9 +112,6 @@ export function buildMimeMessage(input: MimeMessageInput): string {
   ].join(CRLF)
 }
 
-/** Gmail API `raw`: base64url of the full message. */
-export const toGmailRaw = (message: string) => Buffer.from(message, 'utf8').toString('base64url')
-
 /** "Name <a@b>" or "a@b" → lower-case address, or null. */
 export function parseEmailAddress(header: string | null | undefined): string | null {
   if (!header) return null
@@ -119,3 +119,18 @@ export function parseEmailAddress(header: string | null | undefined): string | n
   const candidate = (angle ? angle[1] : header.split(',')[0]).trim().replace(/^"|"$/g, '').toLowerCase()
   return isPlainEmail(candidate) ? candidate : null
 }
+
+/** Every address in an address-list header ("A <a@x>, b@y"), lower-case, valid ones only. */
+export function parseEmailAddresses(header: string | null | undefined): string[] {
+  if (!header) return []
+  const found = new Set<string>()
+  for (const match of header.matchAll(/<([^<>\s]+@[^<>\s]+)>|([^\s<>,;"]+@[^\s<>,;"]+)/g)) {
+    const candidate = (match[1] ?? match[2]).toLowerCase()
+    if (isPlainEmail(candidate)) found.add(candidate)
+  }
+  return [...found]
+}
+
+/** Message-IDs in an In-Reply-To or References header, in order. */
+export const parseMessageIds = (header: string | null | undefined): string[] =>
+  (header ?? '').match(/<[^<>\s]+@[^<>\s]+>/g) ?? []
