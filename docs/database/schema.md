@@ -203,7 +203,7 @@ conversion drops attendance. See `docs/architecture/attendance.md`.
 
 `admin_assignments` is the canonical delegated-permissions table. Its composite
 primary key is `(member_id, scope)` with scopes `coffee_chats`, `nfts`,
-`newsletter`, `grants`, `yearbook`; it also records `assigned_by` and `created_at`. Board members have
+`newsletter`, and `yearbook`. It also records `assigned_by` and `created_at`. Board members have
 automatic access without assignments. `admin_access_audit` stores immutable
 application-level grant/revoke/import history with target, scope, actor member
 and auth IDs, and timestamp.
@@ -695,8 +695,12 @@ pnpm lint
 pnpm build
 ```
 
-### Event grant applications
+### Retired event grant applications
 
-`supabase/event_grants.sql` adds optional `events.grant_url` and `event_grant_applications(event_id, member_id, created_at)`. The composite key prevents duplicate applications. RLS permits members to read/withdraw only their own applications and apply only to non-ended external events without an external grant link. Board members and the central `grants` scope can read all applications. No public applicant counts or lists are exposed. External form clicks are not recorded as completed applications.
-
-The central role assignment and audit scope constraints now include `grants`; only Board Members may assign this scope through `set_admin_access`.
+On databases that ran `supabase/event_grants.sql`,
+`supabase/retire_event_grants.sql` deletes every row in
+`event_grant_applications(event_id, member_id, created_at)`, revokes portal
+access, and removes its RLS policies and `can_manage_event_grants()` RPC.
+The central scope functions treat `grants` as inactive. The legacy table,
+`events.grant_url`, and historical `grants` assignment and audit rows can remain.
+The event editor and dashboard queries omit `grant_url`.

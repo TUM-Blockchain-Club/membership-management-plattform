@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { isAdminAccessChange } from '@/lib/adminAccess'
+import { ADMIN_SCOPES, isAdminAccessChange } from '@/lib/adminAccess'
 import { AdminAccessError, requireBoardAdminAccess } from '@/lib/server/adminAccess'
 
 function failure(error: unknown) {
@@ -9,10 +9,11 @@ function failure(error: unknown) {
 export async function GET() {
   try {
     const client = await requireBoardAdminAccess()
+    const scopes = ADMIN_SCOPES.map(({ key }) => key)
     const [members, assignments, audit] = await Promise.all([
       client.from('members_main').select('id, Name, Department, Role, Status').order('Name'),
-      client.from('admin_assignments').select('member_id, scope'),
-      client.from('admin_access_audit').select('id, member_id, scope, action, actor_member_id, created_at').order('created_at', { ascending: false }).limit(50),
+      client.from('admin_assignments').select('member_id, scope').in('scope', scopes),
+      client.from('admin_access_audit').select('id, member_id, scope, action, actor_member_id, created_at').in('scope', scopes).order('created_at', { ascending: false }).limit(50),
     ])
     if (members.error || assignments.error || audit.error) throw new Error('Read failed')
     return NextResponse.json({ members: members.data, assignments: assignments.data, audit: audit.data }, { headers: { 'Cache-Control': 'private, no-store' } })

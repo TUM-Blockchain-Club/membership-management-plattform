@@ -59,12 +59,9 @@ type DashboardNavigationProps = {
   onTitleClick: () => void
   canUseMemberViewToggle: boolean
   showLinkAnalyticsTab: boolean
-  showGrantAdminTab: boolean
   showAdminAccessTab: boolean
-  showCoffeeChatsAdminTab: boolean
   showNftApprovalsTab: boolean
   showNewsletterTab: boolean
-  showYearbookAdminTab: boolean
   forceMemberView: boolean
   onToggleMemberView: (enabled: boolean) => void
   pictureUrl: string | null
@@ -94,22 +91,25 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
     label: 'Administration',
     items: [
       { key: 'admin-access', label: 'Admin Access', icon: ShieldCheckIcon },
-      { key: 'event-grants', label: 'Event Grants', icon: CalendarIcon },
       { key: 'stats', label: 'Statistics', icon: BarChart3Icon },
       { key: 'link-analytics', label: 'Link Analytics', icon: LinkIcon },
-      { key: 'coffee-chats-admin', label: 'Coffee Chats Admin', icon: CoffeeIcon },
       { key: 'nft-approvals', label: 'NFT Approvals', icon: HexagonIcon },
       { key: 'newsletter', label: 'Newsletter', icon: MailIcon },
-      { key: 'yearbook-admin', label: 'Yearbook Admin', icon: BookHeartIcon },
     ],
   },
 ]
 
 const NAVIGATION_ITEMS = NAVIGATION_GROUPS.flatMap((group) => group.items)
 
+function getSidebarTab(tab: DashboardTab): DashboardTab {
+  if (tab === 'coffee-chats-admin') return 'coffee-chats'
+  if (tab === 'yearbook-admin') return 'yearbook'
+  return tab
+}
+
 export function getDashboardTabLabel(tab: DashboardTab) {
   if (tab === 'profile') return 'My Profile'
-  return NAVIGATION_ITEMS.find((item) => item.key === tab)?.label ?? 'Dashboard'
+  return NAVIGATION_ITEMS.find((item) => item.key === getSidebarTab(tab))?.label ?? 'Dashboard'
 }
 
 function getInitials(name: string | null | undefined) {
@@ -135,11 +135,8 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   canUseMemberViewToggle,
   showLinkAnalyticsTab,
   showAdminAccessTab,
-  showGrantAdminTab,
-  showCoffeeChatsAdminTab,
   showNftApprovalsTab,
   showNewsletterTab,
-  showYearbookAdminTab,
   forceMemberView,
   onToggleMemberView,
   pictureUrl,
@@ -147,14 +144,12 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   const { isMobile, setOpenMobile } = useSidebar()
   const memberName = member?.Name || 'Member'
   const memberEmail = member?.['TBC Email'] || 'TBC member account'
+  const activeSidebarTab = getSidebarTab(activeTab)
   const isItemVisible = (item: NavigationItem) => {
-    if (item.key === 'event-grants') return showGrantAdminTab
     if (item.key === 'admin-access') return showAdminAccessTab
-    if (item.key === 'coffee-chats-admin') return showCoffeeChatsAdminTab
     if (item.key === 'nft-approvals') return showNftApprovalsTab
     if (item.key === 'link-analytics') return showLinkAnalyticsTab
     if (item.key === 'newsletter') return showNewsletterTab
-    if (item.key === 'yearbook-admin') return showYearbookAdminTab
     return true
   }
 
@@ -214,8 +209,8 @@ export const DashboardSidebar = memo(function DashboardSidebar({
                           <SidebarMenuButton
                             asChild
                             tooltip={item.label}
-                            isActive={activeTab === item.key}
-                            aria-current={activeTab === item.key ? 'page' : undefined}
+                            isActive={activeSidebarTab === item.key}
+                            aria-current={activeSidebarTab === item.key ? 'page' : undefined}
                             className="h-9 px-3 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:px-2"
                           >
                             <Link

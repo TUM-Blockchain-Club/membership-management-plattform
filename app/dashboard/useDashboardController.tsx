@@ -100,7 +100,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const effectiveCanManageBoardTools = canManageBoardTools(member, hasSpecialAccess) && !forceMemberView
   const showLinkAnalyticsTab = effectiveCanManageBoardTools
   const showNftApprovalsTab = canManageNftRequests && !forceMemberView
-  const showGrantAdminTab = (effectiveIsBoardMember || initialData.canManageGrants === true) && !forceMemberView
   const showAdminAccessTab = effectiveIsBoardMember
   const showNewsletterTab = (effectiveIsBoardMember || initialData.canManageNewsletter === true) && !forceMemberView
   const showYearbookAdminTab = (effectiveIsBoardMember || initialData.canManageYearbook === true) && !forceMemberView
@@ -551,7 +550,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     showLinkAnalyticsTab,
     showMemberEditorModal,
     showAdminAccessTab,
-    showGrantAdminTab,
     showNewsletterTab,
     showYearbookAdminTab,
     showNftApprovalsTab,
