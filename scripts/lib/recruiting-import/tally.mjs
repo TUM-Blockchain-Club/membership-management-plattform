@@ -2,6 +2,7 @@
 // (`lib/recruiting/form-v1.json`): typed columns, `answers` and `department_ratings`.
 import {
   DEPARTMENTS,
+  normalizeDepartment,
   normalizeDegree,
   normalizeEmail,
   normalizeHours,
@@ -51,7 +52,7 @@ export const TALLY_COLUMNS = [
   { key: 'hackathon_before', match: (h) => h.startsWith('have you ever taken part in a hackathon') },
   { key: 'hackathon_experience', match: (h) => h.startsWith('what was your experience like') },
   { key: 'own_initiative', match: (h) => h === 'own initiative!' || h === 'own initiative' },
-  ...DEPARTMENTS.map((department) => ({ key: `rating:${department}`, match: (h) => h === department.toLowerCase() })),
+  ...DEPARTMENTS.map((department) => ({ key: `rating:${department}`, match: (h) => normalizeDepartment(h) === department })),
   { key: 'hours_per_week', match: (h) => h.startsWith('how many hours per week') },
   { key: 'onboarding_choice', match: (h) => h === 'onboarding availability' },
   { key: 'onboarding_checkbox', match: (h) => h.startsWith('onboarding availability (') },

@@ -123,7 +123,7 @@ test('the questions freeze once the semester has an application', async ({ page 
     full_name: 'Erin Example', email: `form-editor-${Date.now()}@example.invalid`, linkedin_url: 'https://linkedin.example.invalid/in/erin',
     in_munich: true, university: 'TUM', subject: 'Informatics', degree: 'Bachelor', semester: '3', blockchain_connection: 'Synthetic',
     proud_projects: 'Synthetic', stand_out: 'Synthetic', hackathon_before: false,
-    department_ratings: { Marketing: 1, 'Legal & Finance': 1, Industry: 1, 'IT & Development': 1, 'Web3 Talents': 1, 'External Affairs': 1, Research: 1 },
+    department_ratings: { Marketing: 1, 'Legal & Finance': 1, Industry: 1, 'IT & Development': 1, 'Web3 Talents': 1, 'External Relations': 1, Research: 1 },
     hours_per_week: 10, onboarding_available: true, privacy_consent: true,
   }
   const added = await page.request.post('/api/recruiting/applications/manual', { data: { cycle_id: cycleId, answers, cv_path: null } })

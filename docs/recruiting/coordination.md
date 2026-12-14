@@ -47,7 +47,7 @@ building it in parallel. If something here conflicts with the plan, this file wi
   with capabilities `access`, `edit_templates`, `manage_cycles`. TS mirror:
   `lib/recruiting/permissions.ts`; server helper: `lib/server/recruiting/access.ts`.
 - **Departments** (exact strings, order as on the form): Marketing, Legal & Finance, Industry,
-  IT & Development, Web3 Talents, External Affairs, Research.
+  IT & Development, Web3 Talents, External Relations, Research.
 - **Email**: transitions queue a `recruiting_messages` row (`state = 'queued'`, `template_key`,
   `variables jsonb` snapshot). The platform route then calls `dispatchMessage(messageId)` from
   `lib/server/recruiting/mail/dispatch.ts` to send immediately; the per-minute cron retries. The

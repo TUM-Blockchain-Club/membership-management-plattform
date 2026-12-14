@@ -3,10 +3,8 @@
 // why a button is disabled, and the user-facing error messages. Safe for client and server.
 import {
   RECRUITING_DEPARTMENTS,
-  RECRUITING_FINAL_DEPARTMENTS,
   RECRUITING_STAGES,
   type RecruitingDepartment,
-  type RecruitingFinalDepartment,
 } from '@/lib/recruiting/constants'
 import {
   isRecruitingAction,
@@ -30,7 +28,7 @@ export type RecruitingBulkAction = (typeof RECRUITING_BULK_ACTIONS)[number]
 export type RecruitingActionPayload = {
   interview_at?: string
   co_interviewer_member_ids?: number[]
-  final_department?: RecruitingFinalDepartment | null
+  final_department?: RecruitingDepartment | null
   reason?: string | null
 }
 
@@ -57,8 +55,8 @@ export function parseOffsetTimestamp(value: unknown): string | null {
   return year >= 2000 && year <= 2100 ? new Date(ms).toISOString() : null
 }
 
-const isFinalDepartment = (value: unknown): value is RecruitingFinalDepartment =>
-  typeof value === 'string' && (RECRUITING_FINAL_DEPARTMENTS as readonly string[]).includes(value)
+const isFinalDepartment = (value: unknown): value is RecruitingDepartment =>
+  typeof value === 'string' && (RECRUITING_DEPARTMENTS as readonly string[]).includes(value)
 
 /** Validates and normalises the payload for one action. Keys an action does not use are dropped. */
 export function parseActionPayload(action: RecruitingAction, raw: unknown): PayloadResult {

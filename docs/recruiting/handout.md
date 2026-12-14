@@ -131,11 +131,9 @@ Check each and note the real values:
 - **Email matching**: the signed-in user is matched by `lower("TBC Email") = lower(auth email)`.
 - **Member id type**: `members_main.id` (the SQL assumes `bigint`; the local reconstruction made
   it an identity column; production may be plain `bigint`).
-- **Department names**: the recruiting form uses `Marketing, Legal & Finance, Industry,
-  IT & Development, Web3 Talents, External Affairs, Research`. The platform's
-  `members_main."Department"` and `cms_departments` may say **External Relations** instead of
-  External Affairs (the website maps one to the other). Decide whether `final_department` on
-  acceptance should store the member-side spelling; note the decision.
+- **Department names**: the recruiting form, members directory, CMS, and accepted department use
+  the same names: Marketing, Legal & Finance, Industry, IT & Development, Web3 Talents,
+  External Relations, and Research.
 - **Existing helper functions** used or mirrored: `current_member_id()`, `auth.jwt()`, the
   `check_email_*` family. Confirm signatures.
 - **Grants pattern**: how other server-only features (e.g. the Yearbook, `supabase/yearbook.sql`)

@@ -69,7 +69,7 @@ insert into public.members_main(id, "Name", "TBC Email", "Role", "Status", "Depa
   (7, 'Lin Nolink', 'member7@example.invalid', 'Board Member', 'Active', 'Industry');
 `
 
-const ratings = { Marketing: 1, 'Legal & Finance': 2, Industry: 3, 'IT & Development': 4, 'Web3 Talents': 5, 'External Affairs': 0, Research: 1 }
+const ratings = { Marketing: 1, 'Legal & Finance': 2, Industry: 3, 'IT & Development': 4, 'Web3 Talents': 5, 'External Relations': 0, Research: 1 }
 let emailCounter = 0
 const payload = (overrides = {}) => ({
   full_name: 'Alex Example', email: `applicant${++emailCounter}@example.invalid`, linkedin_url: 'linkedin.com/in/alex',
@@ -791,6 +791,33 @@ try {
   assert.equal(cvError('incoming/swapped.docx'), 'format')
   assert.equal(cvError('incoming/large.docx'), 'too_large')
   assert.equal(cvError(uploadCv()), 'ok')
+
+  // Migrate historical records and accept a cached form's former rating key.
+  {
+    const renamed = readFileSync('supabase/recruiting_e13_external_relations.sql', 'utf8')
+    const { 'External Relations': externalRating, ...otherRatings } = ratings
+    const legacyRatings = { ...otherRatings, 'External Affairs': externalRating }
+    const preservedAnswers = { stand_out: 'I worked in External Affairs.' }
+    sql([
+      "update public.recruiting_form_versions set definition = replace(definition::text, 'External Relations', 'External Affairs')::jsonb where version = 2;",
+      "update public.recruiting_applications set department_ratings = " + j(legacyRatings) + ", answers = " + j(preservedAnswers) + " where id = " + q(stored.id) + ";",
+      "insert into public.recruiting_events (cycle_id, application_id, type, payload) values (" + q(OPEN) + ", " + q(stored.id) + ", 'imported_tracker_state', " + j({ most_likely_department: 'External Affairs', final_department: 'Research' }) + ");",
+    ].join('\n'))
+    sql(renamed)
+    sql(renamed)
+    assert.deepEqual(app(stored.id).department_ratings, ratings)
+    assert.deepEqual(app(stored.id).answers, preservedAnswers)
+    assert.equal(scalar("select payload->>'most_likely_department' from public.recruiting_events where type = 'imported_tracker_state' and application_id = " + q(stored.id)), 'External Relations')
+    assert.equal(scalar("select payload->>'final_department' from public.recruiting_events where type = 'imported_tracker_state' and application_id = " + q(stored.id)), 'Research')
+    assert.equal(scalar("select definition::text like '%External Affairs%' from public.recruiting_form_versions where version = 2"), 'f')
+    assert.equal(scalar("select has_function_privilege('anon', 'public.recruiting_prepare_application(jsonb,jsonb)', 'execute')"), 'f')
+    const cachedBody = payload({ email: 'cached-form@example.invalid', department_ratings: legacyRatings })
+    const submitted = submit(cachedBody, uploadCv())
+    assert.equal(submitted.ok, true, JSON.stringify(submitted))
+    assert.deepEqual(JSON.parse(scalar("select department_ratings::text from public.recruiting_applications where reference = " + q(submitted.reference))), ratings)
+  }
+  console.log('ok - department rename preserves existing ratings and accepts cached submissions')
+
   console.log('PASS: recruiting database')
 } finally {
   if (started) server('pg_ctl', ['-D', join(dir, 'data'), '-m', 'immediate', '-w', 'stop'])

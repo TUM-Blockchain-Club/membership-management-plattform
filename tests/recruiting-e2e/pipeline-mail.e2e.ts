@@ -12,7 +12,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 const FAKE_GMAIL = process.env.RECRUITING_E2E_FAKE_GMAIL?.replace(/\/$/, '')
 const CYCLE = process.env.RECRUITING_E2E_MAIL_CYCLE
 const BOOKING_LINK = 'https://cal.example.invalid/e2e-pipeline'
-const DEPARTMENTS = ['Marketing', 'Legal & Finance', 'Industry', 'IT & Development', 'Web3 Talents', 'External Affairs', 'Research']
+const DEPARTMENTS = ['Marketing', 'Legal & Finance', 'Industry', 'IT & Development', 'Web3 Talents', 'External Relations', 'Research']
 
 test.describe.configure({ mode: 'serial' })
 // A board member abroad: interview times are entered and shown in German time regardless.

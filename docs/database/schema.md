@@ -18,6 +18,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/newsletter_projects.sql`
   - `supabase/coffee_chats.sql`
   - `supabase/public_members.sql`
+  - `supabase/cms_external_relations.sql`
   - `supabase/recruiting.sql`
 - Import tooling:
   - `scripts/import-external-events-csv.mjs`
@@ -78,6 +79,10 @@ Read-only public projection of visible members from `public.members_main` (`supa
 Columns: `id`, `name`, `group` (`board` | `core` | `alumni` | `advisor` | `honorary`), `title` (`President` | `Vice President` | `null`), `department`, `picture_url` (`https://` URLs in `member-pictures` only), `linkedin`, `github`, `twitter`, `instagram`.
 
 Runs with view-owner rights (`security_invoker = false`) intentionally so `anon` can `SELECT` from the view without any access to `public.members_main` (the Supabase advisor's `security_definer_view` finding is expected).
+
+### `public.cms_departments`
+
+Publishes the club website’s department names, short labels, and descriptions. The `name` and `short_name` for **External Relations** both use the full department name, so member cards and department filters use the same label. Apply `supabase/cms_external_relations.sql` before rebuilding the website.
 
 ### `public.events`
 
@@ -771,11 +776,9 @@ Tests: `pnpm test:recruiting:mail` (isolated local stand-in + fake Google/Gmail 
 
 Applied to production on 2026-12-14 (see `docs/recruiting/go-live-log.md`). Idempotent.
 
-- `final_department` stores the member-side spelling used by `members_main."Department"` and
-  `cms_departments`: **External Relations** instead of the form's External Affairs. The form, its
-  ratings and `department_ratings` keys keep External Affairs. `recruiting_transition` is recreated
-  with that list; TS mirror `RECRUITING_FINAL_DEPARTMENTS` / `toFinalDepartment` in
-  `lib/recruiting/constants.ts`; the importer maps tracker values with `normalizeFinalDepartment`.
+- `final_department` stores the department name used by `members_main."Department"` and
+  `cms_departments`. The subsequent department rename standardizes the form and ratings on the
+  same names.
 - `recruiting_settings.website_base_url` = `https://tum-blockchain.com` (no `www`).
 - Re-running `supabase/recruiting.sql` restores the old `recruiting_transition`; always re-apply this
   file afterwards.
@@ -878,3 +881,9 @@ except that the onboarding question no longer names the WiSe 26/27 weekend. The 
 `recruiting_cycles.form_version` to default to 2, so semesters created after it use version 2.
 Existing semesters keep their version, and the Tally importer always pins version 1. Apply it after
 `supabase/recruiting.sql`; it is idempotent.
+
+### Recruiting department name (`supabase/recruiting_e13_external_relations.sql`)
+
+External Relations is the department name in the application form, department ratings, accepted assignments, and structured tracker imports. The migration updates existing form definitions and rating keys in place, preserving form version IDs and rating values. Applicant-written answers stay verbatim.
+
+An application form already open during rollout can still send the former rating key. `recruiting_prepare_application` maps that key to External Relations before validating the rating, so cached forms can submit while all stored ratings use the canonical name. Historical Tally and tracker exports are normalized at import.

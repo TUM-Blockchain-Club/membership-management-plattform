@@ -8,7 +8,7 @@
 // The cycle is inserted with automation disabled and no message is left `queued`, so loading the
 // fixture never sends email.
 
-const DEPARTMENTS = ['Marketing', 'Legal & Finance', 'Industry', 'IT & Development', 'Web3 Talents', 'External Affairs', 'Research']
+const DEPARTMENTS = ['Marketing', 'Legal & Finance', 'Industry', 'IT & Development', 'Web3 Talents', 'External Relations', 'Research']
 const RUBRIC_KEYS = ['motivation', 'blockchain', 'proof_of_work', 'initiative', 'department_fit']
 const FIRST_NAMES = ['Alex', 'Robin', 'Sam', 'Kim', 'Jo', 'Charlie', 'Mika', 'Noa', 'Luca', 'Toni', 'Rene', 'Kai', 'Lou', 'Ari', 'Eli', 'Jules']
 const LAST_NAMES = ['Example', 'Sample', 'Testmann', 'Placeholder', 'Fixture', 'Mockingbird', 'Dummy', 'Specimen', 'Prototype', 'Draft']

@@ -36,6 +36,7 @@ const REPO_MIGRATIONS = [
   'members_default_role.sql',
   'members_passive_ex_core.sql',
   'public_members.sql',
+  'cms_external_relations.sql',
   'link_redirect_assets.sql',
   'member_picture_wall.sql',
   'member_pictures_limits.sql',

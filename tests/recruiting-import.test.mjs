@@ -13,7 +13,7 @@ import ExcelJS from 'exceljs'
 import { parseCsv, parseCsvTable } from '../scripts/lib/recruiting-import/csv.mjs'
 import { databaseUrlToEnv } from '../scripts/lib/recruiting-import/db.mjs'
 import {
-  normalizeDegree, normalizeFinalDepartment, normalizeHours, normalizeSemester, normalizeUniversity, parseCliInstant, parseLocalDateTime, url,
+  normalizeDegree, normalizeDepartment, normalizeHours, normalizeSemester, normalizeUniversity, parseCliInstant, parseLocalDateTime, url,
 } from '../scripts/lib/recruiting-import/normalize.mjs'
 import { buildImportPlan } from '../scripts/lib/recruiting-import/plan.mjs'
 import { formatReport, runImport } from '../scripts/lib/recruiting-import/run.mjs'
@@ -143,10 +143,10 @@ describe('normalisation', () => {
   })
 
   test('final department uses the member-side spelling', () => {
-    assert.equal(normalizeFinalDepartment('External Affairs'), 'External Relations')
-    assert.equal(normalizeFinalDepartment(' external relations '), 'External Relations')
-    assert.equal(normalizeFinalDepartment('Research'), 'Research')
-    assert.equal(normalizeFinalDepartment('Sales'), null)
+    assert.equal(normalizeDepartment('External Affairs'), 'External Relations')
+    assert.equal(normalizeDepartment(' external relations '), 'External Relations')
+    assert.equal(normalizeDepartment('Research'), 'Research')
+    assert.equal(normalizeDepartment('Sales'), null)
   })
 
   test('time zones', () => {
@@ -290,7 +290,7 @@ describe('import against PostgreSQL', { skip: !bin && 'PostgreSQL binaries not f
     assert.equal(ada.columns.degree, 'Bachelor')
     assert.equal(ada.answers.blockchain_connection, 'Synthetic, "quoted" answer,\nwith a line break.')
     assert.equal(ada.answers.tally_submission_id, 'syn0001')
-    assert.deepEqual(ada.department_ratings, { Marketing: 0, 'Legal & Finance': 1, Industry: 2, 'IT & Development': 3, 'Web3 Talents': 4, 'External Affairs': 5, Research: 0 })
+    assert.deepEqual(ada.department_ratings, { Marketing: 0, 'Legal & Finance': 1, Industry: 2, 'IT & Development': 3, 'Web3 Talents': 4, 'External Relations': 5, Research: 0 })
     assert.equal(byRef.syn0002.columns.semester, '3')
     assert.equal(byRef.syn0002.answers.semester_raw, '3rd semester')
     assert.equal(byRef.syn0002.columns.hours_per_week, 7)

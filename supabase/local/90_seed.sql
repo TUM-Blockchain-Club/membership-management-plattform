@@ -19,7 +19,7 @@ values
   (5,  'Eli Testmann',     'Board Member', 'Active',  'Industry',         'eli.testmann@tum-blockchain.example',     'eli.testmann@mail.example',     'TUM', 'Mechanical Engineering',   'WiSe 2024/25', 'Industry projects',        'Consulting',          'eli-testmann-local',  null,                  null,                   'M'),
   (6,  'Fran Platzhalter', 'Board Member', 'Active',  'IT & Development', 'fran.platzhalter@tum-blockchain.example', 'fran.platzhalter@mail.example', 'TUM', 'Informatics',              'WiSe 2023/24', 'Membership platform',      'Full-stack',          'fran-platzhalter-local', 'fran-platzhalter-local', null,           'M'),
   (7,  'Gabi Dummy',       'Board Member', 'Active',  'Web3 Talents',     'gabi.dummy@tum-blockchain.example',       'gabi.dummy@mail.example',       'HM',  'Business Informatics',     'SoSe 2024',    'Workshops',                'Education',           'gabi-dummy-local',    null,                  null,                   'XS'),
-  (8,  'Hanna Fiktiv',     'Board Member', 'Active',  'External Affairs', 'hanna.fiktiv@tum-blockchain.example',     'hanna.fiktiv@mail.example',     'TUM', 'Finance & Information Management', 'WiSe 2024/25', 'Partner outreach', 'Fundraising',         'hanna-fiktiv-local',  null,                  null,                   'M'),
+  (8,  'Hanna Fiktiv',     'Board Member', 'Active',  'External Relations', 'hanna.fiktiv@tum-blockchain.example',     'hanna.fiktiv@mail.example',     'TUM', 'Finance & Information Management', 'WiSe 2024/25', 'Partner outreach', 'Fundraising',         'hanna-fiktiv-local',  null,                  null,                   'M'),
   (9,  'Ivo Sample',       'Board Member', 'Active',  'Research',         'ivo.sample@tum-blockchain.example',       'ivo.sample@mail.example',       'TUM', 'Mathematics',              'SoSe 2024',    'Research papers',          'Cryptography',        'ivo-sample-local',    'ivo-sample-local',    null,                   'L'),
   (10, 'Jule Exempel',     'Core Member',  'Active',  'IT & Development', 'jule.exempel@tum-blockchain.example',     'jule.exempel@mail.example',     'TUM', 'Informatics',              'WiSe 2025/26', 'Recruiting tooling',       'Backend',             'jule-exempel-local',  'jule-exempel-local',  null,                   'S'),
   (11, 'Kai Mockup',       'Core Member',  'Active',  'Marketing',        'kai.mockup@tum-blockchain.example',       'kai.mockup@mail.example',       'LMU', 'Media Studies',            'WiSe 2025/26', 'Event photos',             'Photography',         null,                  null,                  null,                   'M'),
@@ -52,7 +52,7 @@ insert into public.cms_departments (name, short_name, description, published) va
   ('Industry',         'Industry',     'Synthetic local description: projects with industry partners.', true),
   ('IT & Development', 'IT & Dev',     'Synthetic local description: club platforms and infrastructure.', true),
   ('Web3 Talents',     'Web3 Talents', 'Synthetic local description: education and workshops.', true),
-  ('External Affairs', 'Ext. Affairs', 'Synthetic local description: partnerships and outreach.', true),
+  ('External Relations', 'External Relations', 'Synthetic local description: partnerships and outreach.', true),
   ('Research',         'Research',     'Synthetic local description: research projects and papers.', true)
 on conflict (name) do update set short_name = excluded.short_name,
   description = excluded.description, published = excluded.published;

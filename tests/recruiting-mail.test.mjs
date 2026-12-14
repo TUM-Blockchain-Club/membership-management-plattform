@@ -77,7 +77,7 @@ const env = (overrides = {}) => {
   }
 }
 
-const ratings = { Marketing: 1, 'Legal & Finance': 2, Industry: 3, 'IT & Development': 4, 'Web3 Talents': 5, 'External Affairs': 0, Research: 1 }
+const ratings = { Marketing: 1, 'Legal & Finance': 2, Industry: 3, 'IT & Development': 4, 'Web3 Talents': 5, 'External Relations': 0, Research: 1 }
 let applicantCounter = 0
 function addApplication({ cycle = CYCLE, cvPath = null, name } = {}) {
   const n = ++applicantCounter

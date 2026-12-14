@@ -8,31 +8,10 @@ export const RECRUITING_DEPARTMENTS = [
   'Industry',
   'IT & Development',
   'Web3 Talents',
-  'External Affairs',
-  'Research',
-] as const
-export type RecruitingDepartment = (typeof RECRUITING_DEPARTMENTS)[number]
-
-/**
- * Departments as the member side spells them (`members_main."Department"`, `cms_departments`).
- * `final_department` of an accepted application uses this list (board decision 2026-12-14), so the
- * form's "External Affairs" becomes "External Relations" there. Same order as the form.
- */
-export const RECRUITING_FINAL_DEPARTMENTS = [
-  'Marketing',
-  'Legal & Finance',
-  'Industry',
-  'IT & Development',
-  'Web3 Talents',
   'External Relations',
   'Research',
 ] as const
-export type RecruitingFinalDepartment = (typeof RECRUITING_FINAL_DEPARTMENTS)[number]
-
-/** Form department → member-side department (the value stored in `final_department`). */
-export function toFinalDepartment(department: RecruitingDepartment): RecruitingFinalDepartment {
-  return RECRUITING_FINAL_DEPARTMENTS[RECRUITING_DEPARTMENTS.indexOf(department)]
-}
+export type RecruitingDepartment = (typeof RECRUITING_DEPARTMENTS)[number]
 
 /** Cycle ids are slugs such as `wise-2026-27` or `sose-2027`. */
 export const RECRUITING_CYCLE_ID_PATTERN = /^(wise|sose)-[0-9]{4}(-[0-9]{2})?$/

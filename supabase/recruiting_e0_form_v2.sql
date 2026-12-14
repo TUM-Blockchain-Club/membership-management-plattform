@@ -351,8 +351,8 @@ insert into public.recruiting_form_versions(version, definition) values (2, $for
           "label": "Web3 Talents"
         },
         {
-          "value": "External Affairs",
-          "label": "External Affairs"
+          "value": "External Relations",
+          "label": "External Relations"
         },
         {
           "value": "Research",

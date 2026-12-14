@@ -482,8 +482,8 @@ insert into public.recruiting_form_versions(version,definition) values (1, $form
           "label": "Web3 Talents"
         },
         {
-          "value": "External Affairs",
-          "label": "External Affairs"
+          "value": "External Relations",
+          "label": "External Relations"
         },
         {
           "value": "Research",
@@ -1049,6 +1049,13 @@ begin
       end if;
     end if;
     v_raw := p_payload -> v_key;
+    if f->>'maps_to' = 'department_ratings' and jsonb_typeof(v_raw) = 'object'
+       and v_raw ? 'External Affairs'
+       and exists (select 1 from jsonb_array_elements(f->'options') o where o->>'value' = 'External Relations') then
+      -- A form opened before the rename can still submit its original rating key.
+      v_raw := (v_raw - 'External Affairs') || jsonb_build_object(
+        'External Relations', coalesce(v_raw->'External Relations', v_raw->'External Affairs'));
+    end if;
     if v_raw is null or jsonb_typeof(v_raw) = 'null'
        or (jsonb_typeof(v_raw) = 'string' and public.recruiting_trim(v_raw #>> '{}') = '')
        or v_raw = '{}'::jsonb then
@@ -1543,7 +1550,7 @@ begin
     if nullif(btrim(coalesce(v_actor.booking_url, '')), '') is null then return public.recruiting_error('missing_booking_link'); end if;
     if v_payload ? 'final_department' and jsonb_typeof(v_payload->'final_department') <> 'null' then
       if v_payload->>'final_department' not in
-         ('Marketing','Legal & Finance','Industry','IT & Development','Web3 Talents','External Affairs','Research') then
+         ('Marketing','Legal & Finance','Industry','IT & Development','Web3 Talents','External Relations','Research') then
         return public.recruiting_error('invalid_payload', 'final_department');
       end if;
       v_new.final_department := v_payload->>'final_department';

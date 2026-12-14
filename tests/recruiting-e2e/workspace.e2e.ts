@@ -226,7 +226,7 @@ test('an applicant can be added manually', async ({ page }) => {
   await dialog.locator('#manual-proud_projects').fill('Synthetic answer for the E2E test.')
   await dialog.locator('#manual-stand_out').fill('Synthetic answer for the E2E test.')
   await dialog.getByRole('radiogroup', { name: /hackathon/i }).getByRole('radio', { name: 'No' }).click()
-  for (const department of ['Marketing', 'Legal & Finance', 'Industry', 'IT & Development', 'Web3 Talents', 'External Affairs', 'Research']) {
+  for (const department of ['Marketing', 'Legal & Finance', 'Industry', 'IT & Development', 'Web3 Talents', 'External Relations', 'Research']) {
     await dialog.getByRole('radiogroup', { name: department, exact: true }).getByRole('radio', { name: '3' }).click()
   }
   await dialog.locator('#manual-hours_per_week').fill('8')

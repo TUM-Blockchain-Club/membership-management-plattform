@@ -2,9 +2,9 @@
 --
 -- 1. `final_department` of an accepted application uses the member-side spelling
 --    (`members_main."Department"`, `cms_departments`): "External Relations" instead of the form's
---    "External Affairs". The form, its ratings and `department_ratings` keep "External Affairs".
+--    "External Affairs". The later department rename brings the form and ratings into line.
 --    recruiting_transition is recreated from supabase/recruiting.sql with only that list changed;
---    `create or replace` keeps its grants (service_role only). TS mirror: RECRUITING_FINAL_DEPARTMENTS.
+--    `create or replace` keeps its grants (service_role only). TS mirror: RECRUITING_DEPARTMENTS.
 -- 2. Withdraw links are built from https://tum-blockchain.com (without www).
 --
 -- Apply after supabase/recruiting.sql, recruiting_e0_form_v2.sql and recruiting_e4_mail.sql.

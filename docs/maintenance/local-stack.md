@@ -238,7 +238,7 @@ Any other `supabase/*.sql` file prints a warning and is skipped until it is adde
 | 5 | Eli Testmann | Board Member / Active | Industry |
 | 6 | Fran Platzhalter | Board Member / Active | IT & Development |
 | 7 | Gabi Dummy | Board Member / Active | Web3 Talents |
-| 8 | Hanna Fiktiv | Board Member / Active | External Affairs |
+| 8 | Hanna Fiktiv | Board Member / Active | External Relations |
 | 9 | Ivo Sample | Board Member / Active | Research |
 | 10 | Jule Exempel | Core Member / Active | IT & Development |
 | 11 | Kai Mockup | Core Member / Active | Marketing |

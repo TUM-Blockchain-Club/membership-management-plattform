@@ -4,11 +4,9 @@ import { expect, test } from '@playwright/test'
 import {
   RECRUITING_CAPABILITIES,
   RECRUITING_DEPARTMENTS,
-  RECRUITING_FINAL_DEPARTMENTS,
   RECRUITING_TEMPLATE_KEYS,
   isRecruitingCycleId,
   recruitingPartitionName,
-  toFinalDepartment,
 } from '../lib/recruiting/constants'
 import { RECRUITING_FORM_V1, RECRUITING_FORM_V2, getStepFields, RECRUITING_FORM_STEPS } from '../lib/recruiting/formDefinition'
 import { findDuplicateNameIds, getRecruitingWarnings, hasKnockoutWarning, looksLikeNotAStudent } from '../lib/recruiting/knockouts'
@@ -37,11 +35,9 @@ const answers = (overrides: RecruitingAnswers = {}): RecruitingAnswers => ({
   privacy_consent: true, ...overrides,
 })
 
-test('final department uses the member-side spelling and matches the go-live SQL', () => {
-  expect(RECRUITING_DEPARTMENTS.map(toFinalDepartment)).toEqual([...RECRUITING_FINAL_DEPARTMENTS])
-  expect(toFinalDepartment('External Affairs')).toBe('External Relations')
+test('accepted department names match the rest of recruiting', () => {
   const golive = readFileSync('supabase/recruiting_e9_golive.sql', 'utf8')
-  const list = RECRUITING_FINAL_DEPARTMENTS.map((department) => `'${department}'`).join(',')
+  const list = RECRUITING_DEPARTMENTS.map((department) => `'${department}'`).join(',')
   expect(golive).toContain(`(${list})`)
 })
 
