@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { recruitingErrorResponse, requireRecruitingApi } from '@/lib/server/recruiting/access'
 import { createCycle, listCycles, withPhase } from '@/lib/server/recruiting/db'
-import { validateCycleId, validateCycleName } from '@/app/dashboard/tabs/recruiting/settings/cycleForm'
+import { cycleNameForId, validateCycleId } from '@/app/dashboard/tabs/recruiting/cycles/cycleForm'
 import {
   cycleRpcErrorResponse,
   invalidBody,
@@ -24,7 +24,11 @@ export async function GET() {
   }
 }
 
-/** Creates a semester (and with it its applications table). President/VP only. */
+/**
+ * Creates a semester (and with it its applications table). Board Members only (`manage_cycles`).
+ * Body: `{ id, opens_at, closes_at, screening_due_at, automation_enabled? }`. The name always follows
+ * the id (`sose-2027` → `SoSe 27`, `wise-2027-28` → `WiSe 27/28`); a `name` in the body is ignored.
+ */
 export async function POST(request: Request) {
   const guard = await requireRecruitingApi('manage_cycles')
   if (!guard.ok) return guard.response
@@ -37,22 +41,21 @@ export async function POST(request: Request) {
     const cycles = await listCycles(guard.access.db)
     const idProblem = validateCycleId(body.id, cycles)
     if (idProblem) return validationErrorResponse(idProblem)
-    const nameProblem = validateCycleName(body.name)
-    if (nameProblem) return validationErrorResponse(nameProblem)
     const id = body.id as string
+    const name = cycleNameForId(id)!
     const parsed = parseCycleWindow(body, cycles, id)
     if (!parsed.ok) return validationErrorResponse(parsed.problem)
 
     const result = await createCycle({
       actorMemberId: guard.access.member.id,
       id,
-      name: (body.name as string).trim(),
+      name,
       opensAt: parsed.window.opens_at,
       closesAt: parsed.window.closes_at,
       screeningDueAt: parsed.window.screening_due_at,
       automationEnabled: body.automation_enabled ?? true,
     })
-    if (!result.ok) return cycleRpcErrorResponse(result, { id, window: parsed.window, cycles })
+    if (!result.ok) return cycleRpcErrorResponse(result, { id, window: parsed.window, cycles, action: 'create' })
     return NextResponse.json({ ok: true, cycle: withPhase(result.cycle) }, { status: 201 })
   } catch (error) {
     return unexpectedErrorResponse(error, 'POST /api/recruiting/cycles')

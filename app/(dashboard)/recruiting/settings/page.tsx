@@ -29,10 +29,10 @@ export default async function Page() {
     return (
       <RecruitingNotice
         kind="forbidden"
-        title="Only the President and Vice President can manage semesters"
+        title="Only Board Members can manage semesters"
         action={access.capabilities.access ? <Button asChild variant="outline"><Link href="/recruiting">Back to applications</Link></Button> : undefined}
       >
-        Creating semesters and changing application dates is limited to them, because the website follows these dates directly.
+        Creating semesters and changing application dates is limited to the board, because the website follows these dates directly.
       </RecruitingNotice>
     )
   }

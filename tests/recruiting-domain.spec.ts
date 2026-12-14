@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 import {
+  RECRUITING_CAPABILITIES,
   RECRUITING_DEPARTMENTS,
   RECRUITING_FINAL_DEPARTMENTS,
   RECRUITING_TEMPLATE_KEYS,
@@ -143,10 +144,10 @@ test('pipeline table follows plan 5.2', () => {
   expect(RECRUITING_ACTION_DEFINITIONS.invite.needsConfirmation).toBe(false)
 
   const delegate = getRecruitingCapabilities({ Role: 'Core Member' }, true)
-  const president = getRecruitingCapabilities({ Role: 'Board Member', Department: 'Marketing, President' }, false)
+  const board = getRecruitingCapabilities({ Role: 'Board Member', Department: 'Marketing' }, false)
   expect(getAvailableActions({ stage: 'applied', outcome: null }, delegate).map((item) => item.action)).toEqual(['invite', 'accept', 'reject', 'withdraw'])
   expect(getAvailableActions({ stage: 'applied', outcome: 'rejected' }, delegate)).toEqual([])
-  expect(getAvailableActions({ stage: 'applied', outcome: 'rejected' }, president).map((item) => item.action)).toEqual(['reopen'])
+  expect(getAvailableActions({ stage: 'applied', outcome: 'rejected' }, board).map((item) => item.action)).toEqual(['reopen'])
   const noLink = getAvailableActions({ stage: 'applied', outcome: null }, delegate, { hasBookingLink: false })
   expect(noLink.find((item) => item.action === 'invite')).toMatchObject({ enabled: false, reason: 'missing_booking_link' })
   expect(noLink.find((item) => item.action === 'reject')!.enabled).toBe(true)
@@ -159,10 +160,22 @@ test('pipeline table follows plan 5.2', () => {
 
 test('permissions mirror recruiting_member_can and Normal Member View', () => {
   expect(getRecruitingCapabilities({ Role: 'Core Member' }, false)).toEqual({ access: false, edit_templates: false, manage_cycles: false })
-  expect(getRecruitingCapabilities({ Role: 'Board Member', Department: 'IT & Development' }, false)).toEqual({ access: true, edit_templates: true, manage_cycles: false })
-  expect(getRecruitingCapabilities({ Role: 'Board Member', Department: 'Vice President' }, false).manage_cycles).toBe(true)
+  expect(getRecruitingCapabilities({ Role: 'Board Member', Department: 'IT & Development' }, false)).toEqual({ access: true, edit_templates: true, manage_cycles: true })
+  expect(getRecruitingCapabilities({ Role: 'Board Member', Department: 'Vice President' }, false)).toEqual({ access: true, edit_templates: true, manage_cycles: true })
+  expect(getRecruitingCapabilities({ Role: 'Board Member', Department: null }, false).manage_cycles).toBe(true)
   expect(getRecruitingCapabilities({ Role: 'Core Member', Department: 'President' }, true).manage_cycles).toBe(false)
+  // The non-board `recruiting` scope gives access, but not semester management.
+  expect(getRecruitingCapabilities({ Role: 'Core Member', Department: 'Research' }, true)).toEqual({ access: true, edit_templates: false, manage_cycles: false })
+  expect(getRecruitingCapabilities({ Role: ' Board Member ', Department: 'Marketing' }, false).manage_cycles).toBe(true)
   expect(getRecruitingCapabilities(null, true).access).toBe(false)
+  // The e10 migration redefines recruiting_member_can with every TS capability; manage_cycles is Board Member only.
+  const e10 = readFileSync('supabase/recruiting_e10_board_manage_cycles.sql', 'utf8')
+  for (const capability of RECRUITING_CAPABILITIES) expect(e10).toContain(`when '${capability}' then`)
+  expect(e10).toContain(`when 'manage_cycles' then btrim(coalesce(m."Role",''))='Board Member'\n`)
+  expect(e10).not.toContain('m."Department"')
+  expect(e10).not.toContain('create_cycles')
+  // Only recruiting_member_can is redefined; create, update-dates and reopen already check manage_cycles.
+  expect(e10.match(/create or replace function public\.\w+/g)).toEqual(['create or replace function public.recruiting_member_can'])
   expect(canShowRecruitingWorkspace({ isBoardMember: true, hasRecruitingScope: false, forceMemberView: true })).toBe(false)
   expect(canShowRecruitingWorkspace({ isBoardMember: false, hasRecruitingScope: true, forceMemberView: false })).toBe(true)
 })

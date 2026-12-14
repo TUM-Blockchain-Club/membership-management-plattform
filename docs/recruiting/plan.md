@@ -43,7 +43,7 @@ into this repository):
 | Knockouts | Not in or near Munich, or not a student, means rejection, but the platform **only flags** these; nobody is rejected automatically. |
 | History | Previous cycles are irrelevant to screening. |
 | After acceptance | Onboarding and member provisioning are out of scope for now. |
-| Dates | Open, close and screening deadline. Only President and VP can edit them. No change log. |
+| Dates | Open, close and screening deadline. Every Board Member can edit them (decided before go-live: same rights as President and VP). No change log. |
 | Semesters | A semester selector at the top of the page; **a separate database table per semester** (section 6.1). Exactly one open cycle at a time. |
 | Late applications | The website shows "the deadline has passed" and nothing is stored. Anyone with access can add an applicant manually. |
 | Form | Same questions as WiSe 26/27, no form editor. A read-only **Questions page** shows them. CV required, PDF, max 5 MB. English only. Cloudflare Turnstile for spam protection. |
@@ -134,8 +134,11 @@ Principles (consistent with `AGENTS.md`):
 
 ### 5.1 Cycle
 
-A cycle is one intake, e.g. `sose-2027` "Summer semester 2027". It has three dates, all set by the
-President or VP:
+A cycle is one intake, e.g. `sose-2027` "SoSe 27". Names follow one pattern with two-digit years:
+SoSe 26, WiSe 26/27, SoSe 27, WiSe 27/28, … (`cycleNameFor` in
+`app/dashboard/tabs/recruiting/cycles/cycleForm.ts`; the server derives the name from the id when a
+semester is created). Any Board Member creates the next semester and can later change its three
+dates:
 
 | Date | Effect |
 | --- | --- |
@@ -176,25 +179,28 @@ The **Status** column and the board view show one computed value:
 | Reject | any active stage | outcome `rejected` | `rejection`, instantly | approval pop-up showing the rendered email |
 | Withdraw (board) | any active stage | outcome `withdrawn` | none | none |
 | Withdraw (applicant link) | any active stage | outcome `withdrawn` | `withdrawal_confirmed` | confirm button on the website |
-| Reopen | any outcome | outcome cleared | none | President/VP only, for mistakes |
+| Reopen | any outcome | outcome cleared | none | Board Members only, for mistakes |
 
 The transition table lives once in `lib/recruiting/pipeline.ts` (the UI uses it to enable buttons)
 and is enforced again in the `recruiting_transition` RPC.
 
 ### 5.3 Roles and permissions
 
-| Capability | Board Member | `recruiting` scope (non-board) | President / VP |
-| --- | --- | --- | --- |
-| See every application, CVs, dashboard, questions | yes | yes | yes |
-| Review, mark potential, notes, add applicant manually | yes | yes | yes |
-| Invite, schedule, interviewed, accept, reject, withdraw | yes | yes (assumption 2) | yes |
-| Edit email templates | yes | view only | yes |
-| Create semesters, edit dates, reopen outcomes | no | no | yes |
-| Grant the `recruiting` scope | via `/admin-access` (existing, board only) | no | yes |
+| Capability | Board Member (President and VP included) | `recruiting` scope (non-board) |
+| --- | --- | --- |
+| See every application, CVs, dashboard, questions | yes | yes |
+| Review, mark potential, notes, add applicant manually | yes | yes |
+| Invite, schedule, interviewed, accept, reject, withdraw | yes | yes (assumption 2) |
+| Edit email templates | yes | view only |
+| Create semesters ("New semester" in the semester selector), edit dates, reopen outcomes, Settings page (`manage_cycles`) | yes | no |
+| Grant the `recruiting` scope | via `/admin-access` (existing, board only) | no |
+
+President and VP have no extra rights in recruiting: every Board Member has the same ones
+(decision before go-live; `supabase/recruiting_e10_board_manage_cycles.sql`).
 
 Implementation: add `recruiting` to `admin_assignments` scopes and
 `check_email_can_manage_recruiting(email)`, following `docs/architecture/admin-access.md`.
-President and VP are identified from `members_main.Department`. Sidebar visibility uses the
+Board Members are identified by `members_main.Role`. Sidebar visibility uses the
 effective board-tool permission in `lib/member-permissions.ts`, so Normal Member View hides it.
 
 ## 6. Data model
@@ -215,7 +221,8 @@ recruiting_applications              (parent, PARTITION BY LIST (cycle_id))
   Supabase table editor.
 - The platform code queries the parent with `cycle_id = ...`, so no code changes are needed when a
   new semester starts, and functions, types and policies are written once.
-- Creating a semester on the settings page calls `recruiting_create_cycle`, which inserts the cycle
+- Creating a semester ("New semester" in the semester selector, or the settings page) calls
+  `recruiting_create_cycle`, which inserts the cycle
   and creates its partition with RLS enabled and all `anon`/`authenticated` privileges revoked.
   (A partition queried directly by name does not inherit the parent's policies, so the function
   locks each one down, and a test checks it.)
@@ -251,7 +258,7 @@ served through short-lived signed URLs from a guarded platform route.
 | `recruiting_submit_application(payload, cv_path, client_fingerprint)` | website server, anon | Rejects outside the open window ("deadline passed"); validates required fields, types and lengths against the form version; checks the CV object exists in `incoming/` and is unused; enforces one application per email per cycle; throttles by hashed IP fingerprint; inserts the application, the `submitted` event and the queued `application_received` email in one transaction. Returns a reference number. |
 | `recruiting_withdraw_application(token)` | website server, anon | Verifies the hashed token, sets `withdrawn`, logs the event, queues `withdrawal_confirmed`. |
 | `recruiting_transition(cycle_id, application_id, action, payload, expected_updated_at)` | platform, user session | Checks permission and the transition table, locks the row, rejects stale `expected_updated_at` (two people clicking at once), writes the state, owner, event and queued email together. |
-| `recruiting_create_cycle(...)`, `recruiting_update_cycle_dates(...)` | platform, user session | President/VP only. Creates the semester partition; refuses overlapping open windows. |
+| `recruiting_create_cycle(...)`, `recruiting_update_cycle_dates(...)` | platform, user session | Board Members only (`manage_cycles`). Creates the semester partition; refuses overlapping open windows. |
 | `check_email_can_manage_recruiting(email)` | RLS and RPCs | Board Member or `recruiting` scope. |
 
 ## 7. Website (writes directly to the database)
@@ -317,7 +324,7 @@ at the top (defaults to the open cycle, otherwise the latest one).
 | `/recruiting/dashboard` | Numbers and lists that replace the spreadsheet's Overview (section 8.6). |
 | `/recruiting/questions` | Read-only list of the selected semester's form questions: order, wording, type, options, required. |
 | `/recruiting/templates` | Markdown template editor (section 10.3). |
-| `/recruiting/settings` | President/VP only: create a semester, edit its three dates. |
+| `/recruiting/settings` | Board Members only: create a semester, edit its three dates. The semester selector's "New semester" opens the same create dialog. |
 
 ### 8.2 Booking link gate
 
@@ -573,7 +580,7 @@ parallel are in section 14.
 - **Depends on**: E0; the live preview uses E4's renderer (`lib/recruiting/templates.ts`, which E4
   owns; E5 can start with a stub that has the same signature).
 - **Scope**: `/recruiting/templates` with `@uiw/react-md-editor`, variable palette, preview, required
-  variable checks; `/recruiting/settings` with create semester and edit dates (President/VP); their APIs.
+  variable checks; `/recruiting/settings` with create semester and edit dates (originally President/VP; every Board Member since e10); their APIs.
 - **Done when**: board members can edit and save every template and delegates cannot; a new semester
   creates its table; overlapping open windows are refused; date changes show on the website within a
   minute.

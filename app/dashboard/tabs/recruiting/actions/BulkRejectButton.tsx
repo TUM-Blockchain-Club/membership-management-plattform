@@ -70,7 +70,7 @@ export function BulkRejectButton({ selected, onDone }: BulkRejectButtonProps) {
     <>
       {disabledReason ? (
         <Tooltip>
-          <TooltipTrigger asChild><span tabIndex={0} className="inline-flex rounded-lg">{button}</span></TooltipTrigger>
+          <TooltipTrigger asChild><span tabIndex={0} className="inline-flex shrink-0 rounded-lg">{button}</span></TooltipTrigger>
           <TooltipContent>{disabledReason}</TooltipContent>
         </Tooltip>
       ) : skipped > 0 ? (

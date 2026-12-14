@@ -12,7 +12,7 @@ test('fills variables with spaces inside braces and renders Markdown with line b
     { subject: 'Hello {{ first_name }}, {{cycle_name}}', body_md: 'Hi {{ first_name }},\nline two\n\n**Bold** and *em*\n\n- one\n- two' },
     vars,
   )
-  expect(email.subject).toBe('Hello Alex, Summer semester 2027')
+  expect(email.subject).toBe('Hello Alex, SoSe 27')
   expect(email.html).toContain('Hi Alex,<br')
   expect(email.html).toMatch(/<strong>Bold<\/strong>/)
   expect(email.html).toMatch(/<em>em<\/em>/)

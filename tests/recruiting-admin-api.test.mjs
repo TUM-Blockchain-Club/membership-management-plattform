@@ -116,16 +116,16 @@ function setup({ memberId = 1, cycles = [WINTER], rpcResult } = {}) {
     patchCycle: (id, body) => cycleRoute.PATCH(json('PATCH', body), params({ cycleId: id })),
     listTemplates: () => templatesRoute.GET(),
     saveTemplate: (key, body) => templateRoute.PUT(json('PUT', body), params({ key })),
-    cycleForm: load('app/dashboard/tabs/recruiting/settings/cycleForm.ts'),
+    cycleForm: load('app/dashboard/tabs/recruiting/cycles/cycleForm.ts'),
   }
 }
 
 const SUMMER = {
-  id: 'sose-2027', name: 'Summer semester 2027',
+  id: 'sose-2027', name: 'SoSe 27',
   opens_at: '2027-03-01T08:00:00Z', closes_at: '2027-04-20T21:59:00Z', screening_due_at: '2027-05-10T21:59:00Z',
 }
 
-test('cycles: list needs recruiting access; creating and editing need President/VP', async () => {
+test('cycles: list needs recruiting access; every Board Member creates and edits, the delegate does not', async () => {
   const api = setup({ memberId: null })
   assert.equal((await api.listCycles()).status, 401)
   api.as(12)
@@ -137,16 +137,23 @@ test('cycles: list needs recruiting access; creating and editing need President/
   assert.equal(body.cycles[0].id, 'wise-2026-27')
   assert.ok(['upcoming', 'open', 'screening', 'closed'].includes(body.cycles[0].phase))
 
-  for (const id of [10, 3, 12]) {
+  // The non-board `recruiting` scope (10) and members without access (12) neither create nor edit.
+  for (const id of [10, 12]) {
     api.as(id)
     const created = await api.createCycle(SUMMER)
     assert.equal(created.status, 403, `member ${id} must not create`)
     assert.equal((await created.json()).error, 'forbidden')
-    assert.equal((await api.patchCycle('wise-2026-27', SUMMER)).status, 403)
+    assert.equal((await api.patchCycle('wise-2026-27', SUMMER)).status, 403, `member ${id} must not edit`)
   }
   assert.deepEqual(api.state.rpcCalls, [])
+  api.as(3)
+  assert.equal((await api.createCycle(SUMMER)).status, 201, 'a Board Member who is not President/VP may create')
+  assert.equal(api.state.rpcCalls.at(-1).args.p_actor_member_id, 3)
+  assert.equal((await api.patchCycle('wise-2026-27', { opens_at: '2026-10-02T07:00:00Z', closes_at: '2026-12-21T22:59:00Z', screening_due_at: '2027-01-10T22:59:00Z' })).status, 200, 'a Board Member who is not President/VP may edit')
+  assert.equal(api.state.rpcCalls.at(-1).args.p_actor_member_id, 3)
   api.as(2)
-  assert.equal((await api.createCycle(SUMMER)).status, 201, 'a VP listed second in Department may create')
+  assert.equal((await api.createCycle({ ...SUMMER, id: 'wise-2027-28', opens_at: '2027-10-01T07:00:00Z', closes_at: '2027-10-31T22:59:00Z', screening_due_at: '2027-11-15T22:59:00Z' })).status, 201, 'the VP may create')
+  assert.equal((await api.patchCycle('wise-2026-27', { opens_at: '2026-10-03T07:00:00Z', closes_at: '2026-12-21T22:59:00Z', screening_due_at: '2027-01-10T22:59:00Z' })).status, 200, 'the VP may edit')
 })
 
 test('cycles: create validates id, name, date order and overlap before calling the RPC', async () => {
@@ -162,13 +169,16 @@ test('cycles: create validates id, name, date order and overlap before calling t
   }
   await expectError('not json', 400, 'invalid_payload')
   await expectError({ ...SUMMER, id: 'summer-2027' }, 400, 'invalid_payload', 'id')
-  await expectError({ ...SUMMER, name: '  ' }, 400, 'invalid_payload', 'name')
+  // Only canonical ids: the name is derived from them.
+  await expectError({ ...SUMMER, id: 'sose-2027-28' }, 400, 'invalid_payload', 'id')
+  await expectError({ ...SUMMER, id: 'wise-2027' }, 400, 'invalid_payload', 'id')
+  await expectError({ ...SUMMER, id: 'wise-2027-29' }, 400, 'invalid_payload', 'id')
   await expectError({ ...SUMMER, opens_at: '2027-03-01' }, 400, 'invalid_payload', 'opens_at')
   await expectError({ ...SUMMER, closes_at: '2027-02-01T00:00:00Z' }, 400, 'invalid_payload', 'closes_at')
   await expectError({ ...SUMMER, screening_due_at: '2027-04-01T00:00:00Z' }, 400, 'invalid_payload', 'screening_due_at')
   await expectError({ ...SUMMER, automation_enabled: 'yes' }, 400, 'invalid_payload', 'automation_enabled')
   const overlap = await expectError({ ...SUMMER, opens_at: '2026-12-20T22:00:00Z' }, 409, 'overlap', 'opens_at')
-  assert.match(overlap.message, /Winter semester 2026\/27/)
+  assert.match(overlap.message, /Winter semester 2026\/27/, 'existing rows keep their stored name')
   assert.match(overlap.message, /Only one semester/)
   const conflict = await expectError({ ...SUMMER, id: 'wise-2026-27' }, 409, 'conflict', 'id')
   assert.match(conflict.message, /already exists/)
@@ -179,7 +189,7 @@ test('cycles: create validates id, name, date order and overlap before calling t
   assert.equal(touching.status, 201)
 })
 
-test('cycles: create sends normalised UTC timestamps, the actor and automation (default on)', async () => {
+test('cycles: create derives the name from the id, sends normalised UTC timestamps, the actor and automation (default on)', async () => {
   const api = setup()
   const response = await api.createCycle({ ...SUMMER, name: ' Summer semester 2027 ', opens_at: '2027-03-01T09:00:00+01:00', created_by: 99 })
   assert.equal(response.status, 201)
@@ -189,11 +199,12 @@ test('cycles: create sends normalised UTC timestamps, the actor and automation (
   const call = api.state.rpcCalls[0]
   assert.equal(call.name, 'recruiting_create_cycle')
   assert.deepEqual(call.args, {
-    p_actor_member_id: 1, p_id: 'sose-2027', p_name: 'Summer semester 2027', p_opens_at: '2027-03-01T08:00:00.000Z',
+    p_actor_member_id: 1, p_id: 'sose-2027', p_name: 'SoSe 27', p_opens_at: '2027-03-01T08:00:00.000Z',
     p_closes_at: '2027-04-20T21:59:00.000Z', p_screening_due_at: '2027-05-10T21:59:00.000Z', p_automation_enabled: true,
   })
-  await api.createCycle({ ...SUMMER, id: 'wise-2027-28', name: 'Winter semester 2027/28', opens_at: '2027-10-01T07:00:00Z', closes_at: '2027-10-31T22:59:00Z', screening_due_at: '2027-11-15T22:59:00Z', automation_enabled: false })
+  await api.createCycle({ ...SUMMER, name: undefined, id: 'wise-2027-28', opens_at: '2027-10-01T07:00:00Z', closes_at: '2027-10-31T22:59:00Z', screening_due_at: '2027-11-15T22:59:00Z', automation_enabled: false })
   assert.equal(api.state.rpcCalls[1].args.p_automation_enabled, false)
+  assert.equal(api.state.rpcCalls[1].args.p_name, 'WiSe 27/28', 'no name in the body is fine')
 })
 
 test('cycles: RPC errors become helpful messages (race on overlap, conflict, dates)', async () => {
@@ -201,7 +212,7 @@ test('cycles: RPC errors become helpful messages (race on overlap, conflict, dat
     [{ ok: false, error: 'overlap', field: 'dates' }, 409, 'overlap', /overlaps another semester/],
     [{ ok: false, error: 'conflict', field: 'id' }, 409, 'conflict', /sose-2027 already exists/],
     [{ ok: false, error: 'invalid_payload', field: 'dates' }, 400, 'invalid_payload', /close after they open/],
-    [{ ok: false, error: 'forbidden' }, 403, 'forbidden', /President and Vice President/],
+    [{ ok: false, error: 'forbidden' }, 403, 'forbidden', /Only Board Members can create semesters/],
   ]) {
     const api = setup({ rpcResult: () => rpc })
     const response = await api.createCycle(SUMMER)
@@ -225,7 +236,7 @@ test('cycles: editing dates ignores the cycle\'s own window, checks others and p
 
   const overlapping = await api.patchCycle('wise-2026-27', { opens_at: '2026-10-02T07:00:00Z', closes_at: '2027-03-02T22:59:00Z', screening_due_at: '2027-03-10T22:59:00Z' })
   assert.equal(overlapping.status, 409)
-  assert.match((await overlapping.json()).message, /Summer semester 2027/)
+  assert.match((await overlapping.json()).message, /SoSe 27/)
 
   const renamed = await api.patchCycle('sose-2027', { ...SUMMER, name: 'Summer 2027', automation_enabled: false })
   assert.equal(renamed.status, 200)
@@ -296,8 +307,16 @@ test('cycle form: ids, names, Berlin time and the next semester suggestion', () 
   assert.equal(f.cycleIdFor('wise', 2027), 'wise-2027-28')
   assert.equal(f.cycleIdFor('wise', 2099), 'wise-2099-00')
   assert.equal(f.cycleIdFor('sose', 2027), 'sose-2027')
-  assert.equal(f.cycleNameFor('wise', 2027), 'Winter semester 2027/28')
-  assert.equal(f.cycleNameFor('sose', 2027), 'Summer semester 2027')
+  // Names: SoSe 26, WiSe 26/27, SoSe 27, WiSe 27/28, … (two-digit years).
+  assert.deepEqual([['sose', 2026], ['wise', 2026], ['sose', 2027], ['wise', 2027]].map(([season, year]) => f.cycleNameFor(season, year)),
+    ['SoSe 26', 'WiSe 26/27', 'SoSe 27', 'WiSe 27/28'])
+  assert.equal(f.cycleNameFor('wise', 2099), 'WiSe 99/00')
+  assert.equal(f.cycleNameFor('sose', 2030), 'SoSe 30')
+  assert.equal(f.cycleNameForId('wise-2026-27'), 'WiSe 26/27')
+  assert.equal(f.cycleNameForId('sose-2027'), 'SoSe 27')
+  for (const id of ['wise-2027', 'sose-2027-28', 'wise-2027-29', 'summer-2027', '']) assert.equal(f.cycleNameForId(id), null, id)
+  assert.equal(f.validateCycleId('wise-2027-28'), null)
+  assert.equal(f.validateCycleId('wise-2027')?.field, 'id')
   // Winter (UTC+1) and summer time (UTC+2), including the day clocks change.
   assert.equal(f.berlinLocalToIso('2027-01-15T09:00'), '2027-01-15T08:00:00.000Z')
   assert.equal(f.berlinLocalToIso('2027-07-15T09:00'), '2027-07-15T07:00:00.000Z')
@@ -310,4 +329,8 @@ test('cycle form: ids, names, Berlin time and the next semester suggestion', () 
   assert.deepEqual({ ...f.suggestNextSeason(['wise-2026-27', 'sose-2026']) }, { season: 'sose', year: 2027 })
   assert.deepEqual({ ...f.suggestNextSeason(['sose-2027', 'wise-2026-27']) }, { season: 'wise', year: 2027 })
   assert.deepEqual({ ...f.suggestNextSeason([], new Date('2026-12-13T00:00:00Z')) }, { season: 'sose', year: 2027 })
+  // The proposal is always the semester after the latest one, named by the pattern.
+  const next = f.suggestNextSeason(['sose-2026', 'wise-2026-27', 'sose-2027'])
+  assert.equal(f.cycleIdFor(next.season, next.year), 'wise-2027-28')
+  assert.equal(f.cycleNameFor(next.season, next.year), 'WiSe 27/28')
 })

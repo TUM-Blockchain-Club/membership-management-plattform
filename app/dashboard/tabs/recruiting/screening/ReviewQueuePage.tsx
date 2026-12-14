@@ -9,7 +9,7 @@ import { DashboardContext } from '@/app/dashboard/DashboardContext'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { getFormDefinition, RECRUITING_FORM_V1 } from '@/lib/recruiting/formDefinition'
+import { getFormDefinition, RECRUITING_FORM_V1, type RecruitingFormDefinition } from '@/lib/recruiting/formDefinition'
 import type { RecruitingReviewState } from '@/lib/recruiting/types'
 import { cn } from '@/lib/utils'
 import { ApplicationAnswers } from './ApplicationAnswers'
@@ -63,7 +63,11 @@ function ShortcutLegend() {
   )
 }
 
-export function ReviewQueuePage({ initial }: { initial: RecruitingReviewQueueResponse }) {
+export function ReviewQueuePage({ initial, definition: serverDefinition = null }: {
+  initial: RecruitingReviewQueueResponse
+  /** The semester's form (from the database for versions created by the form editor). */
+  definition?: RecruitingFormDefinition | null
+}) {
   const dashboard = use(DashboardContext)
   const { cycle } = initial
   // The queue is a snapshot for this session so j/k stay stable; counts refresh after each save.
@@ -73,7 +77,7 @@ export function ReviewQueuePage({ initial }: { initial: RecruitingReviewQueueRes
   const [done, setDone] = useState<Record<string, RecruitingReviewState>>({})
   const [now] = useState(() => Date.now())
   const topRef = useRef<HTMLDivElement>(null)
-  const definition = useMemo(() => (cycle ? getFormDefinition(cycle.form_version) : null) ?? RECRUITING_FORM_V1, [cycle])
+  const definition = useMemo(() => serverDefinition ?? (cycle ? getFormDefinition(cycle.form_version) : null) ?? RECRUITING_FORM_V1, [cycle, serverDefinition])
 
   const current = index < items.length ? items[index] : null
   const remaining = items.filter((item) => !done[item.id]).length

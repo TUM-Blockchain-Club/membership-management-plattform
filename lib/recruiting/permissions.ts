@@ -20,19 +20,12 @@ export function isBoardMember(member: RecruitingPermissionMember | null | undefi
   return member?.Role?.trim() === 'Board Member'
 }
 
-/** `Department` may hold several comma-separated values. */
-export function isPresidentOrVicePresident(member: RecruitingPermissionMember | null | undefined): boolean {
-  return (member?.Department ?? '')
-    .split(',')
-    .map((part) => part.trim())
-    .some((part) => part === 'President' || part === 'Vice President')
-}
-
 /**
  * Capabilities for a member:
  * - `access`: Board Member or the delegated `recruiting` admin scope.
  * - `edit_templates`: Board Member.
- * - `manage_cycles` (create semesters, edit dates, reopen outcomes): Board Member who is President or VP.
+ * - `manage_cycles` (create semesters, edit dates, reopen outcomes, the Settings page): Board Member.
+ *   The non-board `recruiting` scope is not enough.
  */
 export function getRecruitingCapabilities(
   member: RecruitingPermissionMember | null | undefined,
@@ -43,7 +36,7 @@ export function getRecruitingCapabilities(
   return {
     access: board || hasRecruitingScope,
     edit_templates: board,
-    manage_cycles: board && isPresidentOrVicePresident(member),
+    manage_cycles: board,
   }
 }
 

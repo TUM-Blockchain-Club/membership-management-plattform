@@ -5,6 +5,7 @@ import type {
   RecruitingCycleRow,
   RecruitingEmailTemplateRow,
   RecruitingEventRow,
+  RecruitingFormPublishResult,
   RecruitingFormVersionRow,
   RecruitingGmailSyncRow,
   RecruitingManualApplicationResult,
@@ -473,6 +474,14 @@ export interface Database {
       recruiting_update_template: {
         Args: { p_actor_member_id: number; p_key: string; p_subject: string; p_body_md: string }
         Returns: RecruitingTemplateUpdateResult
+      }
+      recruiting_publish_form_version: {
+        Args: { p_actor_member_id: number; p_cycle_id: string; p_base_version: number; p_definition: Json }
+        Returns: RecruitingFormPublishResult
+      }
+      recruiting_check_form_definition: {
+        Args: { p_base: Json | null; p_definition: Json }
+        Returns: Json | null
       }
       recruiting_claim_messages: {
         Args: { p_limit?: number; p_message_id?: string | null }

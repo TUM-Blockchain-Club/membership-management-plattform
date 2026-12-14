@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { recruitingErrorResponse, requireRecruitingApi } from '@/lib/server/recruiting/access'
 import { listCycles, updateCycleDates, withPhase } from '@/lib/server/recruiting/db'
-import { validateCycleName } from '@/app/dashboard/tabs/recruiting/settings/cycleForm'
+import { validateCycleName } from '@/app/dashboard/tabs/recruiting/cycles/cycleForm'
 import {
   cycleRpcErrorResponse,
   invalidBody,
@@ -14,7 +14,8 @@ import {
 export const dynamic = 'force-dynamic'
 
 /**
- * Changes a semester's three dates (and optionally its name or automation switch). President/VP only.
+ * Changes a semester's three dates (and optionally its name or automation switch). Board Members only
+ * (`manage_cycles`).
  * Body: `{ opens_at, closes_at, screening_due_at, name?, automation_enabled? }`.
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ cycleId: string }> }) {

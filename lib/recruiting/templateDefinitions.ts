@@ -97,7 +97,7 @@ export const RECRUITING_TEMPLATE_LIST = RECRUITING_TEMPLATE_KEYS.map((key) => RE
 export const RECRUITING_SAMPLE_VARIABLES: Record<RecruitingTemplateVariable, string> = {
   first_name: 'Alex',
   full_name: 'Alex Example',
-  cycle_name: 'Summer semester 2027',
+  cycle_name: 'SoSe 27',
   sender_name: 'Sam Sample',
   sender_role: 'IT & Development',
   booking_link: 'https://cal.example.invalid/sam/30min',

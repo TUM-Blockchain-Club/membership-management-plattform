@@ -260,6 +260,8 @@ Also check:
 2. On the platform preview (shares the production DB):
    - Sign in as a board member: the sidebar shows **Recruiting**; the booking-link dialog appears.
    - Settings (President/VP only) is reachable; other board members are refused.
+     *(Superseded: since `supabase/recruiting_e10_board_manage_cycles.sql` every Board Member
+     reaches Settings; only the non-board `recruiting` scope is refused.)*
    - Admin Access lists the new **Recruiting** scope; granting and revoking it works.
 3. Rehearse a full cycle **with a clearly named test semester** (e.g. id `sose-2099`, name
    "TEST – do not use") and `automation_enabled = false` first (no emails), then with automation on

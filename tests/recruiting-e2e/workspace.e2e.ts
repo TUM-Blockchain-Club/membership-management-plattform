@@ -13,7 +13,8 @@ async function setBookingLink(page: Page, url: string | null) {
 
 async function openWorkspace(page: Page, query = '') {
   await page.goto(`/recruiting${query}`)
-  await expect(page.getByTestId('applications-workspace')).toBeVisible()
+  // Scoped to <main>: until React reveals the streamed boundary, a hidden copy sits outside it.
+  await expect(page.locator('main').getByTestId('applications-workspace')).toBeVisible()
 }
 
 async function pickOption(page: Page, trigger: ReturnType<Page['getByTestId']>, option: string | RegExp) {
@@ -58,6 +59,35 @@ test('the table renders the fixture applications', async ({ page }) => {
   await expect(page.getByTestId('header-status')).toBeVisible()
   await expect(rows.first().getByText(/Needs review|Reviewed|Invited|Scheduled|Interviewed|Accepted|Rejected|Withdrawn/)).toBeVisible()
 })
+
+for (const viewport of [{ name: 'desktop', width: 1440, height: 900 }, { name: 'mobile', width: 390, height: 844 }]) {
+  test(`selecting rows swaps the count row for the bulk toolbar without moving the table (${viewport.name})`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await setBookingLink(page, BOOKING_LINK)
+    await openWorkspace(page)
+    const table = page.getByTestId('applications-table')
+    const rows = page.getByTestId('application-row')
+    await expect(rows.first()).toBeVisible()
+    const tableTop = async () => (await table.boundingBox())!.y
+
+    const before = await tableTop()
+    await expect(page.getByTestId('result-count')).toBeVisible()
+    await expect(page.getByTestId('bulk-bar')).toHaveCount(0)
+
+    await rows.nth(0).getByRole('checkbox').click()
+    await rows.nth(1).getByRole('checkbox').click()
+    const bar = page.getByRole('toolbar', { name: 'Bulk actions' })
+    await expect(bar).toHaveAttribute('data-testid', 'bulk-bar')
+    await expect(bar).toContainText('2 selected')
+    await expect(page.getByTestId('result-count')).toHaveCount(0)
+    expect(await tableTop()).toBe(before)
+
+    await bar.getByRole('button', { name: 'Clear selection' }).click()
+    await expect(page.getByTestId('bulk-bar')).toHaveCount(0)
+    await expect(page.getByTestId('result-count')).toBeVisible()
+    expect(await tableTop()).toBe(before)
+  })
+}
 
 test('filter, sort and group change the table and round-trip through the URL', async ({ page }) => {
   await openWorkspace(page)
@@ -104,7 +134,10 @@ test('filter, sort and group change the table and round-trip through the URL', a
 
 test('a personal view can be saved, reopened and deleted', async ({ page }) => {
   await openWorkspace(page)
+  const total = await page.getByTestId('application-row').count()
   await page.getByTestId('chip-under_2_reviews').click()
+  // The chip filters asynchronously; read the count once it has applied.
+  await expect(page.getByTestId('result-count')).not.toHaveText(`${total} of ${total} applications`)
   const expected = await page.getByTestId('result-count').innerText()
   const name = `E2E view ${Date.now().toString(36)}`
   await page.getByTestId('save-view').click()
@@ -150,7 +183,9 @@ test('the side panel opens from a row and follows j/k; Esc closes it', async ({ 
   await expect(panel).toHaveAttribute('data-application-id', firstId!)
   await expect(page).toHaveURL(new RegExp(`app=${firstId}`))
   await expect(panel.getByText('About you', { exact: false }).first()).toBeVisible()
-  await expect(panel.locator('[data-recruiting-stub="actions"], [data-recruiting-stub="review"]').first()).toBeAttached()
+  // The panel's action bar belongs to the open application, and the review section has its own tab.
+  await expect(panel.getByTestId('action-bar')).toHaveAttribute('data-application-id', firstId!)
+  await expect(panel.getByRole('tab', { name: /^Review/ })).toBeVisible()
 
   await page.keyboard.press('j')
   await expect(panel).toHaveAttribute('data-application-id', secondId!)

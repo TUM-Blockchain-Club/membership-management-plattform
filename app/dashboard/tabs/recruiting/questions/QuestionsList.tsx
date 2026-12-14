@@ -1,17 +1,21 @@
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { ReactNode } from 'react'
 import type { RecruitingFormDefinition } from '@/lib/recruiting/formDefinition'
 import { describeCondition, describeConstraints, FIELD_TYPE_LABELS } from './describeField'
 
-/** Read-only list of a semester's application form (plan 8.1). */
-export function QuestionsList({ definition, cycleName }: { definition: RecruitingFormDefinition; cycleName: string }) {
+/** Read-only list of a semester's application form (plan 8.1). `action`: the board's "Edit form" button. */
+export function QuestionsList({ definition, cycleName, action }: { definition: RecruitingFormDefinition; cycleName: string; action?: ReactNode }) {
   const numbers = new Map(definition.steps.flatMap((step) => definition.fields.filter((field) => field.step === step.key)).map((field, index) => [field.key, index + 1]))
   return (
     <div className="flex flex-col gap-4" data-testid="questions-page">
-      <p className="text-sm text-muted-foreground">
-        The questions applicants answer for <span className="font-medium text-foreground">{cycleName}</span> (form version {definition.version}).
-        The form is fixed; this page is for reference while screening.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          The questions applicants answer for <span className="font-medium text-foreground">{cycleName}</span> (form version {definition.version}).
+          The form is fixed once applications arrive; this page is for reference while screening.
+        </p>
+        {action}
+      </div>
       {definition.steps.map((step, stepIndex) => {
         const fields = definition.fields.filter((field) => field.step === step.key)
         return (

@@ -24,11 +24,14 @@ Apply in this order. Each file is idempotent (safe to run twice).
 2. [ ] `supabase/recruiting_e0_form_v2.sql`: form version 2 (onboarding question without a fixed
        date), default for new semesters.
 3. [ ] `supabase/recruiting_e4_mail.sql`: email engine functions and columns.
-4. [ ] Check: `select * from recruiting_public_cycle;` runs (empty is fine) and
+4. [ ] `supabase/recruiting_e10_board_manage_cycles.sql`: every Board Member manages semesters
+       (capability `manage_cycles`: create, edit dates, reopen outcomes, Settings page), not only
+       the President/VP. Apply before deploying; re-apply whenever `supabase/recruiting.sql` is re-run.
+5. [ ] Check: `select * from recruiting_public_cycle;` runs (empty is fine) and
        `select key from recruiting_email_templates;` lists 7 templates.
-5. [ ] Regenerate `lib/types/database.types.ts` from the live schema if you use the Supabase type
+6. [ ] Regenerate `lib/types/database.types.ts` from the live schema if you use the Supabase type
        generator, and compare with the hand-written recruiting part.
-6. [ ] Update `docs/database/schema.md` "Current live count" lines if you track them.
+7. [ ] Update `docs/database/schema.md` "Current live count" lines if you track them.
 
 ## 3. Google Workspace (recruiting@) **(you, as super admin)**
 
@@ -66,8 +69,9 @@ Follow `docs/maintenance/recruiting-gmail-setup.md`:
 ## 6. Deploy and first use
 
 - [ ] Deploy platform, then website.
-- [ ] As President: open `/recruiting`, add your booking link when asked, open **Settings** and create
-      the next semester (e.g. Summer semester 2027) with its open, close and screening dates.
+- [ ] As a Board Member: open `/recruiting`, add your booking link when asked, choose **New semester**
+      in the semester selector (or on **Settings**) and create the next semester
+      (e.g. SoSe 27) with its open, close and screening dates.
 - [ ] Grant the `recruiting` scope in **Admin Access** to non-board members who interview.
 - [ ] Review the 7 email templates on **Templates** (they are drafts written during the build).
 - [ ] Send yourself a test: create a short test semester with automation on, apply on the website
