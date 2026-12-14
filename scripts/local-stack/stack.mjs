@@ -114,7 +114,9 @@ const runningPid = (name, cmdlineNeedle) => {
   const pid = Number(readFileSync(file, 'utf8').trim())
   if (!pid) return null
   try {
-    const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ')
+    const cmdline = process.platform === 'darwin'
+      ? execFileSync('ps', ['-ww', '-p', String(pid), '-o', 'command='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      : readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ')
     return cmdline.includes(cmdlineNeedle) ? pid : null
   } catch {
     return null
@@ -235,7 +237,7 @@ function apply({ force = false } = {}) {
 // ----------------------------------------------------------------------- services
 
 async function startPostgrest() {
-  if (runningPid('postgrest', 'postgrest')) return false
+  if (runningPid('postgrest', POSTGREST_CONF())) return false
   if (await portInUse(config.ports.postgrest)) fail(`Port ${config.ports.postgrest} is in use. Choose another LOCAL_STACK_PORT_BASE.`)
   writeFileSync(POSTGREST_CONF(), [
     `db-uri = "postgres://authenticator@127.0.0.1:${config.ports.postgres}/postgres"`,
@@ -302,7 +304,7 @@ async function stop() {
   const stopped = []
   if (existsSync(config.runDir)) {
     if (await stopPid('gateway', GATEWAY_SCRIPT)) stopped.push('gateway')
-    if (await stopPid('postgrest', 'postgrest')) stopped.push('postgrest')
+    if (await stopPid('postgrest', POSTGREST_CONF())) stopped.push('postgrest')
   }
   if (existsSync(config.dataDir) && stopPostgres()) stopped.push('postgres')
   log(stopped.length ? `stopped ${stopped.join(', ')}` : 'nothing was running')
@@ -310,7 +312,7 @@ async function stop() {
 
 function printStatus() {
   const pg = existsSync(config.dataDir) && postgresRunning()
-  const rest = Boolean(existsSync(config.runDir) && runningPid('postgrest', 'postgrest'))
+  const rest = Boolean(existsSync(config.runDir) && runningPid('postgrest', POSTGREST_CONF()))
   const gw = Boolean(existsSync(config.runDir) && runningPid('gateway', GATEWAY_SCRIPT))
   console.log([
     `dir:        ${config.dir}`,

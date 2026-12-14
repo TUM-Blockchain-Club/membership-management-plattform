@@ -1,5 +1,9 @@
 # Local Supabase stand-in ("local stack")
 
+On macOS set `PG_BIN` to the PostgreSQL binary directory. The stand-in uses `ps` there to check
+its child processes before stopping them because macOS has no Linux `/proc` filesystem.
+The command check includes the PostgREST configuration path for this stack.
+
 > **Development only.** The local stack uses a published JWT secret, published API keys, a
 > published sign-in password and a database without passwords. Never expose its ports, never
 > point it at real data and never reuse its keys anywhere else.
