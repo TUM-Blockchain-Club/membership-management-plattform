@@ -286,5 +286,21 @@ kept only in the session scratch folder and deleted at handoff.
 - [ ] Cloudflare Turnstile keys on the website project (production refuses applications until set).
 - [ ] Privacy policy update (Legal & Finance), review the 7 email templates, grant the `recruiting`
       scope in Admin Access to non-board interviewers (Mohamed must not get it).
-- [ ] UI checks on a platform preview with a signed-in board member (Admin Access page, profile edit,
-      recruiting sidebar), not done in any session so far.
+- [x] UI checks on a platform preview with a signed-in board member: confirmed working by the person
+      (2026-12-14). The platform preview build also succeeds now.
+
+## Session 4: 2026-12-14
+
+- The person supplied a Tally CSV export (48 submissions, timestamps in UTC). The tracker sheet was not
+  reachable from this session (Google Drive connector failed), so a CSV-only import SQL was generated
+  in session scratch: it inserts only applications missing from `wise-2026-27` (matched by normalised
+  email or Tally submission id) and never touches existing rows. Rehearsed on a throwaway Postgres 16
+  with all recruiting migrations: 26 pre-existing rows byte-identical afterwards, 22 inserted, re-run
+  inserts 0. Without the tracker the inserted rows are `applied` with no owner; re-running the
+  documented full import with the tracker afterwards updates them (no pipeline lock events exist).
+- `final_department` was already decided in session 2 (External Relations); the handout's open item is
+  stale.
+- Withdraw flow confirmed as already built: a random token per website submission (stored only as a
+  hash), `/membership/withdraw?token=…` shows a confirmation page on GET, only the button's POST
+  withdraws, and withdrawal sets `outcome = 'withdrawn'` (no delete). Imported applications have no
+  token, since they never received the confirmation email.
