@@ -13,13 +13,12 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { SolanaNetworkNotice } from "@/components/solana-network-notice"
 import { useNftApprovals } from "./useNftApprovals"
 
-export function NftApprovalsPage() {
+export function NftApprovalsPage({ onQueueChange }: { onQueueChange: () => void }) {
   const {
     approvedCount,
     chainWritesEnabled,
     error,
     filtered,
-    handleApproveRequest,
     handlePreview,
     handleApproveClaim,
     handleMint,
@@ -33,31 +32,26 @@ export function NftApprovalsPage() {
     network,
     pendingCount,
     previewingRequest,
+    publicationEnabled,
     rejectedCount,
     reconciling,
     rejectingRequest,
     search,
     setError,
-    setPreviewingId,
+    setPreviewingRequest,
     setRejectingId,
     setSearch,
     setSortOrder,
     sortOrder,
     updatingId,
-  } = useNftApprovals()
+  } = useNftApprovals(onQueueChange)
 
-  const reviewAction = previewingRequest && previewingRequest.status === 'pending' &&
-    (network === 'mainnet-beta' || !chainWritesEnabled)
+  const publishAction = previewingRequest && publicationEnabled && previewingRequest.hasUnpublishedChanges
     ? {
-      label: 'Approve request',
-      description: 'Approval records your review. An IT & Development board member completes the mint or update from this dashboard.',
-      run: () => void handleApproveRequest(previewingRequest),
-    }
-    : null
-  const publishAction = previewingRequest && chainWritesEnabled && previewingRequest.hasUnpublishedChanges
-    ? {
-      label: previewingRequest.assetAddress ? 'Update NFT' : 'Mint NFT',
-      run: () => void handleMint(previewingRequest.id),
+      label: previewingRequest.status === 'pending'
+        ? previewingRequest.assetAddress ? 'Approve and update' : 'Approve and mint'
+        : previewingRequest.assetAddress ? 'Update NFT' : 'Mint NFT',
+      run: () => void handleMint(previewingRequest),
     }
     : null
   const previewSubmitting = Boolean(previewingRequest && (
@@ -65,7 +59,7 @@ export function NftApprovalsPage() {
   ))
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <section aria-label="NFT minting queue">
       <div className="mb-8">
         <div className="mb-1 flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10">
@@ -73,13 +67,10 @@ export function NftApprovalsPage() {
           </div>
           <h2 className="text-2xl font-bold text-white">NFT Minting Queue</h2>
         </div>
-        <p className="ml-12 text-sm text-white/55">
-          Review the submitted member NFT requests, inspect the uploaded image, and decide what gets minted next.
-        </p>
         <SolanaNetworkNotice network={network} className="ml-12 mt-3" />
-        {network && !chainWritesEnabled && (
+        {network && !publicationEnabled && (
           <p className="ml-12 mt-3 text-sm text-muted-foreground">
-            The President, Vice President, and IT & Development board members can approve requests. IT board members sign chain actions with the club wallet.
+            The signing service is unavailable. You can preview requests and reject submissions.
           </p>
         )}
       </div>
@@ -167,6 +158,7 @@ export function NftApprovalsPage() {
               key={request.id}
               request={request}
               chainWritesEnabled={chainWritesEnabled}
+              publicationEnabled={publicationEnabled}
               onPreview={handlePreview}
               onApproveClaim={handleApproveClaim}
               onReject={setRejectingId}
@@ -200,15 +192,15 @@ export function NftApprovalsPage() {
           network={network}
           isSubmitting={previewSubmitting}
           error={error}
-          action={reviewAction ?? publishAction}
+          action={publishAction}
           onCancel={() => {
             if (!previewSubmitting) {
-              setPreviewingId(null)
+              setPreviewingRequest(null)
               setError(null)
             }
           }}
         />
       )}
-    </main>
+    </section>
   )
 }

@@ -46,7 +46,6 @@ export function DashboardFrame({
           showLinkAnalyticsTab={dashboard.showLinkAnalyticsTab}
           showNewsletterTab={dashboard.showNewsletterTab}
           showAdminAccessTab={dashboard.showAdminAccessTab}
-          showNftApprovalsTab={dashboard.showNftApprovalsTab}
           forceMemberView={dashboard.forceMemberView}
           onToggleMemberView={dashboard.setForceMemberView}
           pictureUrl={dashboard.getPictureUrl(dashboard.member?.Picture)}

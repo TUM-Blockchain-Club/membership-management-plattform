@@ -6,7 +6,7 @@
 - It is available for members with special access or dashboard-admin role privileges.
 - When enabled, `forceMemberView` disables effective special access and board-member admin behavior in the dashboard controller.
 - The NFT approvals tab is hidden while normal member view is enabled.
-- If the user is already on `nft-approvals` when normal member view is enabled, the dashboard controller redirects to `nft-status` because approvals are no longer accessible in that mode.
+- Normal Member View shows the member's own NFT status. The **Approvals** tab and pending indicator are hidden.
 
 ## Change
 

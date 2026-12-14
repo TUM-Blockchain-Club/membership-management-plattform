@@ -41,7 +41,6 @@ export type DashboardTab =
   | 'stats'
   | 'events'
   | 'link-analytics'
-  | 'nft-approvals'
   | 'nft-status'
   | 'newsletter'
   | 'attendance'

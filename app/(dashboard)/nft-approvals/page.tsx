@@ -1,10 +1,5 @@
-'use client'
-
-import { use } from 'react'
-import { DashboardContext } from '@/app/dashboard/DashboardContext'
-import { NftApprovalsPage } from '@/app/dashboard/tabs/nft-approvals/NftApprovalsPage'
+import { redirect } from 'next/navigation'
 
 export default function NftApprovalsPageRoute() {
-  const d = use(DashboardContext)!
-  return d.showNftApprovalsTab ? <NftApprovalsPage /> : null
+  redirect('/nft-status?tab=approvals')
 }

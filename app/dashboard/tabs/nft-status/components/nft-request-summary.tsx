@@ -70,7 +70,7 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
             <p className="mt-4 text-sm leading-6 text-white/70">{statusCopy.text}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               {assetUrl && <OnChainButton href={assetUrl} label="View Solana Asset" />}
-              {mintTxUrl && <OnChainButton href={mintTxUrl} label="View Mint Transaction" />}
+              {mintTxUrl && <OnChainButton href={mintTxUrl} label="Mint transaction on Solscan" />}
             </div>
           </CardContent>
         </Card>
@@ -85,11 +85,6 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
           {existingRequest.requested_wallet_address && (
             <SummaryCard label="Requested Wallet" className="sm:col-span-2 text-cyan-100">
               {existingRequest.requested_wallet_address}
-            </SummaryCard>
-          )}
-          {existingRequest.mint_tx_hash && (
-            <SummaryCard label="Mint Transaction" className="sm:col-span-2 text-cyan-100">
-              {existingRequest.mint_tx_hash}
             </SummaryCard>
           )}
         </div>

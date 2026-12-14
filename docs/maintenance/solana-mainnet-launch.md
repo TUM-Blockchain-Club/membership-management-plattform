@@ -26,16 +26,19 @@ club collection metadata.
 ## Dashboard approvals and signing
 
 The active President, Vice President, and IT & Development board members can
-review requests in **NFT Approvals**. Open **Review request** and choose
-**Approve request**. The request stays visible as **Awaiting IT mint** or
-**Awaiting IT update** until an IT & Development board member selects
-**Mint NFT** or **Update NFT** in the same dashboard. The same IT board role
+review requests on the **Approvals** tab of **NFT Status**. Open **Review
+request** and choose **Approve and mint** or **Approve and update**. The
+approval starts the Solana transaction from the club wallet. A red dot
+marks requests awaiting approval. Requests approved in the earlier workflow
+can still be minted from the same tab. The IT & Development board role
 authorizes transfers and revocations.
 
-Apply `supabase/nft_approval_permissions.sql` in the membership database.
-Access follows the current status, role, and department in the member
-directory, so multiple active IT & Development board members can use the
-same dashboard.
+Apply `supabase/nft_approval_permissions.sql` and
+`supabase/nft_single_step_publication.sql` in the membership database.
+The publication function reserves the reviewed submission while the IT
+wallet signs. If Solana confirms a transaction and saving the request fails,
+check the reported signature and reconcile the request before clearing the
+started chain operation.
 
 The separate access vault stores the encrypted keypair under
 `solana.membership_it_wallet`. Deploy the

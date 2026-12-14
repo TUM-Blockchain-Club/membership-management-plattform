@@ -9,6 +9,7 @@ const {
   getRequestedMintOwnerAddress,
   getSavedMintDestination,
   getSolanaExplorerUrl,
+  getSolscanTransactionUrl,
   isBurningMemberStatus,
 } = await import(moduleUrl.href) as typeof import('../lib/nftLifecycle')
 const { getInitialNftDisplayName, getSuggestedNftDisplayName } = await import(
@@ -134,4 +135,9 @@ test('explorer links identify the configured Solana network', () => {
     getSolanaExplorerUrl('asset123', 'mainnet-beta', 'address'),
     'https://explorer.solana.com/address/asset123'
   )
+})
+
+test('mint transaction links use Solscan and select the asset network', () => {
+  assert.equal(getSolscanTransactionUrl('signature', 'mainnet-beta'), 'https://solscan.io/tx/signature')
+  assert.equal(getSolscanTransactionUrl('signature', 'devnet'), 'https://solscan.io/tx/signature?cluster=devnet')
 })

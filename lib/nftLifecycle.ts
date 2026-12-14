@@ -109,3 +109,8 @@ export const getSolanaExplorerUrl = (
   const cluster = network === 'devnet' ? '?cluster=devnet' : ''
   return `https://explorer.solana.com/${kind}/${encodeURIComponent(value)}${cluster}`
 }
+
+export const getSolscanTransactionUrl = (signature: string, network: SolanaNetwork) => {
+  const cluster = network === 'devnet' ? '?cluster=devnet' : ''
+  return `https://solscan.io/tx/${encodeURIComponent(signature)}${cluster}`
+}

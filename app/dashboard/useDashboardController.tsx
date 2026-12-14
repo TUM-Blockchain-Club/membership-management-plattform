@@ -134,12 +134,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   }, [activeTab, router, canManageCoffeeChats])
 
   useEffect(() => {
-    if (activeTab === 'nft-approvals' && !showNftApprovalsTab) {
-      router.replace(TAB_ROUTES['nft-status'])
-    }
-  }, [activeTab, router, showNftApprovalsTab])
-
-  useEffect(() => {
     if (activeTab === 'link-analytics' && !showLinkAnalyticsTab) {
       router.replace(TAB_ROUTES.profile)
     }
@@ -433,13 +427,8 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
       return
     }
 
-    if (tab === 'nft-approvals' && !showNftApprovalsTab) {
-      router.push(TAB_ROUTES['nft-status'])
-      return
-    }
-
     router.push(TAB_ROUTES[tab])
-  }, [router, showNftApprovalsTab, showAdminAccessTab, canManageCoffeeChats, handleProfileTabSelected])
+  }, [router, showAdminAccessTab, canManageCoffeeChats, handleProfileTabSelected])
 
   const prefetchMembers = membersResource.prefetch
   const prefetchTabData = useCallback((tab: DashboardTab) => {

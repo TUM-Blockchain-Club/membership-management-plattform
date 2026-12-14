@@ -18,7 +18,7 @@ const withNetwork = async (value, run) => {
 // Minimal awaitable Supabase query builder that records filters.
 const queryReturning = (result, filters = []) => {
   const query = {
-    select() { return query }, update() { return query }, order() { return query }, not(...args) { filters.push(['not', ...args]); return query },
+    select() { return query }, update() { return query }, limit() { return query }, order() { return query }, not(...args) { filters.push(['not', ...args]); return query },
     neq(...args) { filters.push(['neq', ...args]); return query }, eq(...args) { filters.push(['eq', ...args]); return query },
     async maybeSingle() { return result }, async single() { return result },
     then(resolve, reject) { return Promise.resolve(result).then(resolve, reject) },
@@ -60,6 +60,9 @@ test('mainnet writes require an active signed-in IT board member and isolated va
     const hosted = new Request('https://plattform.tum-blockchain.com/api/nft-requests')
     const crossOrigin = new Request(hosted.url, { headers: { Origin: 'https://example.com' } })
     assert.equal(network.canWriteMembershipNfts(hosted, true, true), true)
+    assert.equal(network.canPublishMembershipNfts(hosted, true), true)
+    assert.equal(network.canPublishMembershipNfts(hosted, false), false)
+    assert.equal(network.canPublishMembershipNfts(crossOrigin, true), false)
     for (const [request, signedIn, itBoardMember] of [[hosted, false, true], [hosted, true, false], [crossOrigin, true, true]]) {
       assert.throws(() => network.assertNftChainWriteAccess(request, signedIn, itBoardMember), { status: 403 })
     }
@@ -68,10 +71,10 @@ test('mainnet writes require an active signed-in IT board member and isolated va
   }))
 })
 
-test('hosted review approves only the pending submission the administrator reviewed', async () => {
+test('review rejects only the pending submission the administrator reviewed and cannot approve it', async () => {
   const filters = []
   const seen = []
-  let result = { data: { id: 'request', status: 'approved' }, error: null }
+  let result = { data: { id: 'request', status: 'rejected' }, error: null }
   const review = load('app/api/nft-requests/[requestId]/review/route.ts', {
     'next/server': next,
     '@/lib/server/nftRequestAdmin': {
@@ -90,21 +93,22 @@ test('hosted review approves only the pending submission the administrator revie
       }),
     },
   })
-  const approve = consentReceiptId => review.POST(
+  const reject = body => review.POST(
     new Request('https://plattform.tum-blockchain.com/api/nft-requests/request/review', {
-      method: 'POST', body: JSON.stringify({ status: 'approved', consentReceiptId }),
+      method: 'POST', body: JSON.stringify(body),
     }),
     { params: Promise.resolve({ requestId: 'request' }) },
   )
-  assert.equal((await approve(null)).status, 400)
+  assert.equal((await reject({ status: 'approved', consentReceiptId: 'receipt', reviewNote: 'note' })).status, 400)
+  assert.equal((await reject({ consentReceiptId: 'receipt', reviewNote: ' ' })).status, 400)
   assert.equal(seen.length, 0)
-  assert.equal((await approve('receipt')).status, 200)
+  assert.equal((await reject({ consentReceiptId: 'receipt', reviewNote: 'Needs changes' })).status, 200)
   assert.equal(seen[0].reviewed_by, 'admin')
-  assert.equal(seen[0].status, 'approved')
+  assert.equal(seen[0].status, 'rejected')
   assert.deepEqual([...filters[1]], ['eq', 'status', 'pending'])
   assert.deepEqual([...filters[3]], ['eq', 'consent_receipt_id', 'receipt'])
   result = { data: null, error: null }
-  assert.equal((await approve('old receipt')).status, 409)
+  assert.equal((await reject({ consentReceiptId: 'old receipt', reviewNote: 'Needs changes' })).status, 409)
 })
 
 test('signer functions refuse an asset from another network before contacting Solana', async () => {
@@ -198,17 +202,18 @@ test('mint/update, lifecycle and claim routes refuse a devnet asset on mainnet b
         { params: Promise.resolve({ requestId: 'r' }) }
       )
       assert.equal(response.status, 403)
-      assert.match((await response.json()).error, /IT & Development board member/)
+      assert.match((await response.json()).error, /signed-in approver|IT & Development board member/)
     }
     isItBoardMember = true
     await withVaultConfig(async () => {
       record.request.status = 'pending'
+      record.request.consent_receipt_id = 'current-receipt'
       const response = await routes[0][0].POST(
         new Request('https://plattform.tum-blockchain.com/api', { method: 'POST', body: '{}' }),
         { params: Promise.resolve({ requestId: 'r' }) },
       )
       assert.equal(response.status, 409)
-      assert.match((await response.json()).error, /approve the request/i)
+      assert.match((await response.json()).error, /changed after you opened/i)
     })
   })
   assert.deepEqual(sideEffects, [])
@@ -242,4 +247,76 @@ test('member and board APIs expose the configured network for the devnet label',
       }
     })
   }
+})
+
+test('a signed-in approver can publish a pending mainnet mint with its reviewed consent in one call', async () => {
+  const sideEffects = []
+  const draft = {
+    id: 'r', status: 'pending', asset_address: null, asset_state: 'unminted',
+    mint_destination: 'club', metadata_version: 0, consent_receipt_id: 'receipt',
+    display_name: 'Ada L.', image_path: 'source.png',
+  }
+  const query = queryReturning({ data: { id: 'r', status: 'approved' }, error: null })
+  query.update = fields => {
+    sideEffects.push('save')
+    assert.equal(fields.status, 'approved')
+    assert.equal(fields.reviewed_by, 'president')
+    assert.equal(fields.mint_tx_hash, 'signature')
+    return query
+  }
+  const client = { from: () => query }
+  let canReserve = false
+  const route = load('app/api/nft-requests/[requestId]/mint/route.ts', {
+    'next/server': next,
+    '@/lib/nftLifecycle': lifecycle,
+    '@/lib/solanaAddress': {},
+    '@/lib/server/solanaNetwork': network,
+    '@/lib/supabase/server': { createSupabaseServerClient: async () => client },
+    '@/lib/server/supabaseAdmin': { getSupabaseAdminClient: () => client },
+    '@/lib/server/nftRequestAdmin': {
+      requireNftRequestAdmin: async () => ({ user: { id: 'president' }, isItBoardMember: false }),
+      NftRequestAdminError: class extends Error {},
+    },
+    '@/lib/server/nftPublicationConsent': { NftPublicationConsentError: class extends Error {} },
+    '@/lib/server/nftChainOperation': {
+      startNftPublication: async (_, id, receipt) => {
+        assert.equal(id, draft.id)
+        assert.equal(receipt, draft.consent_receipt_id)
+        sideEffects.push('reserve')
+        return canReserve ? 'op' : null
+      },
+      confirmNftChainOperation: async () => sideEffects.push('confirm'),
+      failNftChainOperation: async () => sideEffects.push('fail'),
+    },
+    '@/lib/server/membershipNftAssets': {
+      loadMembershipNftRecord: async () => ({ request: draft, member: { status: 'Active' } }),
+      renderAndUploadMembershipAssets: async () => {
+        sideEffects.push('render')
+        return { metadataUrl: 'https://example.invalid/metadata' }
+      },
+    },
+    '@/lib/server/solanaMembership': {
+      mintMembershipAsset: async () => {
+        sideEffects.push('mint')
+        return { assetAddress: 'asset', signature: 'signature', network: 'mainnet-beta' }
+      },
+    },
+  })
+  const approve = receipt => route.POST(
+    new Request('https://plattform.tum-blockchain.com/api/nft-requests/r/mint', {
+      method: 'POST', body: JSON.stringify({ consentReceiptId: receipt }),
+    }),
+    { params: Promise.resolve({ requestId: draft.id }) },
+  )
+  await withVaultConfig(() => withNetwork('mainnet-beta', async () => {
+    assert.equal((await approve('old-receipt')).status, 409)
+    assert.deepEqual(sideEffects, [])
+    assert.equal((await approve('receipt')).status, 409)
+    assert.deepEqual(sideEffects, ['reserve'])
+    canReserve = true
+    const response = await approve('receipt')
+    assert.equal(response.status, 200)
+    assert.equal((await response.json()).transactionSignature, 'signature')
+    assert.deepEqual(sideEffects, ['reserve', 'reserve', 'render', 'mint', 'save', 'confirm'])
+  }))
 })

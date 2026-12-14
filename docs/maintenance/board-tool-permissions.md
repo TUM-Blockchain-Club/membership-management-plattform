@@ -6,10 +6,10 @@ authentication metadata.
 
 NFT administration uses `canManageNftRequests` in both dashboard initialization
 and every guarded NFT administration API route. The active President, Vice
-President, and IT & Development board members can approve. Active IT &
-Development board members can also mint, update, transfer, and revoke. NFT
-data and storage operations run through the server after the authorization
-check.
+President, and IT & Development board members can approve and publish a
+reviewed NFT request in one action. Active IT & Development board members
+can also transfer, sync lifecycle status, and revoke. NFT data and storage
+operations run through the server after the authorization check.
 
 The dashboard exposes one effective board-tool permission. Attendance controls,
 member creation, event editing, and event participant controls consume it instead
