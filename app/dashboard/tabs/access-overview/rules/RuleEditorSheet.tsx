@@ -2,7 +2,7 @@
 
 import { useRef, useState, type RefObject } from 'react'
 import { toast } from 'sonner'
-import { ArrowLeftIcon, RefreshCwIcon, ShieldIcon, TriangleAlertIcon } from 'lucide-react'
+import { ArrowLeftIcon, InfoIcon, RefreshCwIcon, ShieldIcon, TriangleAlertIcon } from 'lucide-react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +18,8 @@ import {
   RULE_METADATA_LIST_LABELS,
   NOT_SET_HELP,
   NOT_SET_LABEL,
+  SHARED_ORGANIZATION_NOTES,
+  describeCounts,
   subjectAllowsAdvisors,
   type RuleChange,
   type RuleMetadataListKey,
@@ -29,7 +31,6 @@ import {
   type RulebookRule,
 } from '@/lib/accessRules'
 import { findRole, roleLabel } from './rulebookCells'
-import { describeCounts } from './RulesMatrix'
 import { TagListField } from './TagListField'
 
 const NOT_SET = '__not_set__'
@@ -372,6 +373,13 @@ function ReviewStep({
         How saving changes who should have access to {platform.name}. The Platform access tab then shows who needs
         changing on {platform.name} itself.
       </p>
+      {SHARED_ORGANIZATION_NOTES[platform.id] && (
+        <Alert>
+          <InfoIcon aria-hidden="true" />
+          <AlertTitle>Also changes Vaultwarden</AlertTitle>
+          <AlertDescription>{SHARED_ORGANIZATION_NOTES[platform.id]}</AlertDescription>
+        </Alert>
+      )}
       {privilegedRole && (
         <Alert>
           <ShieldIcon aria-hidden="true" />

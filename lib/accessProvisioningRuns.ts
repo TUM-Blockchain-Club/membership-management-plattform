@@ -49,8 +49,11 @@ export interface ProvisioningRun {
   failed_count: number
   skipped_count: number
   created_at: string
+  started_at: string | null
   finished_at: string | null
   cancelled_at: string | null
+  /** Executing for more than 15 minutes: it has stopped and may be cancelled. */
+  stuck?: boolean
 }
 
 export interface PlatformPlan {
@@ -67,6 +70,12 @@ export interface PlanResponse {
   actions: PlannedAction[]
   platforms: PlatformPlan[]
   writeStatus: Record<string, WriteBlock | null>
+}
+
+export interface CancelResponse {
+  run: ProvisioningRun
+  cancelledActions: number
+  interruptedActions: number
 }
 
 export interface ExecuteResponse {
@@ -123,6 +132,9 @@ export const REASON_LABELS: Record<string, string> = {
   manual_task: 'the platform needs a person',
   manual_result: 'the platform asked for a person',
 }
+
+/** A change that was running when its run stopped. Nobody knows whether the platform made it. */
+export const INTERRUPTED_MESSAGE = 'Interrupted while running: check this change on the platform by hand.'
 
 export const WRITE_BLOCK_MESSAGES: Record<WriteBlock, string> = {
   writes_disabled:

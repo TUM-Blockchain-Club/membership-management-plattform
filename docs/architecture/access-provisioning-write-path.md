@@ -8,7 +8,7 @@ Platform Access compares who should have access with who has it. Step 4 adds the
 2. **Approve.** Actions that need approval wait in the Changes tab. A manager approves or rejects each one.
 3. **Run.** "Run safe changes" calls `POST .../runs/[id]/execute`. The orchestrator diffs the platform again, then runs each `auto` or approved action one at a time. A change the platform no longer needs is skipped as `no_longer_needed`. Nothing is retried automatically.
 4. **Manual tasks.** Changes for manual platforms, and changes an adapter hands back as `queued_manual`, become open tasks. A manager makes them by hand and marks them done.
-5. **Cancel.** A planned run can be cancelled. Every action not yet run becomes `cancelled`; results already recorded stay.
+5. **Cancel.** A planned run can be cancelled. Every action not yet run becomes `cancelled`; results already recorded stay. A run still `executing` 15 minutes after its latest execution began has stopped (a server function lives at most 5 minutes) and can be cancelled too: the action it was making becomes `failed` with `interrupted`, and the Changes tab lists it under "Interrupted changes" to be checked on the platform by hand.
 
 `lib/server/access-provisioning/orchestrator.ts` is the only caller of `grantAccess` and `revokeAccess`. `tests/access-provisioning/orchestrator.test.mjs` scans the source tree and fails if any other non-adapter file calls them.
 
@@ -40,7 +40,7 @@ While either blocks a platform, "Run safe changes" is disabled and says why, and
 - Writes are bounded by an `AbortSignal` that the adapters pass to `fetch`, so a timeout cancels the request instead of leaving it running behind a `Promise.race`. A timed-out action is `failed` with code `timeout`.
 - Revoking an account that is already gone is `skipped` with code `absent` (GitHub 404, Supabase, Tally, Vaultwarden).
 - GitHub reads protected logins from the vault secret `github.protected_logins` and refuses every revoke while it is missing. GitHub and Google Workspace re-read the live role at revoke time and skip owners and admins.
-- An action is claimed with a compare-and-set from `approved` to `executing`, so two runs cannot execute it twice. A run stuck in `executing` after a crash is not recovered automatically.
+- An action is claimed with a compare-and-set from `approved` to `executing`, so two runs cannot execute it twice. A run stuck in `executing` is recovered only by cancelling it (see Cancel above); a late result from the stopped function cannot overwrite the `interrupted` mark.
 
 ## Vercel and Vaultwarden
 

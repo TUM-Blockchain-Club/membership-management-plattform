@@ -117,18 +117,28 @@ export async function planAccessRun(body: unknown) {
 
 export async function listAccessRuns() {
   const { client } = await requireManager({ write: false })
-  const runs = await orchestratorFor(client, { write: false }).listRuns(20)
-  return { runs, writeStatus: writeStatusFor([...PLATFORM_IDS]) }
+  const orchestrator = orchestratorFor(client, { write: false })
+  const runs = await orchestrator.listRuns(20)
+  return {
+    // A stuck run may be cancelled; its interrupted change must be checked by hand.
+    runs: runs.map((run) => ({ ...run, stuck: orchestrator.isStuck(run) })),
+    writeStatus: writeStatusFor([...PLATFORM_IDS]),
+  }
 }
 
-export async function listAccessActions(statusParam: string | null) {
+export async function listAccessActions(statusParam: string | null, errorCodeParam: string | null = null) {
   const { client, decider } = await requireManager({ write: false })
   const statuses = statusParam ? statusParam.split(',').map((status) => status.trim()) : DEFAULT_ACTION_STATUSES
   if (statuses.length === 0 || !statuses.every((status) => (ACTION_STATUSES as readonly string[]).includes(status))) {
     throw new ProvisioningRunError('Unknown status.', 400, 'invalid_status')
   }
+  if (errorCodeParam !== null && !/^[a-z0-9_]{1,64}$/.test(errorCodeParam)) {
+    throw new ProvisioningRunError('Unknown error code.', 400, 'invalid_error_code')
+  }
   const orchestrator = orchestratorFor(client, { write: false })
-  const actions = await orchestrator.listActions(statuses as ActionStatus[])
+  const actions = await orchestrator.listActions(statuses as ActionStatus[], {
+    ...(errorCodeParam ? { errorCode: errorCodeParam, newestFirst: true, limit: 50 } : {}),
+  })
   return {
     actions: actions.map((action: ActionRow) => ({
       ...action,

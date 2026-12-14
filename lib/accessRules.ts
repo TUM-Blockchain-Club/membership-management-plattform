@@ -31,6 +31,14 @@ export type RulebookRowGroup = 'everyone' | 'leadership' | 'board' | 'department
 
 export type MemberCounts = { activeMembers: number; advisors: number }
 
+/** "9 active · 1 advisor", or "no members" for a row nobody is in. */
+export function describeCounts({ activeMembers, advisors }: MemberCounts) {
+  if (activeMembers === 0 && advisors === 0) return 'no members'
+  const parts = activeMembers > 0 ? [`${activeMembers} active`] : []
+  if (advisors > 0) parts.push(`${advisors} ${advisors === 1 ? 'advisor' : 'advisors'}`)
+  return parts.join(' · ')
+}
+
 export type RulebookRow = MemberCounts & {
   subjectType: RuleSubjectType
   subjectValue: string
@@ -97,7 +105,8 @@ export const GOVERNANCE_ROWS = [
   { value: 'head_of_it', label: 'Head of IT', group: 'leadership' },
   { value: 'president', label: 'President', group: 'leadership' },
   { value: 'vice_president', label: 'Vice President', group: 'leadership' },
-  { value: 'board_member', label: 'Board members', group: 'board' },
+  // The Board Member rule skips leadership, who have their own rows above.
+  { value: 'board_member', label: 'Board members (without leadership)', group: 'board' },
 ] as const satisfies readonly { value: string; label: string; group: RulebookRowGroup }[]
 
 export const RULEBOOK_GROUP_LABELS: Record<RulebookRowGroup, string> = {
@@ -111,6 +120,15 @@ export const PLATFORM_MODE_LABELS: Record<PlatformMode, string> = {
   automated: 'Automated',
   hybrid: 'Hybrid',
   manual: 'Manual',
+}
+
+/**
+ * Rule changes that also change who should be on another platform. Keep in step with
+ * DESIRED_ACCESS_DEPENDENCIES in lib/server/access-provisioning/desired.ts (a test checks).
+ */
+export const SHARED_ORGANIZATION_NOTES: Partial<Record<PlatformId, string>> = {
+  vercel:
+    'Vercel access is a collection inside the Vaultwarden organization, so this also changes Vaultwarden membership: everyone who should have Vercel access should also be a Vaultwarden member (role User). Check the Vaultwarden card after saving.',
 }
 
 export const RULE_PRECEDENCE_NOTE =

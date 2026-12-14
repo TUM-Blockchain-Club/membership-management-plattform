@@ -100,6 +100,10 @@ export interface ActionFilter {
   runId?: string
   statuses?: readonly ActionStatus[]
   platformIds?: readonly string[]
+  memberIds?: readonly number[]
+  errorCode?: string
+  /** Default: oldest first. */
+  newestFirst?: boolean
   limit?: number
 }
 
@@ -182,6 +186,8 @@ export function createSupabaseRunStore(
     if (filter.runId) next = next.eq("run_id", filter.runId)
     if (filter.statuses) next = next.in("status", filter.statuses)
     if (filter.platformIds) next = next.in("platform_id", filter.platformIds)
+    if (filter.memberIds) next = next.in("member_id", filter.memberIds)
+    if (filter.errorCode) next = next.eq("error_code", filter.errorCode)
     return next
   }
 
@@ -204,7 +210,7 @@ export function createSupabaseRunStore(
     },
     async listActions(filter) {
       const query = filterActions(actions().select(ACTION_COLUMNS), filter)
-        .order("created_at", { ascending: true })
+        .order("created_at", { ascending: !filter.newestFirst })
         .limit(filter.limit ?? 500)
       return rows(ACTIONS, query)
     },
@@ -251,7 +257,9 @@ export function createMemoryRunStore(now: () => Date = () => new Date()): RunSto
     (!filter.id || row.id === filter.id) &&
     (!filter.runId || row.run_id === filter.runId) &&
     (!filter.statuses || filter.statuses.includes(row.status)) &&
-    (!filter.platformIds || filter.platformIds.includes(row.platform_id))
+    (!filter.platformIds || filter.platformIds.includes(row.platform_id)) &&
+    (!filter.memberIds || (row.member_id !== null && filter.memberIds.includes(row.member_id))) &&
+    (!filter.errorCode || row.error_code === filter.errorCode)
 
   return {
     runs,
@@ -311,7 +319,8 @@ export function createMemoryRunStore(now: () => Date = () => new Date()): RunSto
       return copy([...runs].reverse().slice(0, limit))
     },
     async listActions(filter) {
-      return copy(actions.filter((row) => matches(row, filter)).slice(0, filter.limit ?? 500))
+      const found = actions.filter((row) => matches(row, filter))
+      return copy((filter.newestFirst ? found.reverse() : found).slice(0, filter.limit ?? 500))
     },
     async updateRun(id, from, patch) {
       const run = runs.find((row) => row.id === id)

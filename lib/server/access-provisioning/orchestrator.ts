@@ -18,6 +18,7 @@ import {
   RunStoreError,
   UNFINISHED_ACTION_STATUSES,
   type ActionClassification,
+  type ActionFilter,
   type ActionKind,
   type ActionRow,
   type ActionStatus,
@@ -45,6 +46,12 @@ export const WRITE_PLATFORMS_ENV = "ACCESS_PROVISIONING_WRITE_PLATFORMS"
 export const MAX_ACTIONS_PER_RUN = 20
 export const PLAN_READ_TIMEOUT_MS = 30_000
 export const WRITE_TIMEOUT_MS = 20_000
+/**
+ * A run still `executing` after this long has stopped (a server function lives at most
+ * 5 minutes), so it may be cancelled. Its change that was running is marked
+ * `failed` with `interrupted`: nobody knows whether the platform made it.
+ */
+export const STUCK_RUN_AFTER_MS = 15 * 60_000
 
 export type Env = Readonly<Record<string, string | undefined>>
 export type WriteBlock = "writes_disabled" | "platform_not_allowed"
@@ -200,6 +207,13 @@ export interface ExecuteRunResult {
   stoppedBy: WriteBlock | null
 }
 
+export interface CancelRunResult {
+  run: RunRow
+  cancelledActions: number
+  /** Changes that were running when the run stopped: check each on the platform by hand. */
+  interruptedActions: number
+}
+
 export interface OrchestratorDeps {
   store: RunStore
   adapters: { require(id: string): AccessAdapter }
@@ -295,6 +309,13 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
     })
   }
 
+  /** True for a run that has been executing for longer than any server function lives. */
+  const isStuck = (run: Pick<RunRow, "status" | "started_at" | "updated_at">) => {
+    if (run.status !== "executing") return false
+    const since = Date.parse(run.started_at ?? run.updated_at)
+    return Number.isFinite(since) && now().getTime() - since >= STUCK_RUN_AFTER_MS
+  }
+
   const loadAction = async (actionId: string) => {
     const [action] = await store.listActions({ id: actionId, limit: 1 })
     if (!action) throw new ProvisioningRunError("Change not found.", 404, "not_found")
@@ -354,6 +375,7 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
     writeBlockFor: (platformId: string) => writeBlockFor(platformId, env()),
     /** True when `decider` would approve privileged access for themselves. */
     isOwnPrivilegedChange,
+    isStuck,
 
     /** Reads the platforms and records the changes they need. Never writes to a platform. */
     async planRun(input: PlanRunInput): Promise<PlanRunResult> {
@@ -448,7 +470,8 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
       if (!run) throw new ProvisioningRunError("Run not found.", 404, "not_found")
       if (run.status === "executing") throw new ProvisioningRunError("This run is already running.", 409, "run_executing")
       if (run.status !== "planned") throw new ProvisioningRunError("This run is closed.", 409, "run_closed")
-      const claimed = await store.updateRun(runId, ["planned"], { status: "executing", started_at: run.started_at ?? iso() })
+      // started_at is when the latest execution began; a stuck run is measured from it.
+      const claimed = await store.updateRun(runId, ["planned"], { status: "executing", started_at: iso() })
       if (!claimed) throw new ProvisioningRunError("The run changed. Reload and try again.", 409, "run_changed")
 
       const result: ExecuteRunResult = { run: null, succeeded: 0, failed: 0, skipped: 0, blocked: [], stoppedBy: null }
@@ -528,16 +551,30 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
       return result
     },
 
-    /** Closes a run that is not running: every change not yet made is cancelled. */
-    async cancelRun(runId: string, { cancelledBy }: { cancelledBy: number }) {
+    /**
+     * Closes a run: every change not yet made is cancelled. A running run can be
+     * cancelled only once it is stuck (see STUCK_RUN_AFTER_MS); a change it was making
+     * becomes `failed` with `interrupted`, because nobody knows whether it happened.
+     */
+    async cancelRun(runId: string, { cancelledBy }: { cancelledBy: number | null }): Promise<CancelRunResult> {
       const run = await store.getRun(runId)
       if (!run) throw new ProvisioningRunError("Run not found.", 404, "not_found")
-      if (run.status === "executing") throw new ProvisioningRunError("A running run cannot be cancelled.", 409, "run_executing")
-      if (run.status !== "planned") throw new ProvisioningRunError("This run is closed.", 409, "run_closed")
-      const cancelled = await store.updateRun(runId, ["planned"], { status: "cancelled", cancelled_at: iso(), cancelled_by: cancelledBy })
+      const stuck = isStuck(run)
+      if (run.status === "executing" && !stuck) {
+        throw new ProvisioningRunError("This run is running. It can be cancelled if it is still running after 15 minutes.", 409, "run_executing")
+      }
+      if (run.status !== "planned" && !stuck) throw new ProvisioningRunError("This run is closed.", 409, "run_closed")
+      const cancelled = await store.updateRun(runId, [run.status], { status: "cancelled", cancelled_at: iso(), cancelled_by: cancelledBy })
       if (!cancelled) throw new ProvisioningRunError("The run changed. Reload and try again.", 409, "run_changed")
       const actions = await store.updateActions({ runId }, ["pending_approval", "approved", "open"], { status: "cancelled" })
-      return { run: cancelled, cancelledActions: actions.length }
+      const interrupted = stuck
+        ? await store.updateActions({ runId }, ["executing"], { status: "failed", error_code: "interrupted", executed_at: iso() })
+        : []
+      if (interrupted.length > 0) {
+        const recount = await store.listActions({ runId, limit: 1000 })
+        await store.updateRun(runId, ["cancelled"], { failed_count: recount.filter((action) => action.status === "failed").length })
+      }
+      return { run: cancelled, cancelledActions: actions.length, interruptedActions: interrupted.length }
     },
 
     async decideAction(actionId: string, decision: "approve" | "reject", decider: Decider) {
@@ -574,7 +611,10 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
       return updated
     },
 
-    listActions: (statuses: readonly ActionStatus[], limit = 200) => store.listActions({ statuses, limit }),
+    listActions: (
+      statuses: readonly ActionStatus[],
+      options: Pick<ActionFilter, "errorCode" | "newestFirst" | "limit" | "memberIds"> = {},
+    ) => store.listActions({ statuses, limit: 200, ...options }),
     listRuns: (limit = 20) => store.listRuns(limit),
   }
 }

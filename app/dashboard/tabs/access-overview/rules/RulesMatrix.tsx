@@ -9,8 +9,8 @@ import {
   NOT_SET_HELP,
   NOT_SET_LABEL,
   PLATFORM_MODE_LABELS,
+  describeCounts,
   type AccessRulebook,
-  type MemberCounts,
   type PlatformMode,
   type RulebookPlatform,
   type RulebookRowGroup,
@@ -22,12 +22,6 @@ import { findRole, indexRules, type CellKey } from './rulebookCells'
 const MODES: readonly PlatformMode[] = ['automated', 'hybrid', 'manual']
 const GROUPS: readonly RulebookRowGroup[] = ['everyone', 'leadership', 'board', 'departments']
 const DISABLED_BADGE = 'border-dashed border-muted-foreground/70 text-muted-foreground'
-
-export function describeCounts({ activeMembers, advisors }: MemberCounts) {
-  const parts = [`${activeMembers} active`]
-  if (advisors > 0) parts.push(`${advisors} ${advisors === 1 ? 'advisor' : 'advisors'}`)
-  return parts.join(' · ')
-}
 
 function RuleBadge({ platform, rule }: { platform: RulebookPlatform; rule: RulebookRule | undefined }) {
   if (!rule || rule.targetRole === null) {

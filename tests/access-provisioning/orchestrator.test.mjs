@@ -8,6 +8,7 @@ import { REPO_ROOT, loadProvisioningModule } from './contract.helper.mjs'
 
 const {
   MAX_ACTIONS_PER_RUN,
+  STUCK_RUN_AFTER_MS,
   WRITES_ENABLED_ENV,
   WRITE_PLATFORMS_ENV,
   createProvisioningOrchestrator,
@@ -118,8 +119,8 @@ function mockPlatform({
   return { adapter, state }
 }
 
-function setup({ platforms, members, rules, grants = [], env = {}, writeTimeoutMs } = {}) {
-  const store = createMemoryRunStore()
+function setup({ platforms, members, rules, grants = [], env = {}, writeTimeoutMs, clock } = {}) {
+  const store = createMemoryRunStore(clock ? () => clock.now : undefined)
   const byId = new Map(platforms.map((p) => [p.adapter.id, p.adapter]))
   const environment = { current: env }
   const orchestrator = createProvisioningOrchestrator({
@@ -130,6 +131,7 @@ function setup({ platforms, members, rules, grants = [], env = {}, writeTimeoutM
     loadState: async () => ({ rules, grants }),
     env: () => environment.current,
     ...(writeTimeoutMs ? { writeTimeoutMs } : {}),
+    ...(clock ? { now: () => clock.now } : {}),
   })
   return { store, orchestrator, environment }
 }
@@ -461,6 +463,71 @@ describe('cancel', () => {
     await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     await orchestrator.cancelRun(run.id, { cancelledBy: MANAGER })
     assert.deepEqual(plain(store.actions.map((a) => a.status).sort()), ['cancelled', 'succeeded'])
+  })
+})
+
+describe('a stuck run', () => {
+  const MINUTE = 60_000
+  // A run whose server function died while it made its second change.
+  async function stoppedMidRun() {
+    const clock = { now: new Date('2026-12-15T10:00:00Z') }
+    const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
+    const ctx = setup({ platforms: [mock], members: [member(1), member(2)], rules: [rule('mock', 'default', '*', 'member')], env: ON('mock'), clock })
+    const { run, actions } = await ctx.orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    const [first, second] = actions.filter((a) => a.status === 'approved')
+    Object.assign(ctx.store.runs[0], { status: 'executing', started_at: clock.now.toISOString() })
+    Object.assign(ctx.store.actions.find((a) => a.id === first.id), { status: 'succeeded', executed_at: clock.now.toISOString() })
+    Object.assign(ctx.store.actions.find((a) => a.id === second.id), { status: 'executing' })
+    return { ...ctx, clock, run, mock }
+  }
+
+  test('cannot be cancelled while it may still be running', async () => {
+    const { orchestrator, clock, run, store } = await stoppedMidRun()
+    clock.now = new Date(clock.now.getTime() + STUCK_RUN_AFTER_MS - MINUTE)
+    assert.equal(orchestrator.isStuck(store.runs[0]), false)
+    await assert.rejects(orchestrator.cancelRun(run.id, { cancelledBy: MANAGER }), (e) => e.status === 409 && e.code === 'run_executing')
+    assert.equal(store.runs[0].status, 'executing')
+  })
+
+  test('after 15 minutes: open changes are cancelled and the running one is failed as interrupted', async () => {
+    const { orchestrator, clock, run, store, mock } = await stoppedMidRun()
+    clock.now = new Date(clock.now.getTime() + STUCK_RUN_AFTER_MS)
+    assert.equal(orchestrator.isStuck(store.runs[0]), true)
+    const result = await orchestrator.cancelRun(run.id, { cancelledBy: MANAGER })
+    assert.deepEqual([result.cancelledActions, result.interruptedActions], [1, 1])
+    assert.equal(store.runs[0].status, 'cancelled')
+    assert.equal(store.runs[0].failed_count, 1)
+    const byStatus = Object.groupBy(plain(store.actions), (a) => a.status)
+    assert.equal(byStatus.succeeded.length, 1, 'a finished change keeps its result')
+    assert.deepEqual(byStatus.failed.map((a) => [a.error_code, Boolean(a.executed_at)]), [['interrupted', true]])
+    assert.equal(byStatus.cancelled.length, 1, 'the waiting revoke is cancelled')
+    assert.equal(byStatus.executing, undefined)
+    assert.equal(mock.state.writes.length, 0, 'cancelling never writes to a platform')
+  })
+
+  test('a late result from the stopped run cannot overwrite the interrupted mark', async () => {
+    const { orchestrator, clock, run, store } = await stoppedMidRun()
+    clock.now = new Date(clock.now.getTime() + STUCK_RUN_AFTER_MS)
+    await orchestrator.cancelRun(run.id, { cancelledBy: MANAGER })
+    const interrupted = store.actions.find((a) => a.error_code === 'interrupted')
+    const late = await store.updateActions({ id: interrupted.id }, ['executing'], { status: 'succeeded' })
+    assert.deepEqual(late, [])
+    assert.equal(store.actions.find((a) => a.id === interrupted.id).status, 'failed')
+  })
+
+  test('each execution restarts the clock', async () => {
+    const clock = { now: new Date('2026-12-15T10:00:00Z') }
+    const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
+    const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')], env: ON('mock'), clock })
+    const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    await orchestrator.executeRun(run.id, { executedBy: MANAGER })
+    clock.now = new Date(clock.now.getTime() + STUCK_RUN_AFTER_MS * 2)
+    await orchestrator.decideAction(actions.find((a) => a.action === 'revoke').id, 'approve', decider(MANAGER))
+    const write = mock.adapter.revokeAccess
+    let seen
+    mock.adapter.revokeAccess = async (items, ctx) => { seen = orchestrator.isStuck(store.runs[0]); return write(items, ctx) }
+    await orchestrator.executeRun(run.id, { executedBy: MANAGER })
+    assert.equal(seen, false, 'measured from the second execution, not the first')
   })
 })
 

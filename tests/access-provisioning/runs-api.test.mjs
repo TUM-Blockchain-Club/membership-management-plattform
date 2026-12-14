@@ -25,9 +25,10 @@ const fakeOrchestrator = {
   cancelRun: async (id, by) => { calls.push(['cancel', id, by]); return { run: {}, cancelledActions: 0 } },
   decideAction: async (id, decision, decider) => { calls.push(['decide', id, decision, decider]); return { id } },
   completeManualAction: async (id, by) => { calls.push(['done', id, by]); return { id } },
-  listActions: async (statuses) => { calls.push(['actions', statuses]); return [{ id: 'a', status: 'pending_approval' }] },
-  listRuns: async () => [],
+  listActions: async (statuses, options) => { calls.push(['actions', statuses, options]); return [{ id: 'a', status: 'pending_approval' }] },
+  listRuns: async () => [{ id: 'r1', status: 'executing' }, { id: 'r2', status: 'planned' }],
   isOwnPrivilegedChange: () => true,
+  isStuck: (run) => run.id === 'r1',
 }
 
 const server = load('lib/server/accessProvisioningRuns.ts', {
@@ -172,4 +173,17 @@ test('a missing service-role key fails closed', async () => {
   const response = await runs.POST(post({ platformIds: ['github'] }))
   assert.equal(response.status, 503)
   assert.equal(calls.some(([name]) => name === 'plan'), false)
+})
+
+test('runs say whether they are stuck, so a stopped run can be cancelled', async () => {
+  const body = await (await runs.GET()).json()
+  assert.deepEqual(body.runs.map((run) => [run.id, run.stuck]), [['r1', true], ['r2', false]])
+})
+
+test('interrupted changes can be listed, newest first', async () => {
+  assert.equal((await actions.GET(new Request('http://localhost/x?status=failed&errorCode=Bad-Code'))).status, 400)
+  const response = await actions.GET(new Request('http://localhost/x?status=failed&errorCode=interrupted'))
+  assert.equal(response.status, 200)
+  const [, statuses, options] = calls.find(([name]) => name === 'actions')
+  assert.deepEqual(JSON.parse(JSON.stringify([statuses, options])), [['failed'], { errorCode: 'interrupted', newestFirst: true, limit: 50 }])
 })

@@ -23,10 +23,12 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
+  INTERRUPTED_MESSAGE,
   MANUAL_INSTRUCTIONS,
   RUN_STATUS_LABELS,
   WRITE_BLOCK_MESSAGES,
   sendRunRequest,
+  type CancelResponse,
   type PlannedAction,
   type ProvisioningRun,
   type WriteBlock,
@@ -36,6 +38,7 @@ import { ChangePerson, describeChange, describeReasons, platformName, type Membe
 
 type Loaded = {
   actions: PlannedAction[]
+  interrupted: PlannedAction[]
   runs: ProvisioningRun[]
   writeStatus: Record<string, WriteBlock | null>
 }
@@ -149,6 +152,55 @@ function ManualTasks({ actions, members, busy, complete }: {
   )
 }
 
+function InterruptedChanges({ actions, members }: { actions: PlannedAction[]; members: MemberNames }) {
+  return (
+    <Table className="min-w-[36rem]" containerClassName="rounded-md border">
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Person</TableHead>
+          <TableHead scope="col">Platform</TableHead>
+          <TableHead scope="col">Change</TableHead>
+          <TableHead scope="col">Stopped</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {actions.map((action) => (
+          <TableRow key={action.id}>
+            <TableCell className="whitespace-normal"><ChangePerson action={action} members={members} /></TableCell>
+            <TableCell>{platformName(action.platform_id)}</TableCell>
+            <TableCell className="whitespace-normal text-muted-foreground">{describeChange(action)}</TableCell>
+            <TableCell className="text-muted-foreground">{action.executed_at ? formatCheckTime(action.executed_at) : '—'}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+function CancelRunButton({ run, busy, cancel }: { run: ProvisioningRun; busy: string | null; cancel: (run: ProvisioningRun) => void }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="outline" size="xs" disabled={busy !== null}>Cancel<span className="sr-only"> run</span></Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{run.stuck ? 'Cancel this stopped run?' : 'Cancel this run?'}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {run.stuck
+              ? 'This run has been running for more than 15 minutes, so it has stopped. Changes it had not made are cancelled. A change it was making when it stopped is marked failed: check that change on the platform by hand.'
+              : 'Every change in it that has not run yet is cancelled. Nothing changes on any platform, and the run stays in the log.'}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep it</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={() => cancel(run)}>Cancel run</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
 function RecentRuns({ runs, busy, cancel }: { runs: ProvisioningRun[]; busy: string | null; cancel: (run: ProvisioningRun) => void }) {
   if (runs.length === 0) return <NothingHere title="No runs yet" description="Plan changes on a platform card to start one." />
   return (
@@ -168,7 +220,12 @@ function RecentRuns({ runs, busy, cancel }: { runs: ProvisioningRun[]; busy: str
           <TableRow key={run.id}>
             <TableCell>{formatCheckTime(run.created_at)}</TableCell>
             <TableCell className="whitespace-normal">{run.platform_ids.map(platformName).join(', ')}</TableCell>
-            <TableCell><Badge variant={run.status === 'planned' ? 'default' : 'secondary'}>{RUN_STATUS_LABELS[run.status]}</Badge></TableCell>
+            <TableCell>
+              <div className="flex flex-col items-start gap-1">
+                <Badge variant={run.status === 'planned' ? 'default' : 'secondary'}>{RUN_STATUS_LABELS[run.status]}</Badge>
+                {run.stuck && <span className="text-xs text-muted-foreground">Stopped responding</span>}
+              </div>
+            </TableCell>
             <TableCell className="text-muted-foreground tabular-nums">
               {run.action_count} ({run.auto_count} safe, {run.approval_count} approval, {run.manual_count} manual)
             </TableCell>
@@ -176,25 +233,7 @@ function RecentRuns({ runs, busy, cancel }: { runs: ProvisioningRun[]; busy: str
               {run.succeeded_count} done, {run.failed_count} failed, {run.skipped_count} skipped
             </TableCell>
             <TableCell className="text-right">
-              {run.status === 'planned' && (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="xs" disabled={busy !== null}>Cancel<span className="sr-only"> run</span></Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Cancel this run?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Every change in it that has not run yet is cancelled. Nothing changes on any platform, and the run stays in the log.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Keep it</AlertDialogCancel>
-                      <AlertDialogAction variant="destructive" onClick={() => cancel(run)}>Cancel run</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              )}
+              {(run.status === 'planned' || run.stuck) && <CancelRunButton run={run} busy={busy} cancel={cancel} />}
             </TableCell>
           </TableRow>
         ))}
@@ -219,11 +258,12 @@ export function ChangesSection() {
   const reload = useCallback(async () => {
     setLoading(true)
     try {
-      const [actions, runs] = await Promise.all([
+      const [actions, interrupted, runs] = await Promise.all([
         sendRunRequest<{ actions: PlannedAction[]; writeStatus: Loaded['writeStatus'] }>('/api/access-provisioning/actions?status=pending_approval,open'),
+        sendRunRequest<{ actions: PlannedAction[] }>('/api/access-provisioning/actions?status=failed&errorCode=interrupted'),
         sendRunRequest<{ runs: ProvisioningRun[] }>('/api/access-provisioning/runs'),
       ])
-      setData({ actions: actions.actions, runs: runs.runs, writeStatus: actions.writeStatus })
+      setData({ actions: actions.actions, interrupted: interrupted.actions, runs: runs.runs, writeStatus: actions.writeStatus })
       setFailure(null)
     } catch (error) {
       setFailure(error instanceof Error ? error.message : 'Could not load changes.')
@@ -239,11 +279,11 @@ export function ChangesSection() {
     return () => window.removeEventListener('hashchange', reloadWhenOpened)
   }, [reload])
 
-  const act = async (key: string, url: string, body: unknown, success: string) => {
+  const act = async <T,>(key: string, url: string, body: unknown, success: string | ((result: T) => string)) => {
     setBusy(key)
     try {
-      await sendRunRequest(url, { method: 'POST', body })
-      toast.success(success)
+      const result = await sendRunRequest<T>(url, { method: 'POST', body })
+      toast.success(typeof success === 'function' ? success(result) : success)
       await reload()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The request failed.')
@@ -303,6 +343,17 @@ export function ChangesSection() {
               />
             </CardContent>
           </Card>
+          {data.interrupted.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle><h4>Interrupted changes</h4></CardTitle>
+                <CardDescription>{INTERRUPTED_MESSAGE} Then plan the platform again: a plan shows whether the change is still needed.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <InterruptedChanges actions={data.interrupted} members={members} />
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle><h4>Recent runs</h4></CardTitle>
@@ -312,7 +363,10 @@ export function ChangesSection() {
               <RecentRuns
                 runs={data.runs}
                 busy={busy}
-                cancel={(run) => act(run.id, `/api/access-provisioning/runs/${run.id}/cancel`, {}, 'Run cancelled.')}
+                cancel={(run) => act<CancelResponse>(run.id, `/api/access-provisioning/runs/${run.id}/cancel`, {}, (result) =>
+                  result.interruptedActions > 0
+                    ? `Run cancelled. ${result.interruptedActions} interrupted ${result.interruptedActions === 1 ? 'change' : 'changes'}: check on the platform by hand.`
+                    : 'Run cancelled.')}
               />
             </CardContent>
           </Card>
