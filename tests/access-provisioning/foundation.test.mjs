@@ -1112,6 +1112,10 @@ function createMockAutomatedAdapter(initialRecords) {
           required: true,
         },
       ],
+      roles: [
+        { id: 'member', label: 'Member', privileged: false },
+        { id: 'admin', label: 'Admin', privileged: true },
+      ],
       capabilities: {
         canList: true,
         canGrant: true,

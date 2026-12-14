@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 
 import { computeAccessDiff, normalizeIdentifier } from "../../diff"
 import type {
+  AdapterRole,
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
@@ -166,12 +167,28 @@ export interface VaultwardenRevokeCollectionOptions {
   now?: () => Date
 }
 
+// Organization member types from mapVaultwardenRoleToMemberType. Owner is protected and custom needs per-permission setup, so rules cannot assign either.
+export const VAULTWARDEN_ROLES: readonly AdapterRole[] = [
+  { id: "user", label: "User", privileged: false },
+  { id: "manager", label: "Manager", privileged: true },
+  { id: "admin", label: "Admin", privileged: true },
+]
+
+// Collection access levels from normalizeCollectionDesiredRole.
+export const VAULTWARDEN_COLLECTION_ROLES: readonly AdapterRole[] = [
+  { id: "member", label: "Can use", privileged: false },
+  { id: "read_only", label: "View only", privileged: false },
+  { id: "manage", label: "Can manage", privileged: true },
+]
+
 export interface VaultwardenCollectionAdapterConfig {
   id: string
   displayName: string
   collectionIdSecretName: string
   collectionIdEnvVar?: string
   collectionIdDescription?: string
+  /** Roles rules may assign. Defaults to VAULTWARDEN_COLLECTION_ROLES. */
+  roles?: readonly AdapterRole[]
   extraSecrets?: readonly SecretRequirement[]
   fetchFn?: VaultwardenFetchLike
   protectedIdentifiers?: readonly string[]
@@ -1704,6 +1721,7 @@ export function createVaultwardenCollectionAdapter(
     identityKey: "email",
     requiredSecrets,
     capabilities: VAULTWARDEN_CAPABILITIES,
+    roles: config.roles ?? VAULTWARDEN_COLLECTION_ROLES,
 
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
       const collectionId = await resolveCollectionId(ctx)
@@ -1863,6 +1881,8 @@ export function createVaultwardenAdapter(
     identityKey: "email",
     requiredSecrets: VAULTWARDEN_REQUIRED_SECRETS,
     capabilities: VAULTWARDEN_CAPABILITIES,
+    roles: VAULTWARDEN_ROLES,
+    ruleMetadataLists: ["collections"],
 
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
       const members = await client.listRawMembers(ctx)

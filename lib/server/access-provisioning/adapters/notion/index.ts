@@ -1,5 +1,6 @@
 import { computeAccessDiff, normalizeIdentifier } from "../../diff"
 import type {
+  AdapterRole,
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
@@ -18,6 +19,11 @@ export const NOTION_DISPLAY_NAME =
 
 export const NOTION_BOARD_GROUP_ROLE = "board_group"
 export const NOTION_TEAMSPACE_MEMBER_ROLE = "teamspace_member"
+
+export const NOTION_ROLES: readonly AdapterRole[] = [
+  { id: "teamspace_member", label: "Teamspace member", privileged: false },
+  { id: "board_group", label: "Board group (all teamspaces)", privileged: true },
+]
 export const NOTION_AUDIT_FALLBACK_ROLE = "workspace_member"
 
 export const NOTION_DEFAULT_OWNER_ROLE = "Board / Head of IT"
@@ -531,6 +537,8 @@ export function createNotionAdapter(
     mode: "hybrid",
     identityKey: "email",
     requiredSecrets: NOTION_REQUIRED_SECRETS.map((secret) => ({ ...secret })),
+    roles: NOTION_ROLES,
+    ruleMetadataLists: ["teamspaces"],
     capabilities: { ...NOTION_CAPABILITIES },
     listAccess,
     dryRunDiff,

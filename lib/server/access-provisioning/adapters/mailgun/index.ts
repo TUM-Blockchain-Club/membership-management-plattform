@@ -1,5 +1,6 @@
 import { computeAccessDiff } from "../../diff"
 import type {
+  AdapterRole,
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
@@ -41,6 +42,15 @@ export const MAILGUN_ACCOUNT_ROLES = [
   "billing",
   "basic",
 ] as const
+
+// MAILGUN_ACCOUNT_ROLES with labels for the rulebook.
+export const MAILGUN_ROLES: readonly AdapterRole[] = [
+  { id: "basic", label: "Basic", privileged: false },
+  { id: "support", label: "Support", privileged: false },
+  { id: "billing", label: "Billing", privileged: true },
+  { id: "developer", label: "Developer", privileged: true },
+  { id: "admin", label: "Admin", privileged: true },
+]
 
 export type MailgunAccountRole = (typeof MAILGUN_ACCOUNT_ROLES)[number]
 export type MailgunRegion = "eu" | "us"
@@ -469,6 +479,7 @@ export function createMailgunAdapter(
     mode: "hybrid",
     identityKey: "email",
     requiredSecrets: MAILGUN_REQUIRED_SECRETS.map((secret) => ({ ...secret })),
+    roles: MAILGUN_ROLES,
     capabilities: { ...MAILGUN_CAPABILITIES },
     listAccess,
     dryRunDiff,

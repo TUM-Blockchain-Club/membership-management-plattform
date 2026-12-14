@@ -1,5 +1,6 @@
 import { normalizeIdentifier } from "../../diff"
 import type {
+  AdapterRole,
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
@@ -19,6 +20,12 @@ export const PITCH_DEFAULT_RUNBOOK_URL = "https://app.pitch.com"
 
 export const PITCH_PROVISIONING_NOTE =
   "Pitch (pitch.com) workspace access is granted automatically when members sign in with their @tum-blockchain.com Google account; no separate provisioning or credential management is required."
+
+// Informational only: Pitch access follows Google sign-in.
+export const PITCH_ROLES: readonly AdapterRole[] = [
+  { id: "member", label: "Member", privileged: false },
+  { id: "admin", label: "Admin", privileged: true },
+]
 
 export interface PitchAdapterOptions {
   domain?: string
@@ -54,6 +61,7 @@ export function createPitchAdapter(
     mode: "manual",
     identityKey: "email",
     requiredSecrets: [],
+    roles: PITCH_ROLES,
     capabilities: { ...PITCH_CAPABILITIES },
 
     async listAccess(): Promise<ActualAccessRecord[]> {

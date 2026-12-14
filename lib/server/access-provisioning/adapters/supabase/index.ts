@@ -1,5 +1,6 @@
 import { computeAccessDiff, normalizeIdentifier } from "../../diff"
 import type {
+  AdapterRole,
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
@@ -30,6 +31,13 @@ export const SUPABASE_DEFAULT_PROTECTED_IDENTIFIERS = [
 ] as const
 
 export const SUPABASE_PROTECTED_ROLES = ["Owner"] as const
+
+// Organization roles accepted by the Management API, in the casing the rules use. Owner is protected.
+export const SUPABASE_ROLES: readonly AdapterRole[] = [
+  { id: "Read-only", label: "Read-only", privileged: false },
+  { id: "Developer", label: "Developer", privileged: false },
+  { id: "Administrator", label: "Administrator", privileged: true },
+]
 
 export const SUPABASE_MANUAL_TASK_OWNER_ROLE = "Head of IT"
 
@@ -678,6 +686,7 @@ export function createSupabaseAdapter(
     mode: "hybrid",
     identityKey: "email",
     requiredSecrets: SUPABASE_REQUIRED_SECRETS,
+    roles: SUPABASE_ROLES,
     capabilities: SUPABASE_CAPABILITIES,
     listAccess,
     dryRunDiff,

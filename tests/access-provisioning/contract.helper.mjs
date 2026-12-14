@@ -436,6 +436,18 @@ export function runAdapterContractTests({
         'all adapters must support dryRun',
       )
 
+      assert.ok(Array.isArray(adapter.roles), 'adapter.roles must be an array')
+      const roleIds = new Set()
+      for (const role of adapter.roles) {
+        assert.equal(typeof role.id, 'string')
+        assert.ok(role.id.trim() === role.id && role.id.length > 0, 'role.id must be trimmed and non-empty')
+        assert.equal(typeof role.label, 'string')
+        assert.ok(role.label.trim().length > 0, 'role.label must be non-empty')
+        assert.equal(typeof role.privileged, 'boolean', 'role.privileged must be a boolean')
+        assert.ok(!roleIds.has(role.id.toLowerCase()), `duplicate role "${role.id}"`)
+        roleIds.add(role.id.toLowerCase())
+      }
+
       if (expectManualOnly) {
         assert.equal(adapter.capabilities.canGrant, false)
         assert.equal(adapter.capabilities.canRevoke, false)

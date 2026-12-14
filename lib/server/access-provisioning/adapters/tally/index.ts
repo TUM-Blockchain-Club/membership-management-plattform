@@ -1,5 +1,6 @@
 import { computeAccessDiff, normalizeIdentifier } from "../../diff"
 import type {
+  AdapterRole,
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
@@ -47,6 +48,12 @@ export const TALLY_ADAPTER_ID = "tally"
 export const TALLY_DISPLAY_NAME = "Tally Forms"
 export const TALLY_DEFAULT_BASE_URL = "https://api.tally.so"
 export const TALLY_DEFAULT_MEMBER_ROLE = "member"
+
+// Tally has one membership level: the adapter grants "member" and keeps "admin" only as requestedRole.
+export const TALLY_ROLES: readonly AdapterRole[] = [
+  { id: "member", label: "Member", privileged: false },
+  { id: "admin", label: "admin (set by hand in Tally — automation grants member only)", privileged: true },
+]
 
 export const TALLY_OWNERSHIP_PREREQUISITE_NOTE =
   "Prerequisite: Tally organization ownership must be transferred from a personal account to the club role account (it@tum-blockchain.com), and tally.api_key must be created under it@tum-blockchain.com so DELETE /organizations/{organizationId}/users/{userId} is authorized by Tally."
@@ -597,6 +604,7 @@ export function createTallyAdapter(
     mode: "automated",
     identityKey: "email",
     requiredSecrets: TALLY_REQUIRED_SECRETS,
+    roles: TALLY_ROLES,
     capabilities: TALLY_CAPABILITIES,
 
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {

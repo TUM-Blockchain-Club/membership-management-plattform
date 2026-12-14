@@ -1,5 +1,6 @@
 import { computeAccessDiff } from "../../diff"
 import type {
+  AdapterRole,
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
@@ -117,6 +118,13 @@ function normalizeInvitationRole(invitation: GitHubInvitation): string {
   }
   return normalized
 }
+
+// Mirrors parseDesiredGitHubRole. "admin" is an organization owner.
+export const GITHUB_ROLES: readonly AdapterRole[] = [
+  { id: "member", label: "Member", privileged: false },
+  { id: "outside_collaborator", label: "Outside collaborator", privileged: false },
+  { id: "admin", label: "admin / owner (removal is manual)", privileged: true },
+]
 
 type DesiredGitHubRole = "member" | "admin" | "outside_collaborator"
 
@@ -373,6 +381,8 @@ export function createGitHubAdapter(
     mode: "automated",
     identityKey: "externalHandle",
     requiredSecrets: GITHUB_REQUIRED_SECRETS,
+    roles: GITHUB_ROLES,
+    ruleMetadataLists: ["teams"],
     capabilities: {
       canList: true,
       canGrant: true,

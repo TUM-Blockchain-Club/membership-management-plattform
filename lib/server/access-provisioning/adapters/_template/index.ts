@@ -43,6 +43,11 @@ export const templateAdapter: AccessAdapter = {
       required: true,
     },
   ],
+  // Every role a rule may assign; `id` is the exact stored `target_role`.
+  roles: [
+    { id: "member", label: "Member", privileged: false },
+    { id: "admin", label: "Admin", privileged: true },
+  ],
   capabilities: {
     canList: true,
     canGrant: true,

@@ -11,9 +11,11 @@ import {
   type AdapterHealthCheckResult,
   type AdapterId,
   type AdapterMode,
+  type AdapterRole,
   type DesiredEntitlement,
   type IdentityKey,
   type ProvisioningResult,
+  type RuleMetadataListKey,
   type SecretRequirement,
 } from "../../types"
 
@@ -22,6 +24,9 @@ export interface ManualTaskAdapterConfig {
   displayName: string
   ownerRole: string
   identityKey?: IdentityKey
+  /** Roles rules may assign. Manual platforms accept free text, so this is the rulebook's list. */
+  roles?: readonly AdapterRole[]
+  ruleMetadataLists?: readonly RuleMetadataListKey[]
   protectedIdentifiers?: readonly string[]
   protectedRoles?: readonly string[]
   runbookUrl?: string
@@ -163,6 +168,10 @@ export function createManualTaskAdapter(
     identityKey,
     requiredSecrets,
     capabilities,
+    roles: config.roles ? [...config.roles] : [],
+    ruleMetadataLists: config.ruleMetadataLists
+      ? [...config.ruleMetadataLists]
+      : [],
     listAccess,
     dryRunDiff,
     grantAccess,

@@ -4,6 +4,7 @@ import {
 } from "../manual-task"
 import type {
   AccessAdapter,
+  AdapterRole,
   AccessDiffItem,
   AdapterContext,
   AdapterHealthCheckResult,
@@ -13,6 +14,15 @@ import type {
 
 export const GHOST_ADAPTER_ID = "ghost"
 export const GHOST_DISPLAY_NAME = "Ghost Blog (blog.tum-blockchain.com)"
+
+// No API to check against: the rulebook lists Ghost's staff roles (owner excluded).
+export const GHOST_ROLES: readonly AdapterRole[] = [
+  { id: "contributor", label: "Contributor", privileged: false },
+  { id: "author", label: "Author", privileged: false },
+  { id: "editor", label: "Editor", privileged: false },
+  { id: "admin", label: "Administrator", privileged: true },
+]
+
 export const GHOST_DEFAULT_OWNER_ROLE = "Head of IT"
 export const GHOST_DEFAULT_RUNBOOK_URL = "https://blog.tum-blockchain.com/ghost"
 export const GHOST_DEFAULT_PROTECTED_IDENTIFIERS = [
@@ -77,6 +87,7 @@ export function createGhostAdapter(
     displayName: GHOST_DISPLAY_NAME,
     ownerRole: options.ownerRole ?? GHOST_DEFAULT_OWNER_ROLE,
     identityKey: "email",
+    roles: GHOST_ROLES,
     protectedIdentifiers: options.protectedIdentifiers
       ? [...options.protectedIdentifiers]
       : [...GHOST_DEFAULT_PROTECTED_IDENTIFIERS],
@@ -112,6 +123,8 @@ export function createGhostAdapter(
     identityKey: baseAdapter.identityKey,
     requiredSecrets: baseAdapter.requiredSecrets,
     capabilities: baseAdapter.capabilities,
+    roles: baseAdapter.roles,
+    ruleMetadataLists: baseAdapter.ruleMetadataLists,
     listAccess: (ctx: AdapterContext) => baseAdapter.listAccess(ctx),
     dryRunDiff: (desired: DesiredEntitlement[], ctx: AdapterContext) =>
       baseAdapter.dryRunDiff(desired, ctx),

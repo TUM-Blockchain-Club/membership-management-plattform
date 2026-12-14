@@ -1,5 +1,6 @@
 import { normalizeIdentifier } from "../../diff"
 import type {
+  AdapterRole,
   AccessAdapter,
   AdapterContext,
   AdapterHealthCheckResult,
@@ -96,6 +97,14 @@ export interface VercelSingleSeatAuditResult {
   unauthorizedMembers: VercelTeamMember[]
   details: string
 }
+
+// The rules assign "vaultwarden_collection_member"; the collection adapter maps
+// the other two to Vaultwarden's read-only and manage collection access.
+export const VERCEL_ROLES: readonly AdapterRole[] = [
+  { id: "vaultwarden_collection_member", label: "Shared login", privileged: false },
+  { id: "read_only", label: "Shared login, view only", privileged: false },
+  { id: "manage", label: "Manage the shared login", privileged: true },
+]
 
 export interface VercelAdapterOptions {
   fetchFn?: VercelFetchLike
@@ -378,6 +387,7 @@ export function createVercelAdapter(
   return createVaultwardenCollectionAdapter({
     id: VERCEL_ADAPTER_ID,
     displayName: VERCEL_DISPLAY_NAME,
+    roles: VERCEL_ROLES,
     collectionIdSecretName: VERCEL_SECRET_NAMES.vercelCollectionId,
     collectionIdEnvVar: VERCEL_ENV_VARS.vercelCollectionId,
     collectionIdDescription:

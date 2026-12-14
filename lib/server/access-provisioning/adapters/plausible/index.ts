@@ -4,6 +4,7 @@ import {
 } from "../manual-task"
 import type {
   AccessAdapter,
+  AdapterRole,
   AccessDiffItem,
   AdapterContext,
   AdapterHealthCheckResult,
@@ -13,6 +14,14 @@ import type {
 
 export const PLAUSIBLE_ADAPTER_ID = "plausible"
 export const PLAUSIBLE_DISPLAY_NAME = "Plausible Analytics (Self-Hosted CE)"
+
+// No API to check against: the rulebook lists Plausible's site roles (owner excluded).
+export const PLAUSIBLE_ROLES: readonly AdapterRole[] = [
+  { id: "viewer", label: "Viewer", privileged: false },
+  { id: "editor", label: "Editor", privileged: false },
+  { id: "admin", label: "Admin", privileged: true },
+]
+
 export const PLAUSIBLE_DEFAULT_OWNER_ROLE = "Head of IT (Carle Server)"
 export const PLAUSIBLE_DEFAULT_RUNBOOK_URL =
   "https://plausible.rbg.tum-blockchain.com"
@@ -60,6 +69,7 @@ export function createPlausibleAdapter(
     displayName: PLAUSIBLE_DISPLAY_NAME,
     ownerRole: options.ownerRole ?? PLAUSIBLE_DEFAULT_OWNER_ROLE,
     identityKey: "email",
+    roles: PLAUSIBLE_ROLES,
     protectedIdentifiers: options.protectedIdentifiers
       ? [...options.protectedIdentifiers]
       : [...PLAUSIBLE_DEFAULT_PROTECTED_IDENTIFIERS],
@@ -79,6 +89,8 @@ export function createPlausibleAdapter(
     identityKey: baseAdapter.identityKey,
     requiredSecrets: baseAdapter.requiredSecrets,
     capabilities: baseAdapter.capabilities,
+    roles: baseAdapter.roles,
+    ruleMetadataLists: baseAdapter.ruleMetadataLists,
     listAccess: (ctx: AdapterContext) => baseAdapter.listAccess(ctx),
     dryRunDiff: (desired: DesiredEntitlement[], ctx: AdapterContext) =>
       baseAdapter.dryRunDiff(desired, ctx),

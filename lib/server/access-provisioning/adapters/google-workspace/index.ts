@@ -1,5 +1,6 @@
 import { computeAccessDiff, normalizeIdentifier } from "../../diff"
 import type {
+  AdapterRole,
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
@@ -230,6 +231,12 @@ export function parseGroupMembershipId(
   }
   return { memberEmail, groupEmail }
 }
+
+// Group membership roles from normalizeGoogleGroupRole. OWNER is protected, so rules cannot assign it.
+export const GOOGLE_WORKSPACE_ROLES: readonly AdapterRole[] = [
+  { id: "MEMBER", label: "Member", privileged: false },
+  { id: "MANAGER", label: "Manager", privileged: true },
+]
 
 export function normalizeGoogleGroupRole(
   role?: string | null,
@@ -713,6 +720,8 @@ export function createGoogleWorkspaceAdapter(
     mode: "automated",
     identityKey: "email",
     requiredSecrets: GOOGLE_WORKSPACE_REQUIRED_SECRETS,
+    roles: GOOGLE_WORKSPACE_ROLES,
+    ruleMetadataLists: ["groups"],
     capabilities: GOOGLE_WORKSPACE_CAPABILITIES,
 
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {

@@ -4,6 +4,7 @@ import {
 } from "../manual-task"
 import type {
   AccessAdapter,
+  AdapterRole,
   AccessDiffItem,
   AdapterContext,
   AdapterHealthCheckResult,
@@ -13,6 +14,13 @@ import type {
 
 export const WHATSAPP_ADAPTER_ID = "whatsapp"
 export const WHATSAPP_DISPLAY_NAME = "WhatsApp Community & Groups"
+
+// No API to check against: the rulebook lists the roles the seeded rules use.
+export const WHATSAPP_ROLES: readonly AdapterRole[] = [
+  { id: "community_member", label: "Community member", privileged: false },
+  { id: "admin", label: "Community and group admin", privileged: true },
+]
+
 export const WHATSAPP_DEFAULT_OWNER_ROLE = "Board / Department Heads"
 export const WHATSAPP_DEFAULT_PROTECTED_IDENTIFIERS = [
   "it@tum-blockchain.com",
@@ -108,6 +116,8 @@ export function createWhatsAppAdapter(
     displayName: WHATSAPP_DISPLAY_NAME,
     ownerRole: options.ownerRole ?? WHATSAPP_DEFAULT_OWNER_ROLE,
     identityKey: "email",
+    roles: WHATSAPP_ROLES,
+    ruleMetadataLists: ["groups"],
     protectedIdentifiers: options.protectedIdentifiers
       ? [...options.protectedIdentifiers]
       : [...WHATSAPP_DEFAULT_PROTECTED_IDENTIFIERS],
@@ -143,6 +153,8 @@ export function createWhatsAppAdapter(
     identityKey: baseAdapter.identityKey,
     requiredSecrets: baseAdapter.requiredSecrets,
     capabilities: baseAdapter.capabilities,
+    roles: baseAdapter.roles,
+    ruleMetadataLists: baseAdapter.ruleMetadataLists,
     listAccess: (ctx: AdapterContext) => baseAdapter.listAccess(ctx),
     dryRunDiff: (desired: DesiredEntitlement[], ctx: AdapterContext) =>
       baseAdapter.dryRunDiff(desired, ctx),

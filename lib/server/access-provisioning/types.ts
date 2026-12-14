@@ -114,6 +114,20 @@ export interface AdapterHealthCheckResult {
   details?: string
 }
 
+/**
+ * A role a rule may assign on a platform. `id` is the exact `target_role` text
+ * stored in `access_provisioning_rules`, including its casing.
+ */
+export interface AdapterRole {
+  id: string
+  label: string
+  /** Admin- or owner-level access. The rulebook warns before assigning it. */
+  privileged: boolean
+}
+
+/** Metadata arrays that rules can set and that an adapter reads. */
+export type RuleMetadataListKey = "groups" | "teams" | "collections" | "teamspaces"
+
 export interface AdapterMetadata {
   id: AdapterId
   displayName: string
@@ -121,6 +135,8 @@ export interface AdapterMetadata {
   identityKey: IdentityKey
   requiredSecrets: readonly SecretRequirement[]
   capabilities: AdapterCapabilities
+  roles: readonly AdapterRole[]
+  ruleMetadataLists: readonly RuleMetadataListKey[]
 }
 
 export interface AccessAdapter {
@@ -130,6 +146,14 @@ export interface AccessAdapter {
   readonly identityKey: IdentityKey
   readonly requiredSecrets: readonly SecretRequirement[]
   readonly capabilities: AdapterCapabilities
+  /**
+   * Every role a rule may assign. Owner roles are left out on purpose: the
+   * engine could grant them but never revoke them. GitHub `admin` stays
+   * because the seeded rules assign it.
+   */
+  readonly roles: readonly AdapterRole[]
+  /** Metadata arrays this adapter reads from rules, e.g. Google groups. */
+  readonly ruleMetadataLists?: readonly RuleMetadataListKey[]
   listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]>
   dryRunDiff(
     desired: DesiredEntitlement[],

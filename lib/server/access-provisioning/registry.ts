@@ -62,6 +62,8 @@ export function createAdapterRegistry(): AdapterRegistry {
       identityKey: adapter.identityKey,
       requiredSecrets: [...adapter.requiredSecrets],
       capabilities: { ...adapter.capabilities },
+      roles: adapter.roles.map((role) => ({ ...role })),
+      ruleMetadataLists: [...(adapter.ruleMetadataLists ?? [])],
     }))
   }
 
