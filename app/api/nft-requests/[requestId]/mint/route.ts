@@ -27,7 +27,7 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     const { requestId } = await context.params
     const supabase = await createSupabaseServerClient()
-    const { user } = await requireNftRequestAdmin(supabase, request)
+    const { user, isItBoardMember } = await requireNftRequestAdmin(supabase, request)
     const dataClient = getSupabaseAdminClient() ?? supabase
     const record = await loadMembershipNftRecord(dataClient, requestId)
     const desiredState = getMembershipAssetState(record.member.status)
@@ -42,8 +42,9 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json({ error: 'This membership NFT has been burned.' }, { status: 409 })
     }
     if (record.request.asset_address) assertAssetOnConfiguredNetwork(record.request.chain_network)
-    assertNftChainWriteAccess(request, Boolean(user))
-    if (getConfiguredSolanaNetwork() === 'mainnet-beta' && record.request.status !== 'approved') {
+    assertNftChainWriteAccess(request, Boolean(user), isItBoardMember)
+    const isMainnet = getConfiguredSolanaNetwork() === 'mainnet-beta'
+    if (isMainnet && record.request.status !== 'approved') {
       return NextResponse.json({ error: 'Approve the request before publishing it on mainnet.' }, { status: 409 })
     }
 
@@ -58,9 +59,13 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     const assetState = desiredState === 'alumni' ? 'alumni' : 'active'
-    const rendered = await renderAndUploadMembershipAssets(dataClient, record, assetState)
     const operation = record.request.asset_address ? 'update' : 'mint'
-    operationId = await startNftChainOperation(dataClient, requestId, operation)
+    const pendingOperation = await startNftChainOperation(dataClient, requestId, operation)
+    if (!pendingOperation) {
+      return NextResponse.json({ error: 'A mint is already in progress for this request.' }, { status: 409 })
+    }
+    operationId = pendingOperation
+    const rendered = await renderAndUploadMembershipAssets(dataClient, record, assetState)
     const chainResult = record.request.asset_address
       ? await updateMembershipAsset({
           assetAddress: record.request.asset_address,
@@ -89,8 +94,8 @@ export async function POST(request: Request, context: RouteContext) {
       .from('nft_requests')
       .update({
         status: 'approved',
-        reviewed_at: now,
-        reviewed_by: user?.id ?? null,
+        reviewed_at: isMainnet ? undefined : now,
+        reviewed_by: isMainnet ? undefined : user?.id ?? null,
         review_note: null,
         rendered_image_path: rendered.imagePath,
         image_url: rendered.imageUrl,

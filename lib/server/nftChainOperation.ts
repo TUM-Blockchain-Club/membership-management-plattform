@@ -5,16 +5,27 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 export type NftChainOperation = 'mint' | 'update' | 'claim' | 'burn' | 'reconcile'
 
-export const startNftChainOperation = async (
+export function startNftChainOperation(
   supabase: SupabaseServerClient,
   requestId: string,
-  operation: NftChainOperation
-) => {
+  operation: Exclude<NftChainOperation, 'mint'>,
+): Promise<string>
+export function startNftChainOperation(
+  supabase: SupabaseServerClient,
+  requestId: string,
+  operation: NftChainOperation,
+): Promise<string | null>
+export async function startNftChainOperation(
+  supabase: SupabaseServerClient,
+  requestId: string,
+  operation: NftChainOperation,
+) {
   const { data, error } = await supabase
     .from('nft_chain_operations')
     .insert({ request_id: requestId, operation, state: 'started' })
     .select('id')
     .single()
+  if (operation === 'mint' && error?.code === '23505') return null
   if (error || !data) throw new Error(error?.message || 'Could not record the blockchain operation.')
   return data.id as string
 }

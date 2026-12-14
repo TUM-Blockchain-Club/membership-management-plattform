@@ -19,7 +19,7 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     const { requestId } = await context.params
     const supabase = await createSupabaseServerClient()
-    const { user } = await requireNftRequestAdmin(supabase, request)
+    const { user, isItBoardMember } = await requireNftRequestAdmin(supabase, request)
     const dataClient = getSupabaseAdminClient() ?? supabase
     const { data: record, error: lookupError } = await dataClient
       .from('nft_requests')
@@ -37,7 +37,7 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     assertAssetOnConfiguredNetwork(record.chain_network)
-    assertNftChainWriteAccess(request, Boolean(user))
+    assertNftChainWriteAccess(request, Boolean(user), isItBoardMember)
     await requireNftPublicationConsent(dataClient, record)
     operationId = await startNftChainOperation(dataClient, requestId, 'claim')
     const result = await claimMembershipAsset({

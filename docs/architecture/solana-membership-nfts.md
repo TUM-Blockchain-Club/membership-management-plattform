@@ -6,7 +6,7 @@ The membership platform issues one mutable Metaplex Core asset per approved
 member. The implementation is independent from other credential projects.
 
 The [mainnet runbook](../maintenance/solana-mainnet-launch.md) describes
-IT custody, editable metadata, sponsored minting, and the signing workstation.
+IT custody, editable metadata, sponsored minting, and signing in the access vault.
 
 - New assets are created on Solana, starting on devnet.
 - During the request, the member chooses direct minting to their Solana wallet
@@ -33,10 +33,8 @@ IT custody, editable metadata, sponsored minting, and the signing workstation.
 - **Revoked**: The board burns the asset and removes hosted personal media.
 - **Reconciliation**: Comparison of stored owner/URI data with the Solana account.
 
-All members with the `Board Member` role can administer NFT requests.
-Board members can also assign additional active members through the NFT
-board-only Admin Access page; those assignments live in `admin_assignments`
-with scope `nfts`. `nft_admins` remains a read-only compatibility view.
+The active President, Vice President, and IT & Development board members can
+approve NFT requests. Active IT & Development board members sign chain actions.
 
 ## Data and privacy
 
@@ -77,11 +75,13 @@ Both dialogs use the same versioned legal text as the consent evidence. Existing
 
 ## Signing and authority
 
-The devnet server reads its signer from Vercel environment variables. Mainnet
-chain actions read the IT keypair from a file on the loopback workstation
-after requiring an authenticated NFT administrator. The hosted application
-uses public mainnet settings for chain reads. Both signer paths verify the
-configured public key against the derived key at runtime.
+The devnet server reads its signer from Vercel environment variables. For
+mainnet, the hosted server authorizes the signed-in IT & Development board
+member and sends a prepared Core transaction to the signer in the isolated
+access vault. The
+signer checks the collection and wallet authority, decrypts the dedicated IT
+key only for signing, and returns the signature. The hosted application
+uses public mainnet settings for chain reads.
 
 Required variables:
 
