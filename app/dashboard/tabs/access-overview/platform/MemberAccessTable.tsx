@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { SearchIcon, SearchXIcon, UserPenIcon, UsersIcon } from 'lucide-react'
+import { PlugZapIcon, SearchIcon, SearchXIcon, UserPenIcon, UsersIcon } from 'lucide-react'
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -88,6 +88,8 @@ export function MemberAccessTable({
   const anyChecked = CHECKED_PLATFORMS.some(({ id }) => access.platforms[id].data?.status === 'checked')
   const anyLoading = CHECKED_PLATFORMS.some(({ id }) => access.platforms[id].loading)
   const waiting = (!anyChecked && anyLoading) || (!directory.loaded && !directory.error)
+  // Without a single checked platform there is nothing to compare; saying "no issues" would mislead.
+  const nothingChecked = !anyChecked && !anyLoading
 
   return (
     <Card aria-busy={waiting || anyLoading}>
@@ -137,51 +139,61 @@ export function MemberAccessTable({
         </ul>
         {waiting
           ? <Skeleton className="h-48 w-full" />
-          : visible.length === 0
+          : nothingChecked
             ? (
               <Empty className="border">
                 <EmptyHeader>
-                  <EmptyMedia variant="icon">{query.trim() ? <SearchXIcon /> : <UsersIcon />}</EmptyMedia>
-                  <EmptyTitle>{query.trim() ? 'No matches' : onlyIssues ? 'No one has an issue' : 'No one to show'}</EmptyTitle>
-                  <EmptyDescription>
-                    {query.trim()
-                      ? `No one matches “${query.trim()}”.`
-                      : onlyIssues
-                        ? 'Everyone on the checked platforms has the access the rules give them.'
-                        : 'No platform has been checked yet.'}
-                  </EmptyDescription>
+                  <EmptyMedia variant="icon"><PlugZapIcon /></EmptyMedia>
+                  <EmptyTitle>No platform could be checked</EmptyTitle>
+                  <EmptyDescription>None of the platforms returned results, so there is nothing to compare yet. The summary above shows why.</EmptyDescription>
                 </EmptyHeader>
-                {(query.trim() || onlyIssues) && (
-                  <EmptyContent>
-                    <Button variant="outline" size="sm" onClick={() => (query.trim() ? setQuery('') : setOnlyIssues(false))}>
-                      {query.trim() ? 'Clear search' : 'Show everyone'}
-                    </Button>
-                  </EmptyContent>
-                )}
               </Empty>
             )
-            : (
-              <Table className="min-w-[40rem]" containerClassName="max-h-[70vh] rounded-md border">
-                <TableHeader className="sticky top-0 z-20 bg-card">
-                  <TableRow>
-                    <TableHead scope="col" className={cn(STICKY, 'z-30')}>Member</TableHead>
-                    {CHECKED_PLATFORMS.map(({ id, name }) => (
-                      <TableHead key={id} scope="col" className="w-24 text-center whitespace-normal">{name}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {visible.map((row) => (
-                    <TableRow key={row.key} className="group">
-                      <TableHead scope="row" className={cn(STICKY, STICKY_HOVER, 'h-auto min-w-44 py-2 font-normal whitespace-normal')}>
-                        <MemberCellContent row={row} profiles={profiles} />
-                      </TableHead>
-                      {CHECKED_PLATFORMS.map(({ id, name }) => <StatusCell key={id} cell={row.cells[id]} platform={name} />)}
+            : visible.length === 0
+              ? (
+                <Empty className="border">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">{query.trim() ? <SearchXIcon /> : <UsersIcon />}</EmptyMedia>
+                    <EmptyTitle>{query.trim() ? 'No matches' : onlyIssues ? 'No one has an issue' : 'No one to show'}</EmptyTitle>
+                    <EmptyDescription>
+                      {query.trim()
+                        ? `No one matches “${query.trim()}”.`
+                        : onlyIssues
+                          ? 'Everyone on the checked platforms has the access the rules give them.'
+                          : 'No one has or should have access on the checked platforms.'}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  {(query.trim() || onlyIssues) && (
+                    <EmptyContent>
+                      <Button variant="outline" size="sm" onClick={() => (query.trim() ? setQuery('') : setOnlyIssues(false))}>
+                        {query.trim() ? 'Clear search' : 'Show everyone'}
+                      </Button>
+                    </EmptyContent>
+                  )}
+                </Empty>
+              )
+              : (
+                <Table className="min-w-[40rem]" containerClassName="max-h-[70vh] rounded-md border">
+                  <TableHeader className="sticky top-0 z-20 bg-card">
+                    <TableRow>
+                      <TableHead scope="col" className={cn(STICKY, 'z-30')}>Member</TableHead>
+                      {CHECKED_PLATFORMS.map(({ id, name }) => (
+                        <TableHead key={id} scope="col" className="w-24 text-center whitespace-normal">{name}</TableHead>
+                      ))}
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
+                  </TableHeader>
+                  <TableBody>
+                    {visible.map((row) => (
+                      <TableRow key={row.key} className="group">
+                        <TableHead scope="row" className={cn(STICKY, STICKY_HOVER, 'h-auto min-w-44 py-2 font-normal whitespace-normal')}>
+                          <MemberCellContent row={row} profiles={profiles} />
+                        </TableHead>
+                        {CHECKED_PLATFORMS.map(({ id, name }) => <StatusCell key={id} cell={row.cells[id]} platform={name} />)}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
       </CardContent>
     </Card>
   )
