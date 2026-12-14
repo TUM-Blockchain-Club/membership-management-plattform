@@ -10,8 +10,9 @@ building it in parallel. If something here conflicts with the plan, this file wi
    either makes the sender the application's `owner_member_id`.
 2. Members with the delegated `recruiting` scope can do every pipeline action (invite, schedule,
    interviewed, accept, reject, withdraw, add manually, review, mark potential, notes). Only
-   **template editing** is Board-only, and **semester creation, date editing and reopen** are
-   President/VP-only.
+   **template editing**, **semester creation, date editing and reopen** are Board-only. (Semester
+   management was President/VP-only at first; since `supabase/recruiting_e10_board_manage_cycles.sql`
+   every Board Member has the same rights as the President and VP.)
 3. Colleagues' reviews are hidden until you submit your own review or choose "Skip and show
    reviews" (stored as a review with `state = 'skipped'`). This is enforced in the API response.
 4. "Possibly not a student" is a heuristic (degree "Other", or a semester answer meaning completed /
@@ -37,8 +38,9 @@ building it in parallel. If something here conflicts with the plan, this file wi
   - All recruiting tables: RLS enabled, no policies for `anon`/`authenticated`, privileges revoked.
     Every partition created later gets the same treatment inside `recruiting_create_cycle`.
 - **Permission source**: Board Member (`members_main."Role" = 'Board Member'`) or an
-  `admin_assignments` row with scope `recruiting`; President/VP from `members_main."Department"`
-  containing `President` or `Vice President`. SQL: `recruiting_member_can(member_id, capability)`
+  `admin_assignments` row with scope `recruiting`; `manage_cycles` is Board Member only (before
+  e10: Board Members whose `members_main."Department"` contains `President` or `Vice President`).
+  SQL: `recruiting_member_can(member_id, capability)`
   with capabilities `access`, `edit_templates`, `manage_cycles`. TS mirror:
   `lib/recruiting/permissions.ts`; server helper: `lib/server/recruiting/access.ts`.
 - **Departments** (exact strings, order as on the form): Marketing, Legal & Finance, Industry,

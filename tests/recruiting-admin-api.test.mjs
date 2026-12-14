@@ -125,7 +125,7 @@ const SUMMER = {
   opens_at: '2027-03-01T08:00:00Z', closes_at: '2027-04-20T21:59:00Z', screening_due_at: '2027-05-10T21:59:00Z',
 }
 
-test('cycles: list needs recruiting access; every Board Member creates, only President/VP edit', async () => {
+test('cycles: list needs recruiting access; every Board Member creates and edits, the delegate does not', async () => {
   const api = setup({ memberId: null })
   assert.equal((await api.listCycles()).status, 401)
   api.as(12)
@@ -137,25 +137,23 @@ test('cycles: list needs recruiting access; every Board Member creates, only Pre
   assert.equal(body.cycles[0].id, 'wise-2026-27')
   assert.ok(['upcoming', 'open', 'screening', 'closed'].includes(body.cycles[0].phase))
 
-  // The non-board `recruiting` scope (10) and members without access (12) cannot create.
+  // The non-board `recruiting` scope (10) and members without access (12) neither create nor edit.
   for (const id of [10, 12]) {
     api.as(id)
     const created = await api.createCycle(SUMMER)
     assert.equal(created.status, 403, `member ${id} must not create`)
     assert.equal((await created.json()).error, 'forbidden')
-  }
-  // Nobody but the President/VP edits dates, including Board Members who may create.
-  for (const id of [10, 3, 12]) {
-    api.as(id)
     assert.equal((await api.patchCycle('wise-2026-27', SUMMER)).status, 403, `member ${id} must not edit`)
   }
   assert.deepEqual(api.state.rpcCalls, [])
   api.as(3)
   assert.equal((await api.createCycle(SUMMER)).status, 201, 'a Board Member who is not President/VP may create')
   assert.equal(api.state.rpcCalls.at(-1).args.p_actor_member_id, 3)
+  assert.equal((await api.patchCycle('wise-2026-27', { opens_at: '2026-10-02T07:00:00Z', closes_at: '2026-12-21T22:59:00Z', screening_due_at: '2027-01-10T22:59:00Z' })).status, 200, 'a Board Member who is not President/VP may edit')
+  assert.equal(api.state.rpcCalls.at(-1).args.p_actor_member_id, 3)
   api.as(2)
-  assert.equal((await api.createCycle({ ...SUMMER, id: 'wise-2027-28', opens_at: '2027-10-01T07:00:00Z', closes_at: '2027-10-31T22:59:00Z', screening_due_at: '2027-11-15T22:59:00Z' })).status, 201, 'a VP listed second in Department may create')
-  assert.equal((await api.patchCycle('wise-2026-27', { opens_at: '2026-10-02T07:00:00Z', closes_at: '2026-12-21T22:59:00Z', screening_due_at: '2027-01-10T22:59:00Z' })).status, 200, 'the VP may edit')
+  assert.equal((await api.createCycle({ ...SUMMER, id: 'wise-2027-28', opens_at: '2027-10-01T07:00:00Z', closes_at: '2027-10-31T22:59:00Z', screening_due_at: '2027-11-15T22:59:00Z' })).status, 201, 'the VP may create')
+  assert.equal((await api.patchCycle('wise-2026-27', { opens_at: '2026-10-03T07:00:00Z', closes_at: '2026-12-21T22:59:00Z', screening_due_at: '2027-01-10T22:59:00Z' })).status, 200, 'the VP may edit')
 })
 
 test('cycles: create validates id, name, date order and overlap before calling the RPC', async () => {

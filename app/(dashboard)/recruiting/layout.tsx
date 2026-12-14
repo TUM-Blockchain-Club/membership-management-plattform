@@ -12,7 +12,6 @@ export default async function RecruitingLayout({ children }: { children: ReactNo
     <RecruitingShell
       cycles={context.cycles}
       canManageCycles={context.access.capabilities.manage_cycles}
-      canCreateCycles={context.access.capabilities.create_cycles}
     >
       {children}
     </RecruitingShell>

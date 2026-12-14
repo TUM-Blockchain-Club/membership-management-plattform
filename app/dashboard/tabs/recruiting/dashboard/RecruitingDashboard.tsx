@@ -28,7 +28,7 @@ async function fetchDashboard(url: string): Promise<RecruitingDashboardResponse>
   return payload as RecruitingDashboardResponse
 }
 
-export function RecruitingDashboard({ initial, canCreateCycles }: { initial: RecruitingDashboardResponse; canCreateCycles: boolean }) {
+export function RecruitingDashboard({ initial, canManageCycles }: { initial: RecruitingDashboardResponse; canManageCycles: boolean }) {
   const cycleId = initial.cycle?.id ?? null
   const { data, error, isValidating, mutate } = useSWR(cycleId ? dashboardKey(cycleId) : null, fetchDashboard, {
     fallbackData: initial,
@@ -39,7 +39,7 @@ export function RecruitingDashboard({ initial, canCreateCycles }: { initial: Rec
   })
   const body = data ?? initial
 
-  if (!body.cycle) return <NoCycleState canCreateCycles={canCreateCycles} page="dashboard" />
+  if (!body.cycle) return <NoCycleState canManageCycles={canManageCycles} page="dashboard" />
   const { cycle, metrics } = body
   if (!metrics) return null
 

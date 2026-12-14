@@ -75,8 +75,7 @@ are not partitioned. Only one cycle can be open at a time (exclusion constraint 
 | --- | --- | --- |
 | `access` | Board Members, plus anyone with the `recruiting` scope in Admin Access | Everything in the workspace: views, reviews, marks, notes, manual add, all pipeline actions |
 | `edit_templates` | Board Members | Templates page |
-| `create_cycles` | Board Members (not the non-board `recruiting` scope) | "New semester" in the semester selector and the empty state; `POST /api/recruiting/cycles` |
-| `manage_cycles` | Board Members whose Department contains President or Vice President | Settings page, edit dates, reopen outcomes |
+| `manage_cycles` | Board Members (not the non-board `recruiting` scope); President and VP have no extra rights | "New semester" in the semester selector and the empty state, Settings page, create semesters and edit their dates, reopen outcomes |
 
 Checked twice: in the route (`requireRecruitingApi`) and in every RPC
 (`recruiting_member_can(p_actor_member_id, capability)`). Recruiting tables have RLS on and no

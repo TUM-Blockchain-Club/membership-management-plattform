@@ -69,7 +69,7 @@ export type RecruitingMessageState = (typeof RECRUITING_MESSAGE_STATES)[number]
 export const RECRUITING_RECOMMENDATIONS = ['strong_no', 'no', 'yes', 'strong_yes'] as const
 export type RecruitingRecommendation = (typeof RECRUITING_RECOMMENDATIONS)[number]
 
-export const RECRUITING_CAPABILITIES = ['access', 'edit_templates', 'create_cycles', 'manage_cycles'] as const
+export const RECRUITING_CAPABILITIES = ['access', 'edit_templates', 'manage_cycles'] as const
 export type RecruitingCapability = (typeof RECRUITING_CAPABILITIES)[number]
 
 /** Every application needs this many submitted reviews (plan section 9). */

@@ -50,7 +50,7 @@ export function RecruitingSettingsPage({ cycles }: { cycles: RecruitingCycle[] }
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold tracking-tight">Semesters</h2>
-        <p className="text-sm text-muted-foreground">Create a semester and set when applications open and close. Only the President and Vice President can change these.</p>
+        <p className="text-sm text-muted-foreground">Create a semester and set when applications open and close. Every Board Member can change these.</p>
       </div>
 
       <Alert>

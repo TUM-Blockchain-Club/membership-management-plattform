@@ -27,13 +27,11 @@ const NAV = [
 export function RecruitingShell({
   cycles,
   canManageCycles,
-  canCreateCycles,
   children,
 }: {
   cycles: RecruitingCycle[]
+  /** Real `manage_cycles` capability (every Board Member); Normal Member View hides "New semester" on top of it. */
   canManageCycles: boolean
-  /** Real `create_cycles` capability; Normal Member View hides the entry on top of it. */
-  canCreateCycles: boolean
   children: ReactNode
 }) {
   const pathname = usePathname()
@@ -44,7 +42,7 @@ export function RecruitingShell({
   const selected = selectCycle(cycles, searchParams.get('cycle'))
   const cycleQuery = searchParams.get('cycle') ? `?cycle=${encodeURIComponent(searchParams.get('cycle')!)}` : ''
   // Board tool: hidden in Normal Member View like the other board controls (AGENTS.md).
-  const showNewSemester = canCreateCycles && !dashboard?.forceMemberView
+  const showNewSemester = canManageCycles && !dashboard?.forceMemberView
 
   function changeCycle(value: string) {
     if (value === NEW_SEMESTER_VALUE) {

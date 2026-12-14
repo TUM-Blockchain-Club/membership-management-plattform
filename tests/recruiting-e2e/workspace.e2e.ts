@@ -183,7 +183,9 @@ test('the side panel opens from a row and follows j/k; Esc closes it', async ({ 
   await expect(panel).toHaveAttribute('data-application-id', firstId!)
   await expect(page).toHaveURL(new RegExp(`app=${firstId}`))
   await expect(panel.getByText('About you', { exact: false }).first()).toBeVisible()
-  await expect(panel.locator('[data-recruiting-stub="actions"], [data-recruiting-stub="review"]').first()).toBeAttached()
+  // The panel's action bar belongs to the open application, and the review section has its own tab.
+  await expect(panel.getByTestId('action-bar')).toHaveAttribute('data-application-id', firstId!)
+  await expect(panel.getByRole('tab', { name: /^Review/ })).toBeVisible()
 
   await page.keyboard.press('j')
   await expect(panel).toHaveAttribute('data-application-id', secondId!)

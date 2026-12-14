@@ -24,8 +24,9 @@ Apply in this order. Each file is idempotent (safe to run twice).
 2. [ ] `supabase/recruiting_e0_form_v2.sql`: form version 2 (onboarding question without a fixed
        date), default for new semesters.
 3. [ ] `supabase/recruiting_e4_mail.sql`: email engine functions and columns.
-4. [ ] `supabase/recruiting_e10_board_create_cycle.sql`: every Board Member may create a semester
-       (capability `create_cycles`). Apply before deploying the "New semester" selector entry.
+4. [ ] `supabase/recruiting_e10_board_manage_cycles.sql`: every Board Member manages semesters
+       (capability `manage_cycles`: create, edit dates, reopen outcomes, Settings page), not only
+       the President/VP. Apply before deploying; re-apply whenever `supabase/recruiting.sql` is re-run.
 5. [ ] Check: `select * from recruiting_public_cycle;` runs (empty is fine) and
        `select key from recruiting_email_templates;` lists 7 templates.
 6. [ ] Regenerate `lib/types/database.types.ts` from the live schema if you use the Supabase type
@@ -69,7 +70,7 @@ Follow `docs/maintenance/recruiting-gmail-setup.md`:
 
 - [ ] Deploy platform, then website.
 - [ ] As a Board Member: open `/recruiting`, add your booking link when asked, choose **New semester**
-      in the semester selector (or **Settings** as President/VP) and create the next semester
+      in the semester selector (or on **Settings**) and create the next semester
       (e.g. SoSe 27) with its open, close and screening dates.
 - [ ] Grant the `recruiting` scope in **Admin Access** to non-board members who interview.
 - [ ] Review the 7 email templates on **Templates** (they are drafts written during the build).

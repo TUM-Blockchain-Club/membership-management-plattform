@@ -21,13 +21,13 @@ const TEXT = {
 } as const
 
 /**
- * Shown while there is no semester at all. Members with `create_cycles` (every Board Member) open the
+ * Shown while there is no semester at all. Members with `manage_cycles` (every Board Member) open the
  * same "New semester" dialog as the semester selector; Normal Member View hides the button.
  */
-export function NoCycleState({ canCreateCycles, page = 'applications' }: { canCreateCycles: boolean; page?: keyof typeof TEXT }) {
+export function NoCycleState({ canManageCycles, page = 'applications' }: { canManageCycles: boolean; page?: keyof typeof TEXT }) {
   const dashboard = use(DashboardContext)
   const [creating, setCreating] = useState(false)
-  const canCreate = canCreateCycles && !dashboard?.forceMemberView
+  const canCreate = canManageCycles && !dashboard?.forceMemberView
   const text = TEXT[page]
 
   return (

@@ -25,12 +25,12 @@ export async function GET() {
 }
 
 /**
- * Creates a semester (and with it its applications table). Every Board Member (`create_cycles`).
+ * Creates a semester (and with it its applications table). Board Members only (`manage_cycles`).
  * Body: `{ id, opens_at, closes_at, screening_due_at, automation_enabled? }`. The name always follows
  * the id (`sose-2027` → `SoSe 27`, `wise-2027-28` → `WiSe 27/28`); a `name` in the body is ignored.
  */
 export async function POST(request: Request) {
-  const guard = await requireRecruitingApi('create_cycles')
+  const guard = await requireRecruitingApi('manage_cycles')
   if (!guard.ok) return guard.response
   const body = await readJsonObject(request)
   if (!body) return invalidBody()

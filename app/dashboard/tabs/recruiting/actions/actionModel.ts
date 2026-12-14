@@ -214,7 +214,7 @@ const LABELS: Record<RecruitingAction, string> = {
 /**
  * The buttons for one application. Active applications get the next pipeline step as the primary
  * button, Accept and Reject, and Withdraw in the overflow menu. Decided applications show Accept/
- * Reject disabled ("Already decided") and Reopen (enabled for President/VP only).
+ * Reject disabled ("Already decided") and Reopen (enabled for Board Members only).
  */
 export function getActionButtons(
   application: RecruitingPipelineState,
@@ -228,14 +228,14 @@ export function getActionButtons(
     const permitted = capabilities[definition.capability]
     let disabledReason: string | undefined
     if (!allowed) disabledReason = application.outcome ? DECIDED_REASON : 'Not possible at this stage.'
-    else if (!permitted) disabledReason = 'Only the President or Vice President can do this.'
+    else if (!permitted) disabledReason = 'Only Board Members can do this.'
     else if (definition.requiresBookingLink && !options.hasBookingLink) disabledReason = NO_BOOKING_LINK_REASON
     return { action, label: LABELS[action], kind, enabled: !disabledReason, ...(disabledReason ? { disabledReason } : {}), ...override }
   }
 
   if (application.outcome) {
     const reopen = make('reopen', 'primary')
-    if (!capabilities.manage_cycles) reopen.disabledReason = 'Only the President or Vice President can reopen a decision.'
+    if (!capabilities.manage_cycles) reopen.disabledReason = 'Only Board Members can reopen a decision.'
     const decidedReason = capabilities.manage_cycles ? 'Already decided. Reopen it first.' : DECIDED_REASON
     return [
       { ...make('accept', 'secondary'), enabled: false, disabledReason: decidedReason },

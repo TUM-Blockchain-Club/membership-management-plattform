@@ -168,7 +168,7 @@ export async function runAction(
 ): Promise<{ ok: true; response: RecruitingActionResponse } | ActionFailure> {
   if (!access.capabilities[RECRUITING_ACTION_DEFINITIONS[action].capability]) {
     return actionFailure('forbidden', undefined, action === 'reopen'
-      ? 'Only the President or Vice President can reopen a decision.'
+      ? 'Only Board Members can reopen a decision.'
       : ACTION_ERROR_MESSAGES.forbidden)
   }
   if (action === 'schedule' && payload.co_interviewer_member_ids?.length) {

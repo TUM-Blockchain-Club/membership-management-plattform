@@ -126,6 +126,7 @@ try {
     assert.deepEqual(['access', 'edit_templates', 'manage_cycles'].map((cap) => can(id, cap)), caps, `capabilities of ${id}`)
   }
   assert.equal(can(PRESIDENT, 'everything'), false)
+  // recruiting.sql alone limits manage_cycles to President/VP; e10 (tested below) widens it to every Board Member.
   console.log('ok - capabilities for normal member, delegate, board, president and VP')
 
   // --- Privileges -------------------------------------------------------------------------------
@@ -619,21 +620,23 @@ try {
   }
   console.log('ok - go-live migration applies twice; final department uses External Relations')
 
-  // --- Every Board Member creates semesters; edit/reopen stay President/VP --------------------------
+  // --- e10: every Board Member manages semesters (create, edit dates, reopen) ----------------------
   {
-    const e10 = readFileSync('supabase/recruiting_e10_board_create_cycle.sql', 'utf8')
-    assert.equal(can(BOARD, 'create_cycles'), false, 'unknown before e10')
+    const e10 = readFileSync('supabase/recruiting_e10_board_manage_cycles.sql', 'utf8')
+    assert.equal(can(BOARD, 'manage_cycles'), false, 'President/VP only before e10')
     sql(e10)
     sql(e10)
-    const caps = ['access', 'edit_templates', 'create_cycles', 'manage_cycles']
+    const caps = ['access', 'edit_templates', 'manage_cycles']
     const expectedE10 = {
-      [PRESIDENT]: [true, true, true, true], [BOARD]: [true, true, true, false], [DELEGATE]: [true, false, false, false],
-      [MEMBER]: [false, false, false, false], [VP]: [true, true, true, true], [INACTIVE]: [false, false, false, false],
-      [NO_LINK_BOARD]: [true, true, true, false], 999: [false, false, false, false],
+      [PRESIDENT]: [true, true, true], [BOARD]: [true, true, true], [DELEGATE]: [true, false, false],
+      [MEMBER]: [false, false, false], [VP]: [true, true, true], [INACTIVE]: [false, false, false],
+      [NO_LINK_BOARD]: [true, true, true], 999: [false, false, false],
     }
     for (const [id, expectedCaps] of Object.entries(expectedE10)) {
       assert.deepEqual(caps.map((cap) => can(id, cap)), expectedCaps, `capabilities of ${id} after e10`)
     }
+    assert.equal(can(BOARD, 'create_cycles'), false, 'no separate create capability')
+    // Creating: any Board Member; not the delegate (recruiting scope), normal or inactive members.
     for (const actor of [MEMBER, DELEGATE, INACTIVE]) {
       assert.equal(createCycle(actor, 'sose-2032', iso(2200 * DAY), iso(2210 * DAY), iso(2220 * DAY)).error, 'forbidden')
     }
@@ -642,28 +645,33 @@ try {
     assert.equal(created.cycle.created_by, BOARD)
     assert.equal(scalar(`select relispartition from pg_class where oid = 'public.recruiting_applications_sose_2032'::regclass`), 't')
     assertLockedDown('recruiting_applications_sose_2032')
-    // Editing dates and reopening outcomes still need President/VP.
-    const updateDates = (actor) => svc(`public.recruiting_update_cycle_dates(${actor}, 'sose-2032', ${q(iso(2201 * DAY))}::timestamptz,
+    // Editing dates: any Board Member; not the delegate or normal members.
+    const updateDates = (actor, opensDay) => svc(`public.recruiting_update_cycle_dates(${actor}, 'sose-2032', ${q(iso(opensDay * DAY))}::timestamptz,
       ${q(iso(2210 * DAY))}::timestamptz, ${q(iso(2220 * DAY))}::timestamptz)`)
-    assert.equal(updateDates(BOARD).error, 'forbidden')
-    assert.equal(updateDates(VP).ok, true)
+    for (const actor of [MEMBER, DELEGATE, INACTIVE]) assert.equal(updateDates(actor, 2201).error, 'forbidden')
+    assert.equal(updateDates(BOARD, 2201).ok, true)
+    assert.equal(updateDates(NO_LINK_BOARD, 2202).ok, true)
+    // Reopening outcomes (recruiting_transition from e9): any Board Member; not the delegate.
     const decided = manual(BOARD).application_id
     assert.equal(transition(BOARD, decided, 'reject').ok, true)
-    assert.equal(transition(BOARD, decided, 'reopen').error, 'forbidden')
-    assert.equal(transition(PRESIDENT, decided, 'reopen').ok, true)
-    // Same privileges and security settings as before.
+    assert.equal(transition(DELEGATE, decided, 'reopen').error, 'forbidden')
+    assert.equal(transition(BOARD, decided, 'reopen').ok, true)
+    // Same privileges and security settings as before; recruiting_create_cycle is not redefined.
+    assert.deepEqual(e10.match(/create or replace function public\.\w+/g), ['create or replace function public.recruiting_member_can'], 'e10 only redefines recruiting_member_can')
     for (const fn of ['recruiting_member_can(bigint,text)', 'recruiting_create_cycle(bigint,text,text,timestamptz,timestamptz,timestamptz,boolean)']) {
       assert.equal(scalar(`select string_agg(r, ',' order by r) from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r, 'public.${fn}', 'execute')`), 'service_role', fn)
       assert.equal(scalar(`select prosecdef::text || ' ' || array_to_string(proconfig, ',') from pg_proc where oid = 'public.${fn}'::regprocedure`), 'true search_path=""', fn)
     }
   }
-  console.log('ok - e10 applies twice; every Board Member creates semesters, edit dates and reopen stay President/VP')
+  console.log('ok - e10 applies twice; every Board Member creates semesters, edits dates and reopens; the delegate does not')
 
   sql(migration)
   sql(readFileSync('supabase/recruiting_e9_golive.sql', 'utf8'))
-  sql(readFileSync('supabase/recruiting_e10_board_create_cycle.sql', 'utf8'))
+  assert.equal(can(BOARD, 'manage_cycles'), false, 're-running recruiting.sql restores President/VP only')
+  sql(readFileSync('supabase/recruiting_e10_board_manage_cycles.sql', 'utf8'))
   assert.equal(scalar('select count(*) from public.recruiting_cycles'), '6')
-  assert.equal(can(BOARD, 'create_cycles'), true, 'e10 re-applied after recruiting.sql')
+  assert.equal(can(BOARD, 'manage_cycles'), true, 'e10 re-applied after recruiting.sql')
+  assert.equal(can(DELEGATE, 'manage_cycles'), false, 'e10 re-applied after recruiting.sql')
   console.log('PASS: recruiting database')
 } finally {
   if (started) server('pg_ctl', ['-D', join(dir, 'data'), '-m', 'immediate', '-w', 'stop'])

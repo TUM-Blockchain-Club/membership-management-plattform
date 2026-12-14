@@ -39,8 +39,8 @@ const DATE_FIELDS: { field: DateField; label: string; description: string }[] = 
 ]
 
 /**
- * Create or edit a semester. Used by the Settings page (create and edit, President/VP) and by the
- * semester selector / empty state (create only, every Board Member).
+ * Create or edit a semester. Used by the Settings page (create and edit) and by the semester
+ * selector / empty state (create only). Both need `manage_cycles` (every Board Member).
  *
  * Create proposes the semester after the latest existing one and always names it by the pattern
  * (`SoSe 27`, `WiSe 27/28`); the name is not editable there. Edit keeps the stored name as it is

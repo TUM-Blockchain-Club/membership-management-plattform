@@ -191,17 +191,18 @@ test('actions: sends normalised payloads, drops unknown keys, passes the token u
   assert.deepEqual(calls[5].p_payload, {})
 })
 
-test('actions: reopen needs President/VP; everything else only access', async () => {
-  const api = setup({ memberId: 3 })
+test('actions: reopen needs a Board Member; everything else only access', async () => {
+  const api = setup({ memberId: 10 })
   const denied = await api.act(act('reopen'))
   assert.equal(denied.status, 403)
-  assert.match(denied.body.message, /President or Vice President/)
-  api.as(10)
+  assert.match(denied.body.message, /Only Board Members can reopen a decision/)
+  api.as(12)
   assert.equal((await api.act(act('reopen'))).status, 403)
   assert.equal(api.transitions().length, 0)
-  api.as(2)
-  assert.equal((await api.act(act('reopen'))).status, 200)
+  api.as(3)
+  assert.equal((await api.act(act('reopen'))).status, 200, 'a Board Member who is not President/VP may reopen')
   assert.equal(api.transitions()[0].args.p_action, 'reopen')
+  assert.equal(api.transitions()[0].args.p_actor_member_id, 3)
 })
 
 test('actions: RPC errors map to statuses and friendly messages', async () => {
@@ -294,7 +295,7 @@ test('context: viewer, automation and co-interviewer choices (board + delegates)
   const api = setup({ memberId: 10 })
   const result = await api.context()
   assert.equal(result.status, 200)
-  assert.deepEqual(result.body.viewer, { member_id: 10, capabilities: { access: true, edit_templates: false, create_cycles: false, manage_cycles: false }, booking_url: null })
+  assert.deepEqual(result.body.viewer, { member_id: 10, capabilities: { access: true, edit_templates: false, manage_cycles: false }, booking_url: null })
   assert.deepEqual(result.body.cycle, { id: 'wise-2026-27', name: 'Winter semester 2026/27', automation_enabled: true })
   assert.deepEqual(result.body.interviewers.map((member) => member.id), [3, 10, 1, 2])
   assert.equal(result.body.members[3].name, 'Bo Board')
@@ -341,8 +342,8 @@ test('bulk: mark potential only adds marks (never toggles one off)', async () =>
 
 test('model: action bar buttons and disabled reasons', () => {
   const { model } = setup()
-  const all = { access: true, edit_templates: true, create_cycles: true, manage_cycles: true }
-  const board = { access: true, edit_templates: true, create_cycles: true, manage_cycles: false }
+  const board = { access: true, edit_templates: true, manage_cycles: true }
+  const delegate = { access: true, edit_templates: false, manage_cycles: false }
   const summary = (buttons) => buttons.map((button) => `${button.action}:${button.kind}:${button.enabled ? 'on' : button.disabledReason}`)
   assert.deepEqual(summary(model.getActionButtons({ stage: 'applied', outcome: null }, board, { hasBookingLink: true })),
     ['invite:primary:on', 'accept:secondary:on', 'reject:secondary:on', 'withdraw:menu:on'])
@@ -352,10 +353,11 @@ test('model: action bar buttons and disabled reasons', () => {
   assert.equal(noLink[2].enabled, true, 'reject does not')
   assert.deepEqual(summary(model.getActionButtons({ stage: 'scheduled', outcome: null }, board, { hasBookingLink: true })).slice(0, 2),
     ['mark_interviewed:primary:on', 'schedule:secondary:on'])
-  assert.deepEqual(summary(model.getActionButtons({ stage: 'interviewed', outcome: 'rejected' }, board, { hasBookingLink: true })),
-    ['accept:secondary:Already decided.', 'reject:secondary:Already decided.', 'reopen:primary:Only the President or Vice President can reopen a decision.'])
-  assert.equal(model.getActionButtons({ stage: 'invited', outcome: 'accepted' }, all, { hasBookingLink: true })[2].enabled, true)
-  assert.deepEqual(model.getActionButtons({ stage: 'applied', outcome: null }, { access: false, edit_templates: false, create_cycles: false, manage_cycles: false }, { hasBookingLink: true }), [])
+  assert.deepEqual(summary(model.getActionButtons({ stage: 'interviewed', outcome: 'rejected' }, delegate, { hasBookingLink: true })),
+    ['accept:secondary:Already decided.', 'reject:secondary:Already decided.', 'reopen:primary:Only Board Members can reopen a decision.'])
+  assert.deepEqual(summary(model.getActionButtons({ stage: 'invited', outcome: 'accepted' }, board, { hasBookingLink: true })),
+    ['accept:secondary:Already decided. Reopen it first.', 'reject:secondary:Already decided. Reopen it first.', 'reopen:primary:on'])
+  assert.deepEqual(model.getActionButtons({ stage: 'applied', outcome: null }, { access: false, edit_templates: false, manage_cycles: false }, { hasBookingLink: true }), [])
   assert.equal(model.topRatedDepartment({ Marketing: 3, Research: 5, Industry: 5 }), 'Industry')
   assert.equal(model.topRatedDepartment({}), null)
 })

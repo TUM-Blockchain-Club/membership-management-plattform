@@ -31,5 +31,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (!access.capabilities.access || !data) redirect('/home')
 
   // Keyed by cycle so switching semesters starts with that semester's server data.
-  return <RecruitingDashboard key={data.cycle?.id ?? 'none'} initial={data} canCreateCycles={access.capabilities.create_cycles} />
+  return <RecruitingDashboard key={data.cycle?.id ?? 'none'} initial={data} canManageCycles={access.capabilities.manage_cycles} />
 }

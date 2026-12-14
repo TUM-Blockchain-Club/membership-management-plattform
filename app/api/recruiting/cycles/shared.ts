@@ -66,7 +66,7 @@ export function cycleRpcErrorResponse(
     case 'forbidden':
       return recruitingErrorResponse(status, 'forbidden', context.action === 'create'
         ? 'Only Board Members can create semesters.'
-        : 'Only the President and Vice President can change semesters.')
+        : 'Only Board Members can change semesters.')
     case 'invalid_payload': {
       if (result.field === 'dates') {
         return recruitingErrorResponse(status, 'invalid_payload',

@@ -10,7 +10,7 @@ import { cycleHref } from '../shell/selectCycle'
 const CycleDialog = dynamic(() => import('./CycleDialog').then((module) => module.CycleDialog), { ssr: false })
 
 /**
- * "New semester" from the semester selector or the empty state (capability `create_cycles`, every
+ * "New semester" from the semester selector or the empty state (capability `manage_cycles`, every
  * Board Member). After creating, the current recruiting page switches to the new semester and the
  * server data (the selector's list included) is reloaded.
  */

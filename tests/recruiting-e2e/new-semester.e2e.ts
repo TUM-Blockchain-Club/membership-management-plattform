@@ -1,8 +1,10 @@
-// "New semester" in the semester selector (capability `create_cycles`). Runs against the local stack
+// "New semester" in the semester selector and the Settings tab (capability `manage_cycles`, every
+// Board Member). Runs against the local stack
 // like the rest of this suite (playwright.recruiting.config.ts), but signs in seeded members with
 // real local sessions (`pnpm local:session`), which take precedence over DEV_AUTH_BYPASS:
-//   - Chris Muster: Board Member (Marketing), not President/VP: sees the entry and creates a semester.
-//   - Jule Exempel: Core Member with the non-board `recruiting` scope: does not see it.
+//   - Chris Muster: Board Member (Marketing), not President/VP: sees the entry and the Settings tab
+//     and creates a semester.
+//   - Jule Exempel: Core Member with the non-board `recruiting` scope: sees neither.
 // The runner needs the same LOCAL_STACK_DIR / LOCAL_STACK_PORT_BASE as the stack the dev server
 // uses. The created semester and the granted scope are removed again afterwards. Synthetic data only.
 import { execFileSync } from 'node:child_process'
@@ -75,10 +77,12 @@ test.afterAll(async () => {
   }
 })
 
-test('a recruiting-scope member who is not on the board does not see "New semester"', async ({ page, context, baseURL }) => {
+test('a recruiting-scope member who is not on the board sees neither "New semester" nor Settings', async ({ page, context, baseURL }) => {
   await signIn(context, baseURL!, DELEGATE.email)
   await setBookingLink(page)
   await page.goto('/recruiting')
+  await expect(page.getByRole('navigation', { name: 'Recruiting' }).getByRole('link', { name: 'Applications' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Recruiting' }).getByRole('link', { name: 'Settings' })).toHaveCount(0)
   const select = page.getByTestId('semester-select')
   await expect(select).toBeVisible()
   await select.click()
@@ -91,6 +95,13 @@ test('a recruiting-scope member who is not on the board does not see "New semest
     data: { id: 'sose-2099', opens_at: '2099-03-01T08:00:00Z', closes_at: '2099-03-15T22:59:00Z', screening_due_at: '2099-03-25T22:59:00Z' },
   })
   expect(refused.status()).toBe(403)
+  const cycles = (await (await page.request.get('/api/recruiting/cycles')).json() as { cycles: CycleRow[] }).cycles
+  const editRefused = await page.request.patch(`/api/recruiting/cycles/${cycles[0].id}`, {
+    data: { opens_at: '2099-03-01T08:00:00Z', closes_at: '2099-03-15T22:59:00Z', screening_due_at: '2099-03-25T22:59:00Z' },
+  })
+  expect(editRefused.status()).toBe(403)
+  await page.goto('/recruiting/settings')
+  await expect(page.getByText('Only Board Members can manage semesters')).toBeVisible()
 })
 
 test('a Board Member who is not President/VP creates the next semester from the selector', async ({ page, context, baseURL }) => {
@@ -113,8 +124,9 @@ test('a Board Member who is not President/VP creates the next semester from the 
   const day = (n: number) => berlinDay(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), n, 12)))
 
   await page.goto('/recruiting?app=stale-panel')
-  // The Settings tab stays President/VP only.
-  await expect(page.getByRole('navigation', { name: 'Recruiting' }).getByRole('link', { name: 'Settings' })).toHaveCount(0)
+  // Every Board Member has the Settings tab and its semester list, not only the President/VP.
+  const settingsTab = page.getByRole('navigation', { name: 'Recruiting' }).getByRole('link', { name: 'Settings' })
+  await expect(settingsTab).toBeVisible()
 
   // Keyboard: open the selector, jump to the last entry, choose it.
   const select = page.getByTestId('semester-select')
@@ -148,6 +160,12 @@ test('a Board Member who is not President/VP creates the next semester from the 
 
   const created = (await (await page.request.get('/api/recruiting/cycles')).json() as { cycles: CycleRow[] }).cycles.find((cycle) => cycle.id === expectedId)
   expect(created?.name).toBe(expectedName)
+
+  await settingsTab.click()
+  await expect(page).toHaveURL(/\/recruiting\/settings/)
+  await expect(page.getByRole('heading', { name: 'Semesters' })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Edit dates of ${expectedName}` })).toBeVisible()
+  await expect(page.getByText('Only Board Members can manage semesters')).toHaveCount(0)
 
   // Normal Member View hides the board tools: the recruiting workspace, selector and entry included.
   await page.getByRole('button', { name: /^Account menu for/ }).click()
