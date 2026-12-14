@@ -147,7 +147,7 @@ export function ApplicationPanel({ row, formDefinition, context, position, onClo
             {detail ? <AnswersByStep detail={detail} definition={formDefinition} /> : <PanelSkeleton />}
           </TabsContent>
           <TabsContent value="cv" className="h-full">
-            <CvViewer applicationId={row.id} hasCv={detail ? detail.has_cv : item.cv_status !== 'missing'} status={item.cv_status} />
+            <CvViewer applicationId={row.id} key={row.id} status={item.cv_status} onPrepared={refresh} />
           </TabsContent>
           <TabsContent value="review"><ReviewSection applicationId={row.id} onChanged={refresh} /></TabsContent>
           <TabsContent value="notes">{detail ? <NotesSection detail={detail} onAdded={() => mutate()} /> : <PanelSkeleton />}</TabsContent>

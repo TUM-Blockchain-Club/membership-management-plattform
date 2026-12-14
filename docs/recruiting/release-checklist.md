@@ -23,12 +23,14 @@ test addresses and inspect the queue before enabling production dispatch.
 
 - [ ] Have Legal & Finance review the recruiting and Turnstile text, the existing Strapi
       description and the policy's 180-day effective-date clause.
-- [ ] Test the preview with synthetic data. Verify the PDF viewer after running the protected
-      CV check. Schedules run on the production deployment.
+- [ ] Test a new upload on Preview. In the application’s CV tab select **Prepare PDF**.
+      This checks only that file. Scheduled jobs run on the production deployment.
 - [ ] When approved, review CI and release the platform before the website. Follow each
       repository's production branch rules. Keep Preview-only changes separate.
-- [ ] Check queued messages, initialize Gmail sync and verify delivery to a consenting
-      recipient, group copies, the withdrawal link and reminder cancellation on reply.
+- [x] A single authorized test confirmation sent via Gmail with the group in Bcc. Verified
+      the Sent headers and database status. Preview has no live Gmail credentials.
+- [ ] Review test messages in the shared queue before rollout. Verify automatic production
+      dispatch, group receipt, the withdrawal link, Gmail sync and cancellation on reply.
 - [ ] Confirm real intake dates and automation. Collect booking links when the round opens.
       Reviewers can defer adding a link while testing. Invite and accept still require it.
 

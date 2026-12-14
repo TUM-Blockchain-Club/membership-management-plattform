@@ -1,5 +1,7 @@
 'use client'
 
+import { mailStatus } from '../processing'
+
 // Pipeline buttons for one application (plan 5.2 and 8.4), used in the side panel header. Invite
 // sends instantly with a toast; schedule opens the date dialog; accept and reject show the approval
 // pop-up with the rendered email; withdraw and reopen ask first. Disabled buttons explain why.
@@ -195,7 +197,7 @@ export function ActionBar({ application, onChanged, showAssignees = true }: Acti
               data-testid="action-pending-email"
             >
               <CircleAlertIcon className="size-3.5" aria-hidden />
-              {application.pending_message_state === 'failed' ? 'Email failed to send. Retry from the Email tab.' : 'Email queued; it is sent automatically.'}
+              {mailStatus(application.pending_message_state)}
             </span>
           )}
         </div>

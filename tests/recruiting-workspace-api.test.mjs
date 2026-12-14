@@ -8,12 +8,13 @@ import vm from 'node:vm'
 
 const require = createRequire(import.meta.url)
 const ts = require('typescript')
+const testEnv = {}
 
 function load(file, deps = {}) {
   const exports = {}
   const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInNewContext(code, {
-    exports, Response, Request, URL, console, Error, Promise,
+    exports, Response, Request, URL, console, Error, Promise, process: { env: testEnv },
     require: (id) => { if (!(id in deps)) throw new Error(`Unexpected dependency ${id}`); return deps[id] },
   })
   return exports
@@ -92,6 +93,9 @@ const queries = load('lib/server/recruiting/queries.ts', {
   './access': access, './db': db,
 })
 const routeDeps = {
+  '@/lib/server/recruiting/mail/cvCheck': {
+    prepareApplicationCv: async (id) => { state.calls.push(['prepare', id]); return { ok: true, processed: 1 } },
+  },
   'next/server': nextServer, '@/lib/recruiting/constants': constants, '@/lib/server/recruiting/access': access,
   '@/lib/server/recruiting/db': db, '@/lib/server/recruiting/queries': queries,
   '@/app/dashboard/tabs/recruiting/booking-link/bookingUrl': load('app/dashboard/tabs/recruiting/booking-link/bookingUrl.ts', { '@/lib/recruiting/constants': constants }),
@@ -290,4 +294,28 @@ test('only the owner can change or delete a saved view; others’ private views 
   assert.equal(state.views.get(id(1)).owner_member_id, VIEWER)
   assert.equal((await viewRoute.DELETE(json('/x', 'DELETE'), params({ viewId: id(1) }))).status, 200)
   assert.equal(state.views.has(id(1)), false)
+})
+
+test('preview PDF processing requires reviewer access, explicit intent and a single application', async () => {
+  reset()
+  const post = route('app/api/recruiting/applications/[applicationId]/cv/route.ts').POST
+  const call = (id = APP, intent = 'prepare-cv') => post(new Request('http://localhost/cv', {
+    method: 'POST', headers: { 'x-recruiting-intent': intent },
+  }), params({ applicationId: id }))
+  try {
+    testEnv.VERCEL_ENV = 'production'
+    assert.equal((await call()).status, 404)
+    testEnv.VERCEL_ENV = 'preview'
+    state.guard = 'forbidden'
+    assert.equal((await call()).status, 403)
+    state.guard = 'ok'
+    assert.equal((await call('bad-id')).status, 400)
+    assert.equal((await call(APP, '')).status, 400)
+    assert.deepEqual(state.calls, [])
+    assert.equal((await call()).status, 200)
+    assert.deepEqual(state.calls, [['prepare', APP]])
+    assert.deepEqual(state.signed, [])
+  } finally {
+    delete testEnv.VERCEL_ENV
+  }
 })

@@ -76,6 +76,11 @@ else the next upcoming one, else the most recently closed one.
 
 Compute the open/closed switch and countdown in the browser from `opens_at`/`closes_at`.
 
+On platform Preview, an authenticated reviewer can request a single pending file check
+with `POST /api/recruiting/applications/<id>/cv` and `x-recruiting-intent: prepare-cv`.
+This endpoint never processes other applications, cleans the bucket or sends mail.
+Production uses its scheduled CV worker.
+
 ### 2.2 Upload the CV (signed upload URL under `incoming/`)
 
 The storage policy lets `anon` create objects only in bucket `recruiting-cvs` with names matching

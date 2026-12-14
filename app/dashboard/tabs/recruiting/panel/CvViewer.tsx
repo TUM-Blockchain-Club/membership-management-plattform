@@ -1,6 +1,8 @@
 'use client'
 
+import { useState } from 'react'
 import useSWR from 'swr'
+import { isRecruitingPreview } from '../processing'
 import { DownloadIcon, ExternalLinkIcon, FileWarningIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -21,19 +23,48 @@ const STATUS_NOTES: Partial<Record<RecruitingCvStatus, string>> = {
   invalid: 'This upload could not be processed. Ask the applicant for a new PDF or DOCX file.',
 }
 
-export function CvViewer({ applicationId, hasCv, status }: { applicationId: string; hasCv: boolean; status: RecruitingCvStatus }) {
+export function CvViewer({ applicationId, status, onPrepared }: { applicationId: string; status: RecruitingCvStatus; onPrepared: () => void }) {
+  const url = `/api/recruiting/applications/${applicationId}/cv`
+  const [preparing, setPreparing] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+  async function prepare() {
+    setPreparing(true)
+    setFailure(null)
+    try {
+      const response = await fetch(url, { method: 'POST', headers: { 'x-recruiting-intent': 'prepare-cv' } })
+      const body = await response.json().catch(() => null)
+      if (!response.ok || !body?.ok) throw new Error(body?.message ?? 'Could not prepare the PDF.')
+      onPrepared()
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : 'Could not prepare the PDF.')
+    } finally {
+      setPreparing(false)
+    }
+  }
+
   // Signed URLs live 10 minutes; refresh before they expire while the tab stays open.
-  const { data, error, isLoading } = useSWR(hasCv && status === 'ok' ? `/api/recruiting/applications/${applicationId}/cv` : null, loadCv, {
+  const { data, error, isLoading } = useSWR(status === 'ok' ? url : null, loadCv, {
     refreshInterval: 8 * 60 * 1000,
     revalidateOnFocus: false,
   })
+  if (status === 'pending_check' && isRecruitingPreview) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-sm text-muted-foreground" role="status">
+          {preparing ? 'Preparing the PDF. The first file can take a few minutes.' : 'This preview needs a manual CV check. Only this file will be processed.'}
+        </p>
+        <Button type="button" disabled={preparing} onClick={prepare}>{preparing ? 'Preparing…' : 'Prepare PDF'}</Button>
+        {failure && <Alert variant="destructive"><AlertDescription>{failure}</AlertDescription></Alert>}
+      </div>
+    )
+  }
   if (STATUS_NOTES[status]) return <Alert><AlertDescription>{STATUS_NOTES[status]}</AlertDescription></Alert>
-  if (!hasCv || status === 'missing') {
+  if (status === 'missing') {
     return (
       <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-10 text-center" data-testid="cv-missing">
         <FileWarningIcon className="size-6 text-muted-foreground" />
         <p className="text-sm font-medium">No CV</p>
-        <p className="text-sm text-muted-foreground">This applicant has no CV on file{status === 'missing' ? ' (missing after upload or added without one)' : ''}.</p>
+        <p className="text-sm text-muted-foreground">This applicant has no CV on file.</p>
       </div>
     )
   }

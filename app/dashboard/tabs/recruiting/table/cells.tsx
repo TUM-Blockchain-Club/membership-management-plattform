@@ -1,5 +1,7 @@
 'use client'
 
+import { mailStatus } from '../processing'
+
 import { AlertTriangleIcon, LoaderIcon, MailWarningIcon, StarIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -66,10 +68,10 @@ export function renderCell(columnId: string, row: RecruitingRow, context: Recrui
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className={item.pending_message_state === 'failed' ? 'text-red-400' : 'text-muted-foreground'}>
-                  {item.pending_message_state === 'failed' ? <MailWarningIcon className="size-3.5" aria-label="Email failed" /> : <LoaderIcon className="size-3.5" aria-label="Email sending" />}
+                  {item.pending_message_state === 'failed' ? <MailWarningIcon className="size-3.5" aria-label="Email failed" /> : <LoaderIcon className="size-3.5" aria-label={mailStatus(item.pending_message_state)} />}
                 </span>
               </TooltipTrigger>
-              <TooltipContent>{item.pending_message_state === 'failed' ? 'Sending failed, retrying' : 'Email is being sent'}</TooltipContent>
+              <TooltipContent>{mailStatus(item.pending_message_state)}</TooltipContent>
             </Tooltip>
           )}
         </span>

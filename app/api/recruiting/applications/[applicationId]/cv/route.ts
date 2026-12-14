@@ -1,7 +1,9 @@
 import { RECRUITING_STORAGE_BUCKET } from '@/lib/recruiting/constants'
 import { requireRecruitingApi, recruitingErrorResponse } from '@/lib/server/recruiting/access'
+import { prepareApplicationCv } from '@/lib/server/recruiting/mail/cvCheck'
 import { CV_SIGNED_URL_SECONDS, getApplicationCv, handleRecruitingRoute, isUuid, jsonOk } from '@/lib/server/recruiting/queries'
 
+export const maxDuration = 300
 export const dynamic = 'force-dynamic'
 
 type Context = { params: Promise<{ applicationId: string }> }
@@ -42,5 +44,22 @@ export async function GET(_request: Request, { params }: Context) {
       },
       { headers: { 'Cache-Control': 'private, no-store' } },
     )
+  })
+}
+
+// Preview deployments have no scheduled workers. Only a deliberate action by a signed-in
+// reviewer can request processing. GET never invokes a worker or exposes the source.
+export async function POST(request: Request, { params }: Context) {
+  return handleRecruitingRoute(async () => {
+    if (process.env.VERCEL_ENV !== 'preview') return recruitingErrorResponse(404, 'not_found', 'Unavailable.')
+    const guard = await requireRecruitingApi('access')
+    if (!guard.ok) return guard.response
+    const { applicationId } = await params
+    if (!isUuid(applicationId) || request.headers.get('x-recruiting-intent') !== 'prepare-cv') {
+      return recruitingErrorResponse(400, 'invalid_payload', 'Invalid CV request.')
+    }
+    const result = await prepareApplicationCv(applicationId)
+    if (!result.ok) return recruitingErrorResponse(503, 'server_error', 'PDF processing failed. Refresh and try again.')
+    return jsonOk({ processed: result.processed })
   })
 }

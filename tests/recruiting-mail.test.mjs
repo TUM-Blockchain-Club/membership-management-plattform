@@ -531,12 +531,21 @@ test('cv check: valid PDF moved, invalid deleted, stale incoming uploads cleaned
   await upload('incoming/test.docx', Buffer.from('synthetic word input'))
   const word = addApplication({ cvPath: 'incoming/test.docx' })
   const converted = Buffer.from('%PDF-1.7 synthetic output')
-  const failed = await mail.cv.runCvCheck(5, async () => { throw new Error('Worker offline') })
+  const failed = await mail.cv.prepareApplicationCv(word.id, async () => { throw new Error('Worker offline') })
   assert.equal(failed.ok, false)
   assert.equal(app(word.id).cv_status, 'pending_check')
   assert.ok((await bucket.download('incoming/test.docx')).data)
-  const result = await mail.cv.runCvCheck(5, async (path, bytes) => {
-    if (path.endsWith('.docx')) return converted
+  const prepared = await mail.cv.prepareApplicationCv(word.id, async (path) => {
+    assert.equal(path, 'incoming/test.docx')
+    return converted
+  })
+  assert.equal(prepared.ok_count, 1)
+  assert.equal(prepared.deleted, 0)
+  assert.equal(app(good.id).cv_status, 'pending_check')
+  assert.equal(app(bad.id).cv_status, 'pending_check')
+  assert.ok((await bucket.download('incoming/old-unused.pdf')).data)
+  assert.equal((await mail.cv.prepareApplicationCv(word.id)).processed, 0)
+  const result = await mail.cv.runCvCheck(5, async (_path, bytes) => {
     return bytes.toString().startsWith('%PDF-') ? bytes : null
   })
   const wordRow = app(word.id)
@@ -544,9 +553,9 @@ test('cv check: valid PDF moved, invalid deleted, stale incoming uploads cleaned
   assert.deepEqual(Buffer.from(await (await bucket.download(wordRow.cv_path)).data.arrayBuffer()), converted)
   assert.equal((await bucket.download('incoming/test.docx')).data, null)
   assert.equal(result.ok, true, result.error)
-  assert.equal(result.ok_count, 2)
+  assert.equal(result.ok_count, 1)
   assert.equal(result.invalid, 1)
-  assert.equal(failed.deleted, 1)
+  assert.equal(result.deleted, 1)
 
   const goodRow = app(good.id)
   assert.equal(goodRow.cv_status, 'ok')

@@ -8,14 +8,26 @@ import { processCv } from './cvProcessor'
 export type CvCheckResult = { ok: boolean; processed: number; ok_count: number; invalid: number; missing: number; deleted: number; error?: string }
 export const finalCvPath = (cycleId: string, applicationId: string) => `${cycleId}/${applicationId}.pdf`
 
-export async function runCvCheck(limit = 5, convert = processCv): Promise<CvCheckResult> {
+export function runCvCheck(limit = 5, convert = processCv) {
+  return checkPending(limit, convert)
+}
+
+/** A preview request is limited to this application and never performs global cleanup. */
+export function prepareApplicationCv(applicationId: string, convert = processCv) {
+  if (!applicationId) throw new Error('Missing application ID')
+  return checkPending(1, convert, applicationId)
+}
+
+async function checkPending(limit: number, convert: typeof processCv, applicationId?: string): Promise<CvCheckResult> {
   const result: CvCheckResult = { ok: true, processed: 0, ok_count: 0, invalid: 0, missing: 0, deleted: 0 }
   const started = Date.now()
   try {
     const db = getRecruitingDb()
     const storage = db.storage.from(RECRUITING_LIMITS.cvBucket)
-    const { data, error } = await db.from('recruiting_applications').select('id, cycle_id, cv_path')
-      .eq('cv_status', 'pending_check').order('submitted_at').limit(limit)
+    const pending = db.from('recruiting_applications').select('id, cycle_id, cv_path')
+      .eq('cv_status', 'pending_check')
+    if (applicationId) pending.eq('id', applicationId)
+    const { data, error } = await pending.order('submitted_at').limit(limit)
     if (error) throw new Error('Pending CV lookup failed')
 
     for (const app of (data ?? []) as { id: string; cycle_id: string; cv_path: string | null }[]) {
@@ -57,6 +69,7 @@ export async function runCvCheck(limit = 5, convert = processCv): Promise<CvChec
       }
     }
 
+    if (applicationId) return result
     const stale = await staleIncomingCvs(100)
     if (stale.length) {
       const removed = await storage.remove(stale)

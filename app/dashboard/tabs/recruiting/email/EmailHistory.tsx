@@ -1,5 +1,7 @@
 'use client'
 
+import { mailStatus } from '../processing'
+
 // Email history of one application for the side panel (E4): chronological list of sent emails
 // and applicant replies (headers only), send state with Retry, "Open in Google Groups" and a
 // waiting-on summary from lib/recruiting/indicators.ts.
@@ -60,7 +62,8 @@ function StateBadge({ message }: { message: RecruitingHistoryMessage }) {
 
 export function EmailHistory({ applicationId }: EmailHistoryProps) {
   const url = `/api/recruiting/applications/${encodeURIComponent(applicationId)}/messages`
-  const { data, error, isLoading, mutate } = useSWR(url, fetcher, { revalidateOnFocus: false })
+  const { data, error, isLoading, mutate } = useSWR(url, fetcher, { revalidateOnFocus: true, refreshInterval: (value) =>
+    value?.messages.some((message) => message.state === 'queued' || message.state === 'sending') ? 30_000 : 0 })
   const [retrying, setRetrying] = useState<string | null>(null)
 
   const retry = async (messageId: string) => {
@@ -70,7 +73,7 @@ export function EmailHistory({ applicationId }: EmailHistoryProps) {
       const body = await response.json().catch(() => null)
       if (!response.ok || !body?.ok) throw new Error(body?.message ?? 'Could not retry the email.')
       if (body.state === 'sent') toast.success('Email sent.')
-      else toast.message('Email queued again. It will be retried automatically.')
+      else toast.message(mailStatus('queued'))
       await mutate()
     } catch (retryError) {
       toast.error(retryError instanceof Error ? retryError.message : 'Could not retry the email.')

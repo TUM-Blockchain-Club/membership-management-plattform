@@ -10,13 +10,17 @@ const supabaseHostname = (() => {
   }
 })()
 
+const cvWorker = ['./scripts/recruiting-cv/process.py', './scripts/recruiting-cv/install.sh']
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_RECRUITING_PREVIEW: String(process.env.VERCEL_ENV === 'preview') },
   experimental: {
     optimizePackageImports: ['lucide-react', 'date-fns'],
   },
   // NFT artwork fonts are loaded by fontconfig (native), so tracing cannot see them.
   outputFileTracingIncludes: {
-    '/api/cron/recruiting/*': ['./scripts/recruiting-cv/process.py', './scripts/recruiting-cv/install.sh'],
+    '/api/cron/recruiting/*': cvWorker,
+    '/api/recruiting/applications/*/cv': cvWorker,
     '/api/nft-requests/**/*': ['./lib/server/fonts/**/*'],
   },
   allowedDevOrigins: ['178.105.221.156'],
