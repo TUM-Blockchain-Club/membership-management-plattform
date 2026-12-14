@@ -175,8 +175,116 @@ Answered at the start of session 2 (below).
 - CVs: not imported (all 48 `missing`). Uploading needs the Storage service-role key, which this
   session does not have.
 
-### Open questions (session 2)
+### Questions from session 2 (answered in session 3)
 
-1. Confirm the owner mapping, especially Ivan (14) and Mohamed (99), and whether "Mohamed/Kerem" should
-   have Kerem as owner instead.
-2. How to get the 267 KB import document into production (no direct database connection here).
+1. Owner mapping: confirmed. Ivan = 14 (status Advisor). Mohamed (99, status Left) must **not** own or
+   co-own anything and gets no recruiting access, so his pairs go to Kerem (see session 3).
+2. Loading method: through the Supabase connector (no database URL available or needed).
+
+## Session 3: 2026-12-14 (import started, interrupted for handoff)
+
+### State in production right now
+
+- Cycle `wise-2026-27` ("Winter semester 2026/27") **exists**, `automation_enabled = false`, form
+  version 1, opens 2026-10-19T22:00Z, closes 2026-11-15T22:59Z, screening 2026-11-29T22:59Z, created by
+  member 121. Partition `recruiting_applications_wise_2026_27` exists.
+- **26 of 48 applications imported** (the first 26 in submission order, i.e. Tally submissions up to
+  and including 2026-11-08 17:16:36 UTC). **22 are still missing.** No messages were queued; no email
+  can be sent because automation is off.
+- Owners of the 26 imported: 14:2, 63:3, 84:3, 88:3, 185:1, 201:6, 205:5, none:3. No row references
+  member 99 (checked: `owner_member_id`, `co_interviewer_member_ids` and the `contacted_by_member_ids`
+  of the `imported_tracker_state` events).
+- Manual correction applied once (one transaction, row counts checked): 3 imported applications whose
+  tracker owner was "Mohamed/Kerem" set to `owner_member_id = 84`, `co_interviewer_member_ids = '{}'`,
+  and in 2 of their `imported_tracker_state` events `contacted_by_member_ids` `[99,84]` changed to
+  `[84]`. These are exactly the values the importer produces with the final owner mapping below, so a
+  re-run reports them as `unchanged`.
+
+### Final owner mapping (`--owners` JSON)
+
+```json
+{ "Adam": 201, "Moschan": 204, "Florian": 63, "Ivan": 14, "Laura": 88, "Mohamed": 84, "Kerem": 84,
+  "Susen": 205, "Tobi": 185, "_comment": "Mohamed has left: his pairs go to Kerem (decision 2026-12-14)" }
+```
+
+"Mohamed" maps to Kerem's id on purpose: "Mohamed/Kerem" then resolves to owner 84 with no
+co-interviewer. Import actor (`--actor`) = 121 (President). Dates: importer defaults (confirmed).
+
+### Expected result after the full import (from the local rehearsal, with the final mapping)
+
+48 applications; outcome accepted 21, rejected 5, withdrawn 4, active 18 (applied 6, invited 7,
+interviewed 5); owners 201:8, 63:7, 14:7, 185:6, 84:5, 205:5, 88:4, none:6; 6 notes; accepted by
+`final_department`: External Relations 2, IT & Development 2, Industry 4, Legal & Finance 3, Marketing 3,
+Research 1, Web3 Talents 4, not set 2; `cv_status` missing 48; messages 0.
+
+### How to finish the import (next agent)
+
+The importer is idempotent: re-running the **whole** document is the simplest way. The 26 imported rows
+come back `unchanged` and the 22 missing ones are `inserted`.
+
+1. **Rebuild the inputs** in a temporary folder outside the repo (they hold applicant data; never commit
+   them, delete them afterwards):
+   - Tally: fetch form `Qo2WEk` ("Apply to be a TBC Member WiSe 26/27", 48 completed) with the Tally
+     connector (`fetch_submissions`, `status: completed`, `limit: 100`; the result is large and lands in
+     a file). Convert: `python3 -I scripts/recruiting-golive/tally_to_csv.py <tally.json> <out.csv>`
+     (expects `{data: {questions, submissions}}`; writes the 34-column Tally export layout).
+   - Tracker: Google Sheet "Recruiting WiSe 2026/27" (id `1oMzsMyHsapGRMRoYkb3RD0k0hXzJAQDttnNJJggPwoc`),
+     sheet `Applicants`. Read `Applicants!A1:AS1000` with the Google Sheets connector (also lands in a
+     file), then `node scripts/recruiting-golive/tracker_to_xlsx.mjs <values.json> <out.xlsx>` from the
+     repo root. Check: 48 rows, all Tally IDs match the CSV.
+   - Owners: the JSON above.
+2. **Check locally (recommended):** run `node scripts/import-recruiting-tally.mjs --csv … --tracker …
+   --owners … --actor 121 --cycle wise-2026-27 --name "Winter semester 2026/27" --dry-run --json`
+   against a throwaway Postgres (admin_access.sql, recruiting.sql, recruiting_e0_form_v2.sql,
+   recruiting_e4_mail.sql, recruiting_e9_golive.sql, stub members with the ids above). Numbers must
+   match "Expected result".
+3. **Load into production**, either way:
+   - With a direct database connection: the same command with `--database-url` (no `--dry-run`).
+   - Through the Supabase connector (what session 3 did): build the exact document with
+     `node scripts/recruiting-golive/build_doc.mjs <csv> <xlsx> <owners.json> <doc.json>` (repo root), split
+     `applications` into chunks of about 30 KB (each chunk = `{cycle, actor, applications: [...]}`,
+     compact JSON, note its md5), fetch the importer SQL into the database once with
+     `select net.http_get('https://raw.githubusercontent.com/TUM-Blockchain-Club/membership-management-plattform/775f1bb/scripts/lib/recruiting-import/import.sql')`
+     (md5 must be `7db48d5060fbc60715e12478326259bf`; `net._http_response` rows expire after a few hours,
+     so fetch again in a new session), then per chunk run:
+
+     ```sql
+     do $imp$
+     declare d text := $doc$<chunk JSON>$doc$; v text; f text;
+     begin
+       if md5(d) <> '<chunk md5>' then raise exception 'chunk checksum mismatch: %', md5(d); end if;
+       select content into strict v from net._http_response where id = <request id> and status_code = 200;
+       if md5(v) <> '7db48d5060fbc60715e12478326259bf' then raise exception 'importer checksum mismatch'; end if;
+       f := substring(v from '(create function pg_temp\.recruiting_import.*?\$fn\$;)');
+       execute replace(f, 'create function pg_temp.', 'create or replace function pg_temp.');
+       create temp table if not exists _golive_import_result(chunk int, result jsonb);
+       insert into _golive_import_result values (<n>, pg_temp.recruiting_import(d::jsonb));
+     end $imp$;
+     select chunk, (select jsonb_object_agg(a, n) from (select x->>'action' a, count(*) n
+       from jsonb_array_elements(result->'results') x group by 1) s) as actions,
+       result->'database'->'applications' as apps_total from _golive_import_result;
+     ```
+
+     Only the 22 missing applications need to be sent (skip the first 26 in submission order) if the
+     transfer is expensive; sending all is also safe.
+4. **Verify** in SQL against "Expected result" and in the platform UI (semester selector → Winter
+   semester 2026/27). Then delete all temporary files with applicant data and note it here.
+
+### Temporary files
+
+Session 3's temporary files (Tally dump, tracker values, CSV, xlsx, import document and chunks) were
+kept only in the session scratch folder and deleted at handoff.
+
+### Open to-dos
+
+- [ ] Finish the WiSe 2026/27 import (22 applications, steps above).
+- [ ] **CVs for WiSe 2026/27**: the person uploads them later. The importer supports `--cvs-dir` (files
+      named `<Tally submission id>.pdf` or `<email>.pdf`) and needs `NEXT_PUBLIC_SUPABASE_URL` +
+      `SUPABASE_SERVICE_ROLE_KEY` for the Storage upload. Tally's file URLs are signed and expire.
+- [ ] Vercel env vars and Google Workspace (recruiting@ service account): skipped for now by decision;
+      pushing to `feat/recruiting` triggers the preview deployment.
+- [ ] Cloudflare Turnstile keys on the website project (production refuses applications until set).
+- [ ] Privacy policy update (Legal & Finance), review the 7 email templates, grant the `recruiting`
+      scope in Admin Access to non-board interviewers (Mohamed must not get it).
+- [ ] UI checks on a platform preview with a signed-in board member (Admin Access page, profile edit,
+      recruiting sidebar), not done in any session so far.
