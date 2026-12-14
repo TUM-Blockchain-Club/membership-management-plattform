@@ -115,15 +115,68 @@ schema is byte-for-byte the tested migration, so nothing to regenerate.
 
 ### Env vars set
 
-None yet.
+None. Vercel and Google are out of scope for now (decision 2026-12-14): pushing to `feat/recruiting`
+triggers the preview deployment; the person tracks it.
 
-### Open questions
+### Open questions (session 1)
 
-1. Vercel access to the `tumblockchains-projects` team (to set env vars and check the plan/crons).
-2. Google service account for recruiting@ (phase 3); and whether Preview may send real email.
-3. `final_department` spelling: External Affairs (form) or External Relations (members, CMS).
-4. `website_base_url`: `https://www.tum-blockchain.com` or `https://tum-blockchain.com`.
-5. WiSe 2026/27 import: tracker spreadsheet, owner mapping, President's member id, and the default
-   dates (close 15 Nov 2026 23:59 Berlin, open one day before the first submission, screening = close
-   + 14 days). Note: the importer needs `psql` with a database URL; this session has no direct
-   database connection, only the Supabase connector.
+Answered at the start of session 2 (below).
+
+## Session 2: 2026-12-14
+
+### Decisions
+
+| Question | Answer |
+| --- | --- |
+| Vercel and Google | Skip for now; push to the branches so Vercel deploys a preview |
+| `final_department` spelling | **External Relations** (member-side spelling) |
+| `website_base_url` | `https://tum-blockchain.com` (without www) |
+| Import dates | Defaults confirmed: open 2026-10-20 00:00 Berlin (one day before the first submission), close 2026-11-15 23:59 Berlin, screening 2026-11-29 23:59 Berlin |
+| President (import actor) | `members_main.id` 121 (looked up: Board Member, Department President, Active) |
+
+### Migration `supabase/recruiting_e9_golive.sql` (commit `0a9c3c1`)
+
+- Recreates `recruiting_transition` from `recruiting.sql` with the accept list using External Relations
+  (diff: exactly one line), renames existing `final_department` values (none), sets
+  `website_base_url` to `https://tum-blockchain.com`.
+- Code: `RECRUITING_FINAL_DEPARTMENTS` / `toFinalDepartment` (accept dialog, validation, table column,
+  dashboard "accepted" per department), importer `normalizeFinalDepartment`, `templateDefinitions`
+  sample link. Tests added in `recruiting-database.mjs`, `recruiting-domain.spec.ts`,
+  `recruiting-import.test.mjs`.
+- Tests run: `tsc --noEmit` ok, `pnpm lint` ok, `test:recruiting:db` PASS, `test:recruiting:import`
+  17/17, `test:recruiting:api` 43/43, unit specs (domain, dashboard, workspace) 35/35.
+  `test:recruiting:mail` fails 12/12 here only because `postgrest` is not installed in this container
+  (same result on the unchanged branch).
+- Pushed to `feat/recruiting` (fast-forward from `dcc0005`).
+- Applied to production the same way as session 1: `pg_net` fetch pinned to commit `0a9c3c1`
+  (request 13613), md5 `5345108a1aa6ce5f36ab428e17617b90`, rehearsal in a forced-rollback `do` block,
+  then applied. Verified: `website_base_url` = `https://tum-blockchain.com`, `recruiting_transition`
+  accepts External Relations, its grants unchanged (`postgres`, `service_role`).
+- Note: re-running `supabase/recruiting.sql` restores the old `recruiting_transition`; re-apply
+  `recruiting_e9_golive.sql` afterwards (also noted in `docs/database/schema.md`).
+
+### WiSe 2026/27 import: prepared and rehearsed locally, not yet in production
+
+- Inputs (temporary, outside the repo, session scratch only): Tally submissions fetched with the Tally
+  connector (form `Qo2WEk`, 48 completed) and converted to the Tally CSV export layout (34 columns);
+  tracker values read from the Google Sheet "Recruiting WiSe 2026/27" (sheet `Applicants`, 48 rows) and
+  written to a local `.xlsx`. All 48 Tally IDs match between the two.
+- Owner mapping (draft, to be confirmed): Adam 201, Moschan 204, Florian 63, Laura 88, Kerem 84,
+  Susen 205, Tobi 185 (board members); Ivan 14 and Mohamed 99 are the only name matches and are not
+  active board members (see questions). Pairs `A/B` make A the owner and B the co-interviewer.
+- Local rehearsal on a throwaway Postgres 16 with all recruiting migrations and stub members: dry run,
+  real run, re-run. Results (aggregate): 48 applications inserted; accepted 21, rejected 5, withdrawn
+  4, active 18 (applied 6, invited 7, interviewed 5); owners 201:8, 63:7, 14:7, 185:6, 99:5, 205:5,
+  88:4, none 6; 13 with a co-interviewer; 6 notes; 102 events; 0 messages; automation off. Re-run:
+  48 unchanged, 0 events, 0 notes. Accepted by department: External Relations 2, IT & Development 2,
+  Industry 4, Legal & Finance 3, Marketing 3, Research 1, Web3 Talents 4, not set 2. Warnings:
+  linkedin_missing 6, semester_unmapped 3, hours_out_of_range 1, hours_rounded 2,
+  tracker_accepted_without_final_department 2. The local database was deleted afterwards.
+- CVs: not imported (all 48 `missing`). Uploading needs the Storage service-role key, which this
+  session does not have.
+
+### Open questions (session 2)
+
+1. Confirm the owner mapping, especially Ivan (14) and Mohamed (99), and whether "Mohamed/Kerem" should
+   have Kerem as owner instead.
+2. How to get the 267 KB import document into production (no direct database connection here).
