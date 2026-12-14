@@ -31,24 +31,19 @@ where m.id in (0, 99, 107, 26, 126)
 on conflict (member_id) do nothing;
 
 create or replace function public.check_email_can_manage_nft_requests(check_email text)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
+returns boolean language sql stable security definer set search_path='' as $$
   select exists (
-    select 1
-    from public.members_main m
-    where lower(coalesce(m."TBC Email", '')) = lower(coalesce(check_email, ''))
-      and (
-        btrim(coalesce(m."Role", '')) = 'Board Member'
-        or exists (
-          select 1 from public.nft_admins na where na.member_id = m.id
-        )
-      )
+    select 1 from public.members_main m
+    where nullif(btrim(check_email), '') is not null
+      and lower(m."TBC Email") = lower(check_email)
+      and btrim(m."Status") = 'Active'
+      and btrim(m."Role") = 'Board Member'
+      and btrim(m."Department") in ('President', 'Vice President', 'IT & Development')
   )
 $$;
+
+revoke all on function public.check_email_can_manage_nft_requests(text) from public, anon, authenticated;
+grant execute on function public.check_email_can_manage_nft_requests(text) to service_role;
 
 create or replace function public.can_manage_nft_requests()
 returns boolean
@@ -61,7 +56,6 @@ as $$
 $$;
 
 revoke all on function public.current_member_id() from public, anon;
-revoke all on function public.check_email_can_manage_nft_requests(text) from public, anon, authenticated;
 revoke all on function public.can_manage_nft_requests() from public, anon;
 grant execute on function public.current_member_id() to authenticated;
 grant execute on function public.can_manage_nft_requests() to authenticated;
@@ -271,6 +265,10 @@ create table if not exists public.nft_chain_operations (
 
 create index if not exists nft_chain_operations_request_created_idx
   on public.nft_chain_operations (request_id, created_at desc);
+
+create unique index if not exists nft_chain_operations_active_mint_idx
+  on public.nft_chain_operations (request_id)
+  where state = 'started' and operation = 'mint';
 
 alter table public.nft_chain_operations enable row level security;
 drop policy if exists "admins can view nft chain operations" on public.nft_chain_operations;

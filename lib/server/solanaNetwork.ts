@@ -18,21 +18,31 @@ export class NftChainWriteAccessError extends Error {
   readonly status = 403
 }
 
-export const isMainnetNftOperatorConfigured = () =>
-  !process.env.VERCEL && Boolean(process.env.SOLANA_MAINNET_IT_KEYPAIR_PATH?.trim())
+export const getMainnetNftVaultConfig = () => {
+  const url = process.env.ACCESS_VAULT_SUPABASE_URL?.trim()
+  const key = process.env.ACCESS_VAULT_SUPABASE_SERVICE_ROLE_KEY?.trim()
+  if (!url || !key) return null
+  try {
+    const vault = new URL(url)
+    const membership = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
+    if (vault.protocol !== 'https:' || vault.origin === membership.origin) return null
+    return { url: vault.origin, key }
+  } catch {
+    return null
+  }
+}
 
-export const canWriteMembershipNfts = (request: Request, signedIn: boolean) => {
+export const canWriteMembershipNfts = (request: Request, signedIn: boolean, isItBoardMember: boolean) => {
+  if (!isItBoardMember || !signedIn) return false
   if (getConfiguredSolanaNetwork() === 'devnet') return true
   const url = new URL(request.url)
   const origin = request.headers.get('origin')
-  const loopback = url.hostname === '127.0.0.1' || url.hostname === 'localhost'
-  return signedIn && isMainnetNftOperatorConfigured() && loopback
-    && (origin === null || origin === url.origin)
+  return Boolean(getMainnetNftVaultConfig()) && (origin === null || origin === url.origin)
 }
 
-export const assertNftChainWriteAccess = (request: Request, signedIn: boolean) => {
-  if (!canWriteMembershipNfts(request, signedIn)) {
-    throw new NftChainWriteAccessError('Mainnet chain actions require a signed-in NFT administrator on the IT workstation.')
+export const assertNftChainWriteAccess = (request: Request, signedIn: boolean, isItBoardMember: boolean) => {
+  if (!canWriteMembershipNfts(request, signedIn, isItBoardMember)) {
+    throw new NftChainWriteAccessError('NFT chain actions require a signed-in IT & Development board member and a configured signer.')
   }
 }
 

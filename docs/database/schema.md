@@ -219,9 +219,8 @@ files must not be rerun over these views.
 
 ### `public.nft_admins` (compatibility view)
 
-Projects the `nfts` scope from `admin_assignments`. Every member whose
-`members_main.Role` is `Board Member` receives NFT administration access
-automatically and does not need a row here.
+Projects historical `nfts` assignments. Current NFT approval access derives
+from the active President, Vice President, and IT & Development board roles.
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
@@ -415,7 +414,7 @@ Constraints and indexes:
 | `check_email_can_manage_newsletter(check_email text)` | `boolean` | Checks Board Member or delegated `newsletter` access. |
 | `check_email_can_manage_coffee_chats(check_email text)` | `boolean` | Checks Board Member or delegated `coffee_chats` access. |
 | `check_email_can_manage_yearbook(check_email text)` | `boolean` | Checks Board Member or delegated `yearbook` access. |
-| `check_email_can_manage_nft_requests(check_email text)` | `boolean` | Internal helper that checks NFT access for board members and explicitly assigned NFT administrators. |
+| `check_email_can_manage_nft_requests(check_email text)` | `boolean` | Checks NFT approval access for the active President, Vice President, and designated active IT heads. |
 | `commit_coffee_chat_pairing(target_round_id uuid, pair_rows jsonb)` | `integer` | Locks an open round, validates participants, inserts all pairs, and advances the round atomically. Service-role only. |
 | `can_manage_nft_requests()` | `boolean` | Checks current-user NFT admin permissions. |
 | `allow_only_test_domain()` | `trigger` | Auth-related domain guard. |
@@ -466,7 +465,7 @@ Special-access emails are currently encoded in DB policies and app-side admin ch
 - Authenticated server routes save member requests and consent atomically; browser roles cannot directly mutate requests.
 - Members can view their own request.
 - NFT admins can view all requests; authorized server routes handle mutations.
-- The platform's guarded NFT administration API accepts board members, special-access users, and explicit `nfts` admin assignments (`nft_admins` view). Dashboard visibility uses the same rule (`lib/member-permissions.ts`, `requireNftRequestAdmin`). These routes use the server-only service-role client; this application authorization does not grant broader direct database access through `can_manage_nft_requests()`.
+- The dashboard, guarded NFT APIs, and `check_email_can_manage_nft_requests` use the active President, Vice President, and IT & Development board roles as approvers. Active IT & Development board members authorize chain mutations. The partial `nft_chain_operations_active_mint_idx` index prevents two mint attempts from being started simultaneously for one request.
 
 ### Link Redirect Analytics
 

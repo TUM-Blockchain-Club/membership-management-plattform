@@ -29,7 +29,7 @@ export async function POST(request: Request, context: RouteContext) {
     const { requestId } = await context.params
     const payload = (await request.json()) as LifecyclePayload
     const supabase = await createSupabaseServerClient()
-    const { user } = await requireNftRequestAdmin(supabase, request)
+    const { user, isItBoardMember } = await requireNftRequestAdmin(supabase, request)
     const dataClient = getSupabaseAdminClient() ?? supabase
     const record = await loadMembershipNftRecord(dataClient, requestId, 'approved')
 
@@ -40,7 +40,7 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json({ error: 'This Solana asset is already burned.' }, { status: 409 })
     }
     assertAssetOnConfiguredNetwork(record.request.chain_network)
-    assertNftChainWriteAccess(request, Boolean(user))
+    assertNftChainWriteAccess(request, Boolean(user), isItBoardMember)
 
     const action = payload.action === 'revoke'
       ? 'burn'

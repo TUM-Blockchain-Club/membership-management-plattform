@@ -46,10 +46,11 @@ export function NftApprovalsPage() {
     updatingId,
   } = useNftApprovals()
 
-  const reviewAction = previewingRequest && previewingRequest.status === 'pending' && network === 'mainnet-beta'
+  const reviewAction = previewingRequest && previewingRequest.status === 'pending' &&
+    (network === 'mainnet-beta' || !chainWritesEnabled)
     ? {
       label: 'Approve request',
-      description: 'Approval records your review. IT signs the mainnet transaction from the IT workstation.',
+      description: 'Approval records your review. An IT & Development board member completes the mint or update from this dashboard.',
       run: () => void handleApproveRequest(previewingRequest),
     }
     : null
@@ -76,9 +77,9 @@ export function NftApprovalsPage() {
           Review the submitted member NFT requests, inspect the uploaded image, and decide what gets minted next.
         </p>
         <SolanaNetworkNotice network={network} className="ml-12 mt-3" />
-        {network === 'mainnet-beta' && !chainWritesEnabled && (
+        {network && !chainWritesEnabled && (
           <p className="ml-12 mt-3 text-sm text-muted-foreground">
-            IT signs mainnet mints, updates, transfers, and revocations from the IT workstation.
+            The President, Vice President, and IT & Development board members can approve requests. IT board members sign chain actions with the club wallet.
           </p>
         )}
       </div>

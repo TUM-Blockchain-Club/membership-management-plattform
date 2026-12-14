@@ -1,6 +1,5 @@
 import 'server-only'
 
-import { readFile } from 'node:fs/promises'
 import {
   burnV1,
   create,
@@ -12,15 +11,18 @@ import {
 } from '@metaplex-foundation/mpl-core'
 import {
   base58,
+  addTransactionSignature,
   createSignerFromKeypair,
   generateSigner,
-  keypairIdentity,
+  signerIdentity,
   publicKey,
   type PublicKey,
+  type Signer,
+  type Umi,
 } from '@metaplex-foundation/umi'
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults'
 import type { SolanaNetwork } from '@/lib/nftLifecycle'
-import { assertAssetOnConfiguredNetwork, getConfiguredSolanaNetwork, isMainnetNftOperatorConfigured } from '@/lib/server/solanaNetwork'
+import { assertAssetOnConfiguredNetwork, getConfiguredSolanaNetwork, getMainnetNftVaultConfig } from '@/lib/server/solanaNetwork'
 
 type AssetOnNetwork = { assetAddress: string; network: SolanaNetwork }
 const requiredEnv = (key: string) => {
@@ -94,26 +96,47 @@ const createSolanaMembershipReader = async () => {
   return { umi, config }
 }
 
+const createVaultSigner = (umi: Umi, address: PublicKey): Signer => {
+  const vault = getMainnetNftVaultConfig()
+  if (!vault) throw new Error('The isolated IT access vault is unavailable.')
+  const signer: Signer = {
+    publicKey: address,
+    async signMessage() {
+      throw new Error('The IT wallet signs membership transactions only.')
+    },
+    async signTransaction(transaction) {
+      const response = await fetch(`${vault.url}/functions/v1/nft-wallet-sign`, {
+        method: 'POST',
+        redirect: 'error',
+        headers: { Authorization: `Bearer ${vault.key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transaction: Buffer.from(umi.transactions.serialize(transaction)).toString('base64') }),
+        signal: AbortSignal.timeout(15_000),
+      })
+      if (!response.ok) throw new Error('The IT access vault could not sign the membership transaction.')
+      const { signature } = await response.json() as { signature?: unknown }
+      if (typeof signature !== 'string') throw new Error('The access vault returned an invalid signature.')
+      const bytes = Buffer.from(signature, 'base64')
+      if (bytes.byteLength !== 64) throw new Error('The access vault returned an invalid signature.')
+      return addTransactionSignature(transaction, bytes, address)
+    },
+    signAllTransactions: (transactions) => Promise.all(transactions.map(tx => signer.signTransaction(tx))),
+  }
+  return signer
+}
+
 const createSolanaMembershipClient = async () => {
   const { umi, config } = await createSolanaMembershipReader()
   const isMainnet = config.network === 'mainnet-beta'
-  if (isMainnet && !isMainnetNftOperatorConfigured()) {
-    throw new Error('The IT signer is only available on the IT workstation.')
-  }
-  const value = isMainnet
-    ? await readFile(requiredEnv('SOLANA_MAINNET_IT_KEYPAIR_PATH'), 'utf8')
-    : requiredEnv('SOLANA_WALLET_PRIVATE_KEY')
-  const keypair = umi.eddsa.createKeypairFromSecretKey(parseSecretKey(value.trim()))
-  const signer = createSignerFromKeypair(umi, keypair)
-  const configuredPublicKey = isMainnet
-    ? requiredEnv('SOLANA_MAINNET_IT_AUTHORITY')
-    : process.env.SOLANA_WALLET_PUBLIC_KEY?.trim()
+  const signer = isMainnet
+    ? createVaultSigner(umi, publicKey(requiredEnv('SOLANA_MAINNET_IT_AUTHORITY')))
+    : createSignerFromKeypair(umi, umi.eddsa.createKeypairFromSecretKey(parseSecretKey(requiredEnv('SOLANA_WALLET_PRIVATE_KEY'))))
+  const configuredPublicKey = isMainnet ? undefined : process.env.SOLANA_WALLET_PUBLIC_KEY?.trim()
 
   if (configuredPublicKey && signer.publicKey !== publicKey(configuredPublicKey)) {
     throw new Error('The signer does not match the configured Solana authority.')
   }
 
-  umi.use(keypairIdentity(signer))
+  umi.use(signerIdentity(signer))
   return { umi, signer, config }
 }
 
@@ -155,7 +178,7 @@ export const mintMembershipAsset = async ({
       { type: 'PermanentTransferDelegate', authority },
       { type: 'PermanentBurnDelegate', authority },
     ],
-  }).sendAndConfirm(umi)
+  }).useLegacyVersion().sendAndConfirm(umi)
 
   return {
     assetAddress: String(asset.publicKey),
@@ -183,7 +206,7 @@ export const updateMembershipAsset = async ({
     collection: config.collectionAddress,
     newName: name,
     newUri: uri,
-  }).sendAndConfirm(umi)
+  }).useLegacyVersion().sendAndConfirm(umi)
 
   return { signature: confirmedSignature(result), network: config.network }
 }
@@ -202,7 +225,7 @@ export const claimMembershipAsset = async ({
     authority: signer,
     collection: config.collectionAddress,
     newOwner: publicKey(recipientAddress),
-  }).sendAndConfirm(umi)
+  }).useLegacyVersion().sendAndConfirm(umi)
 
   return { signature: confirmedSignature(result), network: config.network }
 }
@@ -214,7 +237,7 @@ export const burnMembershipAsset = async ({ assetAddress, network }: AssetOnNetw
     asset: publicKey(assetAddress),
     authority: signer,
     collection: config.collectionAddress,
-  }).sendAndConfirm(umi)
+  }).useLegacyVersion().sendAndConfirm(umi)
 
   return { signature: confirmedSignature(result), network: config.network }
 }

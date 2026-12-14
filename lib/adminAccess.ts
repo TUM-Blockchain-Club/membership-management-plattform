@@ -1,6 +1,5 @@
 export const ADMIN_SCOPES = [
   { key: 'coffee_chats', label: 'Coffee Chats' },
-  { key: 'nfts', label: 'NFTs' },
   { key: 'newsletter', label: 'Mail' },
   { key: 'yearbook', label: 'Yearbook' },
 ] as const

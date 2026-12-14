@@ -73,7 +73,7 @@ const normalizeMember = (member: Record<string, unknown>): MemberSummary => {
 export async function GET(request: Request) {
   try {
     const authClient = await createSupabaseServerClient()
-    const { user } = await requireNftRequestAdmin(authClient, request)
+    const { user, isItBoardMember } = await requireNftRequestAdmin(authClient, request)
 
     const dataClient = getSupabaseAdminClient() ?? authClient
 
@@ -118,7 +118,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       network: getConfiguredSolanaNetwork(),
-      chainWritesEnabled: canWriteMembershipNfts(request, Boolean(user)),
+      chainWritesEnabled: canWriteMembershipNfts(request, Boolean(user), isItBoardMember),
       requests: requests.map((request) => ({
         ...request,
         member: membersById.get(request.member_id) ?? null,

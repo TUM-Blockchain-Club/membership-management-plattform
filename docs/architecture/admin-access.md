@@ -1,20 +1,20 @@
 # Scoped administration
 
-`/admin-access` is the sole role-management page. Only current Board Members can
-open it or change assignments. Their rights in Coffee Chats, NFTs and Mail are
-inherited from `members_main.Role`; they are not editable switches. Other active
+`/admin-access` is the role-management page for delegated features. Only current
+Board Members can open it or change assignments. Their rights in Coffee Chats
+and Mail are inherited from `members_main.Role`. Other active
 members can receive each scope independently. Delegates cannot grant rights.
 Normal Member View hides the entry and redirects away from this workspace.
 
 ## Authority and audit
 
-`admin_assignments` is the single source for delegated scopes: `coffee_chats`,
-`nfts`, `newsletter`. The database's existing feature-access functions delegate
+`admin_assignments` is the source for delegated Coffee Chats, newsletter, and
+yearbook scopes. The database's existing feature-access functions delegate
 to `check_email_has_admin_scope`. Newsletter API/RLS and its sidebar/page now use
 the same effective permission. The general Special Access mechanism still serves
-unrelated features, but is no longer an ongoing source of Coffee Chats or Mail
-access. NFT administration still also accepts Special Access, matching the
-Production board-tool permission fix (`lib/member-permissions.ts`).
+unrelated features. NFT approvals use the active President, Vice President, and
+IT & Development board roles. Historical `nfts` grants remain
+available for audit. [NFT authority and approvals](../maintenance/solana-mainnet-launch.md)
 
 The server checks the authenticated user and `can_manage_admin_access`. Changes
 call `set_admin_access` using the user's session, never the service role. That

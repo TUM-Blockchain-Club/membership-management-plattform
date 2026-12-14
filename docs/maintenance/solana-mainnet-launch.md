@@ -8,7 +8,7 @@ club collection metadata.
 
 ## Authority and fees
 
-- IT holds the collection update authority in Vaultwarden. The public address
+- IT holds the collection update authority in the isolated Supabase access vault. The public address
   is `361P9Ec2bcUYv6Zpd11dbjCgLBNiBT5qbbzPvJTR8GL1`.
 - The IT wallet signs and pays for each mint. The owner can be the club wallet
   or the member's supplied Solana wallet. A member wallet receives the asset
@@ -23,39 +23,38 @@ club collection metadata.
   [Core transfer delegate](https://www.metaplex.com/docs/smart-contracts/core/plugins/permanent-transfer-delegate) ·
   [Core metadata updates](https://www.metaplex.com/docs/smart-contracts/core/update)
 
-## IT workstation
+## Dashboard approvals and signing
 
-Use the platform's existing NFT Approvals workflow on an IT-controlled
-workstation. Restore the IT keypair from Vaultwarden into an owner-only file
-and configure the workstation with the same Supabase project as the hosted
-platform. In the hosted queue, open **Review request** and choose **Approve
-request**. The request stays visible as **Awaiting IT mint** or **Awaiting IT
-update** until IT signs the publication. Set these server-only variables in
-the workstation environment.
+The active President, Vice President, and IT & Development board members can
+review requests in **NFT Approvals**. Open **Review request** and choose
+**Approve request**. The request stays visible as **Awaiting IT mint** or
+**Awaiting IT update** until an IT & Development board member selects
+**Mint NFT** or **Update NFT** in the same dashboard. The same IT board role
+authorizes transfers and revocations.
 
-```dotenv
-SOLANA_NETWORK=mainnet-beta
-SOLANA_MAINNET_RPC_URL=https://api.mainnet-beta.solana.com
-SOLANA_MAINNET_COLLECTION_ADDRESS=BhFmFZjxWVCLayALGi3oS59aaPTYNpJRMtYqNo17YLqf
-SOLANA_MAINNET_IT_AUTHORITY=361P9Ec2bcUYv6Zpd11dbjCgLBNiBT5qbbzPvJTR8GL1
-SOLANA_MAINNET_IT_KEYPAIR_PATH=/path/on/it/workstation/it-authority.json
-```
+Apply `supabase/nft_approval_permissions.sql` in the membership database.
+Access follows the current status, role, and department in the member
+directory, so multiple active IT & Development board members can use the
+same dashboard.
 
-Start the app with `pnpm dev --hostname 127.0.0.1 --port 3000`. Sign in as an
-authorized NFT administrator at `http://127.0.0.1:3000/nft-approvals`. Supabase
-Auth must allow the matching loopback `/auth/callback` URL. Using
-`http://localhost:3000` also works when that address is allowlisted. The private
-key stays on the workstation. Mainnet mutations require a signed-in session
-and the local signer. The hosted app continues to handle applications, draft
-previews, board review, and wallet claim requests. Each chain mutation uses
-the existing `nft_chain_operations` log.
+The separate access vault stores the encrypted keypair under
+`solana.membership_it_wallet`. Deploy the
+[`nft-wallet-sign`](../../supabase/functions/nft-wallet-sign/index.ts)
+Edge Function to the access vault project. It validates the caller's service
+credential, checks the transaction targets this Core collection and IT
+wallet, signs inside the vault, and returns the signature. Vercel uses
+`ACCESS_VAULT_SUPABASE_URL` and `ACCESS_VAULT_SUPABASE_SERVICE_ROLE_KEY`
+to call the signer. The signing key stays out of Vercel configuration and
+the browser. The hosted server submits the signed transaction and tracks
+it in `nft_chain_operations`.
 
 ## Cutover and verification
 
 1. Configure the public RPC, collection, and IT authority in Vercel Production.
    Set `SOLANA_NETWORK=mainnet-beta` when enabling the hosted mainnet flow.
    Hosted reconciliation reads the chain with public settings.
-2. Verify the IT workstation can sign in. Rehearse both mint destinations,
+2. Verify that an IT & Development board member can access the hosted queue.
+   Rehearse both mint destinations,
    owner transfer denial, IT transfer to the requested wallet, metadata edits,
    and revocation with synthetic assets. Run the stock Core acceptance script
    against a disposable local validator with Metaplex Core loaded.
