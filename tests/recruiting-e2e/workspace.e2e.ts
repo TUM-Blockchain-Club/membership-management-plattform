@@ -13,7 +13,8 @@ async function setBookingLink(page: Page, url: string | null) {
 
 async function openWorkspace(page: Page, query = '') {
   await page.goto(`/recruiting${query}`)
-  await expect(page.getByTestId('applications-workspace')).toBeVisible()
+  // Scoped to <main>: until React reveals the streamed boundary, a hidden copy sits outside it.
+  await expect(page.locator('main').getByTestId('applications-workspace')).toBeVisible()
 }
 
 async function pickOption(page: Page, trigger: ReturnType<Page['getByTestId']>, option: string | RegExp) {
@@ -104,7 +105,10 @@ test('filter, sort and group change the table and round-trip through the URL', a
 
 test('a personal view can be saved, reopened and deleted', async ({ page }) => {
   await openWorkspace(page)
+  const total = await page.getByTestId('application-row').count()
   await page.getByTestId('chip-under_2_reviews').click()
+  // The chip filters asynchronously; read the count once it has applied.
+  await expect(page.getByTestId('result-count')).not.toHaveText(`${total} of ${total} applications`)
   const expected = await page.getByTestId('result-count').innerText()
   const name = `E2E view ${Date.now().toString(36)}`
   await page.getByTestId('save-view').click()
