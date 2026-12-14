@@ -60,6 +60,35 @@ test('the table renders the fixture applications', async ({ page }) => {
   await expect(rows.first().getByText(/Needs review|Reviewed|Invited|Scheduled|Interviewed|Accepted|Rejected|Withdrawn/)).toBeVisible()
 })
 
+for (const viewport of [{ name: 'desktop', width: 1440, height: 900 }, { name: 'mobile', width: 390, height: 844 }]) {
+  test(`selecting rows swaps the count row for the bulk toolbar without moving the table (${viewport.name})`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await setBookingLink(page, BOOKING_LINK)
+    await openWorkspace(page)
+    const table = page.getByTestId('applications-table')
+    const rows = page.getByTestId('application-row')
+    await expect(rows.first()).toBeVisible()
+    const tableTop = async () => (await table.boundingBox())!.y
+
+    const before = await tableTop()
+    await expect(page.getByTestId('result-count')).toBeVisible()
+    await expect(page.getByTestId('bulk-bar')).toHaveCount(0)
+
+    await rows.nth(0).getByRole('checkbox').click()
+    await rows.nth(1).getByRole('checkbox').click()
+    const bar = page.getByRole('toolbar', { name: 'Bulk actions' })
+    await expect(bar).toHaveAttribute('data-testid', 'bulk-bar')
+    await expect(bar).toContainText('2 selected')
+    await expect(page.getByTestId('result-count')).toHaveCount(0)
+    expect(await tableTop()).toBe(before)
+
+    await bar.getByRole('button', { name: 'Clear selection' }).click()
+    await expect(page.getByTestId('bulk-bar')).toHaveCount(0)
+    await expect(page.getByTestId('result-count')).toBeVisible()
+    expect(await tableTop()).toBe(before)
+  })
+}
+
 test('filter, sort and group change the table and round-trip through the URL', async ({ page }) => {
   await openWorkspace(page)
   const total = await page.getByTestId('application-row').count()

@@ -7,6 +7,7 @@ import type { RowSelectionState } from '@tanstack/react-table'
 import { DownloadIcon, RotateCcwIcon, SaveIcon, StarIcon, UserPlusIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { RecruitingFormDefinition } from '@/lib/recruiting/formDefinition'
 import type { RecruitingAction } from '@/lib/recruiting/pipeline'
 import type {
@@ -52,7 +53,10 @@ export type ApplicationsWorkspaceProps = {
   initial: RecruitingApplicationsResponse
   savedViews: RecruitingSavedViewRow[]
   formDefinition: RecruitingFormDefinition | null
-  /** Extra bulk actions (E6's "Reject selected"); receives the selected rows and a function that clears the selection. */
+  /**
+   * Extra bulk actions (E6's "Reject selected"); receives the selected rows and a function that clears the selection.
+   * Renders inside the fixed-height (h-9), non-wrapping bulk row: use `size="sm"` buttons and `shrink-0` wrappers.
+   */
   bulkActionsSlot?: (selected: RecruitingApplicationListItem[], clearSelection: () => void, refresh: () => void) => ReactNode
 }
 
@@ -178,6 +182,7 @@ export function ApplicationsWorkspace({ initial, savedViews: initialViews, formD
 
   const handlers = useMemo(() => ({ onTogglePotential: togglePotential, pendingMarks }), [togglePotential, pendingMarks])
   const selectedCount = selectedItems.length
+  const bulkMode = selectedCount > 0
 
   return (
     <div className="flex flex-col gap-3" data-testid="applications-workspace">
@@ -193,33 +198,52 @@ export function ApplicationsWorkspace({ initial, savedViews: initialViews, formD
         )}
       />
 
-      <div className="flex min-h-7 flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span data-testid="result-count">{visible.length} of {rows.length} applications</span>
-        {error && <span className="text-destructive">· Refresh failed, showing the last data</span>}
-        {views.modified && (
-          <span className="ml-auto flex flex-wrap items-center gap-1" data-testid="view-modified">
-            <span className="mr-1 text-xs">View changed</span>
-            <Button variant="ghost" size="xs" onClick={views.resetView}><RotateCcwIcon data-icon="inline-start" />Reset</Button>
-            {views.canUpdateActive && views.activeSaved && (
-              <Button variant="secondary" size="xs" onClick={() => views.updateView(views.activeSaved!.id, { config: state }).then(() => toast.success('View updated.')).catch((cause) => toast.error(cause.message))}>
-                <SaveIcon data-icon="inline-start" />Update “{views.activeSaved.name}”
-              </Button>
+      {/* One row, two states: the result count (plus view controls), or the bulk toolbar while rows are
+          selected. Fixed height and no wrapping, so selecting never moves the table; sticky keeps its
+          in-flow space and holds the toolbar in reach while scrolling, below the dashboard header (h-14). */}
+      <div
+        className={cn(
+          'flex h-9 shrink-0 items-center gap-2 overflow-x-auto text-sm transition-[background-color,box-shadow]',
+          bulkMode ? 'sticky top-16 z-20 rounded-xl bg-popover px-1.5 text-popover-foreground shadow-lg ring-1 ring-border' : '-mx-1 px-1 text-muted-foreground',
+        )}
+        role={bulkMode ? 'toolbar' : undefined}
+        aria-label={bulkMode ? 'Bulk actions' : undefined}
+        data-testid={bulkMode ? 'bulk-bar' : 'result-row'}
+      >
+        {bulkMode ? (
+          <>
+            <span className="shrink-0 pl-1.5 font-medium tabular-nums">{selectedCount} selected</span>
+            <Button variant="outline" size="sm" disabled={bulkBusy} onClick={() => void bulkMarkPotential()} aria-label="Mark potential">
+              <StarIcon data-icon="inline-start" /><span className="hidden sm:inline">Mark potential</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportCsv} data-testid="bulk-export" aria-label="Export CSV">
+              <DownloadIcon data-icon="inline-start" /><span className="hidden sm:inline">Export CSV</span>
+            </Button>
+            {bulkActionsSlot
+              ? bulkActionsSlot(selectedItems, clearSelection, refresh)
+              : <BulkRejectButton selected={selectedItems} onDone={() => { clearSelection(); refresh() }} />}
+            <Button variant="ghost" size="sm" className="ml-auto" onClick={clearSelection} aria-label="Clear selection">
+              <XIcon data-icon="inline-start" /><span className="hidden sm:inline">Clear</span>
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="shrink-0 tabular-nums" data-testid="result-count">{visible.length} of {rows.length} applications</span>
+            {error && <span className="min-w-0 truncate text-destructive">· Refresh failed, showing the last data</span>}
+            {views.modified && (
+              <span className="ml-auto flex shrink-0 items-center gap-1" data-testid="view-modified">
+                <span className="mr-1 hidden text-xs sm:inline">View changed</span>
+                <Button variant="ghost" size="xs" onClick={views.resetView}><RotateCcwIcon data-icon="inline-start" />Reset</Button>
+                {views.canUpdateActive && views.activeSaved && (
+                  <Button variant="secondary" size="xs" className="max-w-56" onClick={() => views.updateView(views.activeSaved!.id, { config: state }).then(() => toast.success('View updated.')).catch((cause) => toast.error(cause.message))}>
+                    <SaveIcon data-icon="inline-start" /><span className="truncate">Update<span className="hidden sm:inline"> “{views.activeSaved.name}”</span></span>
+                  </Button>
+                )}
+              </span>
             )}
-          </span>
+          </>
         )}
       </div>
-
-      {selectedCount > 0 && (
-        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl bg-secondary px-3 py-2 text-sm shadow-lg ring-1 ring-border" role="toolbar" aria-label="Bulk actions" data-testid="bulk-bar">
-          <span className="font-medium">{selectedCount} selected</span>
-          <Button variant="outline" size="sm" disabled={bulkBusy} onClick={() => void bulkMarkPotential()}><StarIcon data-icon="inline-start" />Mark potential</Button>
-          <Button variant="outline" size="sm" onClick={exportCsv} data-testid="bulk-export"><DownloadIcon data-icon="inline-start" />Export CSV</Button>
-          {bulkActionsSlot
-            ? bulkActionsSlot(selectedItems, clearSelection, refresh)
-            : <BulkRejectButton selected={selectedItems} onDone={() => { clearSelection(); refresh() }} />}
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={clearSelection}><XIcon data-icon="inline-start" />Clear</Button>
-        </div>
-      )}
 
       {state.type === 'table' ? (
         <ApplicationsTable
