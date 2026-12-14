@@ -4,7 +4,7 @@ import { NFT_LEGAL_VERSION } from '@/lib/nftLegal'
 import { useMemo, useState, type FormEvent } from "react"
 import useSWR from "swr"
 import type { DashboardMember } from "@/app/components/dashboard/types"
-import { getSolanaExplorerUrl, type NftMintDestination } from "@/lib/nftLifecycle"
+import { getSolanaExplorerUrl, getSolscanTransactionUrl, type NftMintDestination } from "@/lib/nftLifecycle"
 import { getInitialNftDisplayName, getSuggestedNftDisplayName } from "@/lib/nftDisplayName"
 import { nftRequestService, type CurrentNftRequestResponse, type NftRequestRow } from "@/lib/nftRequests"
 import { isSolanaPublicKey } from "@/lib/solanaAddress"
@@ -138,7 +138,7 @@ export function useNftStatus(member: DashboardMember | null) {
   const canDeleteExistingRequest =
     Boolean(existingRequest) && !existingRequest?.asset_address
   const mintTxUrl = existingRequest?.mint_tx_hash && existingRequest.chain_network
-    ? getSolanaExplorerUrl(existingRequest.mint_tx_hash, existingRequest.chain_network, 'tx')
+    ? getSolscanTransactionUrl(existingRequest.mint_tx_hash, existingRequest.chain_network)
     : null
   const assetUrl = existingRequest?.asset_address && existingRequest.chain_network
     ? getSolanaExplorerUrl(existingRequest.asset_address, existingRequest.chain_network, 'address')

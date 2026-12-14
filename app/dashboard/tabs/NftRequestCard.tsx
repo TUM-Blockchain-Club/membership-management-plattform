@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import type { NftRequestStatus } from "@/lib/nftRequests"
-import { CheckIcon, ClockIcon, XIcon } from 'lucide-react'
+import { CheckIcon, ClockIcon, ExternalLinkIcon, XIcon } from 'lucide-react'
 
 export interface NFTRequest {
   id: string
@@ -37,7 +37,7 @@ export interface NFTRequest {
   submittedAtValue: string
   status: NftRequestStatus
   reviewNote: string | null
-  mintTxHash: string | null
+  mintTxUrl: string | null
   memberStatus: string | null
   batch: string | null
   assetAddress: string | null
@@ -52,7 +52,8 @@ export interface NFTRequest {
 interface NFTRequestCardProps {
   request: NFTRequest
   chainWritesEnabled: boolean
-  onPreview: (id: string) => void
+  publicationEnabled: boolean
+  onPreview: (request: NFTRequest) => void
   onReject: (id: string) => void
   isUpdating?: boolean
   isMinting?: boolean
@@ -68,11 +69,10 @@ const STATUS_STYLES: Record<NftRequestStatus, string> = {
   rejected: "bg-rose-500/15 text-rose-200 border border-rose-400/30",
 }
 
-const shortenHash = (value: string) => `${value.slice(0, 10)}...${value.slice(-8)}`
-
 export function NftRequestCard({
   request,
   chainWritesEnabled,
+  publicationEnabled,
   onPreview,
   onReject,
   isUpdating = false,
@@ -84,7 +84,7 @@ export function NftRequestCard({
 }: NFTRequestCardProps) {
   const isPending = request.status === "pending"
   const awaitsPublication = request.status === "approved" && request.assetState !== "burned" && request.hasUnpublishedChanges
-  const publicationLabel = request.assetAddress ? 'Awaiting IT update' : 'Awaiting IT mint'
+  const publicationLabel = request.assetAddress ? 'Awaiting update' : 'Awaiting mint'
   const [imageFailed, setImageFailed] = useState(false)
 
   return (
@@ -180,10 +180,14 @@ export function NftRequestCard({
             </div>
           )}
 
-          {request.mintTxHash && (
+          {request.mintTxUrl && (
             <div>
-              <p className="text-[11px] uppercase tracking-[0.16em] text-white/45">Mint Tx</p>
-              <p className="mt-1 break-all text-sm text-emerald-200">{shortenHash(request.mintTxHash)}</p>
+              <Button asChild variant="outline" size="sm">
+                <a href={request.mintTxUrl} target="_blank" rel="noreferrer">
+                  <ExternalLinkIcon data-icon="inline-start" />
+                  Mint transaction on Solscan
+                </a>
+              </Button>
             </div>
           )}
           {request.claimWalletAddress && (
@@ -209,12 +213,12 @@ export function NftRequestCard({
         {isPending || awaitsPublication ? (
           <CardFooter className="gap-2 border-white/10 bg-transparent">
             <Button
-              onClick={() => onPreview(request.id)}
+              onClick={() => onPreview(request)}
               disabled={isUpdating || isMinting}
               className="flex-1 bg-emerald-500 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:bg-emerald-500/60"
             >
               {isMinting ? 'Submitting...' : isPending ? 'Review request'
-                : !chainWritesEnabled ? 'Preview approved request' : request.assetAddress ? 'Update NFT' : 'Mint NFT'}
+                : !publicationEnabled ? 'Preview approved request' : request.assetAddress ? 'Update NFT' : 'Mint NFT'}
             </Button>
             {isPending && <Button
               variant="outline"

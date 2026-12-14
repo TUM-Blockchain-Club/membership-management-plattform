@@ -60,7 +60,6 @@ type DashboardNavigationProps = {
   canUseMemberViewToggle: boolean
   showLinkAnalyticsTab: boolean
   showAdminAccessTab: boolean
-  showNftApprovalsTab: boolean
   showNewsletterTab: boolean
   forceMemberView: boolean
   onToggleMemberView: (enabled: boolean) => void
@@ -93,7 +92,6 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
       { key: 'admin-access', label: 'Admin Access', icon: ShieldCheckIcon },
       { key: 'stats', label: 'Statistics', icon: BarChart3Icon },
       { key: 'link-analytics', label: 'Link Analytics', icon: LinkIcon },
-      { key: 'nft-approvals', label: 'NFT Approvals', icon: HexagonIcon },
       { key: 'newsletter', label: 'Newsletter', icon: MailIcon },
     ],
   },
@@ -135,7 +133,6 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   canUseMemberViewToggle,
   showLinkAnalyticsTab,
   showAdminAccessTab,
-  showNftApprovalsTab,
   showNewsletterTab,
   forceMemberView,
   onToggleMemberView,
@@ -147,7 +144,6 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   const activeSidebarTab = getSidebarTab(activeTab)
   const isItemVisible = (item: NavigationItem) => {
     if (item.key === 'admin-access') return showAdminAccessTab
-    if (item.key === 'nft-approvals') return showNftApprovalsTab
     if (item.key === 'link-analytics') return showLinkAnalyticsTab
     if (item.key === 'newsletter') return showNewsletterTab
     return true

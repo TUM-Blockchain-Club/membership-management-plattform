@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { NftRequestAdminError, requireNftRequestAdmin } from "@/lib/server/nftRequestAdmin"
 import { getSupabaseAdminClient } from "@/lib/server/supabaseAdmin"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { canWriteMembershipNfts, getConfiguredSolanaNetwork } from "@/lib/server/solanaNetwork"
+import { canPublishMembershipNfts, canWriteMembershipNfts, getConfiguredSolanaNetwork } from "@/lib/server/solanaNetwork"
 
 
 type RequestRow = {
@@ -76,6 +76,15 @@ export async function GET(request: Request) {
     const { user, isItBoardMember } = await requireNftRequestAdmin(authClient, request)
 
     const dataClient = getSupabaseAdminClient() ?? authClient
+    const headers = { 'Cache-Control': 'private, no-store' }
+    if (new URL(request.url).searchParams.get('view') === 'pending') {
+      const { data, error } = await dataClient.from('nft_requests').select('id')
+        .eq('status', 'pending').neq('asset_state', 'burned').limit(1)
+      if (error) {
+        return NextResponse.json({ error: 'Could not check for pending NFT approvals.' }, { status: 500, headers })
+      }
+      return NextResponse.json({ hasPending: Boolean(data?.length) }, { headers })
+    }
 
     const { data: requestRows, error: requestError } = await dataClient
       .from("nft_requests")
@@ -118,12 +127,13 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       network: getConfiguredSolanaNetwork(),
+      publicationEnabled: canPublishMembershipNfts(request, Boolean(user)),
       chainWritesEnabled: canWriteMembershipNfts(request, Boolean(user), isItBoardMember),
       requests: requests.map((request) => ({
         ...request,
         member: membersById.get(request.member_id) ?? null,
       })),
-    })
+    }, { headers })
   } catch (error) {
     console.error("🚨 GLOBAL QUEUE CRASH:", error);
     if (error instanceof NftRequestAdminError) {

@@ -5,7 +5,7 @@ import { isSolanaPublicKey } from '@/lib/solanaAddress'
 import {
   confirmNftChainOperation,
   failNftChainOperation,
-  startNftChainOperation,
+  startNftPublication,
 } from '@/lib/server/nftChainOperation'
 import { NftRequestAdminError, requireNftRequestAdmin } from '@/lib/server/nftRequestAdmin'
 import {
@@ -15,7 +15,7 @@ import {
   renderAndUploadMembershipAssets,
 } from '@/lib/server/membershipNftAssets'
 import { mintMembershipAsset, updateMembershipAsset } from '@/lib/server/solanaMembership'
-import { assertAssetOnConfiguredNetwork, assertNftChainWriteAccess, getConfiguredSolanaNetwork, NftChainWriteAccessError, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
+import { assertAssetOnConfiguredNetwork, canPublishMembershipNfts, NftChainWriteAccessError, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -23,11 +23,12 @@ type RouteContext = { params: Promise<{ requestId: string }> }
 
 export async function POST(request: Request, context: RouteContext) {
   let operationId: string | null = null
+  let confirmedOnChain = false
 
   try {
     const { requestId } = await context.params
     const supabase = await createSupabaseServerClient()
-    const { user, isItBoardMember } = await requireNftRequestAdmin(supabase, request)
+    const { user } = await requireNftRequestAdmin(supabase, request)
     const dataClient = getSupabaseAdminClient() ?? supabase
     const record = await loadMembershipNftRecord(dataClient, requestId)
     const desiredState = getMembershipAssetState(record.member.status)
@@ -42,10 +43,14 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json({ error: 'This membership NFT has been burned.' }, { status: 409 })
     }
     if (record.request.asset_address) assertAssetOnConfiguredNetwork(record.request.chain_network)
-    assertNftChainWriteAccess(request, Boolean(user), isItBoardMember)
-    const isMainnet = getConfiguredSolanaNetwork() === 'mainnet-beta'
-    if (isMainnet && record.request.status !== 'approved') {
-      return NextResponse.json({ error: 'Approve the request before publishing it on mainnet.' }, { status: 409 })
+    if (!canPublishMembershipNfts(request, Boolean(user))) {
+      throw new NftChainWriteAccessError('NFT publication requires a signed-in approver and a configured signer.')
+    }
+    const payload = await request.json().catch(() => null) as { consentReceiptId?: unknown } | null
+    if (!record.request.consent_receipt_id) throw new NftPublicationConsentError()
+    if (payload?.consentReceiptId !== record.request.consent_receipt_id
+      || !['pending', 'approved'].includes(record.request.status)) {
+      return NextResponse.json({ error: 'This request changed after you opened it. Refresh the queue and review it again.' }, { status: 409 })
     }
 
     const requestedOwnerAddress = record.request.asset_address
@@ -60,11 +65,10 @@ export async function POST(request: Request, context: RouteContext) {
 
     const assetState = desiredState === 'alumni' ? 'alumni' : 'active'
     const operation = record.request.asset_address ? 'update' : 'mint'
-    const pendingOperation = await startNftChainOperation(dataClient, requestId, operation)
-    if (!pendingOperation) {
-      return NextResponse.json({ error: 'A mint is already in progress for this request.' }, { status: 409 })
+    operationId = await startNftPublication(dataClient, requestId, record.request.consent_receipt_id, record.request.metadata_version)
+    if (!operationId) {
+      return NextResponse.json({ error: 'This submission is already publishing, was already published, or has changed. Refresh the queue.' }, { status: 409 })
     }
-    operationId = pendingOperation
     const rendered = await renderAndUploadMembershipAssets(dataClient, record, assetState)
     const chainResult = record.request.asset_address
       ? await updateMembershipAsset({
@@ -84,18 +88,15 @@ export async function POST(request: Request, context: RouteContext) {
         ? chainResult.assetAddress
         : null
     const assetAddress = record.request.asset_address || mintedAssetAddress
-    await confirmNftChainOperation(dataClient, operationId, {
-      assetAddress: assetAddress ?? undefined,
-      signature: chainResult.signature,
-    })
+    confirmedOnChain = true
 
     const now = new Date().toISOString()
     const { data: updatedRequest, error: updateError } = await dataClient
       .from('nft_requests')
       .update({
         status: 'approved',
-        reviewed_at: isMainnet ? undefined : now,
-        reviewed_by: isMainnet ? undefined : user?.id ?? null,
+        reviewed_at: record.request.status === 'pending' ? now : undefined,
+        reviewed_by: record.request.status === 'pending' ? user?.id : undefined,
         review_note: null,
         rendered_image_path: rendered.imagePath,
         image_url: rendered.imageUrl,
@@ -134,6 +135,11 @@ export async function POST(request: Request, context: RouteContext) {
       )
     }
 
+    await confirmNftChainOperation(dataClient, operationId, {
+      assetAddress: assetAddress ?? undefined,
+      signature: chainResult.signature,
+    })
+
     if (record.request.asset_address) {
       await Promise.all([
         deleteSupersededMembershipPublicAssets(dataClient, record, [
@@ -155,7 +161,7 @@ export async function POST(request: Request, context: RouteContext) {
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Solana membership operation failed.'
-    if (operationId) {
+    if (operationId && !confirmedOnChain) {
       const dataClient = getSupabaseAdminClient()
       if (dataClient) await failNftChainOperation(dataClient, operationId, message)
     }

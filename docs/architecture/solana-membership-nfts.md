@@ -34,7 +34,9 @@ IT custody, editable metadata, sponsored minting, and signing in the access vaul
 - **Reconciliation**: Comparison of stored owner/URI data with the Solana account.
 
 The active President, Vice President, and IT & Development board members can
-approve NFT requests. Active IT & Development board members sign chain actions.
+approve and publish NFT requests in one action. The IT wallet signs the
+transaction. Active IT & Development board members authorize transfers,
+lifecycle status changes, and revocations.
 
 ## Data and privacy
 
@@ -76,9 +78,9 @@ Both dialogs use the same versioned legal text as the consent evidence. Existing
 ## Signing and authority
 
 The devnet server reads its signer from Vercel environment variables. For
-mainnet, the hosted server authorizes the signed-in IT & Development board
-member and sends a prepared Core transaction to the signer in the isolated
-access vault. The
+mainnet, the hosted server authorizes the signed-in approver or IT operator
+and sends a prepared Core transaction to the signer in the isolated access
+vault. The
 signer checks the collection and wallet authority, decrypts the dedicated IT
 key only for signing, and returns the signature. The hosted application
 uses public mainnet settings for chain reads.

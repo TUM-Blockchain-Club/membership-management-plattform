@@ -32,13 +32,16 @@ export const getMainnetNftVaultConfig = () => {
   }
 }
 
-export const canWriteMembershipNfts = (request: Request, signedIn: boolean, isItBoardMember: boolean) => {
-  if (!isItBoardMember || !signedIn) return false
-  if (getConfiguredSolanaNetwork() === 'devnet') return true
-  const url = new URL(request.url)
+// Call only after requireNftRequestAdmin authorizes the approver.
+export const canPublishMembershipNfts = (request: Request, signedIn: boolean) => {
+  if (!signedIn) return false
   const origin = request.headers.get('origin')
-  return Boolean(getMainnetNftVaultConfig()) && (origin === null || origin === url.origin)
+  if (origin !== null && origin !== new URL(request.url).origin) return false
+  return getConfiguredSolanaNetwork() === 'devnet' || Boolean(getMainnetNftVaultConfig())
 }
+
+export const canWriteMembershipNfts = (request: Request, signedIn: boolean, isItBoardMember: boolean) =>
+  isItBoardMember && canPublishMembershipNfts(request, signedIn)
 
 export const assertNftChainWriteAccess = (request: Request, signedIn: boolean, isItBoardMember: boolean) => {
   if (!canWriteMembershipNfts(request, signedIn, isItBoardMember)) {

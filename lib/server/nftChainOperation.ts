@@ -61,3 +61,19 @@ export const failNftChainOperation = async (
     })
     .eq('id', operationId)
 }
+
+export const startNftPublication = async (
+  supabase: SupabaseServerClient,
+  requestId: string,
+  consentReceiptId: string,
+  metadataVersion: number,
+) => {
+  const { data, error } = await supabase.rpc('start_nft_publication', {
+    p_request_id: requestId,
+    p_receipt_id: consentReceiptId,
+    p_metadata_version: metadataVersion,
+  })
+  if (error?.code === '23505') return null
+  if (error) throw new Error(error.message)
+  return typeof data === 'string' ? data : null
+}
