@@ -688,7 +688,7 @@ Also adds:
 | Table | Purpose and key columns |
 | --- | --- |
 | `recruiting_settings` | Key/value; `website_base_url` builds withdraw links (seeded `https://www.tum-blockchain.com`, set to `https://tum-blockchain.com` by `recruiting_e9_golive.sql`). |
-| `recruiting_form_versions` | `version` PK, `definition jsonb` (version 1 = `lib/recruiting/form-v1.json`). |
+| `recruiting_form_versions` | `version` PK, `definition jsonb` (version 1 = `lib/recruiting/form-v1.json`, 2 = `form-v2.json`; 100 and up are published by the form editor, see below). Rows are immutable; changes get a new version. |
 | `recruiting_cycles` | `id` slug PK (`^(wise\|sose)-[0-9]{4}(-[0-9]{2})?$`), `name`, `opens_at < closes_at <= screening_due_at`, `form_version`, `automation_enabled`, `created_by`. Exclusion constraint: no two `[opens_at, closes_at)` ranges overlap. Insert trigger creates and locks down the partition. |
 | `recruiting_applications` | `PARTITION BY LIST (cycle_id)`, one partition `recruiting_applications_<slug>` per cycle. PK `(cycle_id, id)`; unique per cycle: `email_normalized`, `reference` (`TBC-S27-7K2QF`), `idempotency_key`. Answers: typed columns (see plan 6.2), `answers jsonb` (essays), `department_ratings jsonb`. `cv_path`, `cv_status` (`pending_check`, `ok`, `invalid`, `missing`). Pipeline: `stage` (`applied`, `invited`, `scheduled`, `interviewed`), `outcome` (`accepted`, `rejected`, `withdrawn`), `outcome_at`, `outcome_by`, `final_department` (member-side spelling, see go-live adjustments below), `rejection_reason`, `owner_member_id`, `co_interviewer_member_ids bigint[]`, `interview_at`. Email: `gmail_thread_id`, `last_outbound_at`, `last_inbound_at`, `follow_up_count`, `next_follow_up_at`, `unresponsive_at`. `withdraw_token_hash` (SHA-256). `updated_at` is bumped by trigger except for email/CV bookkeeping columns. Indexes: `(cycle_id, stage, outcome)`, `id`, token hash, idempotency key, `cv_path`, thread, email, `next_follow_up_at`. |
 | `recruiting_reviews` | `application_id`, `reviewer_member_id`, `kind` (`board`; `ai` reserved), `state` (`submitted`, `skipped`), `scores jsonb` (5 rubric keys, 1–4), `recommendation` (`strong_no`…`strong_yes`), `comment`. Unique `(application_id, reviewer_member_id, kind)`. |
@@ -801,6 +801,43 @@ idempotent.
 Tests: `pnpm test:recruiting:db` (applies the file twice and checks capabilities; any Board Member
 creates semesters, edits dates and reopens outcomes, the `recruiting` delegate and normal members
 cannot; re-applied after re-running `supabase/recruiting.sql`).
+
+### Recruiting form editor (experiment, `supabase/recruiting_e11_form_editor.sql`)
+
+**Apply before deploying** the platform change with `/recruiting/questions/edit` and
+`PUT /api/recruiting/cycles/[cycleId]/form`. Idempotent; adds no tables and changes no data. Depends
+only on `supabase/recruiting.sql` (and the form versions in `recruiting_e0_form_v2.sql`). Editor,
+limits and rollback: `docs/recruiting/form-editor.md`.
+
+- `recruiting_check_form_definition(p_base jsonb, p_definition jsonb) → jsonb | null` (immutable,
+  `service_role` only): `null` when the definition is acceptable, else
+  `{ ok: false, error: 'invalid_payload', field, reason }`. Mirrors `validateFormDefinition`
+  (`lib/recruiting/formSchema.ts`): the five step keys in order; known field types; unique snake_case
+  keys; questions listed step by step; numeric `maxLength`/`min`/`max` where
+  `recruiting_prepare_application` casts them; valid options; `showIf` only on an earlier yes/no,
+  checkbox or single-choice question with a valid answer; `full_name`, `email`, `cv_path` and
+  `privacy_consent_at` present; fields mapped to `answers` only of a string type (short text, long
+  text, single choice, link, email) with a `maxLength` for text. Every field of `p_base` whose
+  `maps_to` is not `answers` (core) must keep its key, type, `maps_to`, `required`, option values,
+  limits and condition; only `label`, `help`, `placeholder`, `checkboxLabel`, `suggestions`, option
+  labels and its step may change. Reasons: `type`, `key`, `step`, `label`, `help`, `required`,
+  `maps_to`, `maxLength`, `range`, `text`, `options`, `showIf`, `fixed`, `title`, `empty`, `count`,
+  `missing_core`, `core_removed`, `core_locked`.
+- `recruiting_publish_form_version(p_actor_member_id, p_cycle_id, p_base_version, p_definition) → jsonb`
+  (security definer, `search_path = ''`, `service_role` only): capability `edit_templates` (Board
+  Member). Takes `SHARE` on `recruiting_applications` (holds back concurrent submissions), then the
+  cycle row `FOR NO KEY UPDATE`; `conflict` (`field: 'base_version'`, current `form_version`) when the
+  cycle moved on, `form_frozen` once the cycle has any application, then the check above against the
+  cycle's current definition. Inserts the definition as version `max(version) + 1`, at least 100
+  (with `definition.version` set to it), points `recruiting_cycles.form_version` at it and logs a
+  `form_version_published` event (`{ from_version, to_version }`). Returns
+  `{ ok: true, version, cycle }`.
+- `getCycleFormDefinition` serves versions 1 and 2 from code and every other version from the table;
+  editor versions start at 100 so a later hand-written seed (form-v3.json, ...) never collides with
+  them.
+
+Tests: `pnpm test:recruiting:db` (both functions, against the TS validator),
+`tests/recruiting-form-editor.spec.ts`.
 
 ## Known Documentation And Type Gaps
 

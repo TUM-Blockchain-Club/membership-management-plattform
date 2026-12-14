@@ -232,6 +232,11 @@ Version 1 keys: `full_name`, `email`, `linkedin_url`, `github_url`, `in_munich`,
 (if yes), `own_initiative`, `department_ratings` (7 departments, 0–5), `hours_per_week` (1–40),
 `onboarding_available`, `cv`, `privacy_consent`.
 
+Versions 100 and up are published by the form editor (experiment, `docs/recruiting/form-editor.md`):
+same schema and field types, the same core keys as the version they were edited from, plus optional
+string-valued questions stored in `answers` under keys like `q_1a2b3c4d`. Renderers must not assume a
+fixed key list beyond the core keys.
+
 ## 6. Projections
 
 - `RecruitingApplicationListItem`: the light row for tables, boards and the dashboard (typed columns,

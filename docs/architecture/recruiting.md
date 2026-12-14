@@ -18,6 +18,7 @@ pipeline: the club website writes applications straight into Supabase, the board
 | Shared domain code | `lib/recruiting/*` | Pure, I/O-free: form definition (`form-v1.json`), validation mirror, pipeline transition table, rubric, knockout warnings, indicators, template definitions and rendering. |
 | Server helpers | `lib/server/recruiting/*` | Access checks (`access.ts`), typed RPC wrappers (`db.ts`), list/detail queries (`queries.ts`), mail dispatch (`mail/**`). |
 | Workspace UI | `app/(dashboard)/recruiting/**`, `app/dashboard/tabs/recruiting/**` | Table/board views, side panel, review queue, dashboard, questions, templates, semester settings. |
+| Form editor (experiment) | `/recruiting/questions/edit`, `supabase/recruiting_e11_form_editor.sql` | Board Members publish an edited copy of a semester's form as a new version before its first application (Puck). See `docs/recruiting/form-editor.md`. |
 | API routes | `app/api/recruiting/**` | Guarded by `requireRecruitingApi(capability)`; call the service-role RPCs with an explicit actor. |
 | Background jobs | `app/api/cron/recruiting/[job]` (scheduled in `vercel.json`) | Outbox, CV check, Gmail reply sync, follow-ups. |
 | Importer | `scripts/import-recruiting-tally.mjs`, `scripts/lib/recruiting-import/**` | One-off import of a Tally export + board tracker (WiSe 2026/27). |
