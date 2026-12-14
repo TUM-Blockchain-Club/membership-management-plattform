@@ -1,2 +1,2 @@
 export { NftRequestPanel } from './nft-request-panel'
-export { NftStatusHero } from './nft-status-hero'
+export { NftStatusPreview } from './nft-status-preview'
