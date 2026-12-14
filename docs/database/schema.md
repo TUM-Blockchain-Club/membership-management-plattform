@@ -18,6 +18,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/newsletter_projects.sql`
   - `supabase/coffee_chats.sql`
   - `supabase/public_members.sql`
+  - `supabase/cms_external_relations.sql`
 - Import tooling:
   - `scripts/import-external-events-csv.mjs`
 
@@ -77,6 +78,10 @@ Read-only public projection of visible members from `public.members_main` (`supa
 Columns: `id`, `name`, `group` (`board` | `core` | `alumni` | `advisor` | `honorary`), `title` (`President` | `Vice President` | `null`), `department`, `picture_url` (`https://` URLs in `member-pictures` only), `linkedin`, `github`, `twitter`, `instagram`.
 
 Runs with view-owner rights (`security_invoker = false`) intentionally so `anon` can `SELECT` from the view without any access to `public.members_main` (the Supabase advisor's `security_definer_view` finding is expected).
+
+### `public.cms_departments`
+
+Publishes the club website’s department names, short labels, and descriptions. The `name` and `short_name` for **External Relations** both use the full department name, so member cards and department filters use the same label. Apply `supabase/cms_external_relations.sql` before rebuilding the website.
 
 ### `public.events`
 
