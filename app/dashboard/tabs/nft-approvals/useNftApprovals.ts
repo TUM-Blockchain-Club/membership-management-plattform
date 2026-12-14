@@ -97,6 +97,12 @@ const toUiRequest = (request: AdminQueueRequestRow, requestImage: string): NFTRe
     memberAvatar: resolvePictureUrl(getMemberRecord(request.member)?.picture ?? getMemberRecord(request.member)?.Picture ?? null),
     memberInitials: getInitials(memberName),
     requestImage,
+    consentReceiptId: request.consent_receipt_id ?? null,
+    hasUnpublishedChanges: !request.asset_address || Boolean(request.approved_image_path && (
+      request.image_path !== request.approved_image_path
+      || request.display_name !== request.approved_display_name
+      || (request.fun_facts ?? null) !== (request.approved_fun_facts ?? null)
+    )),
     displayName: request.display_name,
     highlight: request.fun_facts,
     submittedAt: formatSubmittedAt(request.created_at),
@@ -168,46 +174,49 @@ export function useNftApprovals() {
   const displayError = error ?? (loadingError instanceof Error ? loadingError.message : null)
 
   const applyStatusUpdate = useCallback(
-    async (requestId: string, status: Exclude<NftRequestStatus, "pending">, reviewNote: string | null) => {
+    async (request: NFTRequest, status: Exclude<NftRequestStatus, "pending">, reviewNote: string | null) => {
+      const requestId = request.id
       setUpdatingId(requestId)
       setError(null)
 
-      const { data, error: reviewError } = await nftRequestService.reviewRequest(requestId, status, reviewNote)
-      if (reviewError || !data) {
-        setError(reviewError?.message || "Could not update the NFT request.")
-        setUpdatingId(null)
-        return
-      }
-
-      setRequests((prev) =>
-        prev.map((request) =>
-          request.id === requestId
-            ? {
-                ...request,
-                status: data.status,
-                reviewNote: data.review_note,
-              }
-            : request
+      try {
+        const { data, error: reviewError } = await nftRequestService.reviewRequest(
+          requestId, status, reviewNote, request.consentReceiptId,
         )
-      )
-      setUpdatingId(null)
-      void revalidateRequests()
+        if (reviewError || !data) throw new Error(reviewError?.message || "Could not update the NFT request.")
+        setRequests(prev => prev.map(item =>
+          item.id === requestId ? { ...item, status: data.status, reviewNote: data.review_note } : item
+        ))
+        void revalidateRequests()
+        return true
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "Could not update the NFT request.")
+        return false
+      } finally {
+        setUpdatingId(null)
+      }
     },
     [revalidateRequests]
   )
 
-  const handleApprove = useCallback((requestId: string) => {
+  const handlePreview = useCallback((requestId: string) => {
     setError(null)
     setPreviewingId(requestId)
   }, [])
 
+  const handleApproveRequest = useCallback(async (request: NFTRequest) => {
+    if (await applyStatusUpdate(request, 'approved', null) && !queueData?.chainWritesEnabled) {
+      setPreviewingId(null)
+    }
+  }, [applyStatusUpdate, queueData?.chainWritesEnabled])
+
   const handleRejectConfirm = useCallback(
     async (reason: string) => {
-      if (!rejectingId) return
-      await applyStatusUpdate(rejectingId, "rejected", reason)
-      setRejectingId(null)
+      if (rejectingRequest && await applyStatusUpdate(rejectingRequest, "rejected", reason)) {
+        setRejectingId(null)
+      }
     },
-    [applyStatusUpdate, rejectingId]
+    [applyStatusUpdate, rejectingRequest]
   )
 
   const handleMint = useCallback(async (requestId: string) => {
@@ -228,7 +237,10 @@ export function useNftApprovals() {
                 ...request,
                 status: data.request.status,
                 reviewNote: data.request.review_note,
-                mintTxHash: data.transactionSignature,
+                assetAddress: data.request.asset_address ?? request.assetAddress,
+                assetState: data.request.asset_state ?? request.assetState,
+                mintTxHash: data.request.mint_tx_hash ?? request.mintTxHash,
+                hasUnpublishedChanges: false,
                 requestImage:
                   nftRequestService.getRequestImageProxyUrl(
                     data.request.id,
@@ -303,7 +315,8 @@ export function useNftApprovals() {
     chainWritesEnabled: queueData?.chainWritesEnabled === true,
     error: displayError,
     filtered,
-    handleApprove,
+    handleApproveRequest,
+    handlePreview,
     handleMint,
     handleApproveClaim: (requestId: string) => void runLifecycleAction(requestId, 'claim'),
     handleRevoke: (requestId: string) => void runLifecycleAction(requestId, 'revoke'),

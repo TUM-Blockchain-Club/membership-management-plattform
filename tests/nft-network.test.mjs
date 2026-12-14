@@ -64,6 +64,45 @@ test('mainnet writes require the signed-in local IT workstation', async () => {
   }
 })
 
+test('hosted review approves only the pending submission the administrator reviewed', async () => {
+  const filters = []
+  const seen = []
+  let result = { data: { id: 'request', status: 'approved' }, error: null }
+  const review = load('app/api/nft-requests/[requestId]/review/route.ts', {
+    'next/server': next,
+    '@/lib/server/nftRequestAdmin': {
+      requireNftRequestAdmin: async () => ({ user: { id: 'admin' } }),
+      NftRequestAdminError: class extends Error {},
+    },
+    '@/lib/supabase/server': { createSupabaseServerClient: async () => ({}) },
+    '@/lib/server/supabaseAdmin': {
+      getSupabaseAdminClient: () => ({
+        from(table) {
+          assert.equal(table, 'nft_requests')
+          const query = queryReturning(result, filters)
+          query.update = data => { seen.push(data); return query }
+          return query
+        },
+      }),
+    },
+  })
+  const approve = consentReceiptId => review.POST(
+    new Request('https://plattform.tum-blockchain.com/api/nft-requests/request/review', {
+      method: 'POST', body: JSON.stringify({ status: 'approved', consentReceiptId }),
+    }),
+    { params: Promise.resolve({ requestId: 'request' }) },
+  )
+  assert.equal((await approve(null)).status, 400)
+  assert.equal(seen.length, 0)
+  assert.equal((await approve('receipt')).status, 200)
+  assert.equal(seen[0].reviewed_by, 'admin')
+  assert.equal(seen[0].status, 'approved')
+  assert.deepEqual([...filters[1]], ['eq', 'status', 'pending'])
+  assert.deepEqual([...filters[3]], ['eq', 'consent_receipt_id', 'receipt'])
+  result = { data: null, error: null }
+  assert.equal((await approve('old receipt')).status, 409)
+})
+
 test('signer functions refuse an asset from another network before contacting Solana', async () => {
   const solana = load('lib/server/solanaMembership.ts', {
     'node:fs/promises': {},
@@ -156,6 +195,24 @@ test('mint/update, lifecycle and claim routes refuse a devnet asset on mainnet b
       )
       assert.equal(response.status, 403)
       assert.match((await response.json()).error, /IT workstation/)
+    }
+    const previousPath = process.env.SOLANA_MAINNET_IT_KEYPAIR_PATH
+    const previousVercel = process.env.VERCEL
+    process.env.SOLANA_MAINNET_IT_KEYPAIR_PATH = '/test/it-keypair.json'
+    delete process.env.VERCEL
+    try {
+      record.request.status = 'pending'
+      const response = await routes[0][0].POST(
+        new Request('http://127.0.0.1:3000/api', { method: 'POST', body: '{}' }),
+        { params: Promise.resolve({ requestId: 'r' }) },
+      )
+      assert.equal(response.status, 409)
+      assert.match((await response.json()).error, /approve the request/i)
+    } finally {
+      if (previousPath === undefined) delete process.env.SOLANA_MAINNET_IT_KEYPAIR_PATH
+      else process.env.SOLANA_MAINNET_IT_KEYPAIR_PATH = previousPath
+      if (previousVercel === undefined) delete process.env.VERCEL
+      else process.env.VERCEL = previousVercel
     }
   })
   assert.deepEqual(sideEffects, [])

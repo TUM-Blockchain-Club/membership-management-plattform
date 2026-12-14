@@ -37,6 +37,9 @@ export type NftRequestRow = {
   update_tx_hash?: string | null
   burn_tx_hash?: string | null
   request_image_bucket?: string
+  approved_display_name?: string | null
+  approved_fun_facts?: string | null
+  approved_image_path?: string | null
   rendered_image_path?: string | null
   metadata_path?: string | null
   metadata_url?: string | null
@@ -262,7 +265,12 @@ export const nftRequestService = {
     }
   },
 
-  reviewRequest: async (requestId: string, status: Exclude<NftRequestStatus, 'pending'>, reviewNote: string | null) => {
+  reviewRequest: async (
+    requestId: string,
+    status: Exclude<NftRequestStatus, 'pending'>,
+    reviewNote: string | null,
+    consentReceiptId: string | null,
+  ) => {
     const response = await fetch(`/api/nft-requests/${requestId}/review`, {
       method: 'POST',
       headers: {
@@ -271,6 +279,7 @@ export const nftRequestService = {
       body: JSON.stringify({
         status,
         reviewNote,
+        consentReceiptId,
       }),
     })
 
