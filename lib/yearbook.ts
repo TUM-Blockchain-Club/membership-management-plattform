@@ -51,6 +51,19 @@ export type YearbookReceivedEntry = {
   isPrintable: boolean
 }
 
+/** A message between two members, visible to yearbook admins on the "All messages" tab. */
+export type YearbookAllMessage = {
+  id: string
+  author: { id: number; name: string; pictureUrl: string | null }
+  subject: { id: number; name: string; pictureUrl: string | null }
+  body: string
+  photoUrl: string | null
+  createdAt: string
+  updatedAt: string
+  /** True only when both the author and the subject joined the yearbook. */
+  isPrintable: boolean
+}
+
 export type YearbookParticipation = {
   joinedAt: string
   quote: string | null
@@ -67,6 +80,8 @@ export type YearbookHomeData = {
   members: YearbookMemberSummary[]
   written: YearbookWrittenEntry[]
   received: YearbookReceivedEntry[]
+  /** Every message in the edition; only loaded for yearbook admins, otherwise null. */
+  allMessages: YearbookAllMessage[] | null
 }
 
 export type YearbookExportMessage = {
@@ -210,6 +225,38 @@ export function sortYearbookDirectoryMembers<
     if (activeDiff !== 0) return activeDiff
     return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })
   })
+}
+
+export type YearbookMessageGroup = {
+  subject: YearbookAllMessage['subject']
+  messages: YearbookAllMessage[]
+}
+
+/**
+ * Groups messages by the member they were written about (one group per page),
+ * optionally filtered by a search over author, subject and message text.
+ * Groups are alphabetical; messages keep their chronological order.
+ */
+export function groupYearbookMessagesBySubject(
+  messages: readonly YearbookAllMessage[],
+  query = '',
+): YearbookMessageGroup[] {
+  const needle = query.trim().toLowerCase()
+  const groups = new Map<number, YearbookMessageGroup>()
+  for (const message of messages) {
+    if (needle && !`${message.author.name} ${message.subject.name} ${message.body}`.toLowerCase().includes(needle)) {
+      continue
+    }
+    const group = groups.get(message.subject.id) ?? { subject: message.subject, messages: [] }
+    group.messages.push(message)
+    groups.set(message.subject.id, group)
+  }
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      messages: [...group.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
+    }))
+    .sort((a, b) => a.subject.name.localeCompare(b.subject.name, 'en', { sensitivity: 'base' }))
 }
 
 type ExportParticipant = {

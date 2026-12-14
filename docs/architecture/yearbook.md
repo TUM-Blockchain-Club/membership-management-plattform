@@ -25,6 +25,14 @@ each other, add photos, and the board exports everything for print.
    flag problems before print. Messages from non-participants are marked
    "Not printed".
 
+5. **All messages (admins only).** Yearbook admins (board or `yearbook`
+   scope) get a third tab on `/yearbook` listing every message members wrote
+   to each other in the current edition, grouped by recipient, with search and
+   a printed / not printed filter. The data is only loaded server-side when
+   `getYearbookViewer().canManage` is true (`YearbookHomeData.allMessages` is
+   `null` for everyone else), and photos use the same short-lived signed URLs.
+   Moderation (removing messages) stays on `/yearbook/admin`.
+
 After the deadline (`closes_at`) or when an admin closes the edition, everything
 is read-only.
 

@@ -8,6 +8,7 @@ import {
   buildYearbookPages,
   csvCell,
   formatYearbookPageText,
+  groupYearbookMessagesBySubject,
   isActiveMemberStatus,
   isEditionWritable,
   isUuid,
@@ -214,4 +215,31 @@ print(json.dumps({'bad': bad, 'names': names, 'txt': txt, 'img_len': img_len}))`
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('groups all messages by recipient for the admin tab and filters by search', () => {
+  const member = (id: number, name: string) => ({ id, name, pictureUrl: null })
+  const message = (id: string, author: number, subject: number, body: string, createdAt: string) => ({
+    id,
+    author: member(author, author === 1 ? 'Anna' : author === 2 ? 'Ben' : 'Cleo'),
+    subject: member(subject, subject === 1 ? 'Anna' : subject === 2 ? 'Ben' : 'Cleo'),
+    body,
+    photoUrl: null,
+    createdAt,
+    updatedAt: createdAt,
+    isPrintable: true,
+  })
+  const messages = [
+    message('m3', 3, 2, 'Later note', '2026-11-03T10:00:00.000Z'),
+    message('m1', 1, 2, 'First note', '2026-11-01T10:00:00.000Z'),
+    message('m2', 2, 1, 'Hello Anna', '2026-11-02T10:00:00.000Z'),
+  ]
+
+  const groups = groupYearbookMessagesBySubject(messages)
+  expect(groups.map((group) => group.subject.name)).toEqual(['Anna', 'Ben'])
+  expect(groups[1].messages.map((entry) => entry.id)).toEqual(['m1', 'm3'])
+
+  expect(groupYearbookMessagesBySubject(messages, 'cleo').map((group) => group.messages.map((entry) => entry.id))).toEqual([['m3']])
+  expect(groupYearbookMessagesBySubject(messages, '  HELLO ')).toHaveLength(1)
+  expect(groupYearbookMessagesBySubject(messages, 'nobody')).toEqual([])
 })

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { YearbookHomeData, YearbookMemberSummary, YearbookWrittenEntry } from '@/lib/yearbook'
+import { YearbookAllMessages } from './YearbookAllMessages'
 import { YearbookDirectory } from './YearbookDirectory'
 import { YearbookEntryDialog } from './YearbookEntryDialog'
 import { YearbookJoinSelector } from './YearbookJoinSelector'
@@ -99,6 +100,14 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
               My page
               {data.received.length > 0 && <Badge variant="secondary" className="ml-1">{data.received.length}</Badge>}
             </TabsTrigger>
+            {data.allMessages && (
+              <TabsTrigger value="all" className={TAB_TRIGGER_CLASS}>
+                All messages
+                {data.allMessages.length > 0 && (
+                  <Badge variant="secondary" className="ml-1">{data.allMessages.length}</Badge>
+                )}
+              </TabsTrigger>
+            )}
           </TabsList>
         </div>
 
@@ -132,6 +141,16 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
             <YearbookReceived entries={data.received} />
           </section>
         </TabsContent>
+
+        {data.allMessages && (
+          <TabsContent value="all" className="flex flex-col gap-4">
+            <p className="text-sm text-muted-foreground">
+              Only yearbook admins see this tab. It shows every message members wrote to each other, grouped by recipient.
+              Remove messages on the <Link href="/yearbook/admin" className="underline underline-offset-4">admin page</Link>.
+            </p>
+            <YearbookAllMessages messages={data.allMessages} />
+          </TabsContent>
+        )}
       </Tabs>
 
       {selected && (
