@@ -298,6 +298,12 @@ kept only in the session scratch folder and deleted at handoff.
   with all recruiting migrations: 26 pre-existing rows byte-identical afterwards, 22 inserted, re-run
   inserts 0. Without the tracker the inserted rows are `applied` with no owner; re-running the
   documented full import with the tracker afterwards updates them (no pipeline lock events exist).
+- The person then supplied the tracker as `.xlsx` (48 rows, all Tally ids match, same warnings as the
+  session 2 rehearsal). A full tracker import SQL was generated (documented full re-run, no skip
+  filter). Rehearsed with 26 tracker rows already present, then the CSV-only SQL, then this one:
+  `updated 19, unchanged 29`, the 26 pre-existing rows byte-identical, and every number in
+  "Expected result" matched exactly (48; accepted 21, rejected 5, withdrawn 4, active 18; owners and
+  departments as listed; 6 notes). Re-run: `unchanged 48`. Also tested with migrations e10 and e11.
 - `final_department` was already decided in session 2 (External Relations); the handout's open item is
   stale.
 - Withdraw flow confirmed as already built: a random token per website submission (stored only as a
