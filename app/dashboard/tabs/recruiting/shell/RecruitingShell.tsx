@@ -1,13 +1,19 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { use, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { PlusIcon } from 'lucide-react'
+import { DashboardContext } from '@/app/dashboard/DashboardContext'
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { RecruitingCycle } from '@/lib/recruiting/types'
 import { BookingLinkGate } from '../booking-link/BookingLinkGate'
-import { PHASE_LABELS, selectCycle } from './selectCycle'
+import { NewSemesterDialog } from '../cycles/NewSemesterDialog'
+import { cycleHref, PHASE_LABELS, selectCycle } from './selectCycle'
+
+/** Select value of the "New semester" entry; never a cycle id (those match RECRUITING_CYCLE_ID_PATTERN). */
+const NEW_SEMESTER_VALUE = '__new_semester__'
 
 const NAV = [
   { href: '/recruiting', label: 'Applications' },
@@ -21,24 +27,31 @@ const NAV = [
 export function RecruitingShell({
   cycles,
   canManageCycles,
+  canCreateCycles,
   children,
 }: {
   cycles: RecruitingCycle[]
   canManageCycles: boolean
+  /** Real `create_cycles` capability; Normal Member View hides the entry on top of it. */
+  canCreateCycles: boolean
   children: ReactNode
 }) {
   const pathname = usePathname()
   const router = useRouter()
   const searchParams = useSearchParams()
+  const dashboard = use(DashboardContext)
+  const [creating, setCreating] = useState(false)
   const selected = selectCycle(cycles, searchParams.get('cycle'))
   const cycleQuery = searchParams.get('cycle') ? `?cycle=${encodeURIComponent(searchParams.get('cycle')!)}` : ''
+  // Board tool: hidden in Normal Member View like the other board controls (AGENTS.md).
+  const showNewSemester = canCreateCycles && !dashboard?.forceMemberView
 
-  function changeCycle(id: string) {
-    const params = new URLSearchParams(searchParams.toString())
-    params.set('cycle', id)
-    // The open side panel belongs to the previous semester.
-    params.delete('app')
-    router.push(`${pathname}?${params.toString()}`)
+  function changeCycle(value: string) {
+    if (value === NEW_SEMESTER_VALUE) {
+      setCreating(true)
+      return
+    }
+    router.push(cycleHref(pathname, searchParams, value))
   }
 
   const isActive = (href: string) => (href === '/recruiting' ? pathname === href : pathname === href || pathname.startsWith(`${href}/`))
@@ -64,6 +77,15 @@ export function RecruitingShell({
                     <span className="text-xs text-muted-foreground">{PHASE_LABELS[cycle.phase]}</span>
                   </SelectItem>
                 ))}
+                {showNewSemester && (
+                  <>
+                    <SelectSeparator />
+                    <SelectItem value={NEW_SEMESTER_VALUE} data-testid="new-semester-option">
+                      <PlusIcon />
+                      New semester
+                    </SelectItem>
+                  </>
+                )}
               </SelectContent>
             </Select>
           </div>
@@ -92,6 +114,8 @@ export function RecruitingShell({
       </nav>
 
       <BookingLinkGate>{children}</BookingLinkGate>
+
+      {creating && <NewSemesterDialog cycles={cycles} onClose={() => setCreating(false)} />}
     </section>
   )
 }

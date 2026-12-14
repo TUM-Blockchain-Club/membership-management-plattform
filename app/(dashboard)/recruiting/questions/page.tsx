@@ -12,7 +12,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const context = await loadRecruitingPage(params.cycle)
   if (context.kind === 'unavailable') return <RecruitingUnavailable message={context.message} />
   const { access, cycle } = context
-  if (!cycle) return <NoCycleState canManageCycles={access.capabilities.manage_cycles} />
+  if (!cycle) return <NoCycleState canCreateCycles={access.capabilities.create_cycles} />
   const definition = await getCycleFormDefinition(cycle, access.db)
   if (!definition) return <RecruitingUnavailable message={`Form version ${cycle.form_version} is missing.`} />
   return <QuestionsList definition={definition} cycleName={cycle.name} />

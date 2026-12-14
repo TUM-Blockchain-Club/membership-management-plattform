@@ -13,6 +13,7 @@ export const RECRUITING_ADMIN_SCOPE = 'recruiting'
 export const NO_RECRUITING_CAPABILITIES: RecruitingCapabilities = {
   access: false,
   edit_templates: false,
+  create_cycles: false,
   manage_cycles: false,
 }
 
@@ -32,7 +33,8 @@ export function isPresidentOrVicePresident(member: RecruitingPermissionMember | 
  * Capabilities for a member:
  * - `access`: Board Member or the delegated `recruiting` admin scope.
  * - `edit_templates`: Board Member.
- * - `manage_cycles` (create semesters, edit dates, reopen outcomes): Board Member who is President or VP.
+ * - `create_cycles` (create the next semester): Board Member. The non-board `recruiting` scope is not enough.
+ * - `manage_cycles` (edit dates, reopen outcomes, the Settings page): Board Member who is President or VP.
  */
 export function getRecruitingCapabilities(
   member: RecruitingPermissionMember | null | undefined,
@@ -43,6 +45,7 @@ export function getRecruitingCapabilities(
   return {
     access: board || hasRecruitingScope,
     edit_templates: board,
+    create_cycles: board,
     manage_cycles: board && isPresidentOrVicePresident(member),
   }
 }

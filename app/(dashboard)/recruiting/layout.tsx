@@ -9,7 +9,11 @@ export default async function RecruitingLayout({ children }: { children: ReactNo
   const context = await loadRecruitingPage(undefined)
   if (context.kind === 'unavailable') return <RecruitingUnavailable message={context.message} />
   return (
-    <RecruitingShell cycles={context.cycles} canManageCycles={context.access.capabilities.manage_cycles}>
+    <RecruitingShell
+      cycles={context.cycles}
+      canManageCycles={context.access.capabilities.manage_cycles}
+      canCreateCycles={context.access.capabilities.create_cycles}
+    >
       {children}
     </RecruitingShell>
   )

@@ -52,7 +52,8 @@ modules (`lib/recruiting/*`, `lib/server/recruiting/*`) and every epoch. Types n
 | --- | --- |
 | `access` | `Role = 'Board Member'` or an `admin_assignments` row with scope `recruiting` |
 | `edit_templates` | Board Member |
-| `manage_cycles` (create cycle, edit dates, reopen) | Board Member whose `Department` (comma-separated) contains `President` or `Vice President` |
+| `create_cycles` (create cycle) | Board Member (the non-board `recruiting` scope is not enough); `supabase/recruiting_e10_board_create_cycle.sql` |
+| `manage_cycles` (edit dates, reopen, Settings page) | Board Member whose `Department` (comma-separated) contains `President` or `Vice President` |
 
 Status is not checked (same as `check_email_has_admin_scope`); inactive members keep access until the
 scope is revoked or the role changes. UI visibility additionally applies Normal Member View:
@@ -67,7 +68,7 @@ scope is revoked or the role changes. UI visibility additionally applies Normal 
 else the next upcoming one, else the most recently closed one.
 
 ```json
-{ "id": "sose-2027", "name": "Summer semester 2027", "opens_at": "...", "closes_at": "...",
+{ "id": "sose-2027", "name": "SoSe 27", "opens_at": "...", "closes_at": "...",
   "phase": "upcoming | open | screening | closed", "form_version": 1, "form_definition": { ... } }
 ```
 
@@ -128,7 +129,7 @@ Sets outcome `withdrawn` (`outcome_by = null`), logs `withdrawn` with `{ by: 'ap
 
 | RPC | Capability | Returns |
 | --- | --- | --- |
-| `recruiting_create_cycle(p_actor_member_id, p_id, p_name, p_opens_at, p_closes_at, p_screening_due_at, p_automation_enabled = true)` | manage_cycles | `{ ok, cycle }` · `forbidden`, `invalid_payload` (`id`, `name`, `dates`), `conflict` (`id`), `overlap` |
+| `recruiting_create_cycle(p_actor_member_id, p_id, p_name, p_opens_at, p_closes_at, p_screening_due_at, p_automation_enabled = true)` | create_cycles (e10; manage_cycles before) | `{ ok, cycle }` · `forbidden`, `invalid_payload` (`id`, `name`, `dates`), `conflict` (`id`), `overlap` |
 | `recruiting_update_cycle_dates(p_actor_member_id, p_id, p_opens_at, p_closes_at, p_screening_due_at, p_name = null, p_automation_enabled = null)` | manage_cycles | `{ ok, cycle }` · `forbidden`, `invalid_payload`, `overlap`, `not_found` |
 | `recruiting_set_booking_url(p_actor_member_id, p_url)` | access | `{ ok, booking_url }` · `forbidden`, `invalid_payload` (https only, ≤ 500 chars; null/empty clears). Sets the actor's own link. |
 | `recruiting_transition(p_actor_member_id, p_application_id, p_action, p_payload = {}, p_expected_updated_at = null)` | access (reopen: manage_cycles) | `{ ok, application, message_id }` · see 3.1 |
@@ -268,7 +269,7 @@ All under `/api/recruiting`, JSON, guarded by `requireRecruitingApi(capability)`
 | E5 | `GET /templates` | access | – | `{ ok, templates: RecruitingEmailTemplateRow[], can_edit }` |
 | E5 | `PUT /templates/[key]` | edit_templates | `{ subject, body_md }` | `{ ok, template }` |
 | E5 | `GET /cycles` | access | – | `{ ok, cycles: RecruitingCycle[] }` |
-| E5 | `POST /cycles` | manage_cycles | `{ id, name, opens_at, closes_at, screening_due_at, automation_enabled? }` | `{ ok, cycle }` |
+| E5 | `POST /cycles` | create_cycles | `{ id, opens_at, closes_at, screening_due_at, automation_enabled? }`; `id` must be canonical (`sose-2027`, `wise-2027-28`), the name is derived from it (`SoSe 27`, `WiSe 27/28`) and a `name` in the body is ignored | `{ ok, cycle }` |
 | E5 | `PATCH /cycles/[cycleId]` | manage_cycles | `{ opens_at, closes_at, screening_due_at, name? }` | `{ ok, cycle }` |
 | E6 | `POST /applications/[applicationId]/actions` | per action | `{ action, payload?, expected_updated_at }` | `RecruitingActionResponse` (`message` = dispatch result) |
 | E6 | `POST /applications/[applicationId]/actions/preview` | access | `{ action }` | `{ ok, to, subject, html, text }` (rendered email for the approval pop-up) |

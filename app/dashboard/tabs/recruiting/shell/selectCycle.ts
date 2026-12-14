@@ -15,3 +15,12 @@ export const PHASE_LABELS: Record<RecruitingCycle['phase'], string> = {
   screening: 'Screening',
   closed: 'Closed',
 }
+
+/** `pathname?…&cycle=<id>`: keeps the page and its view params, drops the open side panel (`app`). */
+export function cycleHref(pathname: string, searchParams: { toString(): string }, cycleId: string): string {
+  const params = new URLSearchParams(searchParams.toString())
+  params.set('cycle', cycleId)
+  // The open side panel belongs to the previous semester.
+  params.delete('app')
+  return `${pathname}?${params.toString()}`
+}

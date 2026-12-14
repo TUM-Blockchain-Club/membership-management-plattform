@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 import {
+  RECRUITING_CAPABILITIES,
   RECRUITING_DEPARTMENTS,
   RECRUITING_FINAL_DEPARTMENTS,
   RECRUITING_TEMPLATE_KEYS,
@@ -158,11 +159,20 @@ test('pipeline table follows plan 5.2', () => {
 })
 
 test('permissions mirror recruiting_member_can and Normal Member View', () => {
-  expect(getRecruitingCapabilities({ Role: 'Core Member' }, false)).toEqual({ access: false, edit_templates: false, manage_cycles: false })
-  expect(getRecruitingCapabilities({ Role: 'Board Member', Department: 'IT & Development' }, false)).toEqual({ access: true, edit_templates: true, manage_cycles: false })
-  expect(getRecruitingCapabilities({ Role: 'Board Member', Department: 'Vice President' }, false).manage_cycles).toBe(true)
+  expect(getRecruitingCapabilities({ Role: 'Core Member' }, false)).toEqual({ access: false, edit_templates: false, create_cycles: false, manage_cycles: false })
+  expect(getRecruitingCapabilities({ Role: 'Board Member', Department: 'IT & Development' }, false)).toEqual({ access: true, edit_templates: true, create_cycles: true, manage_cycles: false })
+  expect(getRecruitingCapabilities({ Role: 'Board Member', Department: 'Vice President' }, false)).toEqual({ access: true, edit_templates: true, create_cycles: true, manage_cycles: true })
   expect(getRecruitingCapabilities({ Role: 'Core Member', Department: 'President' }, true).manage_cycles).toBe(false)
+  // The non-board `recruiting` scope gives access, but not semester creation.
+  expect(getRecruitingCapabilities({ Role: 'Core Member', Department: 'Research' }, true)).toEqual({ access: true, edit_templates: false, create_cycles: false, manage_cycles: false })
+  expect(getRecruitingCapabilities({ Role: ' Board Member ', Department: 'Marketing' }, false).create_cycles).toBe(true)
   expect(getRecruitingCapabilities(null, true).access).toBe(false)
+  // The e10 migration extends recruiting_member_can with every TS capability and gates creation on create_cycles.
+  const e10 = readFileSync('supabase/recruiting_e10_board_create_cycle.sql', 'utf8')
+  for (const capability of RECRUITING_CAPABILITIES) expect(e10).toContain(`when '${capability}' then`)
+  expect(e10).toContain(`when 'create_cycles' then btrim(coalesce(m."Role",''))='Board Member'\n`)
+  expect(e10).toContain(`recruiting_member_can(p_actor_member_id, 'create_cycles') then return public.recruiting_error('forbidden')`)
+  expect(e10).not.toContain(`recruiting_member_can(p_actor_member_id, 'manage_cycles')`)
   expect(canShowRecruitingWorkspace({ isBoardMember: true, hasRecruitingScope: false, forceMemberView: true })).toBe(false)
   expect(canShowRecruitingWorkspace({ isBoardMember: false, hasRecruitingScope: true, forceMemberView: false })).toBe(true)
 })

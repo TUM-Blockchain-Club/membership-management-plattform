@@ -4,7 +4,7 @@ import 'server-only'
 // Callers must have checked the actor's capability first (see ./access.ts); every RPC re-checks it.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
-import type { RecruitingCyclePhase, RecruitingRecommendation } from '@/lib/recruiting/constants'
+import type { RecruitingCapability, RecruitingCyclePhase, RecruitingRecommendation } from '@/lib/recruiting/constants'
 import type { RecruitingAnswers } from '@/lib/recruiting/formDefinition'
 import type { RecruitingAction } from '@/lib/recruiting/pipeline'
 import type {
@@ -133,7 +133,7 @@ export const updateCycleDates = (args: {
 // Members and capabilities
 // ---------------------------------------------------------------------------------------------
 
-export const memberCan = (memberId: number, capability: 'access' | 'edit_templates' | 'manage_cycles') =>
+export const memberCan = (memberId: number, capability: RecruitingCapability) =>
   rpc<boolean>('recruiting_member_can', { p_member_id: memberId, p_capability: capability })
 
 export const setBookingUrl = (actorMemberId: number, url: string | null) =>

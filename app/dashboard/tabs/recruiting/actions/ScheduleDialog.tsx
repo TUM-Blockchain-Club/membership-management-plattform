@@ -13,7 +13,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import type { RecruitingApplicationListItem, RecruitingMemberSummary } from '@/lib/recruiting/types'
-import { berlinLocalToIso, formatBerlin, isoToBerlinLocal } from '../settings/cycleForm'
+import { berlinLocalToIso, formatBerlin, isoToBerlinLocal } from '../cycles/cycleForm'
 import { RECRUITING_MAX_CO_INTERVIEWERS, type RecruitingActionPayload } from './actionModel'
 import { useActionContext } from './useRecruitingAction'
 import { cn } from '@/lib/utils'

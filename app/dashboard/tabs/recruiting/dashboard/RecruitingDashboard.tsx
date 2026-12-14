@@ -3,16 +3,16 @@
 // /recruiting/dashboard: what needs attention first, then the numbers that replace the tracker's
 // Overview tab. Server-rendered with the same body as GET /api/recruiting/dashboard; SWR refreshes
 // it every 60 seconds and on focus, keeping the last good data on screen if a refresh fails.
-import Link from 'next/link'
 import useSWR from 'swr'
-import { CalendarPlusIcon, InboxIcon, RefreshCwIcon } from 'lucide-react'
+import { InboxIcon, RefreshCwIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { cn } from '@/lib/utils'
 import { AttentionPanel } from './AttentionPanel'
 import { deadlineTiles, decisionEmailsDetail, formatDateTime, formatInteger, formatRelative, formatTime } from './format'
 import type { RecruitingDashboardMetrics, RecruitingDashboardResponse } from './metrics'
+import { NoCycleState } from '../shell/NoCycleState'
 import { StatTile } from './parts'
 import { AvailabilityCard, CoverageCard, DepartmentsCard, FunnelCard, OwnersCard } from './Sections'
 import { TimelineChart } from './TimelineChart'
@@ -28,7 +28,7 @@ async function fetchDashboard(url: string): Promise<RecruitingDashboardResponse>
   return payload as RecruitingDashboardResponse
 }
 
-export function RecruitingDashboard({ initial, canManageCycles }: { initial: RecruitingDashboardResponse; canManageCycles: boolean }) {
+export function RecruitingDashboard({ initial, canCreateCycles }: { initial: RecruitingDashboardResponse; canCreateCycles: boolean }) {
   const cycleId = initial.cycle?.id ?? null
   const { data, error, isValidating, mutate } = useSWR(cycleId ? dashboardKey(cycleId) : null, fetchDashboard, {
     fallbackData: initial,
@@ -39,7 +39,7 @@ export function RecruitingDashboard({ initial, canManageCycles }: { initial: Rec
   })
   const body = data ?? initial
 
-  if (!body.cycle) return <NoCycle canManageCycles={canManageCycles} />
+  if (!body.cycle) return <NoCycleState canCreateCycles={canCreateCycles} page="dashboard" />
   const { cycle, metrics } = body
   if (!metrics) return null
 
@@ -146,23 +146,3 @@ function KeyNumbers({ cycle, metrics, datesOnly = false }: { cycle: NonNullable<
   )
 }
 
-function NoCycle({ canManageCycles }: { canManageCycles: boolean }) {
-  return (
-    <Empty className="border border-dashed border-border bg-card/40" data-testid="dashboard-no-cycle">
-      <EmptyHeader>
-        <EmptyMedia variant="icon"><CalendarPlusIcon /></EmptyMedia>
-        <EmptyTitle>No semester yet</EmptyTitle>
-        <EmptyDescription>
-          {canManageCycles
-            ? 'Create the first recruiting semester with its dates. The dashboard fills in as applications arrive.'
-            : 'The President or Vice President creates recruiting semesters. The dashboard fills in once one exists.'}
-        </EmptyDescription>
-      </EmptyHeader>
-      {canManageCycles && (
-        <EmptyContent>
-          <Button asChild><Link href="/recruiting/settings">Create a semester</Link></Button>
-        </EmptyContent>
-      )}
-    </Empty>
-  )
-}

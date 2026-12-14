@@ -619,9 +619,51 @@ try {
   }
   console.log('ok - go-live migration applies twice; final department uses External Relations')
 
+  // --- Every Board Member creates semesters; edit/reopen stay President/VP --------------------------
+  {
+    const e10 = readFileSync('supabase/recruiting_e10_board_create_cycle.sql', 'utf8')
+    assert.equal(can(BOARD, 'create_cycles'), false, 'unknown before e10')
+    sql(e10)
+    sql(e10)
+    const caps = ['access', 'edit_templates', 'create_cycles', 'manage_cycles']
+    const expectedE10 = {
+      [PRESIDENT]: [true, true, true, true], [BOARD]: [true, true, true, false], [DELEGATE]: [true, false, false, false],
+      [MEMBER]: [false, false, false, false], [VP]: [true, true, true, true], [INACTIVE]: [false, false, false, false],
+      [NO_LINK_BOARD]: [true, true, true, false], 999: [false, false, false, false],
+    }
+    for (const [id, expectedCaps] of Object.entries(expectedE10)) {
+      assert.deepEqual(caps.map((cap) => can(id, cap)), expectedCaps, `capabilities of ${id} after e10`)
+    }
+    for (const actor of [MEMBER, DELEGATE, INACTIVE]) {
+      assert.equal(createCycle(actor, 'sose-2032', iso(2200 * DAY), iso(2210 * DAY), iso(2220 * DAY)).error, 'forbidden')
+    }
+    const created = createCycle(BOARD, 'sose-2032', iso(2200 * DAY), iso(2210 * DAY), iso(2220 * DAY))
+    assert.equal(created.ok, true, JSON.stringify(created))
+    assert.equal(created.cycle.created_by, BOARD)
+    assert.equal(scalar(`select relispartition from pg_class where oid = 'public.recruiting_applications_sose_2032'::regclass`), 't')
+    assertLockedDown('recruiting_applications_sose_2032')
+    // Editing dates and reopening outcomes still need President/VP.
+    const updateDates = (actor) => svc(`public.recruiting_update_cycle_dates(${actor}, 'sose-2032', ${q(iso(2201 * DAY))}::timestamptz,
+      ${q(iso(2210 * DAY))}::timestamptz, ${q(iso(2220 * DAY))}::timestamptz)`)
+    assert.equal(updateDates(BOARD).error, 'forbidden')
+    assert.equal(updateDates(VP).ok, true)
+    const decided = manual(BOARD).application_id
+    assert.equal(transition(BOARD, decided, 'reject').ok, true)
+    assert.equal(transition(BOARD, decided, 'reopen').error, 'forbidden')
+    assert.equal(transition(PRESIDENT, decided, 'reopen').ok, true)
+    // Same privileges and security settings as before.
+    for (const fn of ['recruiting_member_can(bigint,text)', 'recruiting_create_cycle(bigint,text,text,timestamptz,timestamptz,timestamptz,boolean)']) {
+      assert.equal(scalar(`select string_agg(r, ',' order by r) from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r, 'public.${fn}', 'execute')`), 'service_role', fn)
+      assert.equal(scalar(`select prosecdef::text || ' ' || array_to_string(proconfig, ',') from pg_proc where oid = 'public.${fn}'::regprocedure`), 'true search_path=""', fn)
+    }
+  }
+  console.log('ok - e10 applies twice; every Board Member creates semesters, edit dates and reopen stay President/VP')
+
   sql(migration)
   sql(readFileSync('supabase/recruiting_e9_golive.sql', 'utf8'))
-  assert.equal(scalar('select count(*) from public.recruiting_cycles'), '5')
+  sql(readFileSync('supabase/recruiting_e10_board_create_cycle.sql', 'utf8'))
+  assert.equal(scalar('select count(*) from public.recruiting_cycles'), '6')
+  assert.equal(can(BOARD, 'create_cycles'), true, 'e10 re-applied after recruiting.sql')
   console.log('PASS: recruiting database')
 } finally {
   if (started) server('pg_ctl', ['-D', join(dir, 'data'), '-m', 'immediate', '-w', 'stop'])

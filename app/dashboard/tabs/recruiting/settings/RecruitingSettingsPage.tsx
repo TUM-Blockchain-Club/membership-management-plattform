@@ -11,8 +11,8 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import type { RecruitingCyclePhase } from '@/lib/recruiting/constants'
 import type { RecruitingCycle } from '@/lib/recruiting/types'
 import { cn } from '@/lib/utils'
-import { CycleDialog } from './CycleDialog'
-import { formatBerlin } from './cycleForm'
+import { CycleDialog } from '../cycles/CycleDialog'
+import { formatBerlin } from '../cycles/cycleForm'
 
 const PHASES: Record<RecruitingCyclePhase, { label: string; className: string; hint: string }> = {
   upcoming: { label: 'Upcoming', className: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-400', hint: 'Not open yet' },

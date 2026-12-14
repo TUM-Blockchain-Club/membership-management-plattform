@@ -27,7 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { isRecruitingAction, type RecruitingAction } from '@/lib/recruiting/pipeline'
 import type { RecruitingApplicationListItem, RecruitingMemberSummary } from '@/lib/recruiting/types'
 import { cn } from '@/lib/utils'
-import { formatBerlin } from '../settings/cycleForm'
+import { formatBerlin } from '../cycles/cycleForm'
 import { getActionButtons, type ActionButtonModel } from './actionModel'
 import { useRecruitingActionFlow } from './ActionFlow'
 import { useActionContext } from './useRecruitingAction'

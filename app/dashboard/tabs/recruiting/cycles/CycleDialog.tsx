@@ -38,6 +38,14 @@ const DATE_FIELDS: { field: DateField; label: string; description: string }[] = 
   { field: 'screening_due_at', label: 'Screening deadline', description: 'By then every application should have its 2 reviews. Shown on the dashboard.' },
 ]
 
+/**
+ * Create or edit a semester. Used by the Settings page (create and edit, President/VP) and by the
+ * semester selector / empty state (create only, every Board Member).
+ *
+ * Create proposes the semester after the latest existing one and always names it by the pattern
+ * (`SoSe 27`, `WiSe 27/28`); the name is not editable there. Edit keeps the stored name as it is
+ * unless someone changes it by hand.
+ */
 export function CycleDialog({
   mode,
   cycle,
@@ -54,8 +62,8 @@ export function CycleDialog({
   const suggestion = useMemo(() => suggestNextSeason(cycles.map((item) => item.id)), [cycles])
   const [season, setSeason] = useState<RecruitingSeason>(suggestion.season)
   const [year, setYear] = useState(String(suggestion.year))
-  const [name, setName] = useState(cycle?.name ?? cycleNameFor(suggestion.season, suggestion.year))
-  const [nameEdited, setNameEdited] = useState(mode === 'edit')
+  // Edit mode only: create derives the name from season and year.
+  const [editedName, setEditedName] = useState(cycle?.name ?? '')
   const [dates, setDates] = useState<Record<DateField, string>>({
     opens_at: isoToBerlinLocal(cycle?.opens_at),
     closes_at: isoToBerlinLocal(cycle?.closes_at),
@@ -70,6 +78,7 @@ export function CycleDialog({
   const yearNumber = Number(year)
   const yearValid = /^\d{4}$/.test(year) && yearNumber >= 2020 && yearNumber <= 2099
   const id = mode === 'edit' ? cycle!.id : yearValid ? cycleIdFor(season, yearNumber) : ''
+  const name = mode === 'edit' ? editedName : yearValid ? cycleNameFor(season, yearNumber) : ''
   const isoDates = {
     opens_at: berlinLocalToIso(dates.opens_at),
     closes_at: berlinLocalToIso(dates.closes_at),
@@ -85,8 +94,10 @@ export function CycleDialog({
         if (idProblem) result.year = idProblem.message
       }
     }
-    const nameProblem = validateCycleName(name)
-    if (nameProblem) result.name = nameProblem.message
+    if (mode === 'edit') {
+      const nameProblem = validateCycleName(name)
+      if (nameProblem) result.name = nameProblem.message
+    }
     const windowProblem = validateCycleWindow(isoDates, cycles, mode === 'edit' ? cycle!.id : id)
     if (windowProblem) result[windowProblem.field] = windowProblem.message
     return result
@@ -115,7 +126,6 @@ export function CycleDialog({
   function chooseSeason(nextSeason: RecruitingSeason, nextYear: string) {
     setSeason(nextSeason)
     setYear(nextYear)
-    if (!nameEdited && /^\d{4}$/.test(nextYear)) setName(cycleNameFor(nextSeason, Number(nextYear)))
   }
 
   function setDate(field: DateField, value: string) {
@@ -132,9 +142,9 @@ export function CycleDialog({
     setSaving(true)
     setServerError(null)
     try {
+      // Create sends only the id; the server derives the name from it.
       const body = {
-        ...(mode === 'create' ? { id } : {}),
-        name: name.trim(),
+        ...(mode === 'create' ? { id } : { name: name.trim() }),
         opens_at: isoDates.opens_at,
         closes_at: isoDates.closes_at,
         screening_due_at: isoDates.screening_due_at,
@@ -163,7 +173,7 @@ export function CycleDialog({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose() }}>
-      <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col gap-0 overflow-hidden p-0" showCloseButton={!saving}>
+      <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col gap-0 overflow-hidden p-0" showCloseButton={!saving} data-testid="cycle-dialog">
         <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-12">
           <DialogTitle>{mode === 'create' ? 'New semester' : `Edit ${cycle!.name}`}</DialogTitle>
           <DialogDescription>
@@ -210,17 +220,27 @@ export function CycleDialog({
             </div>
           )}
 
-          <Field data-invalid={Boolean(show('name')) || undefined}>
-            <FieldLabel htmlFor="cycle-name">Name</FieldLabel>
-            <Input
-              id="cycle-name"
-              value={name}
-              maxLength={CYCLE_NAME_MAX_LENGTH}
-              onChange={(event) => { setName(event.target.value); setNameEdited(true) }}
-              aria-invalid={Boolean(show('name')) || undefined}
-            />
-            {show('name') ? <FieldError>{show('name')}</FieldError> : <FieldDescription className="text-xs">Shown on the website and in emails as {'{{cycle_name}}'}.</FieldDescription>}
-          </Field>
+          {mode === 'create' ? (
+            <Field>
+              <FieldLabel htmlFor="cycle-name">Name</FieldLabel>
+              <Input id="cycle-name" value={name || '–'} readOnly className="bg-muted/40" />
+              <FieldDescription className="text-xs">
+                Set by the semester (SoSe 27, WiSe 27/28, …). Shown on the website and in emails as {'{{cycle_name}}'}.
+              </FieldDescription>
+            </Field>
+          ) : (
+            <Field data-invalid={Boolean(show('name')) || undefined}>
+              <FieldLabel htmlFor="cycle-name">Name</FieldLabel>
+              <Input
+                id="cycle-name"
+                value={editedName}
+                maxLength={CYCLE_NAME_MAX_LENGTH}
+                onChange={(event) => setEditedName(event.target.value)}
+                aria-invalid={Boolean(show('name')) || undefined}
+              />
+              {show('name') ? <FieldError>{show('name')}</FieldError> : <FieldDescription className="text-xs">Shown on the website and in emails as {'{{cycle_name}}'}.</FieldDescription>}
+            </Field>
+          )}
 
           {DATE_FIELDS.map(({ field, label, description }) => {
             const message = show(field) ?? (serverError?.field === field ? serverError.message : null)

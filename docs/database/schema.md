@@ -710,7 +710,9 @@ Child tables carry `cycle_id` + `application_id` with a composite FK to `recruit
   recently closed; `id`, `name`, `opens_at`, `closes_at`, `phase`, `form_version`, `form_definition`.
 - Anon (website): `recruiting_submit_application`, `recruiting_withdraw_preview`,
   `recruiting_withdraw_application`.
-- Service role only: `recruiting_member_can`, `recruiting_cycle_phase`, `recruiting_create_cycle`,
+- Service role only: `recruiting_member_can` (capabilities `access`, `edit_templates`,
+  `create_cycles` from `recruiting_e10_board_create_cycle.sql`, `manage_cycles`),
+  `recruiting_cycle_phase`, `recruiting_create_cycle`,
   `recruiting_update_cycle_dates`, `recruiting_set_booking_url`, `recruiting_transition`,
   `recruiting_add_manual_application`, `recruiting_submit_review`, `recruiting_toggle_potential`,
   `recruiting_add_note`, `recruiting_update_template`, `recruiting_claim_messages`,
@@ -772,6 +774,32 @@ Applied to production on 2026-12-14 (see `docs/recruiting/go-live-log.md`). Idem
 - `recruiting_settings.website_base_url` = `https://tum-blockchain.com` (no `www`).
 - Re-running `supabase/recruiting.sql` restores the old `recruiting_transition`; always re-apply this
   file afterwards.
+
+### Recruiting: Board Members create semesters (`supabase/recruiting_e10_board_create_cycle.sql`)
+
+**Apply in production before deploying** the platform change that adds "New semester" to the
+semester selector. Apply after `supabase/recruiting.sql`; idempotent.
+
+- `recruiting_member_can(p_member_id, p_capability)` gains the capability `create_cycles`:
+  `Role = 'Board Member'` (trimmed). The non-board `recruiting` admin scope does not grant it.
+  Capabilities now: `access`, `edit_templates`, `create_cycles`, `manage_cycles`. TS mirror:
+  `getRecruitingCapabilities()` in `lib/recruiting/permissions.ts`.
+- `recruiting_create_cycle(...)` checks `create_cycles` instead of `manage_cycles`. Nothing else in
+  the function changed (validation, overlap, partition creation, `cycle_created` event).
+- Unchanged and still `manage_cycles` (Board Member whose Department lists President or Vice
+  President): `recruiting_update_cycle_dates`, reopening outcomes in `recruiting_transition`, and the
+  `/recruiting/settings` page.
+- Both functions are recreated with `create or replace` from their definition in
+  `supabase/recruiting.sql`; privileges stay service-role only, `SECURITY DEFINER` with an empty
+  `search_path`. Re-running `supabase/recruiting.sql` restores the old definitions; always re-apply
+  this file afterwards.
+- Semester names: `POST /api/recruiting/cycles` derives the name from the (canonical) id, e.g.
+  `sose-2027` → `SoSe 27`, `wise-2027-28` → `WiSe 27/28`. The database only checks 1–80 characters
+  (`recruiting_cycles_name_check`), so existing rows keep their names (the imported `wise-2026-27`
+  is called "Winter semester 2026/27").
+
+Tests: `pnpm test:recruiting:db` (applies the file twice and checks capabilities, creation by a
+Board Member, and that editing dates and reopening still need President/VP).
 
 ## Known Documentation And Type Gaps
 

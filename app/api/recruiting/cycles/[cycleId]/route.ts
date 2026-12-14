@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { recruitingErrorResponse, requireRecruitingApi } from '@/lib/server/recruiting/access'
 import { listCycles, updateCycleDates, withPhase } from '@/lib/server/recruiting/db'
-import { validateCycleName } from '@/app/dashboard/tabs/recruiting/settings/cycleForm'
+import { validateCycleName } from '@/app/dashboard/tabs/recruiting/cycles/cycleForm'
 import {
   cycleRpcErrorResponse,
   invalidBody,

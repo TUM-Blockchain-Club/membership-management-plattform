@@ -1,7 +1,7 @@
-// Pure helpers for the semester settings page and the /api/recruiting/cycles routes: cycle ids and
-// names from season + year, Europe/Berlin wall-clock <-> UTC conversion, and the date rules the
-// database enforces (`recruiting_cycles_dates_check`, `recruiting_cycles_no_overlap`). Safe to
-// import from client and server code.
+// Pure helpers for the semester dialog (Settings page and semester selector) and the
+// /api/recruiting/cycles routes: cycle ids and names from season + year, Europe/Berlin wall-clock
+// <-> UTC conversion, and the date rules the database enforces (`recruiting_cycles_dates_check`,
+// `recruiting_cycles_no_overlap`). Safe to import from client and server code.
 import { RECRUITING_CYCLE_ID_PATTERN } from '@/lib/recruiting/constants'
 
 export const RECRUITING_TIME_ZONE = 'Europe/Berlin'
@@ -22,15 +22,29 @@ export function cycleIdFor(season: RecruitingSeason, year: number): string {
   return `wise-${year}-${String((year + 1) % 100).padStart(2, '0')}`
 }
 
+const twoDigits = (year: number) => String(year % 100).padStart(2, '0')
+
+/**
+ * Semester names follow one pattern with two-digit years: `SoSe 27` for the summer semester,
+ * `WiSe 27/28` for the winter semester starting in 2027. New semesters always get this name;
+ * existing rows keep whatever name they were created with.
+ */
 export function cycleNameFor(season: RecruitingSeason, year: number): string {
-  if (season === 'sose') return `Summer semester ${year}`
-  return `Winter semester ${year}/${String((year + 1) % 100).padStart(2, '0')}`
+  if (season === 'sose') return `SoSe ${twoDigits(year)}`
+  return `WiSe ${twoDigits(year)}/${twoDigits(year + 1)}`
 }
 
 export function parseCycleId(id: string): { season: RecruitingSeason; year: number } | null {
   const match = /^(wise|sose)-([0-9]{4})/.exec(id)
   if (!match || !RECRUITING_CYCLE_ID_PATTERN.test(id)) return null
   return { season: match[1] as RecruitingSeason, year: Number(match[2]) }
+}
+
+/** The pattern name for a canonical cycle id (`sose-2027` → `SoSe 27`), or null for anything else. */
+export function cycleNameForId(id: string): string | null {
+  const parsed = parseCycleId(id)
+  if (!parsed || cycleIdFor(parsed.season, parsed.year) !== id) return null
+  return cycleNameFor(parsed.season, parsed.year)
 }
 
 /** The semester after the latest existing one, or the next one by calendar when there is none. */
@@ -185,7 +199,8 @@ export function validateCycleName(name: unknown): CycleValidationError | null {
 }
 
 export function validateCycleId(id: unknown, cycles: Pick<CycleSummary, 'id' | 'name'>[] = []): CycleValidationError | null {
-  if (typeof id !== 'string' || !RECRUITING_CYCLE_ID_PATTERN.test(id)) {
+  // Only canonical ids (`wise-2027-28`, `sose-2027`): the name is derived from them.
+  if (typeof id !== 'string' || cycleNameForId(id) === null) {
     return { field: 'id', error: 'invalid_payload', message: 'The semester id must look like wise-2027-28 or sose-2027.' }
   }
   const existing = cycles.find((cycle) => cycle.id === id)

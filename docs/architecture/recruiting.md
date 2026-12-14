@@ -75,7 +75,8 @@ are not partitioned. Only one cycle can be open at a time (exclusion constraint 
 | --- | --- | --- |
 | `access` | Board Members, plus anyone with the `recruiting` scope in Admin Access | Everything in the workspace: views, reviews, marks, notes, manual add, all pipeline actions |
 | `edit_templates` | Board Members | Templates page |
-| `manage_cycles` | Board Members whose Department contains President or Vice President | Create semesters, edit dates, reopen outcomes |
+| `create_cycles` | Board Members (not the non-board `recruiting` scope) | "New semester" in the semester selector and the empty state; `POST /api/recruiting/cycles` |
+| `manage_cycles` | Board Members whose Department contains President or Vice President | Settings page, edit dates, reopen outcomes |
 
 Checked twice: in the route (`requireRecruitingApi`) and in every RPC
 (`recruiting_member_can(p_actor_member_id, capability)`). Recruiting tables have RLS on and no
@@ -153,9 +154,9 @@ scope `recruiting` is added). Use `localhost`, not `127.0.0.1`, for both apps.
 
 Things to know:
 
-- Create the semester on `/recruiting/settings` (automation on). The website follows within about
-  a minute: its pages are cached for 60 s, so the first visit after a change can still show the
-  previous state.
+- Create the semester with "New semester" in the semester selector or on `/recruiting/settings`
+  (automation on). The website follows within about a minute: its pages are cached for 60 s, so the
+  first visit after a change can still show the previous state.
 - The first `gmail-sync` run only stores Gmail's current history id; replies that arrived before it
   are not matched. Run it once before injecting replies (production runs it every minute).
 - Interview invites and decisions start their own Gmail thread; only follow-ups continue the

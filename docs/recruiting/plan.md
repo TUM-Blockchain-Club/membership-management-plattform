@@ -134,8 +134,11 @@ Principles (consistent with `AGENTS.md`):
 
 ### 5.1 Cycle
 
-A cycle is one intake, e.g. `sose-2027` "Summer semester 2027". It has three dates, all set by the
-President or VP:
+A cycle is one intake, e.g. `sose-2027` "SoSe 27". Names follow one pattern with two-digit years:
+SoSe 26, WiSe 26/27, SoSe 27, WiSe 27/28, … (`cycleNameFor` in
+`app/dashboard/tabs/recruiting/cycles/cycleForm.ts`; the server derives the name from the id when a
+semester is created). Any Board Member creates the next semester; its three dates can later be
+changed only by the President or VP:
 
 | Date | Effect |
 | --- | --- |
@@ -189,7 +192,8 @@ and is enforced again in the `recruiting_transition` RPC.
 | Review, mark potential, notes, add applicant manually | yes | yes | yes |
 | Invite, schedule, interviewed, accept, reject, withdraw | yes | yes (assumption 2) | yes |
 | Edit email templates | yes | view only | yes |
-| Create semesters, edit dates, reopen outcomes | no | no | yes |
+| Create the next semester (`create_cycles`: "New semester" in the semester selector) | yes | no | yes |
+| Edit dates, reopen outcomes, Settings page (`manage_cycles`) | no | no | yes |
 | Grant the `recruiting` scope | via `/admin-access` (existing, board only) | no | yes |
 
 Implementation: add `recruiting` to `admin_assignments` scopes and
@@ -215,7 +219,8 @@ recruiting_applications              (parent, PARTITION BY LIST (cycle_id))
   Supabase table editor.
 - The platform code queries the parent with `cycle_id = ...`, so no code changes are needed when a
   new semester starts, and functions, types and policies are written once.
-- Creating a semester on the settings page calls `recruiting_create_cycle`, which inserts the cycle
+- Creating a semester ("New semester" in the semester selector, or the settings page) calls
+  `recruiting_create_cycle`, which inserts the cycle
   and creates its partition with RLS enabled and all `anon`/`authenticated` privileges revoked.
   (A partition queried directly by name does not inherit the parent's policies, so the function
   locks each one down, and a test checks it.)
@@ -317,7 +322,7 @@ at the top (defaults to the open cycle, otherwise the latest one).
 | `/recruiting/dashboard` | Numbers and lists that replace the spreadsheet's Overview (section 8.6). |
 | `/recruiting/questions` | Read-only list of the selected semester's form questions: order, wording, type, options, required. |
 | `/recruiting/templates` | Markdown template editor (section 10.3). |
-| `/recruiting/settings` | President/VP only: create a semester, edit its three dates. |
+| `/recruiting/settings` | President/VP only: create a semester, edit its three dates. Every Board Member can also create the next semester from the semester selector ("New semester"). |
 
 ### 8.2 Booking link gate
 

@@ -11,7 +11,7 @@ import {
   validateCycleWindow,
   type CycleValidationError,
   type CycleWindow,
-} from '@/app/dashboard/tabs/recruiting/settings/cycleForm'
+} from '@/app/dashboard/tabs/recruiting/cycles/cycleForm'
 
 export async function readJsonObject(request: Request): Promise<Record<string, unknown> | null> {
   try {
@@ -49,7 +49,7 @@ export function parseCycleWindow(
 /** Turns an RPC business error into a helpful JSON response. */
 export function cycleRpcErrorResponse(
   result: Extract<RecruitingCycleResult, { ok: false }>,
-  context: { id: string; window: CycleWindow; cycles: RecruitingCycle[] },
+  context: { id: string; window: CycleWindow; cycles: RecruitingCycle[]; action?: 'create' | 'update' },
 ) {
   const status = statusForRecruitingError(result.error)
   switch (result.error) {
@@ -64,7 +64,9 @@ export function cycleRpcErrorResponse(
     case 'not_found':
       return recruitingErrorResponse(status, 'not_found', 'This semester does not exist (any more).')
     case 'forbidden':
-      return recruitingErrorResponse(status, 'forbidden', 'Only the President and Vice President can manage semesters.')
+      return recruitingErrorResponse(status, 'forbidden', context.action === 'create'
+        ? 'Only Board Members can create semesters.'
+        : 'Only the President and Vice President can change semesters.')
     case 'invalid_payload': {
       if (result.field === 'dates') {
         return recruitingErrorResponse(status, 'invalid_payload',

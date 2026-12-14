@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const context = await loadRecruitingPage(params.cycle)
   if (context.kind === 'unavailable') return <RecruitingUnavailable message={context.message} />
   const { access, cycles, cycle } = context
-  if (!cycle) return <NoCycleState canManageCycles={access.capabilities.manage_cycles} />
+  if (!cycle) return <NoCycleState canCreateCycles={access.capabilities.create_cycles} />
 
   // The first page of data is rendered on the server; SWR then refreshes the same response shape.
   const [{ items, members }, savedViews, formDefinition] = await Promise.all([
