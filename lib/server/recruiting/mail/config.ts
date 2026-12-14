@@ -12,6 +12,7 @@ export type MailConfig = {
   refreshToken: string
   gmailApiBase: string
   tokenUrl: string
+  previewRecipient?: string
 }
 
 type MailConfigResult = { ok: true; config: MailConfig } | { ok: false; error: 'not_configured' }
@@ -23,7 +24,7 @@ export function isPlainEmail(value: string): boolean {
 
 export function getMailConfig(env: NodeJS.ProcessEnv = process.env): MailConfigResult {
   const mailbox = getRecruitingMailbox()
-  // Never forward a real token to a test endpoint, or send live mail from a preview.
+  // Scheduled outbox, follow-ups and sync never use Preview credentials.
   if (env.VERCEL_ENV && env.VERCEL_ENV !== 'production') return missing
   const port = env.RECRUITING_FAKE_GMAIL_PORT
   if (port) {
@@ -35,11 +36,25 @@ export function getMailConfig(env: NodeJS.ProcessEnv = process.env): MailConfigR
     } }
   }
   if (env.VERCEL_ENV !== 'production') return missing
+  return parseGrant(env.RECRUITING_GMAIL_OAUTH_JSON)
+}
+
+// Preview may dispatch one explicitly targeted message. Never inherit the Production grant.
+export function getDispatchConfig(env: NodeJS.ProcessEnv = process.env): MailConfigResult {
+  if (env.VERCEL_ENV !== 'preview') return getMailConfig(env)
+  const recipient = env.RECRUITING_PREVIEW_RECIPIENT?.trim().toLowerCase()
+  if (env.VERCEL_GIT_COMMIT_REF !== 'feat/recruiting' || !recipient || !isPlainEmail(recipient) ||
+      recipient === getRecruitingMailbox() || recipient === RECRUITING_ACCOUNT) return missing
+  return parseGrant(env.RECRUITING_PREVIEW_GMAIL_JSON, recipient)
+}
+
+function parseGrant(value?: string, previewRecipient?: string): MailConfigResult {
+  const mailbox = getRecruitingMailbox()
   try {
-    const { client_id, client_secret, refresh_token } = JSON.parse(env.RECRUITING_GMAIL_OAUTH_JSON ?? '')
+    const { client_id, client_secret, refresh_token } = JSON.parse(value ?? '')
     if (![client_id, client_secret, refresh_token].every(v => typeof v === 'string' && v.trim())) return missing
     return { ok: true, config: {
-      mailbox, clientId: client_id, clientSecret: client_secret, refreshToken: refresh_token,
+      mailbox, previewRecipient, clientId: client_id, clientSecret: client_secret, refreshToken: refresh_token,
       gmailApiBase: 'https://gmail.googleapis.com', tokenUrl: 'https://oauth2.googleapis.com/token',
     } }
   } catch {

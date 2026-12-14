@@ -237,7 +237,8 @@ test('dispatch: renders the stored template, sends from recruiting@ and stores t
   const header = (name) => headers.find((h) => h.name === name)?.value
   assert.equal(header('From'), '"TUM Blockchain Club" <recruiting@tum-blockchain.com>')
   assert.equal(header('Reply-To'), MAILBOX)
-  assert.equal(header('Bcc'), MAILBOX)
+  assert.doesNotMatch(send.raw.split('\r\n\r\n')[0], /^(?:bcc|cc):/im)
+  assert.equal(headers.filter((h) => h.name.toLowerCase() === 'to').length, 1)
   assert.match(header('To'), new RegExp(`<${email}>$`))
   assert.equal(send.requestedThreadId, null, 'a new conversation')
   const html = decodePart(send.raw, 'text/html')
@@ -495,7 +496,7 @@ test('gmail sync: initialises, matches by thread then sender, board replies, ide
   assert.equal(sql(`select coalesce(last_error, '') from public.recruiting_gmail_sync`), '')
 })
 
-test('group forwards, Reply all and Bcc copies are classified once without bodies', async () => {
+test('group forwards, Reply all and historical Bcc copies are classified once without bodies', async () => {
   const applicant = addApplication()
   await mail.dispatch.dispatchMessage(invite(applicant.id))
   const reply = google.receive({ from: MAILBOX })
@@ -583,4 +584,61 @@ test('rendered emails contain no leftover placeholders for the seeded templates'
     assert.deepEqual(mail.templates.findMissingVariables(template, RECRUITING_SAMPLE_VARIABLES, template.key), [], template.key)
     assert.doesNotMatch(rendered.html, /\{\{|tbcvar/)
   }
+})
+
+test('Preview needs a separate branch grant and exactly one test recipient, never a batch sender', () => {
+  const credentials = JSON.stringify({ client_id: 'id', client_secret: 'secret', refresh_token: 'refresh' })
+  const preview = {
+    VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'feat/recruiting', RECRUITING_PREVIEW_RECIPIENT: 'test@example.invalid',
+    RECRUITING_GMAIL_OAUTH_JSON: credentials, RECRUITING_PREVIEW_GMAIL_JSON: credentials,
+  }
+  assert.equal(mail.config.getDispatchConfig(preview).config.previewRecipient, preview.RECRUITING_PREVIEW_RECIPIENT)
+  assert.equal(mail.config.getMailConfig(preview).ok, false)
+  for (const patch of [
+    { VERCEL_GIT_COMMIT_REF: 'main' }, { RECRUITING_PREVIEW_GMAIL_JSON: '' },
+    { RECRUITING_PREVIEW_RECIPIENT: '' }, { RECRUITING_PREVIEW_RECIPIENT: MAILBOX },
+    { RECRUITING_PREVIEW_RECIPIENT: 'a@example.invalid,b@example.invalid' },
+  ]) assert.equal(mail.config.getDispatchConfig({ ...preview, ...patch }).ok, false)
+})
+
+test('website confirmation trigger authenticates, targets one applicant and ignores retries', async (t) => {
+  const { POST } = loadTs('app/api/recruiting/confirmations/route.ts')
+  const { id, email } = addApplication()
+  const key = crypto.randomUUID()
+  const token = 'a'.repeat(64)
+  const tokenHash = sql(`select public.recruiting_hash_token(${q(token)})`)
+  const row = sql(`update public.recruiting_applications set source='website', idempotency_key=${q(key)},
+      withdraw_token_hash=${q(tokenHash)} where id=${q(id)};
+    select public.recruiting_queue_message(a, 'application_received', public.recruiting_applicant_variables(a) ||
+      jsonb_build_object('withdraw_link','https://tum-blockchain.com/membership/withdraw?token=${token}'),null)
+      from public.recruiting_applications a where a.id=${q(id)}`)
+  const secret = 'x'.repeat(64)
+  const post = (body, bearer = secret) => POST(new Request('https://example.invalid/api/recruiting/confirmations', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + bearer }, body: JSON.stringify(body),
+  }))
+  const submitted = { kind: 'application_received', key, cycleId: CYCLE }
+  env({ RECRUITING_DISPATCH_SECRET: secret })
+  t.after(() => env({ RECRUITING_DISPATCH_SECRET: undefined }))
+  assert.equal((await post(submitted, 'y'.repeat(64))).status, 401)
+  assert.equal((await post({ ...submitted, kind: 'acceptance' })).status, 400)
+  assert.equal((await (await post({ ...submitted, cycleId: OFF_CYCLE })).json()).status, 'no_pending')
+  const { config } = mail.config.getMailConfig()
+  const preview = { ...config, previewRecipient: 'another@example.invalid' }
+  t.mock.method(mail.config, 'getDispatchConfig', () => ({ ok: true, config: preview }))
+  assert.equal((await (await post(submitted)).json()).status, 'skipped')
+  assert.equal(message(row).attempts, 0)
+  preview.previewRecipient = email
+  assert.equal((await (await post(submitted)).json()).status, 'sent')
+  assert.equal((await (await post(submitted)).json()).status, 'no_pending')
+  assert.equal(sendsFor(row).length, 1)
+  const raw = sendsFor(row)[0].raw
+  assert.doesNotMatch(raw, /^(bcc|cc):/im)
+  assert.match(decodePart(raw, 'text/plain'), /website-git-feat-recruiting-tumblockchains-projects\.vercel\.app/)
+  assert.equal(json(`select public.recruiting_withdraw_application(${q(token)})::text`).status, 'withdrawn')
+  const withdrawal = { kind: 'withdrawal_confirmed', key: tokenHash }
+  assert.equal((await (await post(withdrawal)).json()).status, 'sent')
+  assert.equal((await (await post(withdrawal)).json()).status, 'no_pending')
+  const withdrawn = messagesOf(id).find(m => m.template_key === 'withdrawal_confirmed')
+  assert.equal(sendsFor(withdrawn.id).length, 1)
+  assert.doesNotMatch(sendsFor(withdrawn.id)[0].raw, /^(bcc|cc):/im)
 })

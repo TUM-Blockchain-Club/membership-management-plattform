@@ -12,8 +12,8 @@ test addresses and inspect the queue before enabling production dispatch.
 - [x] Imported WiSe 26/27 with automation off. Verified 48 applications and 48 private PDFs.
 - [x] Reviewed all seven email templates and completed interviewer permissions (board confirmation).
 - [x] Verified all five cron schedules (board confirmation).
-- [x] Verified recruiting-user@ OAuth scopes and the recruiting@ group alias. Gmail credentials
-      are in Vercel Production only. See `docs/maintenance/recruiting-email-setup.md`.
+- [x] Verified recruiting-user@ OAuth scopes and the recruiting@ group alias. A separate Preview grant
+      is restricted by the app to one test recipient on the recruiting branch. See `docs/maintenance/recruiting-email-setup.md`.
 - [x] Configured Invisible Turnstile, site and secret keys, and fingerprint salt for the
       website. Preview uses test keys. Only the final application step loads the widget.
 - [x] Added the website privacy policy and recruiting disclosure at `/privacy-policy`.
@@ -27,10 +27,10 @@ test addresses and inspect the queue before enabling production dispatch.
       This checks only that file. Scheduled jobs run on the production deployment.
 - [ ] When approved, review CI and release the platform before the website. Follow each
       repository's production branch rules. Keep Preview-only changes separate.
-- [x] A single authorized test confirmation sent via Gmail with the group in Bcc. Verified
-      the Sent headers and database status. Preview has no live Gmail credentials.
+- [x] Confirmed the test message reached Yahoo. Subsequent automated emails go to
+      applicants only. Preview uses a single designated test address.
 - [ ] Review test messages in the shared queue before rollout. Verify automatic production
-      dispatch, group receipt, the withdrawal link, Gmail sync and cancellation on reply.
+      dispatch, applicant-only delivery, replies to the group, the withdrawal link, Gmail sync and cancellation on reply.
 - [ ] Confirm real intake dates and automation. Collect booking links when the round opens.
       Reviewers can defer adding a link while testing. Invite and accept still require it.
 

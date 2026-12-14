@@ -430,7 +430,7 @@ duplicate name.
 ### 10.1 Sending as recruiting@
 
 - Authorize the dedicated account with `gmail.send` and `gmail.metadata` as described in
-  `docs/maintenance/recruiting-email-setup.md`. Bcc the group so recruiters receive a copy.
+  `docs/maintenance/recruiting-email-setup.md`. Send only to the applicant. Keep the group as Reply-To.
 - Emails are sent from recruiting@ with Reply-To recruiting@. The signature names the sending board
   member, and `{{booking_link}}` is their saved link. Follow-ups go into the same Gmail thread.
 

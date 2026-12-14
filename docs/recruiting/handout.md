@@ -204,8 +204,8 @@ part of `lib/types/database.types.ts`; commit differences.
 ## 4. Phase 3: Google Workspace (recruiting@)
 
 Follow `docs/maintenance/recruiting-email-setup.md`. The dedicated recruiting-user@ account
-authorizes single-user OAuth. The recruiting@ Google Group is the verified sender, Reply-To
-and blind copy recipient. Never share credentials in chat.
+authorizes single-user OAuth. The recruiting@ Google Group is the verified sender and Reply-To
+address. Only the applicant receives an automated email. Never share credentials in chat.
 
 ---
 
@@ -219,6 +219,8 @@ log, never values.
 | Variable | Value | Notes |
 | --- | --- | --- |
 | `RECRUITING_GMAIL_OAUTH_JSON` | Sensitive OAuth credentials | Production only |
+| `RECRUITING_DISPATCH_SECRET` | Shared with website, different per environment | Production and recruiting branch Preview |
+| `RECRUITING_PREVIEW_GMAIL_JSON` and `RECRUITING_PREVIEW_RECIPIENT` | Separate grant and test recipient | Recruiting branch Preview only |
 | `CRON_SECRET` | Existing | Shared with the NFT job |
 
 Verify outbox, cv-check and gmail-sync run every minute and follow-ups run hourly.

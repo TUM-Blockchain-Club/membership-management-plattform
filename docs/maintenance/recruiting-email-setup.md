@@ -1,16 +1,17 @@
 # Recruiting email with single-account Gmail OAuth
 
 The platform uses Gmail as `recruiting-user@tum-blockchain.com`. The public
-`recruiting@tum-blockchain.com` Google Group is the verified From address, Reply-To
-and Bcc recipient. Members receive copies of outbound mail and applicant replies.
+`recruiting@tum-blockchain.com` Google Group is the verified From and Reply-To
+address. Automated messages go only to the applicant. Group members receive replies
+sent to recruiting@. Review outgoing messages on the applicant’s Email tab.
 The newsletter continues using Mailgun. Member signature OAuth and Directory
 delegation are independent. No Gmail permissions need to be added to Directory delegation.
 
 ## Workspace setup
 
 1. Keep group conversations private to authorized recruiters. Allow external applicants
-   to post. Review who can read the archive before adding members, since copies include
-   applicant data and individual withdrawal links.
+   to post. Review who can read the archive before adding members, since replies can include
+   applicant data and quoted correspondence.
 2. Add the dedicated user and recruiters with **Each email** delivery. In the dedicated
    Gmail account, open Settings → Accounts → Send mail as. Add and verify the group
    address and set its Reply-To to the group. Each recruiter who wants the same From
@@ -40,8 +41,24 @@ Store the file contents as a single Sensitive variable `RECRUITING_GMAIL_OAUTH_J
 in the membership platform's Vercel Production environment. Delete the temporary
 file after import. Keep the client download in secure storage. Repeat authorization
 and replace the variable if access is revoked. Redeploy after updating the variable.
-Only production can use the real grant. Unconfigured mail stays queued. Preview may
-use the production database, so avoid generating test mail there.
+
+## Immediate confirmations
+
+Set the same server-only `RECRUITING_DISPATCH_SECRET` (generate with `openssl rand -hex 32`)
+in the website and platform for Production. Use a different pair for the two
+`feat/recruiting` previews. Deploy the platform first. After a successful application
+or withdrawal the website asks `POST /api/recruiting/confirmations` to dispatch the
+matching outbox row. The endpoint accepts no recipient or email content. The same
+atomic claim is used by the Production cron, so retries can recover from an
+unavailable service without resending a completed confirmation.
+
+Only the platform's `feat/recruiting` Preview should have a separate consent grant in
+`RECRUITING_PREVIEW_GMAIL_JSON` and one consenting test address in
+`RECRUITING_PREVIEW_RECIPIENT`. Check both application and message addresses before
+dispatch. Preview withdrawal links use the stable website branch alias. Preview
+has no batch sender, reply sync or scheduled retry. Remove the Preview variables
+and redeploy when testing ends. The shared database can contain queued test mail
+that Production will pick up. Review it before launch.
 
 Before rollout, review existing queued messages and the group membership. Verify
 `supabase/recruiting_e4_mail.sql` and the later recruiting migrations are in place.
@@ -51,13 +68,13 @@ and daily NFT reconciliation. The first sync sets the history cursor to the pres
 Check earlier replies manually before enabling automation for an existing cycle.
 
 With an authorized test recipient, verify the actual sender in the delivered message,
-the group copy, and an applicant reply. After the next sync, check the reply time,
+the applicant-only recipient list, and an applicant reply to the group. After the next sync, check the reply time,
 cleared reminder and absence of duplicate entries. Gmail profile validation confirms
 the authorized account. Alias settings require separate verification in Gmail.
 
 ## Operations
 
-Gmail history sync reads selected metadata only. The platform skips its own copies,
+Gmail history sync reads selected metadata only. The platform skips its own sent messages,
 drafts, trash and spam. The sender and Gmail thread identify the application.
 A sync error, pending backlog or last success older than three minutes blocks follow-ups.
 Watch `recruiting_gmail_sync.last_error` and `synced_at`. On `history_expired`, pause

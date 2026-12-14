@@ -8,7 +8,7 @@ Recruiting replaces the Tally form + Google Sheet + personal inboxes of earlier 
 pipeline: the club website writes applications straight into Supabase, the board works them in the
 `/recruiting` workspace of this platform, and every applicant email goes out from
 `recruiting@tum-blockchain.com`, the verified group alias of `recruiting-user@tum-blockchain.com`.
-The group gets a blind copy and receives replies. Gmail sync only reads metadata.
+Automated messages go only to the applicant. Replies go to the group. Gmail sync only reads metadata.
 
 ## Components
 

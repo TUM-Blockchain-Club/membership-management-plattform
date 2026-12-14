@@ -12,7 +12,6 @@ export type MimeMessageInput = {
   from: MimeAddress
   to: MimeAddress
   replyTo?: string | null
-  bcc?: string
   subject: string
   /** Our own RFC Message-ID (with angle brackets): known before sending, so retries can be checked. */
   messageId?: string | null
@@ -82,7 +81,6 @@ export function buildMimeMessage(input: MimeMessageInput): string {
     `From: ${formatAddress(input.from)}`,
     `To: ${formatAddress(input.to)}`,
   ]
-  if (input.bcc) headers.push('Bcc: ' + formatAddress({ email: input.bcc }))
   if (input.replyTo) headers.push(`Reply-To: ${formatAddress({ email: input.replyTo })}`)
   headers.push(`Subject: ${encodeHeaderText(input.subject)}`)
   headers.push(`Date: ${(input.date ?? new Date()).toUTCString().replace('GMT', '+0000')}`)

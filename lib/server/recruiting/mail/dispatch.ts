@@ -8,7 +8,7 @@ import type { RecruitingTemplateKey } from '@/lib/recruiting/constants'
 import type { RecruitingEmailTemplateRow } from '@/lib/recruiting/types'
 import { findMissingVariables, renderEmail } from '@/lib/recruiting/templates'
 import { claimMessages, getRecruitingDb, markMessageFailed, markMessageSent } from '../db'
-import { getMailConfig, isPlainEmail, type MailConfig } from './config'
+import { getDispatchConfig, getMailConfig, isPlainEmail, type MailConfig } from './config'
 import { GmailApiError, gmailGetMetadata, gmailListByLabel, gmailSend, headerValue } from './gmail'
 import { buildMimeMessage, isMessageId, toGmailRaw } from './mime'
 import { cancelMessage, getMessageState, isGmailSyncCurrent, setRfcMessageId, type MailMessageRow } from './store'
@@ -133,11 +133,18 @@ async function sendClaimed(config: MailConfig, message: MailMessageRow): Promise
       if (!stillDue || replied) throw new PermanentError('follow_up_obsolete')
     }
 
-    const variables = (message.variables ?? {}) as Record<string, string>
+    const variables = { ...((message.variables ?? {}) as Record<string, string>) }
+    if (config.previewRecipient && message.template_key === 'application_received' && variables.withdraw_link) {
+      const link = new URL(variables.withdraw_link)
+      link.host = 'website-git-feat-recruiting-tumblockchains-projects.vercel.app'
+      variables.withdraw_link = link.toString()
+    }
     const missing = findMissingVariables(template, variables, message.template_key)
     if (missing.length) throw new PermanentError(`missing_variable:${missing.join(',')}`)
     const rendered = renderEmail(template, variables)
     const to = (message.to_email ?? application.email ?? '').trim()
+    if (config.previewRecipient && (to.toLowerCase() !== config.previewRecipient ||
+        application.email.trim().toLowerCase() !== config.previewRecipient)) throw new PermanentError('preview_recipient_mismatch')
     if (!isPlainEmail(to)) throw new PermanentError('invalid_recipient')
 
     const threading = await findThreading(message)
@@ -146,7 +153,6 @@ async function sendClaimed(config: MailConfig, message: MailMessageRow): Promise
       from: { email: config.mailbox, name: 'TUM Blockchain Club' },
       to: { email: to, name: application.full_name },
       replyTo: config.mailbox,
-      bcc: config.mailbox,
       subject,
       text: rendered.text,
       html: rendered.html,
@@ -185,8 +191,19 @@ async function sendClaimed(config: MailConfig, message: MailMessageRow): Promise
 /** Sends one queued message now. `{ ok: true }` once it is sent (also if it was sent already). */
 export async function dispatchMessage(messageId: string): Promise<DispatchResult> {
   try {
-    const config = getMailConfig()
+    const config = getDispatchConfig()
     if (!config.ok) return { ok: false, error: 'not_configured' }
+    if (config.config.previewRecipient) {
+      // Check before claiming so a preview never interferes with another recipient's mail.
+      const { data, error } = await getRecruitingDb().from('recruiting_messages')
+        .select('to_email, application_id').eq('id', messageId).eq('direction', 'out').maybeSingle()
+      if (error) throw new Error('Preview recipient lookup failed')
+      const application = data && await loadApplication(data.application_id)
+      if (!application || application.email.trim().toLowerCase() !== config.config.previewRecipient ||
+          data?.to_email?.trim().toLowerCase() !== config.config.previewRecipient) {
+        return { ok: false, error: 'preview_recipient_mismatch' }
+      }
+    }
     const [message] = (await claimMessages(1, messageId)) as MailMessageRow[]
     if (!message) {
       const state = await getMessageState(messageId)
