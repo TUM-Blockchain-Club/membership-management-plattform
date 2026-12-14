@@ -5,7 +5,7 @@
 
 import { isAbortError } from "./abort"
 import { resolveDesiredEntitlements } from "./desired"
-import { normalizeIdentifier } from "./diff"
+import { computeAccessDiff, normalizeIdentifier } from "./diff"
 import {
   createMemberMatcher,
   hasCredentials,
@@ -32,7 +32,9 @@ import type {
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
+  ActualAccessRecord,
   AdapterLogger,
+  DesiredEntitlement,
   ProvisioningResult,
   SecretProvider,
 } from "./types"
@@ -188,6 +190,22 @@ export interface PlanRunInput {
   memberIds?: readonly number[]
   trigger?: RunTrigger
   startedBy: number | null
+  /**
+   * Members deleted from members_main, rebuilt from the identifier snapshot. Their
+   * accounts are matched by those identifiers, and they should have no access at all.
+   */
+  removedMembers?: readonly OverviewMember[]
+  /**
+   * Manual platforms cannot read who has access. When given, a manual platform plans
+   * only these members, comparing the access they should have now with the access
+   * they should have had as they were before their change (these records).
+   */
+  manualBaseline?: readonly OverviewMember[]
+  /**
+   * Per member: a change already planned (in any status) at or after this time is not
+   * planned again. Makes processing the same member change twice do nothing.
+   */
+  plannedSince?: ReadonlyMap<number, string>
 }
 
 export interface PlanRunResult {
@@ -205,6 +223,13 @@ export interface ExecuteRunResult {
   blocked: { platformId: string; reason: WriteBlock | "diff_failed" | "manual_platform" }[]
   /** Set when a kill switch turned off during the run; the remaining changes stay approved. */
   stoppedBy: WriteBlock | null
+}
+
+export interface SupersedeResult {
+  /** Actions cancelled with error_code `superseded`. */
+  cancelled: ActionRow[]
+  /** The runs they belonged to. */
+  runIds: string[]
 }
 
 export interface CancelRunResult {
@@ -259,12 +284,30 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
   const diffPlatform = async (
     adapter: AccessAdapter,
     members: readonly OverviewMember[],
+    options: { removedIds?: ReadonlySet<number>; manualBaseline?: readonly OverviewMember[] } = {},
   ): Promise<{ diff: AccessDiff } | { diff: null; status: "not_connected" | "failed"; reason?: "timeout" | "error" }> => {
     if (!(await hasCredentials(adapter, secrets))) return { diff: null, status: "not_connected" }
     const signal = AbortSignal.timeout(readTimeoutMs)
     try {
       const state = await deps.loadState(adapter.id)
-      const desired = resolveDesiredEntitlements(members, state, adapter, { now })
+      const keep = (entitlement: DesiredEntitlement) => !options.removedIds?.has(entitlement.memberId)
+      if (adapter.mode === "manual" && options.manualBaseline) {
+        // Nothing to read: compare the access these members should have now with the
+        // access they should have had before their change.
+        const baselineIds = new Set(options.manualBaseline.map((member) => member.id))
+        const desired = resolveDesiredEntitlements(members.filter((member) => baselineIds.has(member.id)), state, adapter, { now }).filter(keep)
+        const assumed = resolveDesiredEntitlements(options.manualBaseline, state, adapter, { now })
+        const actual: ActualAccessRecord[] = assumed.map((entitlement) => ({
+          externalId: (adapter.identityKey === "externalHandle" ? entitlement.externalHandle : entitlement.email) ?? "",
+          email: entitlement.email,
+          externalHandle: entitlement.externalHandle,
+          role: entitlement.targetRole,
+          status: "active" as const,
+        })).filter((record) => record.externalId !== "")
+        const diff = computeAccessDiff({ adapterId: adapter.id, identityKey: adapter.identityKey, desired, actual, manualOnly: true, now })
+        return { diff }
+      }
+      const desired = resolveDesiredEntitlements(members, state, adapter, { now }).filter(keep)
       const diff = await untilAborted(adapter.dryRunDiff(desired, { secrets, dryRun: true, signal }), signal)
       return { diff }
     } catch (error) {
@@ -342,6 +385,26 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
     })
   }
 
+  const decideAction = async (actionId: string, decision: "approve" | "reject", decider: Decider) => {
+    const action = await loadAction(actionId)
+    if (action.status !== "pending_approval") throw new ProvisioningRunError("This change is not waiting for approval.", 409, "not_pending")
+    const run = await store.getRun(action.run_id)
+    if (!run || (run.status !== "planned" && run.status !== "executing")) {
+      throw new ProvisioningRunError("This run is closed.", 409, "run_closed")
+    }
+    if (decision === "approve" && isOwnPrivilegedChange(action, decider)) {
+      throw new ProvisioningRunError("You cannot approve privileged access for yourself. Ask another manager.", 403, "self_approval")
+    }
+    const [updated] = await store.updateActions({ id: actionId }, ["pending_approval"], {
+      status: decision === "approve" ? "approved" : "rejected",
+      decided_by: decider.memberId,
+      decided_at: iso(),
+    })
+    if (!updated) throw new ProvisioningRunError("This change is not waiting for approval.", 409, "not_pending")
+    if (run.status === "planned") await settleRun(run.id, ["planned"])
+    return updated
+  }
+
   const writeOne = async (
     adapter: AccessAdapter,
     item: AccessDiffItem,
@@ -373,6 +436,8 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
 
   return {
     writeBlockFor: (platformId: string) => writeBlockFor(platformId, env()),
+    /** The global switch only; each platform also needs the allowlist. */
+    writesEnabled: () => env()[WRITES_ENABLED_ENV]?.trim().toLowerCase() === "true",
     /** True when `decider` would approve privileged access for themselves. */
     isOwnPrivilegedChange,
     isStuck,
@@ -383,17 +448,32 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
       if (platformIds.length === 0) throw new ProvisioningRunError("Choose a platform.", 400, "no_platform")
       const planAdapters = platformIds.map(requireAdapter)
       const memberFilter = input.memberIds ? new Set(input.memberIds) : null
+      const removed = input.removedMembers ?? []
+      const removedIds = new Set(removed.map((member) => member.id))
 
-      const [members, queued] = await Promise.all([
+      const [loaded, queued, earlier] = await Promise.all([
         deps.loadMembers(),
         store.listActions({ statuses: UNFINISHED_ACTION_STATUSES, platformIds, limit: 1000 }),
+        input.plannedSince && input.plannedSince.size > 0
+          ? store.listActions({ memberIds: [...input.plannedSince.keys()], platformIds, newestFirst: true, limit: 1000 })
+          : Promise.resolve([] as ActionRow[]),
       ])
+      // A deleted member is matched by the identifiers they had; nobody else has their id.
+      const members = [...loaded.filter((member) => !removedIds.has(member.id)), ...removed]
       const queuedKeys = new Set(queued.map(changeKey))
+      const plannedKeys = new Set(
+        earlier
+          .filter((action) => {
+            const since = action.member_id === null ? undefined : input.plannedSince?.get(action.member_id)
+            return since !== undefined && Date.parse(action.created_at) >= Date.parse(since)
+          })
+          .map((action) => `${action.member_id}\0${changeKey(action)}`),
+      )
 
       const platforms: PlatformPlan[] = []
       const drafts: { adapter: AccessAdapter; item: AccessDiffItem; row: ReturnType<typeof draftAction> }[] = []
       for (const adapter of planAdapters) {
-        const planned = await diffPlatform(adapter, members)
+        const planned = await diffPlatform(adapter, members, { removedIds, manualBaseline: input.manualBaseline })
         if (!planned.diff) {
           platforms.push({ platformId: adapter.id, status: planned.status, ...(planned.reason ? { reason: planned.reason } : {}), actionCount: 0, alreadyQueued: 0, unmatched: 0 })
           continue
@@ -406,7 +486,7 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
           const member = findMember(item.identifier, item.memberId)
           if (memberFilter && (!member || !memberFilter.has(member.id))) continue
           const row = draftAction(adapter, item, member?.id ?? null)
-          if (queuedKeys.has(changeKey(row))) {
+          if (queuedKeys.has(changeKey(row)) || plannedKeys.has(`${row.member_id}\0${changeKey(row)}`)) {
             alreadyQueued += 1
             continue
           }
@@ -462,7 +542,7 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
      * time and never twice. Each change is claimed before it runs and its result is
      * recorded right after. Nothing is retried.
      */
-    async executeRun(runId: string, { executedBy }: { executedBy: number }): Promise<ExecuteRunResult> {
+    async executeRun(runId: string, { executedBy }: { executedBy: number | null }): Promise<ExecuteRunResult> {
       if (env()[WRITES_ENABLED_ENV]?.trim().toLowerCase() !== "true") {
         throw new ProvisioningRunError("Changes are switched off on this server.", 423, "writes_disabled")
       }
@@ -577,24 +657,48 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
       return { run: cancelled, cancelledActions: actions.length, interruptedActions: interrupted.length }
     },
 
-    async decideAction(actionId: string, decision: "approve" | "reject", decider: Decider) {
-      const action = await loadAction(actionId)
-      if (action.status !== "pending_approval") throw new ProvisioningRunError("This change is not waiting for approval.", 409, "not_pending")
-      const run = await store.getRun(action.run_id)
-      if (!run || (run.status !== "planned" && run.status !== "executing")) {
-        throw new ProvisioningRunError("This run is closed.", 409, "run_closed")
+    decideAction,
+
+    /**
+     * The member changed after these actions were planned, so they no longer describe
+     * what the member needs. Per member, every action planned before `changedAt` that has
+     * not run (waiting, approved or an open manual task) is cancelled with error_code
+     * `superseded`. A running action is left alone.
+     */
+    async supersedeMemberActions(changedAt: ReadonlyMap<number, string>): Promise<SupersedeResult> {
+      if (changedAt.size === 0) return { cancelled: [], runIds: [] }
+      const waiting = ["pending_approval", "approved", "open"] as const
+      const candidates = await store.listActions({ memberIds: [...changedAt.keys()], statuses: waiting, limit: 1000 })
+      const cancelled: ActionRow[] = []
+      for (const action of candidates) {
+        const since = action.member_id === null ? undefined : changedAt.get(action.member_id)
+        if (since === undefined || Date.parse(action.created_at) >= Date.parse(since)) continue
+        const [updated] = await store.updateActions({ id: action.id }, waiting, { status: "cancelled", error_code: "superseded" })
+        if (updated) cancelled.push(updated)
       }
-      if (decision === "approve" && isOwnPrivilegedChange(action, decider)) {
-        throw new ProvisioningRunError("You cannot approve privileged access for yourself. Ask another manager.", 403, "self_approval")
+      const runIds = [...new Set(cancelled.map((action) => action.run_id))]
+      // A run left with nothing to do is closed.
+      for (const runId of runIds) await settleRun(runId, ["planned"])
+      return { cancelled, runIds }
+    },
+
+    /**
+     * "Approve all for this member": approves only the member's removals that wait for
+     * approval, one by one through decideAction, so every check still applies.
+     */
+    async approveMemberRevokes(memberId: number, decider: Decider) {
+      const waiting = await store.listActions({ memberIds: [memberId], statuses: ["pending_approval"], limit: 200 })
+      const approved: ActionRow[] = []
+      const refused: { id: string; code: string }[] = []
+      for (const action of waiting.filter((row) => row.action === "revoke")) {
+        try {
+          approved.push(await decideAction(action.id, "approve", decider))
+        } catch (error) {
+          if (!(error instanceof ProvisioningRunError)) throw error
+          refused.push({ id: action.id, code: error.code })
+        }
       }
-      const [updated] = await store.updateActions({ id: actionId }, ["pending_approval"], {
-        status: decision === "approve" ? "approved" : "rejected",
-        decided_by: decider.memberId,
-        decided_at: iso(),
-      })
-      if (!updated) throw new ProvisioningRunError("This change is not waiting for approval.", 409, "not_pending")
-      if (run.status === "planned") await settleRun(run.id, ["planned"])
-      return updated
+      return { approved, refused }
     },
 
     /** A person made a manual change on the platform. */

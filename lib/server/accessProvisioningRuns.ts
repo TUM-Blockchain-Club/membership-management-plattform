@@ -43,7 +43,7 @@ import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 const PLATFORM_IDS = new Set<string>(PLATFORMS.map((platform) => platform.id))
 const DEFAULT_ACTION_STATUSES: ActionStatus[] = ['pending_approval', 'open']
 
-async function requireManager({ write }: { write: boolean }) {
+export async function requireManager({ write }: { write: boolean }) {
   const session = await requireAccessOverviewSession()
   if (write && !session.signedIn) {
     throw new AccessOverviewError('Planning and approving changes need a signed-in session.', 403)
@@ -57,9 +57,20 @@ async function requireManager({ write }: { write: boolean }) {
   return { ...session, decider }
 }
 
-function orchestratorFor(client: Awaited<ReturnType<typeof requireManager>>['client'], { write }: { write: boolean }) {
+type ReadClient = Awaited<ReturnType<typeof requireManager>>['client']
+
+function orchestratorFor(client: ReadClient, { write }: { write: boolean }) {
   const storeClient = write ? getSupabaseAdminClient() : client
   if (!storeClient) throw new AccessOverviewError('The server is missing its database key.', 503)
+  return createRunOrchestrator(client, storeClient)
+}
+
+/**
+ * Reads members and rules with `readClient` and writes the run log with `storeClient`.
+ * Callers check the permission first: the service-role client bypasses row-level security.
+ */
+export function createRunOrchestrator(readClient: ReadClient, storeClient: unknown) {
+  const client = readClient
   const vault = getAccessVaultAdminClient()
   return createProvisioningOrchestrator({
     store: createSupabaseRunStore(storeClient as unknown as RunStoreClient),

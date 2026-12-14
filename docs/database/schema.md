@@ -21,6 +21,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/coffee_chats.sql`
   - `supabase/access_provisioning_rules.sql` (main membership database; stores editable platform rules, per-member grants, and rule/grant audit history)
   - `supabase/access_provisioning_runs.sql` (main membership database; additive run log for planned platform changes, their approval and results; apply after `access_provisioning_rules.sql`)
+  - `supabase/access_provisioning_lifecycle.sql` (main membership database; queues member changes that can change platform access, through one `AFTER` trigger on `members_main`; apply after `access_provisioning_runs.sql`. Rollback: `drop trigger if exists access_provisioning_member_events_queue on public.members_main;`)
   - `supabase/access_provisioning_tally_active_members.sql` (main membership database; gives Active members and advisors Tally access)
   - `supabase/access_provisioning_notion_active_members.sql` (main membership database; gives Active members and advisors Notion access)
   - `supabase/access_provisioning_remove_strapi.sql` (main membership database; disables previously seeded Strapi rules and revokes active Strapi grants)
@@ -78,6 +79,7 @@ Constraints and indexes:
 - Primary key: `Members_TUM_pkey` on `id`.
 - Unique index: `members_main_tbc_email_unique` on `"TBC Email"`.
 - Grants: direct `anon` privileges are revoked by `supabase/public_members.sql`; `anon` reads public member profiles exclusively through `public.public_members`.
+- Trigger `access_provisioning_member_events_queue` (`supabase/access_provisioning_lifecycle.sql`): `AFTER INSERT`, `AFTER DELETE` and `AFTER UPDATE OF "Status", "Role", "Department", "TBC Email", "University Email", "GitHub"`, for each row, runs `queue_access_provisioning_member_event()`. It never blocks or rolls back a member save: a queue failure only raises a warning.
 
 ### `public.public_members` (view)
 
@@ -522,6 +524,31 @@ One change of one account on one platform inside a run (`supabase/access_provisi
 
 Indexes: primary key, `(status)`, `(platform_id, member_id)`, `(run_id)`, and the unique partial index `access_provisioning_actions_one_open_idx` on `(platform_id, action, lower(identifier))` while `status` is `pending_approval`, `approved`, `executing` or `open`, so the same change cannot be queued twice.
 
+`error_code` `superseded`: the action was cancelled because a newer change of the same member was planned (lifecycle processing).
+
+### `public.access_provisioning_member_events`
+
+The lifecycle queue (`supabase/access_provisioning_lifecycle.sql`): member changes that can change platform access, written only by the `members_main` trigger and processed by `lib/server/access-provisioning/lifecycle.ts`. At most one unprocessed event per member: a further change merges into it.
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `uuid` | no | `gen_random_uuid()` | Primary key. |
+| `member_id` | `bigint` | no | none | `members_main.id`. No foreign key, so a deleted member is still recorded. |
+| `kind` | `text` | no | none | `insert`, `update` or `delete`. Merging keeps `insert` for a member who is new since the last processing, and `delete` wins. |
+| `changed_columns` | `text[]` | no | `{}` | Merged, sorted subset of `Status`, `Role`, `Department`, `TBC Email`, `University Email`, `GitHub`. |
+| `old_status`, `old_role`, `old_department` | `text` | yes | none | Values before the first merged change (null for an insert). Max 200 characters. |
+| `new_status`, `new_role`, `new_department` | `text` | yes | none | Values after the latest merged change (null for a delete). |
+| `snapshot_tbc_email`, `snapshot_university_email`, `snapshot_github` | `text` | yes | none | Deletes only (check constraint): the identifiers needed to plan removals. Set to null once processed. |
+| `created_at` | `timestamptz` | no | `now()` | First change. |
+| `changed_at` | `timestamptz` | no | `now()` | Latest merged change. Processing waits until it is two minutes old. |
+| `change_count` | `integer` | no | `1` | Merged changes; processing marks the event done only if it is unchanged. |
+| `claimed_at` | `timestamptz` | yes | none | Set while a processor works on the event; a claim older than 15 minutes is taken over. |
+| `processed_at` | `timestamptz` | yes | none | When processing recorded the event. |
+| `run_id` | `uuid` | yes | none | The lifecycle run that planned it. No foreign key. |
+| `superseded_by` | `uuid` | yes | none | The run that replaced this member's earlier planned actions. |
+
+Indexes: primary key, the unique partial index `access_provisioning_member_events_one_pending_idx` on `(member_id)` where `processed_at is null`, `(changed_at)` where `processed_at is null`, and `(run_id)`.
+
 ### `public.access_provisioning_secret_audit` (Isolated Vault DB)
 
 Append-only metadata audit log for Central Access Provisioning Engine credentials stored in the dedicated, isolated Access Provisioning Vault Supabase project (`supabase/access_provisioning_secrets.sql`, configured via `ACCESS_VAULT_SUPABASE_URL` / `ACCESS_VAULT_SUPABASE_SERVICE_ROLE_KEY`). This table lives in the isolated Vault project rather than the main membership database and has no dependency on `admin_access.sql` or `members_main`. Records secret rotations and deletions without ever storing secret values.
@@ -561,6 +588,7 @@ RLS is enabled with no `anon` or `authenticated` policies or grants. All privile
 | `upsert_provisioning_secret(p_name text, p_secret text, p_description text)` | `uuid` | Validates `p_name` and non-empty `p_secret`, updates via `vault.update_secret` or creates via `vault.create_secret`, appends `'upserted'` to `access_provisioning_secret_audit` (never logging `p_secret`), and returns the secret UUID. `SECURITY DEFINER`, `search_path = ''`, service-role only. |
 | `list_provisioning_secret_names()` | `table(name text, description text, updated_at timestamptz)` | Lists validly named secret metadata from `vault.secrets` ordered by `name asc`; never returns decrypted values. `SECURITY DEFINER`, `search_path = ''`, service-role only. |
 | `delete_provisioning_secret(p_name text)` | `boolean` | Validates `p_name`, deletes matching rows from `vault.secrets`, appends `'deleted'` to `access_provisioning_secret_audit` when removed, and returns whether a row was deleted. `SECURITY DEFINER`, `search_path = ''`, service-role only. |
+| `queue_access_provisioning_member_event()` | `trigger` | Upserts the member's pending `access_provisioning_member_events` row after an insert, a delete, or an update that changed a tracked column (`supabase/access_provisioning_lifecycle.sql`). The whole body catches every error and raises only a warning. `SECURITY DEFINER`, `search_path = ''`, owned by the table owner (it must bypass RLS), executable by nobody directly. |
 | `allow_only_test_domain()` | `trigger` | Auth-related domain guard. |
 | `block_guest_core_updates_email()` | `trigger` | Prevents restricted email updates. |
 | `enforce_member_role_and_department_changes()` | `trigger` | Allows one initial self-selected department and keeps later department changes and all role, status and TBC email changes board/admin managed. |
@@ -637,6 +665,7 @@ Special-access emails are currently encoded in DB policies and app-side admin ch
 - `access_provisioning_grants` is readable by provisioning managers (`public.can_manage_access_provisioning()`) and by the grant's owning member (`member_id = public.current_member_id()`).
 - All rule and grant mutations are routed exclusively through the `SECURITY DEFINER` RPCs `upsert_access_provisioning_rule` and `set_access_provisioning_grant`, which independently enforce `can_manage_access_provisioning()`, block active grants for non-active members, increment rule versions, and write atomic audit entries.
 - `supabase/access_provisioning_runs.sql` enables RLS on `access_provisioning_runs` and `access_provisioning_actions`. Both are readable only through `public.can_manage_access_provisioning()`. There are no client write policies: `authenticated` has `SELECT` only, `anon` has nothing, and `service_role` has `SELECT`, `INSERT` and `UPDATE` but no `DELETE`. The server writes after its own Platform Access check, and the orchestrator is the only caller of adapter `grantAccess`/`revokeAccess`.
+- `supabase/access_provisioning_lifecycle.sql` enables RLS on `access_provisioning_member_events`, readable only through `public.can_manage_access_provisioning()`. `authenticated` has `SELECT` only, `anon` nothing, `service_role` `SELECT` and `UPDATE` (processing); only the trigger function inserts. Delete snapshots hold member identifiers until processed, so they stay behind the same permission.
 
 ### Access Provisioning Secrets (Isolated Vault Project)
 

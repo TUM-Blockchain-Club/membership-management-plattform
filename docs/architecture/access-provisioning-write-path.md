@@ -1,4 +1,4 @@
-# Access provisioning write path (Step 4)
+# Access provisioning write path (Steps 4 and 5)
 
 Platform Access compares who should have access with who has it. Step 4 adds the only way a change reaches a platform: a recorded plan that a manager runs, behind two kill switches.
 
@@ -63,3 +63,29 @@ All routes require the Platform Access permission and answer `Cache-Control: pri
 | `GET /api/access-provisioning/actions?status=` | Actions by status (default: waiting and open) |
 | `POST /api/access-provisioning/actions/[id]/decision` | `{ decision: "approve" \| "reject" }` |
 | `POST /api/access-provisioning/actions/[id]/done` | Mark a manual task done |
+| `GET /api/access-provisioning/lifecycle` | Pending member changes (`pending`, `ready`, `waiting`) |
+| `POST /api/access-provisioning/lifecycle/process` | "Process now"; with `Authorization: Bearer <CRON_SECRET>` instead, the cron |
+| `GET /api/access-provisioning/lifecycle/process` | Vercel Cron only: bearer secret, no session |
+| `POST /api/access-provisioning/members/[id]/approve-revokes` | Approve that member's waiting removals |
+
+## Lifecycle automation (Step 5)
+
+Member changes plan themselves. `supabase/access_provisioning_lifecycle.sql` adds one `AFTER` trigger on `members_main` (insert, delete, and an update that changes `Status`, `Role`, `Department`, `TBC Email`, `University Email` or `GitHub`). It upserts the member's single pending row in `access_provisioning_member_events`; a second change before processing merges into it. The trigger body catches every error and only raises a warning, so a queue problem can never block or roll back a member save. Rollback: `drop trigger if exists access_provisioning_member_events_queue on public.members_main;`
+
+`reconcileMembers(memberIds, { trigger, startedBy })` in `lib/server/accessProvisioningLifecycle.ts` is the single public entry point that plans and executes. It checks no permission itself: server code calls it after its own check. The processor `processLifecycleQueue()` calls it for every settled event.
+
+| Rule | How |
+| --- | --- |
+| One run | All settled events in one `lifecycle` run over every platform, planned with `memberIds`, so only those members' identifiers can get actions |
+| Settle | An event is processed once its latest change is 2 minutes old; quick edits merge first |
+| Deleted members | Removals are planned from the event's identifier snapshot, which is then set to null |
+| Supersede | The member's earlier `pending_approval`, `approved` or `open` actions created before the latest change become `cancelled`, `error_code` `superseded`; the event records the new run in `superseded_by` |
+| Already planned | A change planned since the member's latest change, or already queued, is not planned again |
+| Execute | Only safe (`auto`) actions, only when `ACCESS_PROVISIONING_WRITES_ENABLED=true` and the platform is in `ACCESS_PROVISIONING_WRITE_PLATFORMS`; otherwise the run stays planned in the Changes tab |
+| Leavers | A member who leaves Active gets removals, which always need approval. "Approve all for this member" approves only that member's removals, one by one through the usual decision, so self-approval of privileged access stays refused |
+| Manual platforms | They cannot read who has access, so their tasks come from the member's change: the old Status, Role and Department against the new ones |
+| Exactly once | An event is marked processed with a compare-and-set on `change_count`; a change merged in during processing keeps it queued. Processing it again plans nothing |
+| Platform down | If a platform cannot be read, the event stays queued (for up to 24 hours) and the next cycle plans what is still missing |
+| Crash | A claim older than 15 minutes is taken over |
+
+Triggers: Vercel Cron every 15 minutes (`vercel.json`, `GET` with `Authorization: Bearer <CRON_SECRET>`, compared in constant time; a run it starts has `started_by` null), and "Process now" in the Changes tab for a manager. A wrong or missing secret is rejected before anything is read, and never falls back to a session.

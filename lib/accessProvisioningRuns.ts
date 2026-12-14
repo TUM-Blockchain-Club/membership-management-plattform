@@ -39,6 +39,7 @@ export interface PlannedAction {
 export interface ProvisioningRun {
   id: string
   trigger: 'manual' | 'joiner' | 'lifecycle'
+  started_by: number | null
   platform_ids: string[]
   status: RunStatus
   action_count: number
@@ -70,6 +71,60 @@ export interface PlanResponse {
   actions: PlannedAction[]
   platforms: PlatformPlan[]
   writeStatus: Record<string, WriteBlock | null>
+}
+
+/** Pending member changes (the lifecycle queue). */
+export interface LifecycleSummary {
+  pending: number
+  /** Settled and processed by the next "Process now" or cron cycle. */
+  ready: number
+  /** Changed in the last few minutes; processed once they settle. */
+  waiting: number
+}
+
+export interface ProcessResponse {
+  run: ProvisioningRun | null
+  actionCount: number
+  superseded: number
+  events: { processed: number; requeued: number }
+  execution: Pick<ExecuteResponse, 'succeeded' | 'failed' | 'skipped'> | null
+  notExecuted: string | null
+  waiting: number
+}
+
+export interface ApproveMemberResponse {
+  approved: number
+  refused: { id: string; code: string }[]
+}
+
+/** Keep equal to LIFECYCLE_SETTLE_MS in lib/server/access-provisioning/lifecycle.ts (a test checks). */
+export const LIFECYCLE_SETTLE_MINUTES = 2
+
+export const RUN_TRIGGER_LABELS: Record<ProvisioningRun['trigger'], string> = {
+  manual: 'Plan changes',
+  joiner: 'New joiner',
+  lifecycle: 'Member change',
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+
+/** One sentence about what "Process now" did. */
+export function describeProcessResult(result: ProcessResponse): string {
+  const parts: string[] = []
+  if (!result.run) {
+    parts.push(result.events.processed > 0 ? 'No platform changes needed.' : 'Nothing to process yet.')
+  } else {
+    parts.push(`Planned ${plural(result.actionCount, 'change', 'changes')} in one run.`)
+    if (result.superseded > 0) parts.push(`${plural(result.superseded, 'older change was', 'older changes were')} replaced.`)
+    if (result.execution) {
+      parts.push(`${result.execution.succeeded} done, ${result.execution.failed} failed, ${result.execution.skipped} skipped.`)
+    } else if (result.notExecuted === 'writes_disabled') {
+      parts.push('Nothing ran: changes are switched off on this server.')
+    }
+  }
+  if (result.events.requeued > 0) parts.push(`${plural(result.events.requeued, 'member change stays', 'member changes stay')} queued for the next cycle.`)
+  if (result.waiting > 0) parts.push(`${plural(result.waiting, 'change is', 'changes are')} still settling.`)
+  return parts.join(' ')
 }
 
 export interface CancelResponse {

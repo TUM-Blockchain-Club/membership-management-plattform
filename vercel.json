@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/nft-reconcile",
       "schedule": "17 3 * * *"
+    },
+    {
+      "path": "/api/access-provisioning/lifecycle/process",
+      "schedule": "*/15 * * * *"
     }
   ],
   "regions": [

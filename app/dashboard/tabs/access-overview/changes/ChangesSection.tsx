@@ -1,7 +1,7 @@
 'use client'
 
 import { use, useCallback, useEffect, useMemo, useState } from 'react'
-import { CheckIcon, CircleCheckIcon, RefreshCwIcon, XIcon } from 'lucide-react'
+import { CheckIcon, CircleCheckIcon, PlayIcon, RefreshCwIcon, UserMinusIcon, WorkflowIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { DashboardContext } from '@/app/dashboard/DashboardContext'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -24,12 +24,19 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   INTERRUPTED_MESSAGE,
+  LIFECYCLE_SETTLE_MINUTES,
   MANUAL_INSTRUCTIONS,
   RUN_STATUS_LABELS,
+  RUN_TRIGGER_LABELS,
+  describeProcessResult,
   WRITE_BLOCK_MESSAGES,
   sendRunRequest,
+  type ApproveMemberResponse,
   type CancelResponse,
+  type ExecuteResponse,
+  type LifecycleSummary,
   type PlannedAction,
+  type ProcessResponse,
   type ProvisioningRun,
   type WriteBlock,
 } from '@/lib/accessProvisioningRuns'
@@ -39,6 +46,7 @@ import { ChangePerson, describeChange, describeReasons, platformName, type Membe
 type Loaded = {
   actions: PlannedAction[]
   interrupted: PlannedAction[]
+  queue: LifecycleSummary
   runs: ProvisioningRun[]
   writeStatus: Record<string, WriteBlock | null>
 }
@@ -103,6 +111,63 @@ function WaitingForApproval({ actions, members, busy, decide }: {
         ))}
       </TableBody>
     </Table>
+  )
+}
+
+/** Members with removals waiting, usually because they left. One confirmation approves them all. */
+function LeavingMembers({ actions, members, busy, approveAll }: {
+  actions: PlannedAction[]
+  members: MemberNames
+  busy: string | null
+  approveAll: (memberId: number, count: number) => void
+}) {
+  const byMember = useMemo(() => {
+    const groups = new Map<number, PlannedAction[]>()
+    for (const action of actions) {
+      if (action.action !== 'revoke' || action.member_id === null) continue
+      groups.set(action.member_id, [...(groups.get(action.member_id) ?? []), action])
+    }
+    return [...groups]
+  }, [actions])
+  if (byMember.length === 0) return null
+  return (
+    <section aria-label="Members whose access is being removed" className="flex flex-col gap-2">
+      <h5 className="text-sm font-medium">Removals by member</h5>
+      <ul className="flex flex-col divide-y rounded-md border">
+        {byMember.map(([memberId, removals]) => {
+          const name = members.get(memberId)?.Name?.trim() || removals[0].identifier.split('|')[0]
+          const platforms = [...new Set(removals.map((removal) => platformName(removal.platform_id)))].join(', ')
+          return (
+            <li key={memberId} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 flex-col">
+                <span className="font-medium break-words">{name}</span>
+                <span className="text-xs text-muted-foreground">{removals.length} {removals.length === 1 ? 'removal' : 'removals'}: {platforms}</span>
+              </div>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="xs" disabled={busy !== null} className="self-start sm:self-auto">
+                    <UserMinusIcon aria-hidden />Approve all for this member
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Approve {removals.length} {removals.length === 1 ? 'removal' : 'removals'} for {name}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Removes access on {platforms} once their run is started and changes are switched on. Only removals are
+                      approved; any other change for this member still waits for its own decision.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Not now</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => approveAll(memberId, removals.length)}>Approve removals</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
@@ -201,24 +266,32 @@ function CancelRunButton({ run, busy, cancel }: { run: ProvisioningRun; busy: st
   )
 }
 
-function RecentRuns({ runs, busy, cancel }: { runs: ProvisioningRun[]; busy: string | null; cancel: (run: ProvisioningRun) => void }) {
+function RecentRuns({ runs, busy, writesOff, cancel, execute }: {
+  runs: ProvisioningRun[]
+  busy: string | null
+  writesOff: boolean
+  cancel: (run: ProvisioningRun) => void
+  execute: (run: ProvisioningRun) => void
+}) {
   if (runs.length === 0) return <NothingHere title="No runs yet" description="Plan changes on a platform card to start one." />
   return (
     <Table className="min-w-[40rem]" containerClassName="rounded-md border">
       <TableHeader>
         <TableRow>
           <TableHead scope="col">Planned</TableHead>
+          <TableHead scope="col">From</TableHead>
           <TableHead scope="col">Platforms</TableHead>
           <TableHead scope="col">Status</TableHead>
           <TableHead scope="col">Changes</TableHead>
           <TableHead scope="col">Results</TableHead>
-          <TableHead scope="col"><span className="sr-only">Cancel</span></TableHead>
+          <TableHead scope="col"><span className="sr-only">Run or cancel</span></TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {runs.map((run) => (
           <TableRow key={run.id}>
             <TableCell>{formatCheckTime(run.created_at)}</TableCell>
+            <TableCell className="text-muted-foreground">{RUN_TRIGGER_LABELS[run.trigger]}</TableCell>
             <TableCell className="whitespace-normal">{run.platform_ids.map(platformName).join(', ')}</TableCell>
             <TableCell>
               <div className="flex flex-col items-start gap-1">
@@ -233,7 +306,19 @@ function RecentRuns({ runs, busy, cancel }: { runs: ProvisioningRun[]; busy: str
               {run.succeeded_count} done, {run.failed_count} failed, {run.skipped_count} skipped
             </TableCell>
             <TableCell className="text-right">
-              {(run.status === 'planned' || run.stuck) && <CancelRunButton run={run} busy={busy} cancel={cancel} />}
+              <div className="flex justify-end gap-1">
+                {run.status === 'planned' && (
+                  <Button
+                    size="xs"
+                    disabled={busy !== null || writesOff}
+                    title={writesOff ? 'Changes are switched off on this server.' : 'Runs the approved changes in this run.'}
+                    onClick={() => execute(run)}
+                  >
+                    <PlayIcon aria-hidden />Run<span className="sr-only"> approved changes</span>
+                  </Button>
+                )}
+                {(run.status === 'planned' || run.stuck) && <CancelRunButton run={run} busy={busy} cancel={cancel} />}
+              </div>
             </TableCell>
           </TableRow>
         ))}
@@ -258,12 +343,13 @@ export function ChangesSection() {
   const reload = useCallback(async () => {
     setLoading(true)
     try {
-      const [actions, interrupted, runs] = await Promise.all([
+      const [actions, interrupted, runs, queue] = await Promise.all([
         sendRunRequest<{ actions: PlannedAction[]; writeStatus: Loaded['writeStatus'] }>('/api/access-provisioning/actions?status=pending_approval,open'),
         sendRunRequest<{ actions: PlannedAction[] }>('/api/access-provisioning/actions?status=failed&errorCode=interrupted'),
         sendRunRequest<{ runs: ProvisioningRun[] }>('/api/access-provisioning/runs'),
+        sendRunRequest<LifecycleSummary>('/api/access-provisioning/lifecycle'),
       ])
-      setData({ actions: actions.actions, interrupted: interrupted.actions, runs: runs.runs, writeStatus: actions.writeStatus })
+      setData({ actions: actions.actions, interrupted: interrupted.actions, runs: runs.runs, queue, writeStatus: actions.writeStatus })
       setFailure(null)
     } catch (error) {
       setFailure(error instanceof Error ? error.message : 'Could not load changes.')
@@ -302,13 +388,33 @@ export function ChangesSection() {
         <div className="flex flex-col gap-2">
           <h3 id="changes-heading" className="text-xl font-semibold tracking-tight">Changes</h3>
           <p className="text-sm text-muted-foreground">
-            Planned platform changes. Safe ones run from the platform card; revokes and privileged access wait here for a manager.
+            Planned platform changes. Member changes (joining, leaving, a new role) are planned here automatically. Safe
+            changes run when the server allows it; removals and privileged access wait for a manager.
           </p>
         </div>
-        <Button variant="outline" size="sm" disabled={loading} onClick={() => void reload()} className="self-start">
-          <RefreshCwIcon aria-hidden className={loading ? 'animate-spin' : undefined} />
-          Refresh
-        </Button>
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              disabled={!data || data.queue.ready === 0 || busy !== null}
+              onClick={() => act<ProcessResponse>('process', '/api/access-provisioning/lifecycle/process', {}, describeProcessResult)}
+            >
+              <WorkflowIcon aria-hidden />
+              Process now{data && data.queue.ready > 0 ? ` (${data.queue.ready})` : ''}
+            </Button>
+            <Button variant="outline" size="sm" disabled={loading} onClick={() => void reload()}>
+              <RefreshCwIcon aria-hidden className={loading ? 'animate-spin' : undefined} />
+              Refresh
+            </Button>
+          </div>
+          {data && (
+            <p className="text-xs text-muted-foreground sm:text-right">
+              {data.queue.pending === 0
+                ? 'No member changes waiting. They are also processed every 15 minutes.'
+                : `${data.queue.pending} member ${data.queue.pending === 1 ? 'change' : 'changes'} queued${data.queue.waiting > 0 ? `, ${data.queue.waiting} settling for up to ${LIFECYCLE_SETTLE_MINUTES} minutes` : ''}. Processed every 15 minutes.`}
+            </p>
+          )}
+        </div>
       </header>
       {writesOff && <Alert><AlertDescription>{WRITE_BLOCK_MESSAGES.writes_disabled}</AlertDescription></Alert>}
       {failure && <Alert variant="destructive"><AlertDescription>{failure}</AlertDescription></Alert>}
@@ -320,7 +426,16 @@ export function ChangesSection() {
               <CardTitle><h4>Waiting for approval</h4></CardTitle>
               <CardDescription>{waiting.length} {waiting.length === 1 ? 'change' : 'changes'}. Approved changes run the next time their run is started.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-col gap-4">
+              <LeavingMembers
+                actions={waiting}
+                members={members}
+                busy={busy}
+                approveAll={(memberId, count) => act<ApproveMemberResponse>(`member-${memberId}`, `/api/access-provisioning/members/${memberId}/approve-revokes`, {}, (result) =>
+                  result.approved === count
+                    ? `${result.approved} ${result.approved === 1 ? 'removal' : 'removals'} approved.`
+                    : `${result.approved} of ${count} removals approved; the others changed meanwhile.`)}
+              />
               <WaitingForApproval
                 actions={waiting}
                 members={members}
@@ -357,12 +472,15 @@ export function ChangesSection() {
           <Card>
             <CardHeader>
               <CardTitle><h4>Recent runs</h4></CardTitle>
-              <CardDescription>The last 20 plans. Cancelling a run cancels its changes that have not run.</CardDescription>
+              <CardDescription>The last 20 plans. Run starts a run&apos;s approved changes; cancelling a run cancels its changes that have not run.</CardDescription>
             </CardHeader>
             <CardContent>
               <RecentRuns
                 runs={data.runs}
                 busy={busy}
+                writesOff={writesOff}
+                execute={(run) => act<ExecuteResponse>(run.id, `/api/access-provisioning/runs/${run.id}/execute`, {}, (result) =>
+                  `${result.succeeded} done, ${result.failed} failed, ${result.skipped} skipped.`)}
                 cancel={(run) => act<CancelResponse>(run.id, `/api/access-provisioning/runs/${run.id}/cancel`, {}, (result) =>
                   result.interruptedActions > 0
                     ? `Run cancelled. ${result.interruptedActions} interrupted ${result.interruptedActions === 1 ? 'change' : 'changes'}: check on the platform by hand.`
