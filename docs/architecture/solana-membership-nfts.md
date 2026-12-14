@@ -5,8 +5,8 @@
 The membership platform issues one mutable Metaplex Core asset per approved
 member. The implementation is independent from other credential projects.
 
-The [mainnet launch scope](../maintenance/solana-mainnet-launch.md) describes
-the proposed IT custody, transfer approval, and program upgrade requirements.
+The [mainnet runbook](../maintenance/solana-mainnet-launch.md) describes
+IT custody, editable metadata, sponsored minting, and the signing workstation.
 
 - New assets are created on Solana, starting on devnet.
 - During the request, the member chooses direct minting to their Solana wallet
@@ -77,9 +77,11 @@ Both dialogs use the same versioned legal text as the consent evidence. Existing
 
 ## Signing and authority
 
-The Next.js server reads the club signer from Vercel environment variables. The
-private key is never exposed to client code, logs, database rows, or committed
-files. `SOLANA_WALLET_PUBLIC_KEY` is checked against the derived key at runtime.
+The devnet server reads its signer from Vercel environment variables. Mainnet
+chain actions read the IT keypair from a file on the loopback workstation
+after requiring an authenticated NFT administrator. The hosted application
+uses public mainnet settings for chain reads. Both signer paths verify the
+configured public key against the derived key at runtime.
 
 Required variables:
 

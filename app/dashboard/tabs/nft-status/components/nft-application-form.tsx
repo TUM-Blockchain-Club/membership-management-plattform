@@ -83,7 +83,7 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
       {!hasMintedNft && <FieldSet>
         <FieldLegend className="text-white">Where should we mint your NFT?</FieldLegend>
         <FieldDescription className="text-white/55">
-          Choose the TBC club wallet for club custody, or mint directly to your own Solana wallet.
+          Choose the TBC club wallet or your own Solana wallet. The club pays the minting costs.
         </FieldDescription>
         <ToggleGroup
           type="single"

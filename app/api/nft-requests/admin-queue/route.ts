@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { NftRequestAdminError, requireNftRequestAdmin } from "@/lib/server/nftRequestAdmin"
 import { getSupabaseAdminClient } from "@/lib/server/supabaseAdmin"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { getConfiguredSolanaNetwork } from "@/lib/server/solanaNetwork"
+import { canWriteMembershipNfts, getConfiguredSolanaNetwork } from "@/lib/server/solanaNetwork"
 
 
 type RequestRow = {
@@ -73,7 +73,7 @@ const normalizeMember = (member: Record<string, unknown>): MemberSummary => {
 export async function GET(request: Request) {
   try {
     const authClient = await createSupabaseServerClient()
-    await requireNftRequestAdmin(authClient, request)
+    const { user } = await requireNftRequestAdmin(authClient, request)
 
     const dataClient = getSupabaseAdminClient() ?? authClient
 
@@ -118,6 +118,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       network: getConfiguredSolanaNetwork(),
+      chainWritesEnabled: canWriteMembershipNfts(request, Boolean(user)),
       requests: requests.map((request) => ({
         ...request,
         member: membersById.get(request.member_id) ?? null,

@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { readFile } from 'node:fs/promises'
 import {
   burnV1,
   create,
@@ -7,8 +8,7 @@ import {
   fetchCollectionV1,
   mplCore,
   transferV1,
-  updatePlugin,
-  updateV1,
+  updateV2,
 } from '@metaplex-foundation/mpl-core'
 import {
   base58,
@@ -20,7 +20,7 @@ import {
 } from '@metaplex-foundation/umi'
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults'
 import type { SolanaNetwork } from '@/lib/nftLifecycle'
-import { assertAssetOnConfiguredNetwork, getConfiguredSolanaNetwork } from '@/lib/server/solanaNetwork'
+import { assertAssetOnConfiguredNetwork, getConfiguredSolanaNetwork, isMainnetNftOperatorConfigured } from '@/lib/server/solanaNetwork'
 
 type AssetOnNetwork = { assetAddress: string; network: SolanaNetwork }
 const requiredEnv = (key: string) => {
@@ -47,7 +47,7 @@ const parseSecretKey = (value: string) => {
 
 const GENESIS_HASHES: Record<SolanaNetwork, string> = {
   devnet: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG',
-  'mainnet-beta': '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2',
+  'mainnet-beta': '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d',
 }
 
 let networkAssertion: Promise<void> | null = null
@@ -78,29 +78,52 @@ const assertConfiguredNetwork = async (rpcUrl: string, network: SolanaNetwork) =
 }
 
 export const getSolanaMembershipConfig = () => {
+  const network = getConfiguredSolanaNetwork()
+  const isMainnet = network === 'mainnet-beta'
   return {
-    network: getConfiguredSolanaNetwork(),
-    rpcUrl: requiredEnv('SOLANA_RPC_URL'),
-    collectionAddress: publicKey(requiredEnv('SOLANA_COLLECTION_ADDRESS')),
+    network,
+    rpcUrl: requiredEnv(isMainnet ? 'SOLANA_MAINNET_RPC_URL' : 'SOLANA_RPC_URL'),
+    collectionAddress: publicKey(requiredEnv(isMainnet ? 'SOLANA_MAINNET_COLLECTION_ADDRESS' : 'SOLANA_COLLECTION_ADDRESS')),
   }
 }
 
-export const createSolanaMembershipClient = () => {
+const createSolanaMembershipReader = async () => {
   const config = getSolanaMembershipConfig()
+  await assertConfiguredNetwork(config.rpcUrl, config.network)
   const umi = createUmi(config.rpcUrl).use(mplCore())
-  const keypair = umi.eddsa.createKeypairFromSecretKey(parseSecretKey(requiredEnv('SOLANA_WALLET_PRIVATE_KEY')))
+  return { umi, config }
+}
+
+const createSolanaMembershipClient = async () => {
+  const { umi, config } = await createSolanaMembershipReader()
+  const isMainnet = config.network === 'mainnet-beta'
+  if (isMainnet && !isMainnetNftOperatorConfigured()) {
+    throw new Error('The IT signer is only available on the IT workstation.')
+  }
+  const value = isMainnet
+    ? await readFile(requiredEnv('SOLANA_MAINNET_IT_KEYPAIR_PATH'), 'utf8')
+    : requiredEnv('SOLANA_WALLET_PRIVATE_KEY')
+  const keypair = umi.eddsa.createKeypairFromSecretKey(parseSecretKey(value.trim()))
   const signer = createSignerFromKeypair(umi, keypair)
-  const configuredPublicKey = process.env.SOLANA_WALLET_PUBLIC_KEY?.trim()
+  const configuredPublicKey = isMainnet
+    ? requiredEnv('SOLANA_MAINNET_IT_AUTHORITY')
+    : process.env.SOLANA_WALLET_PUBLIC_KEY?.trim()
 
   if (configuredPublicKey && signer.publicKey !== publicKey(configuredPublicKey)) {
-    throw new Error('SOLANA_WALLET_PUBLIC_KEY does not match SOLANA_WALLET_PRIVATE_KEY.')
+    throw new Error('The signer does not match the configured Solana authority.')
   }
 
   umi.use(keypairIdentity(signer))
   return { umi, signer, config }
 }
 
-const signatureToString = (signature: Uint8Array) => base58.deserialize(signature)[0]
+const confirmedSignature = (result: {
+  signature: Uint8Array
+  result: { value: { err: unknown } }
+}) => {
+  if (result.result.value.err) throw new Error(`Solana transaction failed: ${JSON.stringify(result.result.value.err)}`)
+  return base58.deserialize(result.signature)[0]
+}
 
 export const mintMembershipAsset = async ({
   name,
@@ -111,22 +134,26 @@ export const mintMembershipAsset = async ({
   ownerAddress?: string | null
   uri: string
 }) => {
-  const { umi, signer, config } = createSolanaMembershipClient()
-  await assertConfiguredNetwork(config.rpcUrl, config.network)
+  const { umi, signer, config } = await createSolanaMembershipClient()
   const collection = await fetchCollectionV1(umi, config.collectionAddress)
+  if (config.network === 'mainnet-beta' && collection.updateAuthority !== signer.publicKey) {
+    throw new Error('The IT signer is not the configured collection update authority.')
+  }
   const asset = generateSigner(umi)
   const owner = ownerAddress ? publicKey(ownerAddress) : signer.publicKey
+  const authority = { type: 'Address' as const, address: signer.publicKey }
   const result = await create(umi, {
     asset,
     authority: signer,
+    payer: signer,
     collection,
     name,
     owner,
     uri,
     plugins: [
-      { type: 'PermanentFreezeDelegate', frozen: true },
-      { type: 'PermanentTransferDelegate' },
-      { type: 'PermanentBurnDelegate' },
+      { type: 'PermanentFreezeDelegate', authority, frozen: true },
+      { type: 'PermanentTransferDelegate', authority },
+      { type: 'PermanentBurnDelegate', authority },
     ],
   }).sendAndConfirm(umi)
 
@@ -134,7 +161,7 @@ export const mintMembershipAsset = async ({
     assetAddress: String(asset.publicKey),
     collectionAddress: String(collection.publicKey),
     ownerAddress: String(owner),
-    signature: signatureToString(result.signature),
+    signature: confirmedSignature(result),
     network: config.network,
   }
 }
@@ -149,9 +176,8 @@ export const updateMembershipAsset = async ({
   uri: string
 }) => {
   assertAssetOnConfiguredNetwork(network)
-  const { umi, signer, config } = createSolanaMembershipClient()
-  await assertConfiguredNetwork(config.rpcUrl, config.network)
-  const result = await updateV1(umi, {
+  const { umi, signer, config } = await createSolanaMembershipClient()
+  const result = await updateV2(umi, {
     asset: publicKey(assetAddress),
     authority: signer,
     collection: config.collectionAddress,
@@ -159,7 +185,7 @@ export const updateMembershipAsset = async ({
     newUri: uri,
   }).sendAndConfirm(umi)
 
-  return { signature: signatureToString(result.signature), network: config.network }
+  return { signature: confirmedSignature(result), network: config.network }
 }
 
 export const claimMembershipAsset = async ({
@@ -170,58 +196,32 @@ export const claimMembershipAsset = async ({
   recipientAddress: string
 }) => {
   assertAssetOnConfiguredNetwork(network)
-  const { umi, signer, config } = createSolanaMembershipClient()
-  await assertConfiguredNetwork(config.rpcUrl, config.network)
-  const assetKey = publicKey(assetAddress)
-  const collectionKey = config.collectionAddress
-  const thaw = updatePlugin(umi, {
-    asset: assetKey,
+  const { umi, signer, config } = await createSolanaMembershipClient()
+  const result = await transferV1(umi, {
+    asset: publicKey(assetAddress),
     authority: signer,
-    collection: collectionKey,
-    plugin: { type: 'PermanentFreezeDelegate', frozen: false },
-  })
-  const transfer = transferV1(umi, {
-    asset: assetKey,
-    authority: signer,
-    collection: collectionKey,
+    collection: config.collectionAddress,
     newOwner: publicKey(recipientAddress),
-  })
-  const freeze = updatePlugin(umi, {
-    asset: assetKey,
-    authority: signer,
-    collection: collectionKey,
-    plugin: { type: 'PermanentFreezeDelegate', frozen: true },
-  })
-  const result = await thaw.add(transfer).add(freeze).sendAndConfirm(umi)
+  }).sendAndConfirm(umi)
 
-  return { signature: signatureToString(result.signature), network: config.network }
+  return { signature: confirmedSignature(result), network: config.network }
 }
 
 export const burnMembershipAsset = async ({ assetAddress, network }: AssetOnNetwork) => {
   assertAssetOnConfiguredNetwork(network)
-  const { umi, signer, config } = createSolanaMembershipClient()
-  await assertConfiguredNetwork(config.rpcUrl, config.network)
-  const assetKey = publicKey(assetAddress)
-  const thaw = updatePlugin(umi, {
-    asset: assetKey,
+  const { umi, signer, config } = await createSolanaMembershipClient()
+  const result = await burnV1(umi, {
+    asset: publicKey(assetAddress),
     authority: signer,
     collection: config.collectionAddress,
-    plugin: { type: 'PermanentFreezeDelegate', frozen: false },
-  })
-  const burn = burnV1(umi, {
-    asset: assetKey,
-    authority: signer,
-    collection: config.collectionAddress,
-  })
-  const result = await thaw.add(burn).sendAndConfirm(umi)
+  }).sendAndConfirm(umi)
 
-  return { signature: signatureToString(result.signature), network: config.network }
+  return { signature: confirmedSignature(result), network: config.network }
 }
 
 export const reconcileMembershipAsset = async ({ assetAddress, network }: AssetOnNetwork) => {
   assertAssetOnConfiguredNetwork(network)
-  const { umi, config } = createSolanaMembershipClient()
-  await assertConfiguredNetwork(config.rpcUrl, config.network)
+  const { umi, config } = await createSolanaMembershipReader()
   const asset = await fetchAssetV1(umi, publicKey(assetAddress))
   return {
     assetAddress: String(asset.publicKey),

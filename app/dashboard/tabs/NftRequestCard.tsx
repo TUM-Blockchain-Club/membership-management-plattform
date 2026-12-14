@@ -49,6 +49,7 @@ export interface NFTRequest {
 
 interface NFTRequestCardProps {
   request: NFTRequest
+  chainWritesEnabled: boolean
   onApprove: (id: string) => void
   onReject: (id: string) => void
   isUpdating?: boolean
@@ -69,6 +70,7 @@ const shortenHash = (value: string) => `${value.slice(0, 10)}...${value.slice(-8
 
 export function NftRequestCard({
   request,
+  chainWritesEnabled,
   onApprove,
   onReject,
   isUpdating = false,
@@ -207,7 +209,7 @@ export function NftRequestCard({
               disabled={isUpdating || isMinting}
               className="flex-1 bg-emerald-500 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:bg-emerald-500/60"
             >
-              {isMinting ? "Minting..." : "Approve"}
+              {isMinting ? "Minting..." : chainWritesEnabled ? "Approve" : "Preview"}
             </Button>
             <Button
               variant="outline"
@@ -218,7 +220,7 @@ export function NftRequestCard({
               Reject
             </Button>
           </CardFooter>
-        ) : request.assetAddress && request.assetState !== 'burned' ? (
+        ) : chainWritesEnabled && request.assetAddress && request.assetState !== 'burned' ? (
           <CardFooter className="flex-wrap gap-2 border-white/10 bg-transparent">
             {request.claimWalletAddress && (
               <Button
