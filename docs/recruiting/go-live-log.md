@@ -275,19 +275,9 @@ come back `unchanged` and the 22 missing ones are `inserted`.
 Session 3's temporary files (Tally dump, tracker values, CSV, xlsx, import document and chunks) were
 kept only in the session scratch folder and deleted at handoff.
 
-### Open to-dos
+### Follow-up
 
-- [ ] Finish the WiSe 2026/27 import (22 applications, steps above).
-- [ ] **CVs for WiSe 2026/27**: the person uploads them later. The importer supports `--cvs-dir` (files
-      named `<Tally submission id>.pdf` or `<email>.pdf`) and needs `NEXT_PUBLIC_SUPABASE_URL` +
-      `SUPABASE_SERVICE_ROLE_KEY` for the Storage upload. Tally's file URLs are signed and expire.
-- [ ] recruiting@ as a Google Group + Mailgun route and `MAILGUN_WEBHOOK_SIGNING_KEY` (session 5,
-      `docs/maintenance/recruiting-email-setup.md`). The Gmail service-account plan is dropped.
-- [ ] Cloudflare Turnstile keys on the website project (production refuses applications until set).
-- [ ] Privacy policy update (Legal & Finance), review the 7 email templates, grant the `recruiting`
-      scope in Admin Access to non-board interviewers (Mohamed must not get it).
-- [x] UI checks on a platform preview with a signed-in board member: confirmed working by the person
-      (2026-12-14). The platform preview build also succeeds now.
+Later sessions supersede this list. See the [release checklist](./release-checklist.md).
 
 ## Session 4: 2026-12-14
 
@@ -346,3 +336,19 @@ The Directory client, newsletter and email-signature flows are unchanged.
   server and an isolated local database. No live delivery test or production deployment.
 - After rollout verify group delivery and automatic follow-up cancellation with a consenting
   test recipient. See `docs/maintenance/recruiting-email-setup.md`.
+
+## 2026-12-14 — Forms, privacy and CVs
+
+- The board confirmed all seven templates, interviewer permissions and all five cron schedules.
+  Booking links are deferred until the real intake. SoSe 27 is for testing only.
+- Rehearsed and applied `recruiting_e11_form_editor` and `recruiting_e12_cv_formats` on
+  Member Platform. Existing form versions and dates stayed unchanged. Both forms passed
+  validation, and unauthorized publishing was rejected.
+- Matched 48 unique WiSe 26/27 files to Tally submissions and existing rows. Converted two
+  DOCX files, checked all 83 PDF pages, verified each private upload by downloading it,
+  and recorded 48 `cv_imported` events. Stored bytes fell from 30,650,084 to 10,473,106
+  compared with the original files. No recruiting messages were created.
+- A synthetic signed DOCX upload succeeded, anonymous reading failed, and the test file
+  was removed. Synthetic conversion tests passed in a network-disabled Frankfurt sandbox.
+- The website branch now hosts the Drive policy with a recruiting and Turnstile disclosure.
+  No production merge or production deployment.

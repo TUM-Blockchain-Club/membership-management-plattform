@@ -304,29 +304,16 @@ the person confirm it.
 
 ---
 
-## 8. To do (not done yet)
+## 8. Current status
 
-- [ ] **Cloudflare Turnstile.** Create a Turnstile widget for `tum-blockchain.com` and
-      `www.tum-blockchain.com`, set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` on the
-      website project (Production and Preview). **Until this is done, the production website refuses
-      every application** (the apply route requires the secret in production). Do it before the
-      first real semester opens. Previews are unaffected while the mock is on.
-- [ ] Fix the failing platform preview build (section 5) and confirm the cron schedules.
-- [ ] Privacy policy: the website's `LINKS.privacyPolicy` must cover recruiting (what is stored, who
-      sees it, processors Supabase, Vercel, Google, Cloudflare). Owner: Legal & Finance.
-- [ ] Review the 7 email templates on `/recruiting/templates` (drafts written during the build).
-- [ ] Grant the `recruiting` scope in Admin Access to non-board interviewers.
-- [ ] WiSe 2026/27 import (section 7) and, later, its CVs.
-- [ ] Board decision: does `final_department` use "External Affairs" (form) or the member-side
-      spelling (section 2.3)?
-- [ ] Confirm the website base URL used in withdraw links (`recruiting_settings.website_base_url`).
+The [release checklist](./release-checklist.md) supersedes earlier setup instructions.
+The seven email templates, interviewer permissions and five cron schedules are confirmed.
+SoSe 27 is for testing. Add booking links at the real opening. The form editor and CV
+migrations are live. The two application branches are still separate from production.
 
 ## 9. Out of scope (do not build)
 
-- Turnstile setup beyond the to-do above (no alternative captcha).
 - AI screening scores (the schema reserves `recruiting_reviews.kind = 'ai'` for later).
-- A form editor or changing the questions (form version 1 = WiSe 26/27 questions, version 2 = same
-  with a date-free onboarding question).
 - Onboarding after acceptance (member creation, TBC email accounts).
 - Cycle dates other than open, close and screening deadline.
 - Interview rubrics, calendar integration, booking detection.

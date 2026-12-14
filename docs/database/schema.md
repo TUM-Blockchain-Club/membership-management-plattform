@@ -722,9 +722,13 @@ Child tables carry `cycle_id` + `application_id` with a composite FK to `recruit
 
 ### Storage Bucket `recruiting-cvs`
 
-Private, 5 MB, `application/pdf`. Policy `recruiting cvs anon upload to incoming` lets `anon` insert
-objects named `incoming/<name>.pdf` only (signed upload URLs from the website). CVs are served only
-through signed URLs from guarded platform routes.
+Private, 5 MiB. After `supabase/recruiting_e12_cv_formats.sql`, the
+`recruiting cvs anon upload to incoming` policy allows inserts under `incoming/` with PDF
+or DOCX extensions only. `recruiting_check_cv(text)` requires the corresponding MIME type,
+positive size within the limit and an unused path. Published forms stay immutable. The
+CV worker converts DOCX and compresses PDFs before setting `cv_status = 'ok'` and
+deleting the temporary source. Only processed PDFs can receive signed reviewer URLs.
+Reapply E12 after rerunning the base migration.
 
 Tests: `pnpm test:recruiting:db` (throwaway PostgreSQL cluster, Unix socket only).
 

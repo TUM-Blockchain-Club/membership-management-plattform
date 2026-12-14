@@ -37,11 +37,11 @@ sequenceDiagram
 
   A->>W: open /membership/apply
   W->>DB: select recruiting_public_cycle
-  A->>DB: upload CV to recruiting-cvs/incoming/<uuid>.pdf (signed URL)
+  A->>DB: upload CV to recruiting-cvs/incoming/<uuid>.<pdf or docx> (signed URL)
   A->>W: submit answers
   W->>DB: recruiting_submit_application(payload, cv_path, fingerprint)
   DB-->>DB: insert application + "submitted" event + queued application_received
-  C->>DB: cv-check: verify PDF, move to <cycle>/<application_id>.pdf
+  C->>DB: cv-check: convert DOCX, compress and save PDF to <cycle>/<application_id>.pdf
   C->>DB: recruiting_claim_messages
   C->>G: send confirmation (withdraw link)
   P->>DB: recruiting_transition(actor, id, invite|schedule|...|accept|reject)
@@ -92,7 +92,7 @@ served only through short-lived signed URLs from a guarded route.
 | Job | Schedule | Work |
 | --- | --- | --- |
 | `outbox` | every minute | Send queued messages (website-queued and retries). |
-| `cv-check` | every minute | Check PDF bytes of new uploads, move them to `<cycle>/<application_id>.pdf`, set `cv_status`; delete unused `incoming/` objects older than a day. |
+| `cv-check` | every minute | Validate PDF or DOCX, convert and compress in isolation, write the PDF to `<cycle>/<application_id>.pdf`, set `cv_status`; delete unused `incoming/` objects older than a day. |
 | `gmail-sync` | every minute | Reply sync through the Gmail history API (metadata only). |
 | `follow-ups` | hourly | Queue follow-ups after 4 and 8 days, then mark unresponsive (only cycles with automation). |
 
@@ -241,7 +241,7 @@ keep their pipeline fields; rows not created by the import are never touched.
 
 ### CV follow-up
 
-When the board has the CV files, name each `<Tally submission id>.pdf` or `<email>.pdf`, put them
+For another historical import, name each `<Tally submission id>.pdf` or `<email>.pdf`, put them
 in one folder and re-run the same command with `--cvs-dir <folder>` plus `NEXT_PUBLIC_SUPABASE_URL`
 and `SUPABASE_SERVICE_ROLE_KEY` in the environment. Each valid PDF (≤ 5 MB, `%PDF-` header) is
 uploaded with the service role to `recruiting-cvs/wise-2026-27/<application_id>.pdf`, the
@@ -258,3 +258,28 @@ select count(*) from recruiting_messages where cycle_id = 'wise-2026-27';  -- mu
 ```
 
 Compare with the tracker's Overview tab. Never paste real rows into issues, logs or commits.
+
+## Processing CVs
+
+The website accepts PDF and DOCX up to 5 MiB. E12 enforces the storage contract across
+all form versions. Custom question help is preserved alongside current format guidance.
+The manual board upload remains PDF only.
+
+The first pending upload initializes a tool snapshot via Vercel Sandbox using project
+OIDC in Frankfurt. Only the installation script runs with networking and elevated
+privileges. Bump the tool name in `cvProcessor.ts` when updating `install.sh` and retire
+the old snapshot after rollout. No worker starts when the queue is empty. The tool
+snapshot consumes storage and per-document sandboxes consume compute.
+
+Each CV has a separate disposable worker with networking disabled. LibreOffice Writer
+renders DOCX, then [PyMuPDF](https://github.com/pymupdf/PyMuPDF) downsamples large
+images to 144 dpi and compresses streams. The original PDF wins if rewriting increases
+size, changes extracted text or could break a digital signature. The private bucket
+limit also applies to the resulting PDF. Format checks are not a malware scan.
+
+Only a successful write followed by a status update releases the temporary upload.
+Invalid documents are marked invalid and removed. Operational failures leave uploads
+pending for retry. Investigate repeated cron errors, especially sandbox access, tool
+installation or a stuck document. The first conversion can take longer while installing
+the tools. Run `/opt/cv/bin/python test_process.py` alongside `process.py` on a clean
+worker to test conversion with synthetic data.

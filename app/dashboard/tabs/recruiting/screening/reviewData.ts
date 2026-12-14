@@ -177,7 +177,7 @@ export async function loadReviewQueue(
 
   const items: RecruitingReviewQueueItem[] = buildReviewQueue(listItems).map((item) => {
     const detail = detailById.get(item.id)
-    return { ...item, motivation_remote: detail?.motivation_remote ?? null, answers: detail?.answers ?? {}, has_cv: Boolean(detail?.cv_path) }
+    return { ...item, motivation_remote: detail?.motivation_remote ?? null, answers: detail?.answers ?? {}, has_cv: item.cv_status === 'ok' && Boolean(detail?.cv_path) }
   })
   return {
     ok: true,

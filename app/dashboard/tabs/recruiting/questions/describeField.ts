@@ -35,10 +35,18 @@ export function describeConstraints(field: RecruitingFormField): string[] {
   }
   if (field.maxLength) parts.push(`Up to ${field.maxLength.toLocaleString('en')} characters`)
   if (field.type === 'file') {
-    parts.push(field.accept === 'application/pdf' ? 'PDF only' : `Accepts ${field.accept ?? 'any file'}`)
+    parts.push('PDF or DOCX')
     if (field.maxBytes) parts.push(`max ${Math.round(field.maxBytes / 1024 / 1024)} MB`)
   }
   if (field.suggestions?.length) parts.push(`Suggestions: ${field.suggestions.join(', ')}`)
   if (field.checkboxLabel) parts.push(`Checkbox text: “${field.checkboxLabel}”`)
   return parts
+}
+
+// Historical definitions keep their original upload hint. Show the current format policy
+// alongside any additional instructions the board has supplied.
+export function questionHelp(field: RecruitingFormField) {
+  if (field.type !== 'file') return field.help
+  const custom = field.help === 'PDF, at most 5 MB.' ? '' : field.help
+  return [custom, 'PDF or DOCX, up to 5 MB. We convert DOCX files to PDF after submission.'].filter(Boolean).join(' ')
 }

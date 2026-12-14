@@ -257,6 +257,8 @@ test('CV URLs are signed for at most ten minutes and only when a CV exists', asy
   assert.equal((await get(json('/x', 'GET'), params({ applicationId: APP }))).status, 404)
   state.cv = { id: APP, full_name: 'Alex Example', cv_path: null, cv_status: 'missing' }
   assert.equal((await get(json('/x', 'GET'), params({ applicationId: APP }))).status, 404)
+  state.cv = { ...state.cv, cv_status: 'pending_check', cv_path: 'incoming/source.docx' }
+  assert.equal((await get(json('/x', 'GET'), params({ applicationId: APP }))).status, 404)
   state.cv = { id: APP, full_name: 'Alex Example', cv_path: 'sose-2027/a.pdf', cv_status: 'ok' }
   const response = await get(json('/x', 'GET'), params({ applicationId: APP }))
   assert.equal(response.status, 200)

@@ -516,7 +516,7 @@ test('group forwards, Reply all and Bcc copies are classified once without bodie
 test('cv check: valid PDF moved, invalid deleted, stale incoming uploads cleaned up', async () => {
   const bucket = db.storage.from('recruiting-cvs')
   const upload = async (name, bytes) => {
-    const { error } = await bucket.upload(name, bytes, { contentType: 'application/pdf', upsert: true })
+    const { error } = await bucket.upload(name, bytes, { contentType: name.endsWith('.docx') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf', upsert: true })
     assert.equal(error, null, error?.message)
   }
   await upload('incoming/good.pdf', Buffer.from('%PDF-1.7\n% synthetic test file\n%%EOF\n'))
@@ -528,11 +528,25 @@ test('cv check: valid PDF moved, invalid deleted, stale incoming uploads cleaned
   const bad = addApplication({ cvPath: 'incoming/bad.pdf' })
   assert.equal(app(good.id).cv_status, 'pending_check')
 
-  const result = await mail.cv.runCvCheck()
+  await upload('incoming/test.docx', Buffer.from('synthetic word input'))
+  const word = addApplication({ cvPath: 'incoming/test.docx' })
+  const converted = Buffer.from('%PDF-1.7 synthetic output')
+  const failed = await mail.cv.runCvCheck(5, async () => { throw new Error('Worker offline') })
+  assert.equal(failed.ok, false)
+  assert.equal(app(word.id).cv_status, 'pending_check')
+  assert.ok((await bucket.download('incoming/test.docx')).data)
+  const result = await mail.cv.runCvCheck(5, async (path, bytes) => {
+    if (path.endsWith('.docx')) return converted
+    return bytes.toString().startsWith('%PDF-') ? bytes : null
+  })
+  const wordRow = app(word.id)
+  assert.equal(wordRow.cv_path, `${CYCLE}/${word.id}.pdf`)
+  assert.deepEqual(Buffer.from(await (await bucket.download(wordRow.cv_path)).data.arrayBuffer()), converted)
+  assert.equal((await bucket.download('incoming/test.docx')).data, null)
   assert.equal(result.ok, true, result.error)
-  assert.equal(result.ok_count, 1)
+  assert.equal(result.ok_count, 2)
   assert.equal(result.invalid, 1)
-  assert.equal(result.deleted, 1)
+  assert.equal(failed.deleted, 1)
 
   const goodRow = app(good.id)
   assert.equal(goodRow.cv_status, 'ok')

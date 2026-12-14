@@ -2,7 +2,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { ReactNode } from 'react'
 import type { RecruitingFormDefinition } from '@/lib/recruiting/formDefinition'
-import { describeCondition, describeConstraints, FIELD_TYPE_LABELS } from './describeField'
+import { describeCondition, describeConstraints, questionHelp, FIELD_TYPE_LABELS } from './describeField'
 
 /** Read-only list of a semester's application form (plan 8.1). `action`: the board's "Edit form" button. */
 export function QuestionsList({ definition, cycleName, action }: { definition: RecruitingFormDefinition; cycleName: string; action?: ReactNode }) {
@@ -41,7 +41,7 @@ export function QuestionsList({ definition, cycleName, action }: { definition: R
                             <Badge variant={field.required ? 'outline' : 'ghost'}>{field.required ? 'Required' : 'Optional'}</Badge>
                           </div>
                         </div>
-                        {field.help && <p className="text-sm text-muted-foreground">{field.help}</p>}
+                        {questionHelp(field) && <p className="text-sm text-muted-foreground">{questionHelp(field)}</p>}
                         {field.options && field.options.length > 0 && (
                           <ul className="flex flex-wrap gap-1" aria-label="Options">
                             {field.options.map((option) => <li key={option.value}><Badge variant="outline" className="font-normal">{option.label}</Badge></li>)}

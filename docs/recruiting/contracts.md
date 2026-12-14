@@ -79,7 +79,7 @@ Compute the open/closed switch and countdown in the browser from `opens_at`/`clo
 ### 2.2 Upload the CV (signed upload URL under `incoming/`)
 
 The storage policy lets `anon` create objects only in bucket `recruiting-cvs` with names matching
-`^incoming/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.pdf$`. The bucket is private, 5 MB, `application/pdf`.
+`^incoming/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(pdf|docx)$`. The private bucket accepts PDF and DOCX up to 5 MiB.
 
 ```ts
 // website server route POST /api/apply/cv-upload-url (anon key)
@@ -90,8 +90,8 @@ const { data, error } = await supabase.storage.from('recruiting-cvs').createSign
 ```
 
 The browser uploads directly to Supabase (5 MB does not fit through a Vercel function). The CV is
-checked again by `recruiting_submit_application` (exists, ≤ 5 MB, PDF mimetype, not used by another
-application) and later by E4's `cv-check` job, which moves it to `<cycle_id>/<application_id>.pdf`.
+checked again by `recruiting_submit_application` (exists, ≤ 5 MiB, matching PDF or DOCX MIME type, not used by another
+application) and later by E4's `cv-check` job, which converts DOCX, compresses the PDF and saves it to `<cycle_id>/<application_id>.pdf`.
 
 ### 2.3 `recruiting_submit_application(p_payload jsonb, p_cv_path text, p_client_fingerprint text, p_idempotency_key uuid default null)`
 

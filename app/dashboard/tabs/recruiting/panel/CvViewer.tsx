@@ -17,16 +17,17 @@ async function loadCv(url: string): Promise<CvResponse> {
 }
 
 const STATUS_NOTES: Partial<Record<RecruitingCvStatus, string>> = {
-  pending_check: 'This CV has not been checked yet. It is shown as uploaded.',
-  invalid: 'This file failed the PDF check. Open it with care; it may not display.',
+  pending_check: 'We’re preparing the PDF. Check back in a moment.',
+  invalid: 'This upload could not be processed. Ask the applicant for a new PDF or DOCX file.',
 }
 
 export function CvViewer({ applicationId, hasCv, status }: { applicationId: string; hasCv: boolean; status: RecruitingCvStatus }) {
   // Signed URLs live 10 minutes; refresh before they expire while the tab stays open.
-  const { data, error, isLoading } = useSWR(hasCv ? `/api/recruiting/applications/${applicationId}/cv` : null, loadCv, {
+  const { data, error, isLoading } = useSWR(hasCv && status === 'ok' ? `/api/recruiting/applications/${applicationId}/cv` : null, loadCv, {
     refreshInterval: 8 * 60 * 1000,
     revalidateOnFocus: false,
   })
+  if (STATUS_NOTES[status]) return <Alert><AlertDescription>{STATUS_NOTES[status]}</AlertDescription></Alert>
   if (!hasCv || status === 'missing') {
     return (
       <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-10 text-center" data-testid="cv-missing">
@@ -38,7 +39,6 @@ export function CvViewer({ applicationId, hasCv, status }: { applicationId: stri
   }
   return (
     <div className="flex h-full min-h-[60vh] flex-col gap-2" data-testid="cv-viewer">
-      {STATUS_NOTES[status] && <Alert><AlertDescription>{STATUS_NOTES[status]}</AlertDescription></Alert>}
       {error && <Alert variant="destructive"><AlertDescription>{error.message}</AlertDescription></Alert>}
       {isLoading && <Skeleton className="h-[60vh] w-full" />}
       {data && (

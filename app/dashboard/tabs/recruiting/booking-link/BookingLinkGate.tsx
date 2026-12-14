@@ -9,14 +9,12 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useSaveBookingLink } from './useSaveBookingLink'
 
-/**
- * Blocks the recruiting pages until the member saved an interview booking link (plan 8.2). The
- * link comes from the dashboard's initial data, so this renders without a client fetch.
- */
+// Browsing and testing can proceed without a link. Invite and accept still require one.
 export function BookingLinkGate({ children }: { children: ReactNode }) {
   const { bookingUrl, save, saving, error, setError } = useSaveBookingLink()
   const [value, setValue] = useState('')
-  const blocked = !bookingUrl
+  const [deferred, setDeferred] = useState(false)
+  const blocked = !bookingUrl && !deferred
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -60,6 +58,7 @@ export function BookingLinkGate({ children }: { children: ReactNode }) {
               {error ? <FieldError>{error}</FieldError> : <FieldDescription>Must start with https://</FieldDescription>}
             </Field>
             <DialogFooter>
+              <Button type="button" variant="outline" disabled={saving} onClick={() => setDeferred(true)}>Add later</Button>
               <Button type="submit" disabled={saving}>
                 {saving && <Spinner data-icon="inline-start" />}
                 Save and continue

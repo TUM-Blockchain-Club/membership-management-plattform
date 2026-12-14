@@ -23,7 +23,7 @@ export async function GET(_request: Request, { params }: Context) {
     if (!isUuid(applicationId)) return recruitingErrorResponse(404, 'not_found', 'This application does not exist.')
     const cv = await getApplicationCv(guard.access.db, applicationId)
     if (!cv) return recruitingErrorResponse(404, 'not_found', 'This application does not exist.')
-    if (!cv.cv_path) return recruitingErrorResponse(404, 'not_found', 'This application has no CV.')
+    if (cv.cv_status !== 'ok' || !cv.cv_path?.endsWith('.pdf') || cv.cv_path.startsWith('incoming/')) return recruitingErrorResponse(404, 'not_found', 'This application has no CV.')
     const bucket = guard.access.db.storage.from(RECRUITING_STORAGE_BUCKET)
     const [inline, download] = await Promise.all([
       bucket.createSignedUrl(cv.cv_path, CV_SIGNED_URL_SECONDS),

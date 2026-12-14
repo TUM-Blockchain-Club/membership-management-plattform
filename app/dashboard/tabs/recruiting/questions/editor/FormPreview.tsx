@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import type { RecruitingAnswers, RecruitingAnswerValue, RecruitingFormDefinition } from '@/lib/recruiting/formDefinition'
 import { isFieldVisible, validateApplicationAnswers, validateFormStep, type RecruitingNormalizedValue } from '@/lib/recruiting/validate'
+import { questionHelp } from '../describeField'
 import { cn } from '@/lib/utils'
 import { FIELD_ERROR_TEXT, FormFieldControl } from '../../manual/FormFieldControl'
 
@@ -77,8 +78,8 @@ export function FormPreview({ definition }: { definition: RecruitingFormDefiniti
               {field.label}
               {!field.required && <span className="font-normal text-muted-foreground"> (optional)</span>}
             </FieldLabel>
-            {field.help && <FieldDescription>{field.help}</FieldDescription>}
-            <FormFieldControl idPrefix="preview" field={field} value={answers[field.key]} onChange={(value) => set(field.key, value)} onFile={() => undefined} invalid={Boolean(errors[field.key])} />
+            {questionHelp(field) && <FieldDescription>{questionHelp(field)}</FieldDescription>}
+            <FormFieldControl idPrefix="preview" field={field.type === 'file' ? { ...field, accept: '.pdf,.docx' } : field} value={answers[field.key]} onChange={(value) => set(field.key, value)} onFile={() => undefined} invalid={Boolean(errors[field.key])} />
             {field.type === 'file' && <FieldDescription>The preview does not upload files.</FieldDescription>}
             {errors[field.key] && <FieldError>{errors[field.key]}</FieldError>}
           </Field>

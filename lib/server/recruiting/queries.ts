@@ -258,7 +258,7 @@ export function buildApplicationDetail(input: {
     added_by_member_id: row.added_by_member_id ?? null,
     outcome_by: row.outcome_by ?? null,
     rejection_reason: row.rejection_reason ?? null,
-    has_cv: Boolean(row.cv_path),
+    has_cv: row.cv_status === 'ok' && Boolean(row.cv_path),
     my_review: mine,
     reviews: mine ? board.map(strip) : null,
     potential_marks: [...input.marks]

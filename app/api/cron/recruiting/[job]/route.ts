@@ -7,11 +7,11 @@ import { syncGmail } from '@/lib/server/recruiting/mail/sync'
 // Recruiting background jobs (plan 11), scheduled in vercel.json. Same CRON_SECRET check as
 // /api/cron/nft-reconcile. Response: { ok, processed, ... } (no personal data).
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 300
 
 const JOBS = {
   outbox: () => processOutbox(20),
-  'cv-check': () => runCvCheck(20),
+  'cv-check': () => runCvCheck(),
   'gmail-sync': () => syncGmail(),
   'follow-ups': () => runFollowUps(new Date()),
 } as const
