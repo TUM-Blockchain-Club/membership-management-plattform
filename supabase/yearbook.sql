@@ -26,9 +26,10 @@ alter table public.admin_access_audit drop constraint if exists admin_access_aud
 alter table public.admin_access_audit add constraint admin_access_audit_scope_check
   check (scope in ('coffee_chats','nfts','newsletter','grants','yearbook'));
 
+-- The constraints still accept historical Event Grants records.
 create or replace function public.check_email_has_admin_scope(check_email text,check_scope text)
 returns boolean language sql stable security definer set search_path='' as $$
-  select check_scope in ('coffee_chats','nfts','newsletter','grants','yearbook') and exists (
+  select check_scope in ('coffee_chats','nfts','newsletter','yearbook') and exists (
     select 1 from public.members_main m
     where lower(m."TBC Email")=lower(check_email)
       and (btrim(m."Role")='Board Member' or exists (
@@ -47,7 +48,7 @@ begin
   select id into actor_id from public.members_main
     where lower("TBC Email")=lower(auth.jwt()->>'email') and btrim("Role")='Board Member' for share;
   if actor_id is null then raise exception 'Only board members can manage admin access' using errcode='42501'; end if;
-  if p_scope is null or p_scope not in ('coffee_chats','nfts','newsletter','grants','yearbook') or p_enabled is null then
+  if p_scope is null or p_scope not in ('coffee_chats','nfts','newsletter','yearbook') or p_enabled is null then
     raise exception 'Invalid access change' using errcode='22023';
   end if;
   -- Board rights are inherited from the member role and cannot be toggled.

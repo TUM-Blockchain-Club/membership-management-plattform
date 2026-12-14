@@ -1,9 +1,11 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { use, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { BookHeartIcon, LockIcon } from 'lucide-react'
+import { DashboardContext } from '@/app/dashboard/DashboardContext'
+import { TAB_ROUTES } from '@/app/dashboard/lib/routes'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,6 +26,7 @@ const TAB_TRIGGER_CLASS =
   'cursor-pointer select-none px-3 outline-none transition-none focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-none group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none dark:data-[state=active]:border-border dark:data-[state=active]:bg-card'
 
 export function YearbookPage({ data }: { data: YearbookHomeData }) {
+  const dashboard = use(DashboardContext)
   const router = useRouter()
   const [, startTransition] = useTransition()
   const [selected, setSelected] = useState<YearbookMemberSummary | null>(null)
@@ -55,9 +58,9 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
             Once the board opens this year&apos;s yearbook, you can join and write messages for other members here.
           </EmptyDescription>
         </EmptyHeader>
-        {data.canManage && (
+        {data.canManage && dashboard?.showYearbookAdminTab && (
           <EmptyContent>
-            <Button asChild><Link href="/yearbook/admin">Open a yearbook</Link></Button>
+            <Button asChild><Link href={TAB_ROUTES['yearbook-admin']}>Open a yearbook</Link></Button>
           </EmptyContent>
         )}
       </Empty>
@@ -81,6 +84,7 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
 
   const selectedEntry = selected ? written.find((entry) => entry.subjectId === selected.id) ?? null : null
   const printableReceived = data.received.filter((entry) => entry.isPrintable).length
+  const allMessages = dashboard?.showYearbookAdminTab ? data.allMessages : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -92,7 +96,7 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
         </Alert>
       )}
 
-      <Tabs defaultValue="write" className="gap-5">
+      <Tabs key={allMessages ? "admin" : "member"} defaultValue="write" className="gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList className="ring-1 ring-border">
             <TabsTrigger value="write" className={TAB_TRIGGER_CLASS}>Write messages</TabsTrigger>
@@ -100,11 +104,11 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
               My page
               {data.received.length > 0 && <Badge variant="secondary" className="ml-1">{data.received.length}</Badge>}
             </TabsTrigger>
-            {data.allMessages && (
+            {allMessages && (
               <TabsTrigger value="all" className={TAB_TRIGGER_CLASS}>
                 All messages
-                {data.allMessages.length > 0 && (
-                  <Badge variant="secondary" className="ml-1">{data.allMessages.length}</Badge>
+                {allMessages.length > 0 && (
+                  <Badge variant="secondary" className="ml-1">{allMessages.length}</Badge>
                 )}
               </TabsTrigger>
             )}
@@ -142,13 +146,13 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
           </section>
         </TabsContent>
 
-        {data.allMessages && (
+        {allMessages && (
           <TabsContent value="all" className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">
               Only yearbook admins see this tab. It shows every message members wrote to each other, grouped by recipient.
-              Remove messages on the <Link href="/yearbook/admin" className="underline underline-offset-4">admin page</Link>.
+              Remove messages on the <Link href={TAB_ROUTES['yearbook-admin']} className="underline underline-offset-4">admin page</Link>.
             </p>
-            <YearbookAllMessages messages={data.allMessages} />
+            <YearbookAllMessages messages={allMessages} />
           </TabsContent>
         )}
       </Tabs>

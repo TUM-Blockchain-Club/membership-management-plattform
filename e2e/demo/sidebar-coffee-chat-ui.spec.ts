@@ -9,7 +9,7 @@ function dashboardNavigation(page: Page) {
 }
 
 function dashboardItem(page: Page, name: RegExp) {
-  return dashboardNavigation(page).getByRole('button', { name }).first()
+  return dashboardNavigation(page).getByRole('link', { name })
 }
 
 function coffeeNavigation(page: Page) {
@@ -26,7 +26,7 @@ function backButton(page: Page) {
 
 async function openDemoPage(page: Page, path: string) {
   await page.goto(path)
-  await expect(page.locator('[data-coffee-chats-demo="true"]')).toBeVisible()
+  await expect(page.getByRole('main').locator('[data-coffee-chats-demo="true"]')).toBeVisible()
 }
 
 async function ensureInterestSelected(page: Page, name: RegExp): Promise<Locator> {
@@ -154,21 +154,27 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
     expect(apiWrites).toEqual([])
   })
 
-  test('desktop sidebar hides privileged Coffee Chat administration in normal member view', async ({ page }, testInfo) => {
+  test('Coffee Chats Admin opens inside the feature and hides in Normal Member View', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Desktop permission contract')
 
     await openDemoPage(page, '/coffee-chats')
     await expect(dashboardItem(page, /Link Analytics/i)).toBeVisible()
     await expect(dashboardItem(page, /Newsletter/i)).toBeVisible()
     await expect(dashboardItem(page, /NFT Approvals/i)).toHaveCount(0)
-    await expect(coffeeNavigation(page).getByRole('link', { name: /^Admin$/i })).toBeVisible()
+    await expect(dashboardItem(page, /Coffee Chats Admin/i)).toHaveCount(0)
+    const admin = coffeeNavigation(page).getByRole('link', { name: 'Admin', exact: true })
+    await admin.click()
+    await expect(page).toHaveURL(/\/coffee-chats\/admin$/)
+    await expect(admin).toHaveAttribute('aria-current', 'page')
+    await expect(dashboardItem(page, /^Coffee Chats$/i)).toHaveAttribute('aria-current', 'page')
 
     await page.getByRole('button', { name: /Account menu for/i }).click()
     await page.getByRole('menuitemcheckbox', { name: /Normal Member View/i }).click()
+    await expect(page).toHaveURL(/\/coffee-chats$/)
     await expect(dashboardItem(page, /Link Analytics/i)).toHaveCount(0)
     await expect(dashboardItem(page, /Newsletter/i)).toHaveCount(0)
     await expect(dashboardItem(page, /NFT Approvals/i)).toHaveCount(0)
-    await expect(coffeeNavigation(page).getByRole('link', { name: /^Admin$/i })).toHaveCount(0)
+    await expect(admin).toHaveCount(0)
   })
 
   test('mobile sidebar opens, exposes Coffee Chat routes, and closes after navigation', async ({ page }, testInfo) => {
@@ -182,14 +188,15 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
     const mobileNav = page.locator('[data-slot="sidebar"][data-mobile="true"]')
     await expect(mobileNav).toBeVisible()
     await expect(mobileNav.getByRole('navigation', { name: 'Dashboard navigation' })).toBeVisible()
-    await expect(mobileNav.getByRole('button', { name: /Coffee Chats/i })).toBeVisible()
+    const coffeeChats = mobileNav.getByRole('link', { name: 'Coffee Chats', exact: true })
+    await expect(coffeeChats).toBeVisible()
 
     await page.screenshot({
       path: testInfo.outputPath('mobile-sidebar-open.png'),
       fullPage: false,
     })
 
-    await mobileNav.getByRole('button', { name: /Coffee Chats/i }).click()
+    await coffeeChats.click()
     await expect(page).toHaveURL(/\/coffee-chats$/)
     await expect(page.locator('[data-slot="sidebar"][data-mobile="true"]')).toBeHidden()
   })

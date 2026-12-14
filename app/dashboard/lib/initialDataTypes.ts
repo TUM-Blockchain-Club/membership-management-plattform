@@ -8,7 +8,6 @@ export type DashboardInitialData = {
   allMembers: DashboardMember[]
   canManageNftRequests: boolean
   canManageCoffeeChats?: boolean
-  canManageGrants?: boolean
   canManageNewsletter?: boolean
   canManageYearbook?: boolean
   events: DashboardEvent[]
