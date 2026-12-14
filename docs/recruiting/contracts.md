@@ -1,8 +1,7 @@
 # Recruiting contracts (E0)
 
-> **Update 2026-12-14:** recruiting@ is now a Google Group and email goes through Mailgun, not the
-> Gmail API with a service account. Gmail-specific parts below are historical; the current setup is
-> `docs/maintenance/recruiting-email-setup.md`.
+> **Email setup** uses single-account Gmail OAuth for recruiting-user@ and the verified recruiting@ Google Group alias.
+> See `docs/maintenance/recruiting-email-setup.md` for the current instructions.
 
 The binding interfaces between the database (`supabase/recruiting.sql`), the shared TypeScript
 modules (`lib/recruiting/*`, `lib/server/recruiting/*`) and every epoch. Types named here live in

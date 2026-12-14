@@ -1,8 +1,7 @@
 # Handout: take the recruiting system live
 
-> **Update 2026-12-14:** recruiting@ is now a Google Group and email goes through Mailgun, not the
-> Gmail API with a service account. Gmail-specific parts below are historical; the current setup is
-> `docs/maintenance/recruiting-email-setup.md`.
+> **Email setup** uses single-account Gmail OAuth for recruiting-user@ and the verified recruiting@ Google Group alias.
+> See `docs/maintenance/recruiting-email-setup.md` for the current instructions.
 
 You are an agent with access to the club's connectors (Supabase, Vercel, Tally, GitHub) and you are
 taking over a recruiting system that another agent team built and tested **locally only**. Your job
@@ -37,9 +36,8 @@ has consequences you cannot undo.
 7. **Keep a log.** Create `docs/recruiting/go-live-log.md` on the `feat/recruiting` branch and
    record: what you audited, what differed, every SQL you ran (or the file it came from), every env
    var you set (names only, never values), and every open question. Commit it as you go.
-8. **Secrets.** The person will give you the recruiting@ Google service-account details. Put them
-   only into Vercel environment variables. Never write them to files, commits, logs or chat
-   summaries.
+8. **Secrets.** Follow `docs/maintenance/recruiting-email-setup.md` for the single-account grant.
+   Keep it in Vercel Production only. Never put credentials in commits, logs or chat.
 
 ---
 
@@ -65,7 +63,7 @@ platform's `AGENTS.md`). Do not merge into `main` or `Prod` unless the person as
 | `docs/recruiting/contracts.md` | Every RPC, its arguments, return values and error codes |
 | `docs/architecture/recruiting.md` | Architecture, data flow, cron jobs, the importer, local end-to-end setup |
 | `docs/database/schema.md` | Schema overview incl. the recruiting sections |
-| `docs/maintenance/recruiting-gmail-setup.md` | Google Workspace / Gmail setup for recruiting@ |
+| `docs/maintenance/recruiting-email-setup.md` | Google Workspace / Gmail setup for recruiting@ |
 | `docs/recruiting/release-checklist.md` | The builders' release checklist (this handout supersedes it where they differ) |
 | `supabase/recruiting.sql`, `supabase/recruiting_e0_form_v2.sql`, `supabase/recruiting_e4_mail.sql` | The migrations |
 | `supabase/local/10_base_schema.sql` | **The builders' guess** of the live schema. Compare it with reality. |
@@ -86,8 +84,8 @@ Website repo: `docs/recruiting-integration.md`, `.env.example`, `src/service/rec
 - Applications live in `recruiting_applications`, **partitioned by semester**
   (`recruiting_applications_<semester_id>`, one physical table per semester, created automatically
   when a semester is created).
-- Emails go out from `recruiting@tum-blockchain.com` through the Gmail API with domain-wide
-  delegation; Vercel cron jobs send queued mail, check uploaded CVs, sync replies (headers only)
+- Emails go out from `recruiting@tum-blockchain.com` through the Gmail API with single-account
+  OAuth. Vercel cron jobs send queued mail, check uploaded CVs, sync replies (headers only)
   and send follow-ups.
 
 ---
@@ -205,19 +203,9 @@ part of `lib/types/database.types.ts`; commit differences.
 
 ## 4. Phase 3: Google Workspace (recruiting@)
 
-The person will give you the recruiting@ account details and/or the service account. Follow
-`docs/maintenance/recruiting-gmail-setup.md`. Essentials:
-
-- `recruiting@tum-blockchain.com` must be a licensed user mailbox (not a Group).
-- A service account with domain-wide delegation, authorized for exactly
-  `https://www.googleapis.com/auth/gmail.send` and `https://www.googleapis.com/auth/gmail.metadata`.
-- The platform only ever impersonates `RECRUITING_MAILBOX`.
-- Board members who reply to applicants need delegated access to the recruiting@ inbox in Gmail
-  (replies are written in Gmail, not in the platform).
-
-If the person gives you credentials in a different form (for example an OAuth refresh token instead
-of a service account), stop and discuss: the code in `lib/server/recruiting/mail/googleAuth.ts`
-expects a service-account JSON key.
+Follow `docs/maintenance/recruiting-email-setup.md`. The dedicated recruiting-user@ account
+authorizes single-user OAuth. The recruiting@ Google Group is the verified sender, Reply-To
+and blind copy recipient. Never share credentials in chat.
 
 ---
 
@@ -230,22 +218,10 @@ log, never values.
 
 | Variable | Value | Notes |
 | --- | --- | --- |
-| `RECRUITING_GOOGLE_SERVICE_ACCOUNT` | Service-account JSON (one line) | From the person |
-| `RECRUITING_MAILBOX` | `recruiting@tum-blockchain.com` | Default in code; set explicitly |
-| `CRON_SECRET` | existing | Already used by the NFT cron; the recruiting crons reuse it. Do not rotate without updating both. |
-| `RECRUITING_GMAIL_API_BASE`, `RECRUITING_GOOGLE_TOKEN_URL` | **leave unset** | Test-only overrides |
+| `RECRUITING_GMAIL_OAUTH_JSON` | Sensitive OAuth credentials | Production only |
+| `CRON_SECRET` | Existing | Shared with the NFT job |
 
-Also check:
-
-- **Cron jobs** in `vercel.json`: `outbox`, `cv-check`, `gmail-sync` every minute and `follow-ups`
-  hourly. Per-minute crons need a Pro plan. The first preview deployment of `feat/recruiting`
-  **failed** on Vercel while `main` deploys fine; the builders suspect the per-minute crons (the
-  project appears to live under a personal Vercel scope, possibly Hobby). Inspect that deployment's
-  logs (`vercel inspect <deployment> --logs` or the dashboard) and fix the cause. If it is the plan,
-  ask the person whether to move the project to the club's Pro team or to change the schedules (and
-  write down the effect: emails and follow-ups would be delayed accordingly).
-- Do **not** set Gmail credentials on Preview if Preview should never send real emails. Discuss
-  with the person; without the variable, emails stay queued and nothing is sent (safe default).
+Verify outbox, cv-check and gmail-sync run every minute and follow-ups run hourly.
 
 ### Website project (`website`)
 

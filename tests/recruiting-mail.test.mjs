@@ -1,7 +1,6 @@
 // Email engine integration test (E4): real lib/server/recruiting/mail code against an isolated
 // local Supabase stand-in (Postgres + PostgREST + storage shim, own temp dir and port base) and a
-// fake Mailgun API. Inbound replies are signed route notifications as Mailgun would post them for
-// the recruiting@ Google Group. No network, no real data.
+// fake Google token + Gmail API server. No network, no real data.
 //
 //   pnpm test:recruiting:mail
 //   RECRUITING_MAIL_TEST_PORT_BASE=55480 (default) picks the stand-in's ports (base+1..base+3).
@@ -14,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { loadConfig, REPO_ROOT } from '../scripts/local-stack/lib.mjs'
-import { parseHeaders, signedNotification, startFakeMailgun } from './helpers/fake-mailgun.mjs'
+import { parseHeaders, startFakeGoogle } from './helpers/fake-google.mjs'
 
 const require = createRequire(import.meta.url)
 const ts = require('typescript')
@@ -48,13 +47,9 @@ function resolveTs(base) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Stand-in, fake Mailgun, helpers
+// Stand-in, fake Google, helpers
 // ---------------------------------------------------------------------------------------------
 const MAILBOX = 'recruiting@tum-blockchain.com'
-const MAILGUN_DOMAIN = 'mg.tum-blockchain.com'
-const API_KEY = 'key-test-recruiting'
-const SIGNING_KEY = 'signing-test-recruiting'
-const BOARD = 'board.member@tum-blockchain.com'
 const CYCLE = 'wise-2026-27'
 const OFF_CYCLE = 'sose-2026'
 const CLOSED_CYCLE = 'sose-2025'
@@ -73,13 +68,9 @@ const sql = (query) => execFileSync(join(stackConfig.pgBin, 'psql'), ['-X', '-qA
 const q = (value) => (value === null || value === undefined ? 'null' : `'${String(value).replace(/'/g, "''")}'`)
 const json = (query) => JSON.parse(sql(query) || 'null')
 
-let mailgun, db, mail
+let google, db, mail
 const env = (overrides = {}) => {
-  process.env.MAILGUN_API_KEY = API_KEY
-  process.env.MAILGUN_DOMAIN = MAILGUN_DOMAIN
-  process.env.RECRUITING_MAILGUN_API_BASE = mailgun.base
-  process.env.MAILGUN_WEBHOOK_SIGNING_KEY = SIGNING_KEY
-  process.env.RECRUITING_MAILBOX = MAILBOX
+  process.env.RECRUITING_FAKE_GMAIL_PORT = new URL(google.base).port
   for (const [key, value] of Object.entries(overrides)) {
     if (value === undefined) delete process.env[key]
     else process.env[key] = value
@@ -106,22 +97,7 @@ const transition = (id, action, payload = {}) =>
 const app = (id) => json(`select to_jsonb(a)::text from public.recruiting_applications a where id = ${q(id)}::uuid`)
 const message = (id) => json(`select to_jsonb(m)::text from public.recruiting_messages m where id = ${q(id)}::uuid`)
 const messagesOf = (id) => json(`select coalesce(jsonb_agg(to_jsonb(m) order by m.created_at), '[]')::text from public.recruiting_messages m where application_id = ${q(id)}::uuid`)
-const sendsFor = (messageId) => mailgun.state.sends.filter((send) => parseHeaders(send.mime).some((h) => h.name === 'X-TBC-Recruiting-Message' && h.value === messageId))
-const outboxId = (messageId) => `<recruiting.${messageId}@${MAILGUN_DOMAIN}>`
-let inboundCounter = 0
-/** Headers of one email as it reaches the group (Mailgun's message-headers list). */
-const groupMail = ({ from, to = MAILBOX, cc = null, inReplyTo = null, references = null, extra = [], date = new Date() }) => {
-  // Received dates have whole seconds: one second ahead keeps "after our email" in a fast test.
-  const received = new Date(Date.now() + 1000).toUTCString().replace('GMT', '+0000')
-  const headers = [['Received', `by mxa.eu.mailgun.org with SMTP id x; ${received}`], ['From', from], ['To', to],
-    ['Subject', 'Re: hello'], ['Date', date.toUTCString()],
-    ['Message-Id', `<inbound.${++inboundCounter}@mail.example.invalid>`]]
-  if (cc) headers.push(['Cc', cc])
-  if (inReplyTo) headers.push(['In-Reply-To', inReplyTo])
-  if (references) headers.push(['References', references])
-  return [...headers, ...extra]
-}
-const deliver = (headers) => mail.inbound.handleInbound(headers)
+const sendsFor = (messageId) => google.state.sends.filter((send) => parseHeaders(send.raw).some((h) => h.name === 'X-TBC-Recruiting-Message' && h.value === messageId))
 const invite = (id) => {
   const result = transition(id, 'invite')
   assert.equal(result.ok, true, JSON.stringify(result))
@@ -135,7 +111,7 @@ const decodePart = (raw, type) => {
 
 before(async () => {
   stack('start')
-  mailgun = await startFakeMailgun({ apiKey: API_KEY, domain: MAILGUN_DOMAIN })
+  google = await startFakeGoogle({ mailbox: MAILBOX })
   process.env.NEXT_PUBLIC_SUPABASE_URL = stackConfig.apiUrl
   process.env.SUPABASE_SERVICE_ROLE_KEY = stackConfig.serviceRoleKey
   env()
@@ -150,18 +126,18 @@ before(async () => {
   mail = {
     templates: loadTs('lib/recruiting/templates.ts'),
     config: loadTs('lib/server/recruiting/mail/config.ts'),
+    auth: loadTs('lib/server/recruiting/mail/googleAuth.ts'),
     mime: loadTs('lib/server/recruiting/mail/mime.ts'),
-    mailgun: loadTs('lib/server/recruiting/mail/mailgun.ts'),
     dispatch: loadTs('lib/server/recruiting/mail/dispatch.ts'),
-    inbound: loadTs('lib/server/recruiting/mail/inbound.ts'),
-    route: loadTs('app/api/recruiting/mail/inbound/route.ts'),
+    sync: loadTs('lib/server/recruiting/mail/sync.ts'),
+    store: loadTs('lib/server/recruiting/mail/store.ts'),
     followUps: loadTs('lib/server/recruiting/mail/followUps.ts'),
     cv: loadTs('lib/server/recruiting/mail/cvCheck.ts'),
   }
 })
 
 after(async () => {
-  await mailgun?.close()
+  await google?.close()
   try { stack('stop') } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -172,10 +148,11 @@ after(async () => {
 test('missing configuration: dispatch reports not_configured and leaves the message queued', async () => {
   const { id } = addApplication()
   const messageId = invite(id)
-  env({ MAILGUN_API_KEY: undefined })
+  env({ RECRUITING_FAKE_GMAIL_PORT: undefined })
   assert.deepEqual(await mail.dispatch.dispatchMessage(messageId), { ok: false, error: 'not_configured' })
   assert.equal((await mail.dispatch.processOutbox(10)).error, 'not_configured')
-  env({ MAILGUN_DOMAIN: 'not a domain' })
+  assert.equal((await mail.sync.syncGmail()).error, 'not_configured')
+  env({ RECRUITING_FAKE_GMAIL_PORT: '{"client_email":"x"}' })
   assert.equal(mail.config.getMailConfig().ok, false)
   env()
   const row = message(messageId)
@@ -186,15 +163,27 @@ test('missing configuration: dispatch reports not_configured and leaves the mess
   assert.equal(message(messageId).state, 'sent')
 })
 
-test('Mailgun: basic auth with the API key, EU API by default, group address from the environment', () => {
-  assert.equal(mailgun.state.sends.length, 1)
-  const config = mail.config.getMailConfig({ MAILGUN_API_KEY: 'k' })
-  assert.equal(config.ok, true)
-  assert.equal(config.config.mailgunApiBase, 'https://api.eu.mailgun.net')
-  assert.equal(config.config.mailgunDomain, 'mg.tum-blockchain.com')
-  assert.equal(config.config.mailbox, 'recruiting@tum-blockchain.com')
-  assert.equal(mail.config.getMailConfig({ MAILGUN_API_KEY: 'k', MAILGUN_REGION: 'us' }).config.mailgunApiBase, 'https://api.mailgun.net')
-  assert.equal(mail.config.getRecruitingMailbox({ RECRUITING_MAILBOX: 'Team@Example.org' }), 'team@example.org')
+test('OAuth refresh verifies the account and scopes, caches the token and rejects Preview', async () => {
+  const { config } = mail.config.getMailConfig()
+  const before = google.state.tokenRequests
+  await mail.auth.getGmailAccessToken(config)
+  assert.equal(google.state.tokenRequests, before)
+  const credentials = JSON.stringify({ client_id: 'id', client_secret: 'secret', refresh_token: 'refresh' })
+  const prod = { VERCEL_ENV: 'production', RECRUITING_GMAIL_OAUTH_JSON: credentials }
+  assert.equal(mail.config.getMailConfig(prod).ok, true)
+  assert.equal(mail.config.getMailConfig({ ...prod, VERCEL_ENV: 'preview' }).ok, false)
+  assert.equal(mail.config.getMailConfig({ ...prod, RECRUITING_FAKE_GMAIL_PORT: '5500' }).ok, false)
+  assert.equal(mail.config.getMailConfig({ MAILGUN_API_KEY: 'unrelated' }).ok, false)
+  mail.auth.invalidateGmailAccessToken(config)
+  const { account, scope } = google.state
+  google.state.account = 'other@example.invalid'
+  await assert.rejects(mail.auth.getGmailAccessToken(config), /authorized recruiting mailbox/)
+  google.state.account = account
+  google.state.scope = scope.split(' ')[0]
+  await assert.rejects(mail.auth.getGmailAccessToken(config), /OAuth grant/)
+  google.state.scope = scope
+  await mail.auth.getGmailAccessToken(config)
+  google.state.tokens.clear() // Exercise the 401 refresh path on the next send.
 })
 
 test('MIME: headers, UTF-8 encoding, multipart parts, no header injection', () => {
@@ -203,7 +192,6 @@ test('MIME: headers, UTF-8 encoding, multipart parts, no header injection', () =
     to: { email: 'a@example.invalid', name: 'Jürgen "JJ" Groß' },
     replyTo: MAILBOX,
     subject: 'Willkommen, Jürgen! 🎉 '.repeat(4) + '\r\nBcc: evil@example.invalid',
-    messageId: '<recruiting.1@mg.example.invalid>',
     text: 'Hallo Jürgen\nZeile 2',
     html: '<p>Hallo Jürgen</p>',
     inReplyTo: '<abc@mail.gmail.example>',
@@ -215,7 +203,6 @@ test('MIME: headers, UTF-8 encoding, multipart parts, no header injection', () =
   assert.match(head, /^From: "TUM Blockchain Club" <recruiting@tum-blockchain\.com>$/m)
   assert.match(head, /^To: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?= <a@example\.invalid>$/m)
   assert.match(head, /^Reply-To: recruiting@tum-blockchain\.com$/m)
-  assert.match(head, /^Message-ID: <recruiting\.1@mg\.example\.invalid>$/m)
   assert.match(head, /^In-Reply-To: <abc@mail\.gmail\.example>$/m)
   assert.match(head, /^References: <root@mail\.gmail\.example>\r\n <abc@mail\.gmail\.example>$/m)
   assert.match(head, /^MIME-Version: 1\.0$/m)
@@ -235,11 +222,9 @@ test('MIME: headers, UTF-8 encoding, multipart parts, no header injection', () =
   assert.equal(Buffer.from(/\?B\?(.+)\?=/.exec(to)[1], 'base64').toString('utf8'), 'Jürgen "JJ" Groß')
   assert.equal(decodePart(raw, 'text/plain'), 'Hallo Jürgen\r\nZeile 2')
   assert.equal(decodePart(raw, 'text/html'), '<p>Hallo Jürgen</p>')
+  assert.match(mail.mime.toGmailRaw(raw), /^[A-Za-z0-9_-]+$/)
   assert.throws(() => mail.mime.buildMimeMessage({ from: { email: MAILBOX }, to: { email: 'a@example.invalid\r\nBcc: x@example.invalid' }, subject: 's', text: 't', html: 'h' }))
   assert.equal(mail.mime.parseEmailAddress('"Doe, Jane" <Jane.Doe@Example.invalid>'), 'jane.doe@example.invalid')
-  assert.deepEqual(mail.mime.parseEmailAddresses('"Doe, Jane" <Jane@Example.invalid>, b@example.invalid; C <c@example.invalid>'),
-    ['jane@example.invalid', 'b@example.invalid', 'c@example.invalid'])
-  assert.deepEqual(mail.mime.parseMessageIds('<a@x.invalid>\r\n <b@y.invalid> junk'), ['<a@x.invalid>', '<b@y.invalid>'])
 })
 
 test('dispatch: renders the stored template, sends from recruiting@ and stores the result', async () => {
@@ -248,29 +233,27 @@ test('dispatch: renders the stored template, sends from recruiting@ and stores t
   const result = await mail.dispatch.dispatchMessage(messageId)
   assert.deepEqual(result, { ok: true })
   const [send] = sendsFor(messageId)
-  const headers = parseHeaders(send.mime)
+  const headers = parseHeaders(send.raw)
   const header = (name) => headers.find((h) => h.name === name)?.value
   assert.equal(header('From'), '"TUM Blockchain Club" <recruiting@tum-blockchain.com>')
   assert.equal(header('Reply-To'), MAILBOX)
+  assert.equal(header('Bcc'), MAILBOX)
   assert.match(header('To'), new RegExp(`<${email}>$`))
-  assert.equal(header('Cc'), undefined, 'the group copy is an envelope recipient, not a visible Cc')
-  assert.equal(header('Message-ID'), outboxId(messageId))
-  assert.equal(header('In-Reply-To'), undefined, 'a new conversation')
-  assert.deepEqual(send.to, [email, MAILBOX])
-  const html = decodePart(send.mime, 'text/html')
+  assert.equal(send.requestedThreadId, null, 'a new conversation')
+  const html = decodePart(send.raw, 'text/html')
   assert.match(html, /href="https:\/\/cal\.example\.invalid\/pat"/)
   assert.doesNotMatch(html, /<b>Test/)
   const row = message(messageId)
   assert.equal(row.state, 'sent')
-  assert.equal(row.gmail_message_id, outboxId(messageId))
-  assert.equal(row.gmail_thread_id, outboxId(messageId))
-  assert.equal(row.rfc_message_id, outboxId(messageId))
+  assert.equal(row.gmail_message_id, send.id)
+  assert.equal(row.gmail_thread_id, send.threadId)
+  assert.match(row.rfc_message_id, /^<.+@mail\.gmail\.example>$/)
   assert.equal(row.subject, "Let's talk: your interview with TUM Blockchain Club")
   assert.ok(row.body_html.includes('cal.example.invalid/pat'))
   assert.ok(row.body_text.includes('https://cal.example.invalid/pat'))
   const application = app(id)
   assert.ok(application.last_outbound_at)
-  assert.equal(application.gmail_thread_id, outboxId(messageId))
+  assert.equal(application.gmail_thread_id, send.threadId)
   // Dispatching again does not send twice.
   assert.deepEqual(await mail.dispatch.dispatchMessage(messageId), { ok: true })
   assert.equal(sendsFor(messageId).length, 1)
@@ -279,7 +262,7 @@ test('dispatch: renders the stored template, sends from recruiting@ and stores t
 test('dispatch failure: transient error backs off, permanent error fails at once, cron retries', async () => {
   const { id } = addApplication()
   const messageId = invite(id)
-  mailgun.state.sendFailures.push(500)
+  google.state.sendFailures.push(500)
   const failed = await mail.dispatch.dispatchMessage(messageId)
   assert.equal(failed.ok, false)
   let row = message(messageId)
@@ -299,7 +282,7 @@ test('dispatch failure: transient error backs off, permanent error fails at once
 
   const other = addApplication()
   const rejected = transition(other.id, 'reject')
-  mailgun.state.sendFailures.push(400)
+  google.state.sendFailures.push(400)
   assert.equal((await mail.dispatch.dispatchMessage(rejected.message_id)).ok, false)
   row = message(rejected.message_id)
   assert.equal(row.state, 'failed')
@@ -329,23 +312,26 @@ test('never double-sends under concurrent dispatch and cron', async () => {
   }
 })
 
-test('a message stuck in sending after a crash is not sent again if Mailgun already accepted it', async () => {
+test('a message stuck in sending after a crash is not sent again if Gmail already has it', async () => {
   const { id } = addApplication()
   const messageId = invite(id)
   // First attempt: claimed and sent, then the worker "crashed" before marking it sent.
   sql(`select count(*) from public.recruiting_claim_messages(1, ${q(messageId)}::uuid)`)
   const config = mail.config.getMailConfig().config
-  const raw = mail.mime.buildMimeMessage({ from: { email: MAILBOX }, to: { email: 'x@example.invalid' }, subject: 's', text: 't', html: 'h', messageId: outboxId(messageId), extraHeaders: { 'X-TBC-Recruiting-Message': messageId } })
-  await mail.mailgun.mailgunSendMime(config, ['x@example.invalid'], raw)
+  const raw = mail.mime.buildMimeMessage({ from: { email: MAILBOX }, to: { email: 'x@example.invalid' }, subject: 's', text: 't', html: 'h', extraHeaders: { 'X-TBC-Recruiting-Message': messageId } })
+  const { gmailSend } = loadTs('lib/server/recruiting/mail/gmail.ts')
+  const first = await gmailSend(config, mail.mime.toGmailRaw(raw))
   sql(`update public.recruiting_messages set claimed_at = now() - interval '20 minutes' where id = ${q(messageId)}`)
   const run = await mail.dispatch.processOutbox(10)
   assert.equal(run.sent, 1)
   assert.equal(sendsFor(messageId).length, 1)
-  assert.equal(message(messageId).gmail_message_id, outboxId(messageId))
-  assert.equal(message(messageId).state, 'sent')
+  assert.equal(message(messageId).gmail_message_id, first.id)
 })
 
 test('follow-ups: 4 and 8 days in the same thread, then unresponsive; automation off sends nothing', async () => {
+  sql('update public.recruiting_gmail_sync set history_id = null')
+  assert.equal((await mail.followUps.runFollowUps()).error, 'gmail_sync_stale')
+  assert.equal((await mail.sync.syncGmail()).initialized, true)
   const { id } = addApplication({ name: 'Follow Up' })
   const inviteId = invite(id)
   await mail.dispatch.dispatchMessage(inviteId)
@@ -370,7 +356,8 @@ test('follow-ups: 4 and 8 days in the same thread, then unresponsive; automation
   assert.equal(first.state, 'sent')
   assert.equal(first.gmail_thread_id, inviteRow.gmail_thread_id, 'same thread')
   const [send] = sendsFor(first.id)
-  const headers = parseHeaders(send.mime)
+  assert.equal(send.requestedThreadId, inviteRow.gmail_thread_id)
+  const headers = parseHeaders(send.raw)
   assert.equal(headers.find((h) => h.name === 'In-Reply-To').value, inviteRow.rfc_message_id)
   assert.equal(headers.find((h) => h.name === 'References').value, inviteRow.rfc_message_id)
   assert.equal(headers.find((h) => h.name === 'Subject').value, `Re: ${inviteRow.subject}`)
@@ -385,7 +372,7 @@ test('follow-ups: 4 and 8 days in the same thread, then unresponsive; automation
   rows = messagesOf(id)
   assert.equal(rows.length, 3)
   assert.equal(rows[2].variables.follow_up_number, '2')
-  const second = parseHeaders(sendsFor(rows[2].id)[0].mime)
+  const second = parseHeaders(sendsFor(rows[2].id)[0].raw)
   assert.equal(second.find((h) => h.name === 'References').value.replace(/\s+/g, ' '), `${inviteRow.rfc_message_id} ${rows[1].rfc_message_id}`)
   assert.equal(app(id).follow_up_count, 2)
   assert.equal(app(id).unresponsive_at, null)
@@ -409,9 +396,12 @@ test('follow-ups stop on a stage change and on a reply; acceptance follow-ups', 
   const replied = addApplication()
   const inviteId = invite(replied.id)
   await mail.dispatch.dispatchMessage(inviteId)
-  // Applicant answers in the thread; the group forwards it before the follow-up is due.
-  const synced = await deliver(groupMail({ from: `Applicant <${replied.email}>`, inReplyTo: message(inviteId).rfc_message_id }))
-  assert.deepEqual(synced, { ok: true, status: 'recorded' })
+  // Applicant answers in the thread; the sync records it before the follow-up is due.
+  google.receive({ from: `Applicant <${replied.email}>`, threadId: message(inviteId).gmail_thread_id })
+  // (Sync initialises on first run, so run it once before and once after.)
+  sql(`update public.recruiting_gmail_sync set history_id = ${q(String(google.state.historyId - 1))}`)
+  const synced = await mail.sync.syncGmail()
+  assert.equal(synced.ok, true)
   assert.equal(app(replied.id).next_follow_up_at, null)
 
   const accepted = addApplication()
@@ -426,9 +416,7 @@ test('follow-ups stop on a stage change and on a reply; acceptance follow-ups', 
   // A queued follow-up that becomes obsolete before it is sent is cancelled, not sent.
   const obsolete = addApplication()
   await mail.dispatch.dispatchMessage(invite(obsolete.id))
-  env({ MAILGUN_API_KEY: undefined })
-  await mail.followUps.runFollowUps(new Date(now + 4 * DAY + 60_000))
-  env()
+  await mail.store.queueFollowUps(new Date(now + 4 * DAY + 60_000))
   const pending = messagesOf(obsolete.id).find((m) => m.template_key === 'interview_invite_follow_up')
   assert.equal(pending.state, 'queued')
   transition(obsolete.id, 'reject')
@@ -440,99 +428,89 @@ test('follow-ups stop on a stage change and on a reply; acceptance follow-ups', 
   await mail.dispatch.dispatchMessage(rejection.id)
 })
 
-test('inbound: matches by thread then sender, board reply-all, Groups rewriting, own copies, idempotent', async () => {
+test('gmail sync: initialises, matches by thread then sender, board replies, idempotent, history expiry', async () => {
+  sql(`update public.recruiting_gmail_sync set history_id = null`)
+  const init = await mail.sync.syncGmail()
+  assert.equal(init.initialized, true)
+  const start = google.state.historyId
+  assert.equal(sql(`select history_id from public.recruiting_gmail_sync`), String(start))
+
   const threaded = addApplication()
   const inviteId = invite(threaded.id)
   await mail.dispatch.dispatchMessage(inviteId)
-  const invite_ = message(inviteId)
+  const threadId = message(inviteId).gmail_thread_id
   const bySender = addApplication()
   const closedApp = addApplication({ cycle: CLOSED_CYCLE })
-  const before = app(threaded.id)
 
-  // Applicant replies in the thread (upper-case address, references our email).
-  const replyHeaders = groupMail({ from: `"Applicant" <${threaded.email.toUpperCase()}>`, inReplyTo: invite_.rfc_message_id, references: invite_.rfc_message_id })
-  assert.deepEqual(await deliver(replyHeaders), { ok: true, status: 'recorded' })
-  const replyId = replyHeaders.find(([name]) => name === 'Message-Id')[1]
-  const inbound = messagesOf(threaded.id).find((m) => m.gmail_message_id === replyId)
+  const reply = google.receive({ from: `"Applicant" <${threaded.email.toUpperCase()}>`, threadId })
+  const fresh = google.receive({ from: bySender.email, subject: 'Question' })
+  const board = google.receive({ from: `TUM Blockchain Club <${MAILBOX}>`, to: threaded.email, threadId, labelIds: ['SENT'] })
+  google.receive({ from: 'stranger@example.invalid' })
+  google.receive({ from: closedApp.email })
+  google.receive({ from: threaded.email, labelIds: ['SPAM'] })
+
+  const before = app(threaded.id)
+  const result = await mail.sync.syncGmail()
+  assert.equal(result.ok, true)
+  assert.equal(result.recorded, 3)
+
+  const inbound = messagesOf(threaded.id).find((m) => m.gmail_message_id === reply.id)
   assert.equal(inbound.direction, 'in')
   assert.equal(inbound.state, 'received')
-  assert.equal(inbound.gmail_thread_id, invite_.gmail_thread_id, 'same thread as our email')
   assert.equal(inbound.subject, null)
-  assert.equal(inbound.body_text, null, 'no body is stored')
-  assert.equal(inbound.rfc_message_id, replyId)
+  assert.equal(inbound.body_text, null)
+  assert.equal(inbound.rfc_message_id, `<${reply.id}@mail.gmail.example>`)
   const updated = app(threaded.id)
-  assert.ok(updated.last_inbound_at)
+  assert.equal(Date.parse(updated.last_inbound_at), Number(reply.internalDate))
   assert.equal(updated.next_follow_up_at, null)
   assert.ok(Date.parse(updated.last_outbound_at) >= Date.parse(before.last_outbound_at))
-
-  // Board member answers with "Reply all" from their club address: outbound, matched by thread.
-  const boardHeaders = groupMail({ from: `Board Member <${BOARD}>`, to: threaded.email, cc: `Recruiting <${MAILBOX}>`, inReplyTo: replyId, references: `${invite_.rfc_message_id} ${replyId}` })
-  assert.equal((await deliver(boardHeaders)).status, 'recorded')
-  const boardRow = messagesOf(threaded.id).find((m) => m.gmail_message_id === boardHeaders.find(([name]) => name === 'Message-Id')[1])
+  const boardRow = messagesOf(threaded.id).find((m) => m.gmail_message_id === board.id)
   assert.equal(boardRow.direction, 'out')
   assert.equal(boardRow.state, 'sent')
   assert.equal(boardRow.template_key, null)
-  assert.equal(boardRow.gmail_thread_id, invite_.gmail_thread_id)
-  assert.ok(Date.parse(app(threaded.id).last_outbound_at) >= Date.parse(boardRow.sent_at))
-
-  // A board member replying "as" recruiting@ (Gmail's Send mail as), group in Cc: also the board.
-  const asGroup = groupMail({ from: `TUM Blockchain Club <${MAILBOX}>`, to: threaded.email, cc: MAILBOX, inReplyTo: replyId })
-  assert.equal((await deliver(asGroup)).status, 'recorded')
-  assert.equal(messagesOf(threaded.id).find((m) => m.gmail_message_id === asGroup.find(([name]) => name === 'Message-Id')[1]).direction, 'out')
-
-  // Google Groups rewrote From to the group; the real author is in X-Original-Sender.
-  const rewritten = groupMail({ from: `'Applicant' via Recruiting <${MAILBOX}>`, extra: [['X-Original-Sender', bySender.email], ['Reply-To', bySender.email]] })
-  assert.equal((await deliver(rewritten)).status, 'recorded')
-  assert.equal(messagesOf(bySender.id).at(-1).direction, 'in')
+  assert.equal(Date.parse(updated.last_outbound_at), Number(board.internalDate))
+  assert.equal(messagesOf(bySender.id).find((m) => m.gmail_message_id === fresh.id).direction, 'in')
   assert.ok(app(bySender.id).last_inbound_at)
-
-  // Ignored or unmatched.
-  assert.deepEqual(await deliver(groupMail({ from: `TUM Blockchain Club <${MAILBOX}>`, to: threaded.email, extra: [['X-TBC-Recruiting-Message', inviteId], ['Message-Id', invite_.rfc_message_id]] })),
-    { ok: true, status: 'ignored', reason: 'own_copy' })
-  assert.equal((await deliver(groupMail({ from: 'stranger@example.invalid' }))).status, 'unmatched')
-  assert.equal((await deliver(groupMail({ from: closedApp.email }))).status, 'unmatched')
   assert.equal(messagesOf(closedApp.id).length, 0, 'closed cycles are not matched by sender')
-  assert.equal((await deliver(groupMail({ from: threaded.email, extra: [['X-Mailgun-Sflag', 'Yes']] }))).reason, 'spam')
-  assert.equal((await deliver(groupMail({ from: `Board <${BOARD}>`, to: MAILBOX }))).reason, 'no_counterpart', 'internal board mail')
-  assert.equal((await deliver([['From', threaded.email]])).reason, 'no_message_id')
-  // Time comes from Mailgun's Received header, not the sender's (possibly wrong) Date header.
-  const skewed = groupMail({ from: bySender.email, date: new Date(Date.now() - 30 * DAY) })
-  await deliver(skewed)
-  const skewedRow = messagesOf(bySender.id).find((m) => m.gmail_message_id === skewed.find(([name]) => name === 'Message-Id')[1])
-  assert.ok(Date.now() - Date.parse(skewedRow.received_at) < 60_000)
-  // Our own sent message was recorded once.
-  assert.equal(sql(`select count(*) from public.recruiting_messages where gmail_message_id = ${q(invite_.rfc_message_id)}`), '1')
+  // Our own sent message was not recorded a second time.
+  assert.equal(sql(`select count(*) from public.recruiting_messages where gmail_message_id = ${q(message(inviteId).gmail_message_id)}`), '1')
 
-  // Idempotent: Mailgun retrying the same notification records nothing new.
+  // Idempotent: the same history again records nothing.
   const count = sql(`select count(*) from public.recruiting_messages`)
-  assert.equal((await deliver(replyHeaders)).status, 'duplicate')
+  sql(`update public.recruiting_gmail_sync set history_id = ${q(String(start))}`)
+  const again = await mail.sync.syncGmail()
+  assert.equal(again.recorded, 0)
   assert.equal(sql(`select count(*) from public.recruiting_messages`), count)
   assert.equal(sql(`select count(*) from public.recruiting_events where type = 'reply_received' and application_id = ${q(threaded.id)}`), '1')
+
+  // An expired history cursor must block reminders until missing replies are accounted for.
+  google.state.minHistoryId = google.state.historyId + 1
+  sql(`update public.recruiting_gmail_sync set history_id = '5'`)
+  google.receive({ from: threaded.email, threadId })
+  assert.equal((await mail.sync.syncGmail()).error, 'history_expired')
+  assert.equal(sql('select history_id from public.recruiting_gmail_sync'), '5')
+  assert.equal((await mail.followUps.runFollowUps()).error, 'gmail_sync_stale')
+  google.state.minHistoryId = 0
+  assert.equal((await mail.sync.syncGmail()).ok, true)
+  assert.equal(sql(`select coalesce(last_error, '') from public.recruiting_gmail_sync`), '')
 })
 
-test('inbound route: Mailgun signature, stale or forged notifications, not configured', async () => {
-  const { id, email } = addApplication()
-  const post = (form) => mail.route.POST(new Request('http://localhost/api/recruiting/mail/inbound', { method: 'POST', body: form }))
-  const headers = groupMail({ from: email })
-
-  const ok = await post(signedNotification(SIGNING_KEY, headers))
-  assert.equal(ok.status, 200)
-  assert.deepEqual(await ok.json(), { ok: true, status: 'recorded' })
-  assert.equal(messagesOf(id).length, 1)
-  assert.equal(messagesOf(id)[0].body_text, null)
-
-  const forged = await post(signedNotification('wrong-key', groupMail({ from: email })))
-  assert.equal(forged.status, 406)
-  const stale = await post(signedNotification(SIGNING_KEY, groupMail({ from: email }), { timestamp: Math.floor(Date.now() / 1000) - 3 * 86_400 }))
-  assert.equal(stale.status, 406)
-  const broken = signedNotification(SIGNING_KEY, headers)
-  broken.set('message-headers', 'not json')
-  assert.equal((await post(broken)).status, 406)
-  assert.equal(messagesOf(id).length, 1)
-
-  env({ MAILGUN_WEBHOOK_SIGNING_KEY: undefined })
-  assert.equal((await post(signedNotification(SIGNING_KEY, groupMail({ from: email })))).status, 503, 'Mailgun retries until configured')
-  env()
+test('group forwards, Reply all and Bcc copies are classified once without bodies', async () => {
+  const applicant = addApplication()
+  await mail.dispatch.dispatchMessage(invite(applicant.id))
+  const reply = google.receive({ from: MAILBOX })
+  reply.headers.push({ name: 'X-Original-Sender', value: applicant.email })
+  const board = google.receive({ from: 'board@tum-blockchain.com', to: applicant.email })
+  board.headers.push({ name: 'Cc', value: MAILBOX })
+  const own = google.receive({ from: MAILBOX, to: applicant.email })
+  own.headers.push({ name: 'X-BeenThere', value: MAILBOX }, { name: 'X-TBC-Recruiting-Message', value: 'copy' })
+  google.receive({ from: applicant.email, to: 'unrelated@example.invalid' })
+  const result = await mail.sync.syncGmail()
+  assert.equal(result.recorded, 2)
+  const rows = messagesOf(applicant.id)
+  assert.equal(rows.find(m => m.gmail_message_id === reply.id).direction, 'in')
+  assert.equal(rows.find(m => m.gmail_message_id === board.id).direction, 'out')
+  assert.equal(app(applicant.id).next_follow_up_at, null)
 })
 
 test('cv check: valid PDF moved, invalid deleted, stale incoming uploads cleaned up', async () => {

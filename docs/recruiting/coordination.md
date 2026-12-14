@@ -1,8 +1,7 @@
 # Recruiting build: coordination rules for agents
 
-> **Update 2026-12-14:** recruiting@ is now a Google Group and email goes through Mailgun, not the
-> Gmail API with a service account. Gmail-specific parts below are historical; the current setup is
-> `docs/maintenance/recruiting-email-setup.md`.
+> **Email setup** uses single-account Gmail OAuth for recruiting-user@ and the verified recruiting@ Google Group alias.
+> See `docs/maintenance/recruiting-email-setup.md` for the current instructions.
 
 Read `docs/recruiting/plan.md` first; this file adds the binding decisions and the rules for
 building it in parallel. If something here conflicts with the plan, this file wins.
@@ -53,9 +52,8 @@ building it in parallel. If something here conflicts with the plan, this file wi
   `variables jsonb` snapshot). The platform route then calls `dispatchMessage(messageId)` from
   `lib/server/recruiting/mail/dispatch.ts` to send immediately; the per-minute cron retries. The
   rendered subject/body are stored on the row when sent.
-- **Env vars** (platform): `RECRUITING_GOOGLE_SERVICE_ACCOUNT` (JSON), `RECRUITING_MAILBOX`
-  (default `recruiting@tum-blockchain.com`), `RECRUITING_GMAIL_API_BASE` (tests point it at a fake server),
-  `RECRUITING_GOOGLE_TOKEN_URL` (same), existing `CRON_SECRET`. Website: existing `SUPABASE_URL`,
+- **Platform environment** uses `RECRUITING_GMAIL_OAUTH_JSON` in Production only and the
+  existing `CRON_SECRET`. For local tests use `RECRUITING_FAKE_GMAIL_PORT`. Website: existing `SUPABASE_URL`,
   `SUPABASE_ANON_KEY`, new `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`,
   `TURNSTILE_VERIFY_URL` (tests point it at a fake). Add new ones to `.env.example`.
 
@@ -71,7 +69,7 @@ coordinator applies it.
 | E1 (website repo) | everything under `/home/user/website` on branch `feat/recruiting` |
 | E2 | sidebar, `app/dashboard/lib/routes.ts`, `DashboardTab` in `app/components/dashboard/types.ts`, `app/(dashboard)/recruiting/{layout.tsx,page.tsx,loading.tsx,error.tsx,questions/**}`, `app/dashboard/tabs/recruiting/{shell,views,table,board,panel,manual,booking-link,questions}/**`, `app/api/recruiting/{applications/route.ts,applications/[applicationId]/route.ts,applications/[applicationId]/{notes,marks,cv}/**,applications/manual/**,views/**,booking-link/**}`, `lib/server/recruiting/queries.ts`, booking link field on `/profile` |
 | E3 | `app/(dashboard)/recruiting/review/**`, `app/dashboard/tabs/recruiting/screening/**` (replaces the `ReviewSection` stub), `app/api/recruiting/{reviews,review-queue}/**`, `lib/recruiting/scoring.ts` |
-| E4 | `lib/recruiting/templates.ts` (replaces stub), `lib/server/recruiting/mail/**` (replaces dispatch stub), `app/api/cron/recruiting/**`, `app/api/recruiting/applications/[applicationId]/messages/**`, `app/dashboard/tabs/recruiting/email/**` (replaces the `EmailHistory` stub), `vercel.json`, `docs/maintenance/recruiting-gmail-setup.md` |
+| E4 | `lib/recruiting/templates.ts` (replaces stub), `lib/server/recruiting/mail/**` (replaces dispatch stub), `app/api/cron/recruiting/**`, `app/api/recruiting/applications/[applicationId]/messages/**`, `app/dashboard/tabs/recruiting/email/**` (replaces the `EmailHistory` stub), `vercel.json`, `docs/maintenance/recruiting-email-setup.md` |
 | E5 | `app/(dashboard)/recruiting/{templates,settings}/**`, `app/dashboard/tabs/recruiting/{templates,settings}/**`, `app/api/recruiting/{templates,cycles}/**` |
 | E6 | `app/dashboard/tabs/recruiting/actions/**` (replaces the `ActionBar` stub), `app/api/recruiting/applications/[applicationId]/actions/**`, `app/api/recruiting/applications/bulk/**` |
 | E7 | `app/(dashboard)/recruiting/dashboard/**`, `app/dashboard/tabs/recruiting/dashboard/**`, `app/api/recruiting/dashboard/**` |

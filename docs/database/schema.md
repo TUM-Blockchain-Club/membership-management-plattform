@@ -694,11 +694,11 @@ Also adds:
 | `recruiting_reviews` | `application_id`, `reviewer_member_id`, `kind` (`board`; `ai` reserved), `state` (`submitted`, `skipped`), `scores jsonb` (5 rubric keys, 1–4), `recommendation` (`strong_no`…`strong_yes`), `comment`. Unique `(application_id, reviewer_member_id, kind)`. |
 | `recruiting_potential_marks` | PK `(application_id, member_id)`. |
 | `recruiting_notes` | `author_member_id`, `body` (1–5000). |
-| `recruiting_messages` | Outbox and inbound headers: `direction` (`out`, `in`), `template_key`, `variables jsonb` snapshot, `to_email`, `from_email`, `subject`, `body_html`, `body_text`, `triggered_by_member_id`, `state` (`queued`, `sending`, `sent`, `failed`; `received` for inbound), `attempts`, `next_attempt_at`, `claimed_at`, `last_error`, `gmail_message_id` (unique), `gmail_thread_id`, `sent_at`, `received_at`. Since recruiting@ became a Google Group sent through Mailgun, `gmail_message_id` holds the RFC Message-ID and `gmail_thread_id` the thread's first Message-ID (names kept to avoid a migration). |
+| `recruiting_messages` | Outbox and inbound headers: `direction` (`out`, `in`), `template_key`, `variables jsonb` snapshot, `to_email`, `from_email`, `subject`, `body_html`, `body_text`, `triggered_by_member_id`, `state` (`queued`, `sending`, `sent`, `failed`; `received` for inbound), `attempts`, `next_attempt_at`, `claimed_at`, `last_error`, `gmail_message_id` (unique), `gmail_thread_id`, `sent_at`, `received_at`. |
 | `recruiting_email_templates` | `key` PK (7 keys), `subject`, `body_md`, `updated_by`, `updated_at`. Seeded defaults. |
 | `recruiting_events` | Timeline: `cycle_id`, `application_id` (null for cycle events), `actor_member_id` (null for applicant/system), `type`, `payload`. |
 | `recruiting_saved_views` | `owner_member_id`, `name`, `shared`, `position`, `config jsonb`. |
-| `recruiting_gmail_sync` | Singleton (`id = true`): `history_id`, `synced_at`, `last_error`. Unused since replies arrive by Mailgun webhook; kept (empty) so the SQL files stay re-runnable. |
+| `recruiting_gmail_sync` | Singleton (`id = true`): `history_id`, `synced_at`, `last_error`. |
 | `recruiting_submission_attempts` | `fingerprint_hash`, `created_at`; submission throttle (rows older than a day are pruned). |
 
 Child tables carry `cycle_id` + `application_id` with a composite FK to `recruiting_applications`
@@ -731,19 +731,18 @@ Tests: `pnpm test:recruiting:db` (throwaway PostgreSQL cluster, Unix socket only
 ### Recruiting email engine (E4, `supabase/recruiting_e4_mail.sql`)
 
 Apply after `supabase/recruiting.sql`; idempotent. Used by `lib/server/recruiting/mail/**` and the
-cron jobs `/api/cron/recruiting/{outbox,cv-check,follow-ups}`; replies arrive at the webhook
-`/api/recruiting/mail/inbound` (`docs/maintenance/recruiting-email-setup.md`).
+cron jobs `/api/cron/recruiting/{outbox,cv-check,gmail-sync,follow-ups}`.
 
 - Column `recruiting_messages.rfc_message_id text`: RFC Message-ID of a sent or received message
-  (threading of follow-ups via In-Reply-To/References). Inbound rows store headers only: Message-IDs,
+  (threading of follow-ups via In-Reply-To/References). Inbound rows store headers only: Gmail ids,
   addresses, `rfc_message_id`, `received_at`; never a subject or body.
 - Functions (security definer, `search_path = ''`, `service_role` only):
   - `recruiting_mail_record_message(p_gmail_message_id, p_gmail_thread_id, p_direction, p_counterpart_email, p_from_email, p_to_email, p_rfc_message_id, p_at)`:
-    inbound replies (Mailgun route notification). Matches by thread, then by counterpart address among applications without outcome or
+    reply sync. Matches by thread, then by counterpart address among applications without outcome or
     accepted in cycles that are not closed. `in` inserts a `received` row, sets `last_inbound_at`,
     stops follow-ups (`next_follow_up_at`, `unresponsive_at` cleared when the reply is newer than our
-    last email) and logs `reply_received`; `out` (board reply, recruiting@ in Cc) inserts a `sent` row
-    without template, sets `last_outbound_at`, logs `message_sent` with `via: 'gmail'` (historical value). Idempotent by
+    last email) and logs `reply_received`; `out` (board reply written in Gmail) inserts a `sent` row
+    without template, sets `last_outbound_at`, logs `message_sent` with `via: 'gmail'`. Idempotent by
     `gmail_message_id`. Returns `{ ok, status: recorded | duplicate | unmatched }`.
   - `recruiting_mail_queue_follow_ups(p_now = now(), p_limit = 50)`: follow-ups (plan 10.4) with
     `FOR UPDATE SKIP LOCKED`; queues `interview_invite_follow_up` / `acceptance_follow_up` with
@@ -759,10 +758,10 @@ cron jobs `/api/cron/recruiting/{outbox,cv-check,follow-ups}`; replies arrive at
     `cv_checked`.
   - `recruiting_mail_stale_incoming_cvs(p_older_than = 24 hours, p_limit = 100)`: unreferenced
     `recruiting-cvs/incoming/` objects older than the interval (cleanup candidates).
-- Direct service-role access: `recruiting_messages.rfc_message_id` (and thread lookup by it),
+- Direct service-role access: `recruiting_gmail_sync` (cursor), `recruiting_messages.rfc_message_id`,
   reads of templates, applications and messages.
 
-Tests: `pnpm test:recruiting:mail` (isolated local stand-in + fake Mailgun server, signed inbound notifications).
+Tests: `pnpm test:recruiting:mail` (isolated local stand-in + fake Google/Gmail server).
 
 ### Recruiting go-live adjustments (`supabase/recruiting_e9_golive.sql`)
 

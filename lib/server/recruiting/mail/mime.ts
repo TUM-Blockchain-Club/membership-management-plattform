@@ -1,6 +1,6 @@
 import 'server-only'
 
-// RFC 5322 / 2045 / 2047 message builder for Mailgun's messages.mime endpoint: multipart/alternative
+// RFC 5322 / 2045 / 2047 message builder for Gmail: multipart/alternative
 // with a UTF-8 text and HTML part (base64), encoded-word headers for non-ASCII, CRLF line ends.
 // Header values are stripped of CR/LF so no value can inject headers.
 import { randomBytes } from 'node:crypto'
@@ -12,6 +12,7 @@ export type MimeMessageInput = {
   from: MimeAddress
   to: MimeAddress
   replyTo?: string | null
+  bcc?: string
   subject: string
   /** Our own RFC Message-ID (with angle brackets): known before sending, so retries can be checked. */
   messageId?: string | null
@@ -81,6 +82,7 @@ export function buildMimeMessage(input: MimeMessageInput): string {
     `From: ${formatAddress(input.from)}`,
     `To: ${formatAddress(input.to)}`,
   ]
+  if (input.bcc) headers.push('Bcc: ' + formatAddress({ email: input.bcc }))
   if (input.replyTo) headers.push(`Reply-To: ${formatAddress({ email: input.replyTo })}`)
   headers.push(`Subject: ${encodeHeaderText(input.subject)}`)
   headers.push(`Date: ${(input.date ?? new Date()).toUTCString().replace('GMT', '+0000')}`)
@@ -134,3 +136,5 @@ export function parseEmailAddresses(header: string | null | undefined): string[]
 /** Message-IDs in an In-Reply-To or References header, in order. */
 export const parseMessageIds = (header: string | null | undefined): string[] =>
   (header ?? '').match(/<[^<>\s]+@[^<>\s]+>/g) ?? []
+
+export const toGmailRaw = (message: string) => Buffer.from(message, 'utf8').toString('base64url')

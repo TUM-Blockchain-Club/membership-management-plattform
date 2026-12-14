@@ -37,7 +37,7 @@ export async function GET(_request: Request, props: Props) {
  * POST /api/recruiting/applications/[applicationId]/actions
  * `{ action, payload?, expected_updated_at }` → `RecruitingActionResponse`. Runs
  * `recruiting_transition` as the signed-in member, then sends the queued email immediately;
- * `message.state` is `sent`, `queued` (Mailgun not configured or a transient failure: the cron
+ * `message.state` is `sent`, `queued` (Gmail not configured or a transient failure: the cron
  * retries) or `failed`.
  */
 export async function POST(request: Request, props: Props) {

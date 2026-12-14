@@ -1,8 +1,7 @@
 # Recruiting on the Membership Platform: Architecture and Delivery Plan
 
-> **Update 2026-12-14:** recruiting@ is now a Google Group and email goes through Mailgun, not the
-> Gmail API with a service account. Gmail-specific parts below are historical; the current setup is
-> `docs/maintenance/recruiting-email-setup.md`.
+> **Email setup** uses single-account Gmail OAuth for recruiting-user@ and the verified recruiting@ Google Group alias.
+> See `docs/maintenance/recruiting-email-setup.md` for the current instructions.
 
 Status: **built locally** (all epochs E0–E8 merged into `feat/recruiting`; website on its own
 `feat/recruiting`). Release steps: `docs/recruiting/release-checklist.md`. The assumptions in
@@ -52,7 +51,7 @@ into this repository):
 | Late applications | The website shows "the deadline has passed" and nothing is stored. Anyone with access can add an applicant manually. |
 | Form | Same questions as WiSe 26/27, no form editor. A read-only **Questions page** shows them. CV required, PDF, max 5 MB. English only. Cloudflare Turnstile for spam protection. |
 | Applicant emails | Confirmation email with a **withdraw link**. |
-| Sending | From `recruiting@tum-blockchain.com` (licensed Workspace mailbox) through the Gmail API with **domain-wide delegation**, set up by the Workspace super admin. Reply-To is recruiting@ only. Board members answer replies **in Gmail**. |
+| Sending | From `recruiting@tum-blockchain.com` (Google Group alias) through the Gmail API using the dedicated recruiting-user@ account. Reply-To is recruiting@ only. Board members answer replies **in Gmail**. |
 | Speed | Emails go out **instantly** on the state change. Acceptance and rejection show an **approval pop-up** first. |
 | Booking links | Any provider. The platform asks for the link before first use of the recruiting page and saves it to the member's profile. |
 | Follow-ups | Defaults accepted: after an interview invite or acceptance with no reply, follow up after 4 and 8 days, then flag as unresponsive. |
@@ -107,7 +106,7 @@ flowchart LR
     P3["/api/cron/recruiting/*<br/>every minute"]
   end
 
-  G1["recruiting@ mailbox<br/>Gmail API, domain-wide delegation"]
+  G1["recruiting-user@ mailbox<br/>Gmail API, single-account OAuth"]
 
   W1 --> V1
   W2 -- "CV via signed upload URL" --> S1
@@ -430,16 +429,8 @@ duplicate name.
 
 ### 10.1 Sending as recruiting@
 
-- **Google Workspace setup (super admin, once)**: create a service account in the platform's Google
-  Cloud project, enable the Gmail API, and in Admin console → Security → API controls → Domain-wide
-  delegation authorize its client ID for exactly these scopes:
-  `https://www.googleapis.com/auth/gmail.send` and `https://www.googleapis.com/auth/gmail.metadata`.
-  `gmail.metadata` gives headers only (sender, date, thread), never message bodies, which is all the
-  reply tracking needs.
-- **Platform env**: `RECRUITING_GOOGLE_SERVICE_ACCOUNT` (JSON key) and
-  `RECRUITING_MAILBOX=recruiting@tum-blockchain.com`. The code only ever impersonates that one
-  mailbox. The token is a JWT signed with Node `crypto` and exchanged with Google; Gmail is called
-  with `fetch`, like `lib/email-signature/gmail.ts`, so no `googleapis` dependency.
+- Authorize the dedicated account with `gmail.send` and `gmail.metadata` as described in
+  `docs/maintenance/recruiting-email-setup.md`. Bcc the group so recruiters receive a copy.
 - Emails are sent from recruiting@ with Reply-To recruiting@. The signature names the sending board
   member, and `{{booking_link}}` is their saved link. Follow-ups go into the same Gmail thread.
 
@@ -571,10 +562,10 @@ parallel are in section 14.
 ### E4: Email engine
 
 - **Depends on**: E0 (consumes queued messages).
-- **Scope**: `lib/server/recruiting/mail/**` (service-account token, Gmail send, MIME builder, reply
+- **Scope**: `lib/server/recruiting/mail/**` (OAuth refresh token, Gmail send, MIME builder, reply
   sync), `lib/recruiting/templates.ts` (rendering), `app/api/cron/recruiting/[job]` with `outbox`,
   `cv-check`, `gmail-sync`, `follow-ups`, `vercel.json` schedules, setup guide
-  `docs/maintenance/recruiting-gmail-setup.md`.
+  `docs/maintenance/recruiting-email-setup.md`.
 - **Done when**: tests against a fake Gmail server check MIME, threading, Reply-To, retries and that a
   message is never sent twice; reply sync updates `last_inbound_at`; follow-ups stop on reply or stage
   change; `automation_enabled = false` sends nothing; template variables are escaped.

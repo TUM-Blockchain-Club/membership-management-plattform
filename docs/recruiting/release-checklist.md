@@ -33,29 +33,16 @@ Apply in this order. Each file is idempotent (safe to run twice).
        generator, and compare with the hand-written recruiting part.
 7. [ ] Update `docs/database/schema.md` "Current live count" lines if you track them.
 
-## 3. recruiting@ Google Group and Mailgun **(you, as Workspace admin and Mailgun owner)**
+## 3. Recruiting Gmail
 
-Follow `docs/maintenance/recruiting-email-setup.md`:
+- [ ] Follow `docs/maintenance/recruiting-email-setup.md` to verify the group alias and allow outside replies.
+- [ ] Authorize recruiting-user@ with the two Gmail scopes. Keep Directory permissions unchanged.
 
-- [ ] `recruiting@tum-blockchain.com` is a Google Group (not a user or alias): anyone on the web can
-      post, external members allowed, spam skips moderation; board members are members.
-- [ ] MX records for `mg.tum-blockchain.com` → `mxa.eu.mailgun.org`, `mxb.eu.mailgun.org`.
-- [ ] Mailgun route: match recipient `recruiting-inbound@mg.tum-blockchain.com` → store and notify
-      `https://<platform host>/api/recruiting/mail/inbound`, stop.
-- [ ] `recruiting-inbound@mg.tum-blockchain.com` added as a member of the group.
+## 4. Platform environment
 
-## 4. Platform environment (Vercel, Production) **(you)**
-
-- [ ] `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_REGION`: already set for the newsletter.
-- [ ] `MAILGUN_WEBHOOK_SIGNING_KEY`: Mailgun's HTTP webhook signing key (new).
-- [ ] `RECRUITING_MAILBOX`: `recruiting@tum-blockchain.com` (default).
-- [ ] `CRON_SECRET`: already set for the NFT cron; the recruiting crons use the same secret.
-- [ ] Leave `RECRUITING_MAILGUN_API_BASE` empty (test-only). Delete any old
-      `RECRUITING_GOOGLE_SERVICE_ACCOUNT`, `RECRUITING_GMAIL_API_BASE`, `RECRUITING_GOOGLE_TOKEN_URL`.
-- [ ] Vercel Pro picks up the crons in `vercel.json` (outbox and cv-check every minute, follow-ups
-      hourly). Check them under Settings → Cron Jobs after deploying.
-- [ ] Preview deployments share the production database: the withdraw links in emails always point
-      at `recruiting_settings.website_base_url` (`https://tum-blockchain.com`).
+- [ ] Store `RECRUITING_GMAIL_OAUTH_JSON` as Sensitive in Production only. Keep the existing `CRON_SECRET`.
+- [ ] Review queued mail before enabling dispatch. Confirm the initial Gmail sync and all five schedules after deploying.
+- [ ] With an authorized test recipient, verify From, Reply-To, group delivery and reply cancellation.
 
 ## 5. Website environment (Vercel) **(you)**
 
@@ -66,7 +53,7 @@ Follow `docs/maintenance/recruiting-email-setup.md`:
       without storing IP addresses).
 - [ ] Existing `SUPABASE_URL` and `SUPABASE_ANON_KEY` stay as they are.
 - [ ] Privacy policy (`LINKS.privacyPolicy`) covers recruiting: what is stored, who sees it,
-      processors (Supabase, Vercel, Google, Mailgun, Cloudflare). Owned by Legal & Finance.
+      processors (Supabase, Vercel, Google, Cloudflare). Owned by Legal & Finance.
 
 ## 6. Deploy and first use
 

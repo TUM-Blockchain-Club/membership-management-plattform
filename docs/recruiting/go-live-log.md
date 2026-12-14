@@ -330,3 +330,19 @@ members). The Gmail API cannot send from or read a group, so the mail engine was
   replies are labelled "Reply from the board".
 - Tests: `test:recruiting:mail` 13/13 against the local stand-in (PostgREST 12.2.3 binary in session
   scratch), with a fake Mailgun and signed notifications.
+
+## 2026-12-14 — Single-account Gmail OAuth
+
+Supersedes session 5 for recruiting email. The verified group alias remains the public
+address. The dedicated recruiting-user@ mailbox grants Gmail send and metadata access.
+The Directory client, newsletter and email-signature flows are unchanged.
+
+- Verified the authorized Gmail profile, exact two scopes and refresh exchange. Added
+  `RECRUITING_GMAIL_OAUTH_JSON` to Vercel Production as Sensitive. No credentials on Preview.
+- Read-only check of the Member Platform database found zero queued, sending or sent
+  outbound recruiting messages, zero due reminders and no initialized Gmail history cursor.
+  Recheck before deploying. No production database changes.
+- Restored the gmail-sync schedule in the feature code. Local mail tests used a fake Gmail
+  server and an isolated local database. No live delivery test or production deployment.
+- After rollout verify group delivery and automatic follow-up cancellation with a consenting
+  test recipient. See `docs/maintenance/recruiting-email-setup.md`.

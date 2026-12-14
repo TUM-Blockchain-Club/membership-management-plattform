@@ -15,11 +15,7 @@ async function rpc<T>(name: string, args: Record<string, unknown>, db: Recruitin
 
 export type RecordMessageResult = { ok: boolean; status?: 'recorded' | 'duplicate' | 'unmatched'; application_id?: string; error?: string }
 
-/**
- * Records a message seen in recruiting@ (the `gmail_*` columns keep their original names; they hold
- * the RFC Message-ID and the thread id now). Matches the application by thread, then by sender.
- */
-export const recordMailMessage = (args: {
+export const recordGmailMessage = (args: {
   gmailMessageId: string; gmailThreadId: string; direction: 'in' | 'out'; counterpartEmail: string | null;
   fromEmail: string | null; toEmail: string | null; rfcMessageId: string | null; at: string
 }) => rpc<RecordMessageResult>('recruiting_mail_record_message', {
@@ -63,16 +59,32 @@ export async function getMessageState(messageId: string): Promise<string | null>
   return (data as { state: string } | null)?.state ?? null
 }
 
-/** Thread id of the first of our recorded messages whose Message-ID appears in `rfcMessageIds`. */
-export async function threadForMessageIds(rfcMessageIds: string[]): Promise<string | null> {
-  if (!rfcMessageIds.length) return null
-  const { data, error } = await getRecruitingDb().from('recruiting_messages')
-    .select('gmail_thread_id, rfc_message_id').in('rfc_message_id', rfcMessageIds.slice(-50)).not('gmail_thread_id', 'is', null)
-  if (error) throw new RecruitingDbError(`threadForMessageIds failed: ${error.message}`, error.code)
-  const rows = (data ?? []) as { gmail_thread_id: string; rfc_message_id: string }[]
-  for (const id of rfcMessageIds) {
-    const row = rows.find((candidate) => candidate.rfc_message_id === id)
-    if (row) return row.gmail_thread_id
-  }
-  return null
+export type GmailSyncState = { history_id: string | null; last_error: string | null; synced_at: string | null }
+
+export async function getGmailSyncState(): Promise<GmailSyncState> {
+  const { data, error } = await getRecruitingDb().from('recruiting_gmail_sync').select('history_id, last_error, synced_at').eq('id', true).maybeSingle()
+  if (error) throw new RecruitingDbError(`getGmailSyncState failed: ${error.message}`, error.code)
+  return (data as GmailSyncState | null) ?? { history_id: null, last_error: null, synced_at: null }
+}
+
+export async function isGmailSyncCurrent() {
+  const state = await getGmailSyncState()
+  return Boolean(state.history_id && !state.last_error && state.synced_at &&
+    Date.parse(state.synced_at) >= Date.now() - 3 * 60_000)
+}
+
+export async function saveGmailSyncState(historyId: string | null, lastError: string | null) {
+  const now = new Date().toISOString()
+  const values: Record<string, unknown> = { id: true, last_error: lastError, updated_at: now }
+  if (historyId) values.history_id = historyId
+  if (!lastError) values.synced_at = now
+  const { error } = await getRecruitingDb().from('recruiting_gmail_sync').upsert(values, { onConflict: 'id' })
+  if (error) throw new RecruitingDbError(`saveGmailSyncState failed: ${error.message}`, error.code)
+}
+
+export async function knownGmailMessageIds(ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set()
+  const { data, error } = await getRecruitingDb().from('recruiting_messages').select('gmail_message_id').in('gmail_message_id', ids)
+  if (error) throw new RecruitingDbError(`knownGmailMessageIds failed: ${error.message}`, error.code)
+  return new Set(((data ?? []) as { gmail_message_id: string }[]).map((row) => row.gmail_message_id))
 }
