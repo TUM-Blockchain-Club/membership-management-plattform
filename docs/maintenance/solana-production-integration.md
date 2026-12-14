@@ -85,6 +85,10 @@ the configured one. The signer functions enforce the same check.
 
 ### Switching to mainnet
 
+The [mainnet launch scope](solana-mainnet-launch.md) adds the IT custody,
+on-chain transfer, and program upgrade requirements. The steps below describe
+the previous single-signer design.
+
 1. Fund the separate mainnet signer and choose a mainnet RPC.
 2. Run `pnpm solana:create-collection` with the mainnet values and save the new
    collection address.

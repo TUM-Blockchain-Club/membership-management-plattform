@@ -34,16 +34,16 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
   if (!existingRequest) return null
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <div className={`self-start overflow-hidden rounded-2xl border bg-black/30 ${hasMintedNft ? 'border-cyan-400/30 shadow-lg shadow-cyan-950/20' : 'border-white/10'}`}>
-        <div className={`relative bg-black ${hasMintedNft ? 'aspect-[1190/1684]' : 'aspect-[4/5]'}`}>
-          {existingRequestImageUrl && !summaryImageFailed ? (
+    <div className="flex flex-col gap-4">
+      {!hasMintedNft && existingRequestImageUrl && (
+        <div className="relative aspect-[4/5] w-32 overflow-hidden rounded-xl border border-white/10 bg-black/30">
+          {!summaryImageFailed ? (
             <Image
               src={existingRequestImageUrl}
-              alt={`${hasMintedNft ? 'Minted NFT' : 'Submitted NFT image'} for ${existingRequest.display_name}`}
+              alt={`Submitted NFT image for ${existingRequest.display_name}`}
               fill
               unoptimized
-              sizes="(max-width: 1024px) 100vw, 240px"
+              sizes="128px"
               className="object-cover"
               onError={() => setSummaryImageFailed(true)}
             />
@@ -53,7 +53,7 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
             </div>
           )}
         </div>
-      </div>
+      )}
 
       <div className="flex flex-col gap-4">
         <Card className="border-white/10 bg-black/20">

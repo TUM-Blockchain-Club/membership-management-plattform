@@ -11,12 +11,13 @@ import styles from './nft-preview.module.css'
  * The card tilts toward the pointer only while hovered, and is otherwise still:
  * no page-wide pointer tracking and no idle animation.
  */
-export function NftPreview({ imageUrl, displayName, onImageError, compact = false, draft = false }: {
+export function NftPreview({ imageUrl, displayName, onImageError, compact = false, draft = false, loading }: {
   imageUrl?: string | null
   displayName?: string | null
   onImageError?: () => void
   draft?: boolean
   compact?: boolean
+  loading?: 'eager' | 'lazy'
 }) {
   const root = useRef<HTMLDivElement>(null)
   const [flipped, setFlipped] = useState(false)
@@ -53,7 +54,7 @@ export function NftPreview({ imageUrl, displayName, onImageError, compact = fals
             <span className={styles.turn} data-flipped={flipped}>
               <span className={cn(styles.face, styles.front)} aria-hidden={flipped}>
                 {imageUrl ? (
-                  <Image src={imageUrl} alt={`${draft ? 'Draft' : 'Minted'} membership NFT for ${displayName || 'member'}`} fill unoptimized
+                  <Image src={imageUrl} alt={`${draft ? 'Draft' : 'Minted'} membership NFT for ${displayName || 'member'}`} fill unoptimized loading={loading}
                     sizes={compact ? '200px' : '340px'} className={styles.artwork} onError={onImageError} />
                 ) : (
                   <>

@@ -1,6 +1,4 @@
-import { NftDraftPreview } from './nft-draft-preview'
 import { NftLegalDialog } from './nft-legal-dialog'
-import { SolanaNetworkNotice } from '@/components/solana-network-notice'
 import { useId } from 'react'
 import { NFT_CONSENT_TEXT, NFT_LEGAL_VERSION } from '@/lib/nftLegal'
 import { AlertTriangleIcon, Building2Icon, CheckIcon, CopyIcon, FileImageIcon, WalletIcon } from 'lucide-react'
@@ -27,7 +25,6 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
     hasConsented,
     hasMintedNft,
     mintDestination,
-    network,
     requestedWalletAddress,
     saving,
     selectedFileName,
@@ -41,8 +38,7 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
   } = state
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
-      <SolanaNetworkNotice network={network} />
+    <form className="@container flex flex-col gap-5" onSubmit={handleSubmit}>
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="displayName" className="text-white">Display Name</FieldLabel>
@@ -96,7 +92,7 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
             if (value === 'club' || value === 'member') setMintDestination(value)
           }}
           variant="outline"
-          className="grid w-full grid-cols-1 sm:grid-cols-2"
+          className="grid w-full grid-cols-1 @sm:grid-cols-2"
           disabled={saving}
           aria-label="NFT mint destination"
         >
@@ -176,8 +172,6 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
         <FieldDescription className="text-white/40">Limited to 50 characters.</FieldDescription>
       </Field>
 
-      <NftDraftPreview file={state.selectedFile} displayName={displayName} funFacts={funFacts} />
-
       <NftConsentField hasConsented={hasConsented} saving={saving} setHasConsented={setHasConsented} />
 
       <div className="flex justify-center">
@@ -207,7 +201,7 @@ function NftGenerationKit({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-col gap-3 @sm:flex-row">
           <Button asChild variant="outline" className="flex-1 border-gray-600 bg-gray-800 text-gray-200 hover:bg-gray-700 hover:text-white">
             <a href="/assets/tbc-logo.png" download="TBC_Logo.png">
               <FileImageIcon data-icon="inline-start" />
