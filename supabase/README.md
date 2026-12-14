@@ -35,6 +35,9 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Makes every `Passive` member an `Ex-Core Member` through a trigger on `public.members_main`; board members are exempt.
   - Backfills rows that are already `Passive`.
 
+- `cms_external_relations.sql`
+  - Standardizes the website’s CMS department name, short label and description on External Relations.
+
 - `public_members.sql`
   - Creates the read-only `public.public_members` view, which is the public club website's only member source now that Strapi is retired.
   - Exposes only public columns: `id`, `name`, `group`, `title` (`President` or `Vice President` when stored in `"Department"`), `department` (null for board titles), `picture_url` (UTF-8 decoded `"Picture"` only when it is an `https://` URL in the `member-pictures` bucket), `linkedin`, `github`, `twitter`, and `instagram` (trimmed, empty → null). No private member columns are included.
