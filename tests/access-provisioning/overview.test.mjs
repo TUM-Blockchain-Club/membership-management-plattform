@@ -62,7 +62,7 @@ describe('access overview summary', () => {
     }, MEMBERS))
 
     assert.deepEqual(result.missing.map((row) => row.name), ['Ada Example', 'Bob Example'])
-    assert.deepEqual(result.remove, [{ name: 'Cy Example', memberStatus: 'Left', account: 'cy@uni.example', currentRole: 'member' }])
+    assert.deepEqual(result.remove, [{ memberKey: 3, name: 'Cy Example', memberStatus: 'Left', account: 'cy@uni.example', currentRole: 'member' }])
     assert.equal(result.wrongRole.length, 1)
     assert.equal(result.wrongRole[0].currentRole, 'member')
     assert.equal(result.wrongRole[0].expectedRole, 'admin')
@@ -80,7 +80,7 @@ describe('access overview summary', () => {
     assert.equal(result.remove[0].name, 'Cy Example')
     assert.equal(result.remove[0].account, 'cy@club.example')
     assert.equal(result.remove[0].group, 'all@club.example')
-    assert.deepEqual(result.protectedAccounts, [{ name: null, memberStatus: null, account: 'admin@club.example', group: 'all@club.example' }])
+    assert.deepEqual(result.protectedAccounts, [{ memberKey: null, name: null, memberStatus: null, account: 'admin@club.example', group: 'all@club.example' }])
   })
 
   test('recognizes members by GitHub username even when stored as a profile link', () => {
@@ -104,13 +104,37 @@ describe('access overview summary', () => {
   test('lists members without a stored address once and names the missing field', () => {
     const unmapped = { memberId: 2, email: '', missingField: 'email', reason: '' }
     const notion = plain(summarizeAccessDiff({ ...emptyDiff, unmappedIdentities: [unmapped, unmapped] }, MEMBERS))
-    assert.deepEqual(notion.unmatched, [{ name: 'Bob Example', memberStatus: 'Active', account: null, missingField: 'University email' }])
+    assert.deepEqual(notion.unmatched, [{ memberKey: 2, name: 'Bob Example', memberStatus: 'Active', account: null, missingField: 'University email' }])
 
     const github = summarizeAccessDiff({ ...emptyDiff, adapterId: 'github', unmappedIdentities: [{ ...unmapped, missingField: 'externalHandle' }] }, MEMBERS)
     assert.equal(github.unmatched[0].missingField, 'GitHub username')
 
     const supabase = summarizeAccessDiff({ ...emptyDiff, adapterId: 'supabase', unmappedIdentities: [unmapped] }, MEMBERS)
     assert.equal(supabase.unmatched[0].missingField, 'Club email')
+  })
+
+  test('gives every entry a member key and lists who is fully correct', () => {
+    const result = plain(summarizeAccessDiff({
+      ...emptyDiff,
+      adapterId: 'google-workspace',
+      toGrant: [{ action: 'grant', memberId: 2, identifier: 'bob@club.example|all@club.example', desiredRole: 'MEMBER', reason: '' }],
+      toRevoke: [
+        { action: 'revoke', identifier: 'cy@club.example|all@club.example', currentRole: 'MEMBER', reason: '' },
+        { action: 'revoke', identifier: 'stranger@else.example|all@club.example', currentRole: 'MEMBER', reason: '' },
+      ],
+      unchangedCount: 3,
+    }, MEMBERS, [{ memberId: 1 }, { memberId: 1 }, { memberId: 2 }, { memberId: 99 }]))
+
+    // Ada (1) has everything; Bob (2) misses a group; 99 is not a member row.
+    assert.deepEqual(result.correctMemberKeys, [1])
+    assert.equal(result.correct, 3)
+    assert.deepEqual(result.missing.map((entry) => entry.memberKey), [2])
+    // Cy is found through the account; a stranger has no member row.
+    assert.deepEqual(result.remove.map((entry) => entry.memberKey), [3, null])
+    // Only these fields reach the browser: no emails beyond the platform account, no GitHub, no department.
+    for (const entry of [...result.missing, ...result.remove]) {
+      assert.deepEqual(Object.keys(entry).sort(), ['account', 'group', 'memberKey', 'memberStatus', 'name', ...(entry.currentRole ? ['currentRole'] : []), ...(entry.expectedRole ? ['expectedRole'] : [])].sort())
+    }
   })
 
   test('passes on neither metadata nor external ids', () => {

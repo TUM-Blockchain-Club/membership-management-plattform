@@ -11,6 +11,6 @@ export function load(file, deps = {}) {
   vm.runInNewContext(code, { exports, require: id => {
     if (!(id in deps)) throw new Error(`Unexpected dependency: ${id}`)
     return deps[id]
-  }, Response, Buffer, console, process, Error })
+  }, Response, Request, URL, Buffer, console, process, Error })
   return exports
 }

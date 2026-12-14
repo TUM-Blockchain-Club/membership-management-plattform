@@ -4,7 +4,8 @@ import { AccessOverviewError, loadPlatformAccess } from '@/lib/server/accessOver
 
 export const maxDuration = 60
 
-export async function GET(_request: Request, { params }: { params: Promise<{ platform: string }> }) {
+// `?refresh=1` skips the short server cache (the Refresh button).
+export async function GET(request: Request, { params }: { params: Promise<{ platform: string }> }) {
   const headers = { 'Cache-Control': 'private, no-store' }
   try {
     const { platform } = await params
@@ -12,7 +13,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pla
       return NextResponse.json({ error: 'Unknown platform.' }, { status: 404, headers })
     }
     // Checks the caller's permission before anything else.
-    return NextResponse.json(await loadPlatformAccess(platform), { headers })
+    const refresh = new URL(request.url).searchParams.has('refresh')
+    return NextResponse.json(await loadPlatformAccess(platform, { refresh }), { headers })
   } catch (error) {
     const known = error instanceof AccessOverviewError
     return NextResponse.json(

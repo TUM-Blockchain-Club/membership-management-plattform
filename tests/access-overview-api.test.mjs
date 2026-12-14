@@ -3,7 +3,7 @@ import test from 'node:test'
 import { load } from './helpers/load-ts-module.mjs'
 
 const platforms = load('lib/accessOverview.ts')
-let session, vaultTouched, checks, stateError
+let session, vaultTouched, checks, stateError, checkResult
 
 const client = {
   rpc: async (name) => {
@@ -26,7 +26,7 @@ const guard = load('lib/server/accessOverview.ts', {
   'server-only': {},
   '@/lib/server/requestMember': { getRequestMember: async () => ({ user: session.user, member: session.member ?? null, isDevBypass: session.bypass === true, supabase: client, dataClient: client }) },
   '@/lib/server/access-provisioning': provisioning,
-  '@/lib/server/access-provisioning/overview': { checkPlatformAccess: async ({ adapter }) => { checks.push(adapter.id); return { status: 'checked' } }, checkPlatformConnection: async ({ adapter }) => { checks.push(adapter.id); return adapter.mode === 'manual' ? 'manual' : 'connected' } },
+  '@/lib/server/access-provisioning/overview': { checkPlatformAccess: async ({ adapter }) => { checks.push(adapter.id); return checkResult }, checkPlatformConnection: async ({ adapter }) => { checks.push(adapter.id); return adapter.mode === 'manual' ? 'manual' : 'connected' } },
   '@/lib/accessOverview': platforms,
 })
 const route = load('app/api/access-overview/[platform]/route.ts', {
@@ -38,9 +38,15 @@ const connections = load('app/api/access-overview/connections/route.ts', {
   'next/server': { NextResponse: { json: Response.json } },
   '@/lib/server/accessOverview': guard,
 })
-const get = (platform = 'notion') => route.GET(new Request('http://localhost'), { params: Promise.resolve({ platform }) })
+const get = (platform = 'notion', query = '') =>
+  route.GET(new Request(`http://localhost/api/access-overview/${platform}${query}`), { params: Promise.resolve({ platform }) })
+const getConnections = (query = '') => connections.GET(new Request(`http://localhost/api/access-overview/connections${query}`))
 
-test.beforeEach(() => { session = { user: { id: 'u' }, allowed: true }; vaultTouched = false; checks = []; stateError = false })
+test.beforeEach(() => {
+  session = { user: { id: 'u' }, allowed: true }; vaultTouched = false; checks = []; stateError = false
+  checkResult = { status: 'checked' }
+  guard.invalidateAccessChecks()
+})
 
 test('rejects signed-out, unauthorized and unverifiable users before touching the vault', async () => {
   session = { user: null }
@@ -94,13 +100,57 @@ test('the route offers no way to change access', () => {
 
 test('connection status has the same guard and covers every platform', async () => {
   session = { user: { id: 'u' }, allowed: false }
-  assert.equal((await connections.GET()).status, 403)
+  assert.equal((await getConnections()).status, 403)
   assert.equal(vaultTouched, false)
   session = { user: { id: 'u' }, allowed: true }
-  const response = await connections.GET()
+  const response = await getConnections()
   assert.match(response.headers.get('cache-control'), /no-store/)
   const body = await response.json()
   assert.deepEqual(Object.keys(body.statuses), [...platforms.PLATFORMS].map((platform) => platform.id))
   assert.ok(body.checkedAt)
   assert.deepEqual(Object.keys(connections).filter((key) => /^(POST|PUT|PATCH|DELETE)$/.test(key)), [])
+})
+
+test('reuses a completed check for a short time, but always checks permission first', async () => {
+  assert.equal((await get('github')).status, 200)
+  assert.equal((await get('github')).status, 200)
+  assert.deepEqual(checks, ['github'])
+
+  // A cached result is never a way around the permission check.
+  session = { user: { id: 'u' }, allowed: false }
+  assert.equal((await get('github')).status, 403)
+  session = { user: null }
+  assert.equal((await get('github')).status, 401)
+  assert.deepEqual(checks, ['github'])
+})
+
+test('refresh bypasses the cache and replaces it', async () => {
+  await get('github')
+  checkResult = { status: 'checked', correct: 2 }
+  assert.deepEqual(await (await get('github', '?refresh=1')).json(), { status: 'checked', correct: 2 })
+  assert.deepEqual(await (await get('github')).json(), { status: 'checked', correct: 2 })
+  assert.deepEqual(checks, ['github', 'github'])
+})
+
+test('failed checks are not kept, and a saved rule clears its platform', async () => {
+  checkResult = { status: 'failed', reason: 'timeout' }
+  await get('github')
+  checkResult = { status: 'checked' }
+  await get('github')
+  assert.deepEqual(checks, ['github', 'github'])
+
+  await get('notion')
+  guard.invalidateAccessChecks('github')
+  await get('github')
+  await get('notion')
+  assert.deepEqual(checks, ['github', 'github', 'notion', 'github'])
+})
+
+test('connections are cached too, unless a platform failed to answer', async () => {
+  const first = await (await getConnections()).json()
+  const again = await (await getConnections()).json()
+  assert.equal(again.checkedAt, first.checkedAt)
+  const refreshed = await (await getConnections('?refresh=1')).json()
+  assert.ok(refreshed.checkedAt >= first.checkedAt)
+  assert.equal(checks.length, 2 * platforms.PLATFORMS.length)
 })

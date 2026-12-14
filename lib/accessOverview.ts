@@ -26,6 +26,8 @@ export const isCheckedPlatform = (id: string): id is CheckedPlatformId =>
   CHECKED_PLATFORMS.some((platform) => platform.id === id)
 
 export type AccessOverviewEntry = {
+  /** `members_main.id`, or null for a platform account that matches no member. */
+  memberKey: number | null
   name: string | null
   memberStatus: string | null
   account: string | null
@@ -38,7 +40,10 @@ export type AccessOverviewEntry = {
 export type AccessOverviewSummary = {
   status: 'checked'
   checkedAt: string
+  /** Accounts or memberships with nothing to change (a person can count more than once). */
   correct: number
+  /** Members who should have access and have exactly that, with nothing to change. */
+  correctMemberKeys: number[]
   missing: AccessOverviewEntry[]
   remove: AccessOverviewEntry[]
   wrongRole: AccessOverviewEntry[]

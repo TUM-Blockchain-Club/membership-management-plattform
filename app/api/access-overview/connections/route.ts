@@ -3,11 +3,13 @@ import { AccessOverviewError, loadAccessConnections } from '@/lib/server/accessO
 
 export const maxDuration = 60
 
-export async function GET() {
+// `?refresh=1` skips the short server cache (the Refresh button).
+export async function GET(request: Request) {
   const headers = { 'Cache-Control': 'private, no-store' }
   try {
     // Checks the caller's permission before anything else.
-    return NextResponse.json(await loadAccessConnections(), { headers })
+    const refresh = new URL(request.url).searchParams.has('refresh')
+    return NextResponse.json(await loadAccessConnections({ refresh }), { headers })
   } catch (error) {
     const known = error instanceof AccessOverviewError
     return NextResponse.json(

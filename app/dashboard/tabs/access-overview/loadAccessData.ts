@@ -13,5 +13,6 @@ export const LOAD_ON_REQUEST = {
   shouldRetryOnError: false,
 }
 
+// Date and time: a cached result can be from before midnight.
 export const formatCheckTime = (value: string) =>
-  new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })

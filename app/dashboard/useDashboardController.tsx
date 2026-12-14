@@ -477,6 +477,16 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
 
   const sections = useProfileSections(viewedMember)
 
+  // Pages outside the directory routes (Access Management) load it on demand;
+  // prefetching never shows the route skeleton.
+  const membersDirectory = {
+    members: allMembers,
+    loaded: membersResource.data !== undefined,
+    error: membersResource.error,
+    load: prefetchMembers,
+    retry: membersResource.retry,
+  }
+
   return {
     routeDataLoading: membersResource.loading || eventsLoading,
     routeDataError: ['members', 'stats', 'attendance'].includes(routeTab) ? membersResource.error : routeTab === 'events' ? eventsError : null,
@@ -526,6 +536,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     hasSpecialAccess,
     member,
     canUseMemberViewToggle: hasSpecialAccess || isDashboardMemberAdmin(member),
+    membersDirectory,
     membersVisibleByRole,
     message,
     interestedMembers,

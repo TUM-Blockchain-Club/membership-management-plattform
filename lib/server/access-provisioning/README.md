@@ -46,9 +46,9 @@ Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
 The Platform Access section of `/access-overview` shows the differences per platform and changes nothing. The Admin Access section below it is separate and board-only, see `docs/architecture/admin-access.md`. Either permission opens the page; each section and its API check their own. Each platform has its own request to `GET /api/access-overview/<platform>`, so a slow or failing one does not hold up the others.
 
 - `lib/server/accessOverview.ts` checks the caller (`can_manage_access_provisioning()`) before it opens the vault client. It reads credentials only from the vault, never from local variables.
-- `overview.ts` calls only `dryRunDiff`, groups `manualTasks` by `metadata.originalAction`, and stops waiting after 30 seconds. It sends names, accounts, groups and roles to the browser, never metadata, external IDs or adapter error text.
+- `overview.ts` calls only `dryRunDiff`, groups `manualTasks` by `metadata.originalAction`, and stops waiting after 30 seconds. It sends names, member ids, accounts, groups and roles to the browser, never metadata, external IDs or adapter error text.
 - `GET /api/access-overview/connections` gives every platform a live status. "Connected" means the adapter's `healthCheck` succeeded just now; "Not finished" means credentials are missing from the vault. Health check details stay on the server.
-- Checks run when someone opens the page or presses Refresh. There is no schedule yet.
+- Checks run when someone opens the page or presses Refresh. A completed result is reused for 2 minutes; Refresh bypasses it. There is no schedule yet. See `docs/architecture/access-platform-overview.md`.
 - A new adapter must be added to `PLATFORMS` in `lib/accessOverview.ts` (a test enforces this). Put it in `CHECKED_PLATFORMS` once its access differences should be shown. If it returns an empty list without an optional secret, as Notion does, also treat that secret as needed in `hasCredentials`.
 
 ## Keep Internal Details Out of This Repository

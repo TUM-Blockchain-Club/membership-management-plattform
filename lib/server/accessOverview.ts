@@ -55,34 +55,84 @@ const createVaultSecrets = (vault: SupabaseRpcClient) =>
 
 const logCheckError = (details: PlatformCheckErrorDetails) => console.error('Access overview check failed', details)
 
-export async function loadPlatformAccess(platform: CheckedPlatformId): Promise<AccessOverviewResult> {
+/**
+ * Platform checks call GitHub, Google and the other platforms, so a result is reused
+ * for a short time: opening the page again does not scan them again. Refresh bypasses
+ * it. The permission check still runs on every request, before the cache is read.
+ * The cache lives in this server instance only; every manager sees the same data.
+ */
+export const ACCESS_CHECK_CACHE_MS = 2 * 60_000
+
+const checkCache = new Map<string, { expiresAt: number; result: Promise<unknown> }>()
+
+async function cachedCheck<T>(
+  key: string,
+  refresh: boolean,
+  run: () => Promise<T>,
+  keep: (value: T) => boolean,
+): Promise<T> {
+  const hit = checkCache.get(key)
+  if (!refresh && hit && hit.expiresAt > Date.now()) return hit.result as Promise<T>
+
+  // Shared while in flight, so two tabs opening at once start one scan.
+  const result = run()
+  checkCache.set(key, { expiresAt: Date.now() + ACCESS_CHECK_CACHE_MS, result })
+  const forget = () => { if (checkCache.get(key)?.result === result) checkCache.delete(key) }
+  try {
+    const value = await result
+    if (!keep(value)) forget()
+    return value
+  } catch (error) {
+    forget()
+    throw error
+  }
+}
+
+/** After a rule changes, the next check of that platform must compare against it. */
+export function invalidateAccessChecks(platform?: string) {
+  if (platform) checkCache.delete(`platform:${platform}`)
+  else checkCache.clear()
+}
+
+type LoadOptions = { refresh?: boolean }
+
+export async function loadPlatformAccess(
+  platform: CheckedPlatformId,
+  { refresh = false }: LoadOptions = {},
+): Promise<AccessOverviewResult> {
   const client = await requireAccessOverviewManager()
   const vault = getAccessVaultAdminClient()
   if (!vault) return { status: 'not_connected' }
 
-  const [members, state] = await Promise.all([
-    client.from('members_main').select(OVERVIEW_MEMBER_COLUMNS),
-    loadAccessProvisioningState(client as unknown as SupabaseRulesClient, platform),
-  ])
-  if (members.error) throw new Error('Could not load members.')
+  // Only a completed comparison is kept; a failure or missing credentials are checked again.
+  return cachedCheck(`platform:${platform}`, refresh, async () => {
+    const [members, state] = await Promise.all([
+      client.from('members_main').select(OVERVIEW_MEMBER_COLUMNS),
+      loadAccessProvisioningState(client as unknown as SupabaseRulesClient, platform),
+    ])
+    if (members.error) throw new Error('Could not load members.')
 
-  return checkPlatformAccess({
-    adapter: defaultAdapterRegistry.require(platform),
-    secrets: createVaultSecrets(vault),
-    members: (members.data ?? []) as unknown as OverviewMember[],
-    state,
-    onError: logCheckError,
-  })
+    return checkPlatformAccess({
+      adapter: defaultAdapterRegistry.require(platform),
+      secrets: createVaultSecrets(vault),
+      members: (members.data ?? []) as unknown as OverviewMember[],
+      state,
+      onError: logCheckError,
+    })
+  }, (result) => result.status === 'checked')
 }
 
-export async function loadAccessConnections(): Promise<AccessConnections> {
+export async function loadAccessConnections({ refresh = false }: LoadOptions = {}): Promise<AccessConnections> {
   await requireAccessOverviewManager()
   const vault = getAccessVaultAdminClient()
   const secrets = vault ? createVaultSecrets(vault) : createInMemorySecretProvider()
 
-  const statuses = await Promise.all(PLATFORMS.map(async ({ id }) => [
-    id,
-    await checkPlatformConnection({ adapter: defaultAdapterRegistry.require(id), secrets, onError: logCheckError }),
-  ]))
-  return { checkedAt: new Date().toISOString(), statuses: Object.fromEntries(statuses) }
+  // Kept only when every platform answered, so a failed connection is retried on the next open.
+  return cachedCheck('connections', refresh, async () => {
+    const statuses = await Promise.all(PLATFORMS.map(async ({ id }) => [
+      id,
+      await checkPlatformConnection({ adapter: defaultAdapterRegistry.require(id), secrets, onError: logCheckError }),
+    ]))
+    return { checkedAt: new Date().toISOString(), statuses: Object.fromEntries(statuses) as AccessConnections['statuses'] }
+  }, (result) => !Object.values(result.statuses).includes('failed'))
 }

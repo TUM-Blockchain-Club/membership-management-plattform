@@ -4,10 +4,8 @@ import { use, useState, useSyncExternalStore } from 'react'
 import { KeyRoundIcon } from 'lucide-react'
 import { DashboardContext } from '@/app/dashboard/DashboardContext'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { CHECKED_PLATFORMS } from '@/lib/accessOverview'
 import { AdminAccessSection } from './AdminAccessSection'
-import { ConnectionsCard } from './ConnectionsCard'
-import { PlatformAccessCard } from './PlatformAccessCard'
+import { PlatformAccessSection } from './platform/PlatformAccessSection'
 import { AccessRulesSection } from './rules/AccessRulesSection'
 
 // Platform access and Rules share the Platform Access permission; Admin access has its own.
@@ -74,13 +72,11 @@ export function AccessOverviewPage() {
                   Compares who should have access to each platform with who has it now. This section only reads; it changes nothing.
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Checks run when you open this tab or press Refresh. There is no automatic schedule yet.
+                  Checks run when you open this tab. A result is reused for up to 2 minutes, so opening the tab again does not
+                  ask every platform again; Refresh always asks. There is no automatic schedule yet.
                 </p>
               </header>
-              <ConnectionsCard />
-              {CHECKED_PLATFORMS.map((platform) => (
-                <PlatformAccessCard key={platform.id} id={platform.id} name={platform.name} />
-              ))}
+              <PlatformAccessSection />
             </section>
           </TabsContent>
         )}

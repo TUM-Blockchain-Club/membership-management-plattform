@@ -13,7 +13,7 @@ import {
   validateRuleChange,
   type RulebookMember,
 } from '@/lib/server/access-provisioning/rulebook'
-import { AccessOverviewError, requireAccessOverviewSession } from '@/lib/server/accessOverview'
+import { AccessOverviewError, invalidateAccessChecks, requireAccessOverviewSession } from '@/lib/server/accessOverview'
 
 // The rulebook shares the Platform Access permission (can_manage_access_provisioning), never
 // the board's Admin Access permission. It reads only the database and never calls a platform.
@@ -128,6 +128,8 @@ export async function saveAccessRule(body: unknown): Promise<RuleSaveResult> {
   }
 
   const saved = { ...(data as StoredAccessRule), metadata: asObject((data as StoredAccessRule | null)?.metadata) }
+  // The Platform access tab must compare against the new rule, not a cached check.
+  invalidateAccessChecks(change.platformId)
   // The version check runs just before the RPC. A write that lands in between still wins,
   // but it shows up here as a version jump, and the editor says so.
   return { rule: toRulebookRule(saved), concurrentChange: saved.version !== (change.expectedVersion ?? 0) + 1 }

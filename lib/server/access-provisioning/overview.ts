@@ -14,6 +14,7 @@ import type {
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
+  DesiredEntitlement,
   SecretProvider,
 } from "./types"
 
@@ -83,10 +84,14 @@ function missingFieldLabel(adapterId: string, field: string): string {
   return adapterId === "notion" ? "University email" : "Club email"
 }
 
-/** Reduces a diff to the few fields the browser may see. */
+/**
+ * Reduces a diff to the few fields the browser may see. `memberKey` is the
+ * `members_main.id`; the page joins it with the member directory it already has.
+ */
 export function summarizeAccessDiff(
   diff: AccessDiff,
   members: readonly OverviewMember[],
+  desired: readonly Pick<DesiredEntitlement, "memberId">[] = [],
 ): AccessOverviewSummary {
   const byId = new Map(members.map((member) => [member.id, member]))
   const byAccount = new Map<string, OverviewMember>()
@@ -110,6 +115,7 @@ export function summarizeAccessDiff(
       (memberId === undefined ? undefined : byId.get(memberId)) ??
       byAccount.get(normalizeIdentifier(account))
     return {
+      memberKey: typeof member?.id === "number" ? member.id : null,
       name: member?.Name?.trim() || null,
       memberStatus: member?.Status?.trim() || null,
       account: account || null,
@@ -151,10 +157,7 @@ export function summarizeAccessDiff(
     diff.unmappedIdentities.map((identity) => [identity.memberId, identity]),
   )
 
-  return {
-    status: "checked",
-    checkedAt: diff.generatedAt,
-    correct: diff.unchangedCount,
+  const summary = {
     missing: entriesFor("grant"),
     remove: entriesFor("revoke"),
     wrongRole: entriesFor("update"),
@@ -167,6 +170,25 @@ export function summarizeAccessDiff(
     protectedAccounts: diff.protectedSkipped
       .map((identifier) => describe(identifier))
       .sort(byName),
+  }
+
+  // Correct: should have access, and nothing about them is listed above.
+  const listed = new Set(
+    Object.values(summary)
+      .flat()
+      .map((entry) => entry.memberKey)
+      .filter((key): key is number => key !== null),
+  )
+  const correctMemberKeys = [...new Set(desired.map((entitlement) => entitlement.memberId))]
+    .filter((id) => byId.has(id) && !listed.has(id))
+    .sort((a, b) => a - b)
+
+  return {
+    status: "checked",
+    checkedAt: diff.generatedAt,
+    correct: diff.unchangedCount,
+    correctMemberKeys,
+    ...summary,
   }
 }
 
@@ -211,7 +233,7 @@ export async function checkPlatformAccess({
       { identityKey: adapter.identityKey },
     )
     const diff = await adapter.dryRunDiff(desired, { secrets, dryRun: true })
-    return summarizeAccessDiff(diff, members)
+    return summarizeAccessDiff(diff, members, desired)
   }
 
   try {
