@@ -415,11 +415,13 @@ export function createTallyAdapter(
     method: string,
     path: string,
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<Response> => {
     const url = `${baseUrl}${path}`
     const hasBody = body !== undefined
     const response = await fetchFn(url, {
       method,
+      ...(signal ? { signal } : {}),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         Accept: "application/json",
@@ -741,6 +743,7 @@ export function createTallyAdapter(
               workspaceIds: targetWorkspaceIds,
               emails: email,
             },
+            ctx.signal,
           )
 
           results.push({
@@ -907,6 +910,7 @@ export function createTallyAdapter(
             action: item.action,
             identifier: item.identifier,
             outcome: "skipped",
+            code: "absent",
             details: `${email} was not found as an active user or pending invite in Tally organization ${organizationId}.`,
           })
           continue
@@ -918,7 +922,7 @@ export function createTallyAdapter(
             : `/organizations/${encodedOrg}/users/${encodeURIComponent(target.id)}`
 
         try {
-          await tallyRequest(config.apiKey, "DELETE", deletePath)
+          await tallyRequest(config.apiKey, "DELETE", deletePath, undefined, ctx.signal)
           results.push({
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
@@ -936,6 +940,7 @@ export function createTallyAdapter(
               action: item.action,
               identifier: item.identifier,
               outcome: "skipped",
+              code: "absent",
               details: `Tally ${target.kind} (${target.id}) for ${email} was already removed (HTTP 404 treated idempotently).`,
             })
             continue

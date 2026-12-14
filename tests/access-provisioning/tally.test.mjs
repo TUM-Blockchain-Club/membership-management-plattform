@@ -613,3 +613,31 @@ describe('tally adapter — unit tests', () => {
     assert.match(failResult.details, /HTTP 401/)
   })
 })
+
+describe('Tally writes are cancellable (Step 4)', () => {
+  test('grant and revoke pass the abort signal to their write requests', async () => {
+    const writes = []
+    const fetchFn = async (url, init = {}) => {
+      const method = (init.method ?? 'GET').toUpperCase()
+      if (method !== 'GET') writes.push({ method, signal: init.signal })
+      if (method === 'POST') return jsonResponse({ ok: true })
+      if (method === 'DELETE') return new Response(null, { status: 204 })
+      return jsonResponse({ message: 'unexpected' }, { status: 500 })
+    }
+    const adapter = createTallyAdapter({ fetchFn })
+    const controller = new AbortController()
+    const ctx = { ...createTestContext(), signal: controller.signal }
+    const [granted] = await adapter.grantAccess(
+      [{ action: 'grant', identifier: 'new@tum-blockchain.com', desiredRole: 'member', reason: 'Join' }],
+      ctx,
+    )
+    const [revoked] = await adapter.revokeAccess(
+      [{ action: 'revoke', identifier: 'old@tum-blockchain.com', externalId: 'user:u_1', reason: 'Leave' }],
+      ctx,
+    )
+    assert.equal(granted.outcome, 'applied')
+    assert.equal(revoked.outcome, 'applied')
+    assert.deepEqual(writes.map((w) => w.method), ['POST', 'DELETE'])
+    assert.ok(writes.every((w) => w.signal === controller.signal))
+  })
+})

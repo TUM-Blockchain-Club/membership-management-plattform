@@ -833,6 +833,7 @@ function createVaultwardenApiClient(options: {
 
   const getAccessToken = async (
     creds: VaultwardenCredentials,
+    signal?: AbortSignal,
   ): Promise<string> => {
     const cacheKey = `${creds.baseUrl}\0${creds.clientId}\0${creds.clientSecret}`
     const currentMs = now().getTime()
@@ -867,6 +868,7 @@ function createVaultwardenApiClient(options: {
 
     const response = await fetchFn(tokenUrl, {
       method: "POST",
+      ...(signal ? { signal } : {}),
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Accept: "application/json",
@@ -916,12 +918,14 @@ function createVaultwardenApiClient(options: {
     method: string,
     path: string,
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<Response> => {
     const url = `${baseUrl}${path}`
     const hasBody = body !== undefined
 
     const response = await fetchFn(url, {
       method,
+      ...(signal ? { signal } : {}),
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: "application/json",
@@ -941,6 +945,7 @@ function createVaultwardenApiClient(options: {
   const resolveNativeOrganizationId = async (
     creds: VaultwardenCredentials,
     accessToken: string,
+    signal?: AbortSignal,
   ): Promise<string> => {
     if (creds.organizationId) {
       return creds.organizationId
@@ -956,6 +961,8 @@ function createVaultwardenApiClient(options: {
       accessToken,
       "GET",
       "/api/accounts/profile",
+      undefined,
+      signal,
     )
     const payload = await readJsonOptional(response)
     const rawOrgs =
@@ -1001,10 +1008,12 @@ function createVaultwardenApiClient(options: {
     body?: { publicBody?: unknown; nativeBody?: unknown },
   ): Promise<Response> => {
     const creds = await resolveVaultwardenCredentials(ctx)
-    const accessToken = await getAccessToken(creds)
+    // Every request of an operation, the token included, stops when the caller aborts.
+    const signal = ctx.signal
+    const accessToken = await getAccessToken(creds, signal)
 
     if (creds.apiMode === "native") {
-      const orgId = await resolveNativeOrganizationId(creds, accessToken)
+      const orgId = await resolveNativeOrganizationId(creds, accessToken, signal)
       const encodedOrgId = encodeURIComponent(orgId)
       return requestWithToken(
         creds.baseUrl,
@@ -1012,6 +1021,7 @@ function createVaultwardenApiClient(options: {
         method,
         nativePathBuilder(encodedOrgId),
         body?.nativeBody,
+        signal,
       )
     }
 
@@ -1021,6 +1031,7 @@ function createVaultwardenApiClient(options: {
       method,
       publicPath,
       body?.publicBody,
+      signal,
     )
   }
 
@@ -1491,13 +1502,15 @@ async function revokeCollectionAccessWithClient(
 
     try {
       const existingMember = resolveMemberFromIndex(index, item)
+      // Not in the organization means no collection access either: nothing to revoke.
       if (!existingMember) {
         results.push({
           adapterId,
           action: item.action,
           identifier: item.identifier,
-          outcome: "failed",
-          details: `Unable to resolve Vaultwarden organization member for "${item.identifier}".`,
+          outcome: "skipped",
+          code: "absent",
+          details: `"${item.identifier}" is not a member of the Vaultwarden organization, so it has no access to collection "${normalizedCollectionId}".`,
         })
         continue
       }
@@ -1535,6 +1548,7 @@ async function revokeCollectionAccessWithClient(
             action: item.action,
             identifier: item.identifier,
             outcome: "skipped",
+            code: "absent",
             details: `Member "${existingMember.email}" does not hold Vaultwarden collection "${normalizedCollectionId}"; nothing to revoke.`,
           })
         }
@@ -2152,18 +2166,34 @@ export function createVaultwardenAdapter(
             continue
           }
 
+          // The index is the live member list, so not finding the address means
+          // the access is already gone: the revoke is done, not failed.
           if (!memberId) {
             results.push({
               adapterId: VAULTWARDEN_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "failed",
-              details: `Unable to resolve Vaultwarden member ID for "${item.identifier}".`,
+              outcome: "skipped",
+              code: "absent",
+              details: `"${item.identifier}" is not a member of the Vaultwarden organization.`,
             })
             continue
           }
 
-          await client.deleteMember(ctx, memberId)
+          try {
+            await client.deleteMember(ctx, memberId)
+          } catch (err) {
+            if (!(err instanceof VaultwardenApiError && err.status === 404)) throw err
+            results.push({
+              adapterId: VAULTWARDEN_ADAPTER_ID,
+              action: item.action,
+              identifier: item.identifier,
+              outcome: "skipped",
+              code: "absent",
+              details: `"${item.identifier}" was already removed from the Vaultwarden organization.`,
+            })
+            continue
+          }
 
           results.push({
             adapterId: VAULTWARDEN_ADAPTER_ID,

@@ -7,6 +7,7 @@ import { CHECKED_PLATFORMS, type CheckedPlatformId } from '@/lib/accessOverview'
 import { ConnectionsCard } from '../ConnectionsCard'
 import { ACTION_CATEGORIES, countPeople } from './accessViews'
 import { MemberAccessTable } from './MemberAccessTable'
+import { PlanChangesPanel } from './PlanChangesPanel'
 import { PlatformDetailCard, type ProfileEditor } from './PlatformDetailCard'
 import { PlatformSummaryCard } from './PlatformSummaryCard'
 import { usePlatformAccess, type PlatformAccess } from './usePlatformAccess'
@@ -89,6 +90,7 @@ export function PlatformAccessSection() {
             state={access.platforms[id]}
             onRefresh={() => access.refresh(id)}
             profiles={profiles}
+            planPanel={<PlanChangesPanel platformId={id} name={name} members={membersById} />}
           />
         ))}
         <ConnectionsCard state={access.connections} onRefresh={() => access.refresh('connections')} />

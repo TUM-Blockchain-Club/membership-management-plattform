@@ -52,6 +52,11 @@ export interface GoogleWorkspaceClient {
   getAccessToken(): Promise<GoogleAccessToken>
   getGroup(groupKey: string): Promise<GoogleDirectoryGroup>
   listGroupMembers(groupKey: string): Promise<GoogleDirectoryGroupMember[]>
+  /** The live membership, or null when the address is not in the group (HTTP 404). */
+  getGroupMember(
+    groupKey: string,
+    memberKey: string,
+  ): Promise<GoogleDirectoryGroupMember | null>
   addGroupMember(
     groupKey: string,
     email: string,
@@ -487,6 +492,27 @@ export function createGoogleWorkspaceClient(
       const url = `${directoryApiBaseUrl}/groups/${encodedGroup}/members/${encodedMember}`
       const response = await requestWithToken("PUT", url, { role })
       return (await response.json()) as GoogleDirectoryGroupMember
+    },
+
+    async getGroupMember(
+      groupKey: string,
+      memberKey: string,
+    ): Promise<GoogleDirectoryGroupMember | null> {
+      const encodedGroup = encodeURIComponent(groupKey.trim().toLowerCase())
+      const encodedMember = encodeURIComponent(memberKey.trim().toLowerCase())
+      const url = `${directoryApiBaseUrl}/groups/${encodedGroup}/members/${encodedMember}`
+      try {
+        const response = await requestWithToken("GET", url)
+        return (await response.json()) as GoogleDirectoryGroupMember
+      } catch (err) {
+        if (
+          err instanceof GoogleWorkspaceApiError &&
+          (err.status === 404 || err.reason?.toLowerCase() === "notfound")
+        ) {
+          return null
+        }
+        throw err
+      }
     },
 
     async removeGroupMember(

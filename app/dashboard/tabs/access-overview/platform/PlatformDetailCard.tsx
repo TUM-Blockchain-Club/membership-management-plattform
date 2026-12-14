@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { CircleCheckIcon, PlugZapIcon, RefreshCwIcon, SearchIcon, SearchXIcon, UserPenIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -223,12 +223,15 @@ export function PlatformDetailCard({
   state,
   onRefresh,
   profiles,
+  planPanel,
 }: {
   id: CheckedPlatformId
   name: string
   state: CheckState<AccessOverviewResult>
   onRefresh: () => void
   profiles?: ProfileEditor
+  /** Shown under a completed comparison: planning needs a connected platform. */
+  planPanel?: ReactNode
 }) {
   const { data, failure, loading } = state
   const checked = data?.status === 'checked' ? data : null
@@ -279,6 +282,7 @@ export function PlatformDetailCard({
           : checked
             ? <Results name={name} data={checked} profiles={profiles} />
             : loading && <Skeleton className="h-24 w-full" />}
+        {checked && planPanel}
       </CardContent>
     </Card>
   )

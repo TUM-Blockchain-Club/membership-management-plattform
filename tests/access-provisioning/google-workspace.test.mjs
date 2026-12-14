@@ -643,6 +643,14 @@ describe('google-workspace adapter — unit tests', () => {
         return jsonResponse({ email: 'lead@tum-blockchain.com', role: parsedBody.role })
       }
 
+      if (method === 'GET' && url.includes('/groups/') && url.includes('/members/')) {
+        // The revoke re-reads the live membership first.
+        if (url.includes('missing%40tum-blockchain.com')) {
+          return jsonResponse({ error: { code: 404, errors: [{ reason: 'notFound' }] } }, { status: 404 })
+        }
+        return jsonResponse({ email: decodeURIComponent(url.split('/members/')[1]), role: 'MEMBER' })
+      }
+
       if (
         method === 'DELETE' &&
         url.includes('/groups/') &&
@@ -776,5 +784,86 @@ describe('google-workspace adapter — unit tests', () => {
     const failResult = await failAdapter.healthCheck(createTestContext())
     assert.equal(failResult.ok, false)
     assert.match(failResult.details, /unauthorized_client/)
+  })
+})
+
+describe('google-workspace revoke safety (Step 4)', () => {
+  function recordingFetch(liveRoles) {
+    const deletes = []
+    const fetchFn = async (url, init = {}) => {
+      const method = (init.method ?? 'GET').toUpperCase()
+      if (url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
+        return jsonResponse({ access_token: 'ya29.safety', expires_in: 3600 })
+      }
+      if (method === 'GET' && url.includes('/members/')) {
+        const email = decodeURIComponent(url.split('/members/')[1])
+        const role = liveRoles[email]
+        return role
+          ? jsonResponse({ email, role })
+          : jsonResponse({ error: { code: 404, errors: [{ reason: 'notFound' }] } }, { status: 404 })
+      }
+      if (method === 'DELETE') {
+        deletes.push(url)
+        return new Response(null, { status: 204 })
+      }
+      return jsonResponse({ error: { message: 'Unexpected call' } }, { status: 500 })
+    }
+    return { fetchFn, deletes }
+  }
+
+  const revoke = (identifier, currentRole = 'MEMBER') => ({ action: 'revoke', identifier, currentRole, reason: 'Offboard' })
+
+  test('re-checks protected identifiers at revoke time, even when the item reached the adapter', async () => {
+    const { fetchFn, deletes } = recordingFetch({ 'it@tum-blockchain.com': 'MEMBER' })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const [result] = await adapter.revokeAccess(
+      [revoke('IT@tum-blockchain.com|members@tum-blockchain.com')],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'protected')
+    assert.equal(deletes.length, 0)
+  })
+
+  test('re-checks the live group role: an OWNER is never removed, even when the plan said MEMBER', async () => {
+    const { fetchFn, deletes } = recordingFetch({ 'promoted@tum-blockchain.com': 'OWNER' })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const [result] = await adapter.revokeAccess(
+      [revoke('promoted@tum-blockchain.com|members@tum-blockchain.com')],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'protected')
+    assert.equal(deletes.length, 0)
+  })
+
+  test('an address already out of the group is skipped as absent without a DELETE', async () => {
+    const { fetchFn, deletes } = recordingFetch({})
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const [result] = await adapter.revokeAccess(
+      [revoke('gone@tum-blockchain.com|members@tum-blockchain.com')],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'absent')
+    assert.equal(deletes.length, 0)
+  })
+
+  test('passes the abort signal to every request', async () => {
+    const signals = []
+    const { fetchFn: inner } = recordingFetch({ 'former@tum-blockchain.com': 'MEMBER' })
+    const fetchFn = (url, init = {}) => {
+      signals.push(init.signal)
+      return inner(url, init)
+    }
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const controller = new AbortController()
+    const [result] = await adapter.revokeAccess(
+      [revoke('former@tum-blockchain.com|members@tum-blockchain.com')],
+      { ...createTestContext(), signal: controller.signal },
+    )
+    assert.equal(result.outcome, 'applied')
+    assert.ok(signals.length >= 3)
+    assert.ok(signals.every((signal) => signal === controller.signal))
   })
 })

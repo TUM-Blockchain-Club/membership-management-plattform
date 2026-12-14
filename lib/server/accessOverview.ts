@@ -6,7 +6,6 @@ import {
   createSupabaseVaultSecretProvider,
   defaultAdapterRegistry,
   getAccessVaultAdminClient,
-  loadAccessProvisioningState,
   type SupabaseRpcClient,
   type SupabaseRulesClient,
 } from '@/lib/server/access-provisioning'
@@ -16,9 +15,10 @@ import {
   type OverviewMember,
   type PlatformCheckErrorDetails,
 } from '@/lib/server/access-provisioning/overview'
+import { loadDesiredAccessState, platformsAffectedByRules } from '@/lib/server/access-provisioning/desired'
 import { getRequestMember } from '@/lib/server/requestMember'
 
-const OVERVIEW_MEMBER_COLUMNS = 'id, Name, Status, Role, Department, "TBC Email", "University Email", GitHub'
+export const OVERVIEW_MEMBER_COLUMNS = 'id, Name, Status, Role, Department, "TBC Email", "University Email", GitHub'
 
 export class AccessOverviewError extends Error {
   constructor(message: string, public status: number) { super(message) }
@@ -50,7 +50,7 @@ export async function requireAccessOverviewManager() {
 }
 
 // Cached for one request only. Credentials come from the vault, never from local variables.
-const createVaultSecrets = (vault: SupabaseRpcClient) =>
+export const createVaultSecrets = (vault: SupabaseRpcClient) =>
   createSupabaseVaultSecretProvider({ rpcClient: vault, allowEnvFallback: false, cacheTtlMs: 60_000 })
 
 const logCheckError = (details: PlatformCheckErrorDetails) => console.error('Access overview check failed', details)
@@ -88,10 +88,10 @@ async function cachedCheck<T>(
   }
 }
 
-/** After a rule changes, the next check of that platform must compare against it. */
+/** After a rule changes, the next check of that platform, and of any platform it decides for, must compare against it. */
 export function invalidateAccessChecks(platform?: string) {
-  if (platform) checkCache.delete(`platform:${platform}`)
-  else checkCache.clear()
+  if (!platform) return checkCache.clear()
+  for (const id of platformsAffectedByRules(platform)) checkCache.delete(`platform:${id}`)
 }
 
 type LoadOptions = { refresh?: boolean }
@@ -108,7 +108,7 @@ export async function loadPlatformAccess(
   return cachedCheck(`platform:${platform}`, refresh, async () => {
     const [members, state] = await Promise.all([
       client.from('members_main').select(OVERVIEW_MEMBER_COLUMNS),
-      loadAccessProvisioningState(client as unknown as SupabaseRulesClient, platform),
+      loadDesiredAccessState(client as unknown as SupabaseRulesClient, platform),
     ])
     if (members.error) throw new Error('Could not load members.')
 

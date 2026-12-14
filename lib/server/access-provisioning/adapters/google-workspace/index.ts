@@ -1,3 +1,4 @@
+import { withAbortSignal } from "../../abort"
 import { computeAccessDiff, normalizeIdentifier } from "../../diff"
 import type {
   AdapterRole,
@@ -73,6 +74,9 @@ export const GOOGLE_WORKSPACE_DEFAULT_DEPARTMENT_GROUPS = [
   "relations@tum-blockchain.com",
   "web3talents@tum-blockchain.com",
 ] as const
+
+/** Board-only drives, calendars and mail: membership is privileged even as MEMBER. */
+export const GOOGLE_WORKSPACE_PRIVILEGED_GROUPS = ["board@tum-blockchain.com"] as const
 
 export const GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS = [
   GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP,
@@ -619,11 +623,14 @@ export function createGoogleWorkspaceAdapter(
       : [...GOOGLE_WORKSPACE_DEFAULT_PROTECTED_ROLES]
   const now = options.now ?? (() => new Date())
 
+  const baseFetch: GoogleWorkspaceFetchLike =
+    options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
   const buildClient = (
     credentials: GoogleServiceAccountCredentials,
+    signal?: AbortSignal,
   ): GoogleWorkspaceClient =>
     createGoogleWorkspaceClient(credentials, {
-      fetchFn: options.fetchFn,
+      fetchFn: withAbortSignal(baseFetch, signal),
       directoryApiBaseUrl: options.directoryApiBaseUrl,
       tokenUrl: options.tokenUrl,
       scopes: options.scopes,
@@ -633,10 +640,17 @@ export function createGoogleWorkspaceAdapter(
       pageSize: options.pageSize,
     })
 
+  const privilegedGroups = new Set<string>(GOOGLE_WORKSPACE_PRIVILEGED_GROUPS)
+  const isPrivilegedGroupItem = (item: AccessDiffItem): boolean => {
+    const target = resolveItemMembershipTarget(item)
+    return target !== null && privilegedGroups.has(target.groupEmail)
+  }
+
   const defaultRequiresApproval = (item: AccessDiffItem): boolean => {
     const desiredRole = item.desiredRole?.trim().toUpperCase()
     const currentRole = item.currentRole?.trim().toUpperCase()
     return (
+      isPrivilegedGroupItem(item) ||
       desiredRole === "OWNER" ||
       desiredRole === "MANAGER" ||
       (item.action === "revoke" &&
@@ -648,7 +662,7 @@ export function createGoogleWorkspaceAdapter(
     config: ResolvedGoogleWorkspaceConfig,
     ctx: AdapterContext,
   ): Promise<ActualAccessRecord[]> => {
-    const client = buildClient(config.credentials)
+    const client = buildClient(config.credentials, ctx.signal)
     const records: ActualAccessRecord[] = []
     const seenCompositeIds = new Set<string>()
 
@@ -721,6 +735,7 @@ export function createGoogleWorkspaceAdapter(
     identityKey: "email",
     requiredSecrets: GOOGLE_WORKSPACE_REQUIRED_SECRETS,
     roles: GOOGLE_WORKSPACE_ROLES,
+    isPrivilegedItem: isPrivilegedGroupItem,
     ruleMetadataLists: ["groups"],
     capabilities: GOOGLE_WORKSPACE_CAPABILITIES,
 
@@ -789,7 +804,7 @@ export function createGoogleWorkspaceAdapter(
       }
 
       const config = await resolveGoogleWorkspaceConfig(ctx, options)
-      const client = buildClient(config.credentials)
+      const client = buildClient(config.credentials, ctx.signal)
       const results: ProvisioningResult[] = []
 
       for (const item of items) {
@@ -889,8 +904,11 @@ export function createGoogleWorkspaceAdapter(
       }
 
       const config = await resolveGoogleWorkspaceConfig(ctx, options)
-      const client = buildClient(config.credentials)
+      const client = buildClient(config.credentials, ctx.signal)
       const results: ProvisioningResult[] = []
+      const protectedRoleSet = new Set(
+        protectedRoles.map((role) => role.trim().toUpperCase()),
+      )
 
       for (const item of items) {
         const target = resolveItemMembershipTarget(item)
@@ -913,7 +931,51 @@ export function createGoogleWorkspaceAdapter(
             ? item.metadata.preserveUserAccounts !== false
             : preserveUserAccounts
 
+        // Re-checked here, not only in the diff: the plan may be old, and a
+        // removed owner or break-glass account cannot be restored by the automation.
+        const protectedIds = new Set(
+          expandProtectedIdentifiers(baseProtectedIdentifiers, [target.groupEmail]),
+        )
+        if (
+          protectedIds.has(normalizeIdentifier(target.memberEmail)) ||
+          protectedIds.has(formatGroupMembershipId(target.memberEmail, target.groupEmail))
+        ) {
+          results.push({
+            adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+            action: item.action,
+            identifier: item.identifier,
+            outcome: "skipped",
+            code: "protected",
+            details: `Refused: ${target.memberEmail} is a protected Google Workspace account.`,
+          })
+          continue
+        }
+
         try {
+          const live = await client.getGroupMember(target.groupEmail, target.memberEmail)
+          if (!live) {
+            results.push({
+              adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+              action: item.action,
+              identifier: item.identifier,
+              outcome: "skipped",
+              code: "absent",
+              details: `${target.memberEmail} is not a member of Google Group ${target.groupEmail}.`,
+            })
+            continue
+          }
+          if (protectedRoleSet.has((live.role ?? "").trim().toUpperCase())) {
+            results.push({
+              adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+              action: item.action,
+              identifier: item.identifier,
+              outcome: "skipped",
+              code: "protected",
+              details: `Refused: ${target.memberEmail} is ${live.role} of ${target.groupEmail}; removal is manual.`,
+            })
+            continue
+          }
+
           await client.removeGroupMember(target.groupEmail, target.memberEmail)
           results.push({
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
@@ -931,6 +993,7 @@ export function createGoogleWorkspaceAdapter(
               action: item.action,
               identifier: item.identifier,
               outcome: "skipped",
+              code: "absent",
               details: `${target.memberEmail} is not a member of Google Group ${target.groupEmail} (HTTP 404 treated idempotently).`,
             })
             continue
@@ -963,7 +1026,7 @@ export function createGoogleWorkspaceAdapter(
     async healthCheck(ctx: AdapterContext): Promise<AdapterHealthCheckResult> {
       try {
         const config = await resolveGoogleWorkspaceConfig(ctx, options)
-        const client = buildClient(config.credentials)
+        const client = buildClient(config.credentials, ctx.signal)
         const group = await client.getGroup(config.allMembersGroupEmail)
         const groupLabel = group.email ?? config.allMembersGroupEmail
         return {

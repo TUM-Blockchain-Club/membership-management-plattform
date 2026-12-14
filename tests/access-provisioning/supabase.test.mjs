@@ -656,3 +656,45 @@ describe('Supabase Organization adapter — unit tests', () => {
     assert.match(missingSecretRes.details ?? '', /supabase\.management_pat/)
   })
 })
+
+describe('Supabase revoke idempotency and cancellation (Step 4)', () => {
+  test('a member missing from the org, or already deleted (404), is skipped as absent', async () => {
+    const server = createMockSupabaseServer({
+      members: [{ user_id: 'u-gone', email: 'gone@tum-blockchain.com', role_name: 'Developer' }],
+      onRequest: ({ method, url }) =>
+        method === 'DELETE' && url.endsWith('/members/u-gone')
+          ? jsonResponse({ message: 'Member not found' }, 404)
+          : undefined,
+    })
+    const adapter = createSupabaseAdapter({ fetchFn: server.fetchFn })
+    const results = await adapter.revokeAccess(
+      [
+        { action: 'revoke', identifier: 'never-joined@tum-blockchain.com', currentRole: 'Developer', reason: 'Offboard' },
+        { action: 'revoke', identifier: 'gone@tum-blockchain.com', currentRole: 'Developer', reason: 'Offboard' },
+      ],
+      createSupabaseContext(),
+    )
+    assert.deepEqual(results.map((r) => r.outcome), ['skipped', 'skipped'])
+    assert.deepEqual(results.map((r) => r.code), ['absent', 'absent'])
+  })
+
+  test('passes the abort signal to the member lookup and the DELETE', async () => {
+    const server = createMockSupabaseServer({
+      members: [{ user_id: 'u-1', email: 'leaver@tum-blockchain.com', role_name: 'Developer' }],
+    })
+    const signals = []
+    const fetchFn = (url, init = {}) => {
+      signals.push(init.signal)
+      return server.fetchFn(url, init)
+    }
+    const adapter = createSupabaseAdapter({ fetchFn })
+    const controller = new AbortController()
+    const [result] = await adapter.revokeAccess(
+      [{ action: 'revoke', identifier: 'leaver@tum-blockchain.com', currentRole: 'Developer', reason: 'Offboard' }],
+      { ...createSupabaseContext(), signal: controller.signal },
+    )
+    assert.equal(result.outcome, 'applied')
+    assert.equal(signals.length, 2)
+    assert.ok(signals.every((signal) => signal === controller.signal))
+  })
+})

@@ -1,4 +1,5 @@
-import { computeAccessDiff } from "../../diff"
+import { withAbortSignal } from "../../abort"
+import { computeAccessDiff, normalizeIdentifier } from "../../diff"
 import type {
   AdapterRole,
   AccessAdapter,
@@ -52,6 +53,8 @@ export const GITHUB_SECRET_NAMES = {
   appInstallationId: "github.app_installation_id",
   appPrivateKey: "github.app_private_key",
   org: "github.org",
+  /** Comma- or newline-separated logins that are never removed. Revokes refuse to run without it. */
+  protectedLogins: "github.protected_logins",
 } as const
 
 export const GITHUB_REQUIRED_SECRETS: readonly SecretRequirement[] = [
@@ -78,6 +81,12 @@ export const GITHUB_REQUIRED_SECRETS: readonly SecretRequirement[] = [
     description: "Target GitHub Organization slug",
     envVar: "GITHUB_ORG",
     required: true,
+  },
+  {
+    name: GITHUB_SECRET_NAMES.protectedLogins,
+    description:
+      "Logins that are never removed (break-glass and owner accounts). Comma- or newline-separated. Without it, every revoke is refused.",
+    required: false,
   },
 ]
 
@@ -326,6 +335,20 @@ async function resolveGitHubCredentials(
   return { appId, installationId, privateKey, org }
 }
 
+/**
+ * Logins from the vault secret `github.protected_logins`, or null when the secret
+ * is missing or blank. An empty list is treated as missing on purpose: a revoke
+ * must never run because someone forgot to fill in the break-glass accounts.
+ */
+async function resolveProtectedLogins(ctx: AdapterContext): Promise<string[] | null> {
+  const raw = await ctx.secrets.getSecret(GITHUB_SECRET_NAMES.protectedLogins)
+  const logins = (raw ?? "")
+    .split(/[\s,]+/)
+    .map(normalizeIdentifier)
+    .filter(Boolean)
+  return logins.length > 0 ? logins : null
+}
+
 export function createGitHubAdapter(
   options: GitHubAdapterOptions = {},
 ): AccessAdapter {
@@ -340,9 +363,14 @@ export function createGitHubAdapter(
     options.includeOutsideCollaborators ?? false
   const now = options.now ?? (() => new Date())
 
-  const buildClient = (credentials: GitHubAppCredentials): GitHubClient =>
+  const baseFetch: GitHubFetchLike =
+    options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
+  const buildClient = (
+    credentials: GitHubAppCredentials,
+    signal?: AbortSignal,
+  ): GitHubClient =>
     createGitHubClient(credentials, {
-      fetchFn: options.fetchFn,
+      fetchFn: withAbortSignal(baseFetch, signal),
       apiBaseUrl: options.apiBaseUrl,
       apiVersion: options.apiVersion,
       now: () => now().getTime(),
@@ -393,7 +421,7 @@ export function createGitHubAdapter(
 
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
       const credentials = await resolveGitHubCredentials(ctx)
-      const client = buildClient(credentials)
+      const client = buildClient(credentials, ctx.signal)
 
       const [
         members,
@@ -535,13 +563,16 @@ export function createGitHubAdapter(
       desired: DesiredEntitlement[],
       ctx: AdapterContext,
     ): Promise<AccessDiff> {
-      const actual = await adapter.listAccess(ctx)
+      const [actual, protectedLogins] = await Promise.all([
+        adapter.listAccess(ctx),
+        resolveProtectedLogins(ctx),
+      ])
       return computeAccessDiff({
         adapterId: GITHUB_ADAPTER_ID,
         identityKey: adapter.identityKey,
         desired,
         actual,
-        protectedIdentifiers,
+        protectedIdentifiers: [...protectedIdentifiers, ...(protectedLogins ?? [])],
         protectedRoles,
         bulkRevokeApprovalThreshold: options.bulkRevokeApprovalThreshold,
         now,
@@ -572,7 +603,7 @@ export function createGitHubAdapter(
       }
 
       const credentials = await resolveGitHubCredentials(ctx)
-      const client = buildClient(credentials)
+      const client = buildClient(credentials, ctx.signal)
       const results: ProvisioningResult[] = []
 
       for (const item of items) {
@@ -724,20 +755,63 @@ export function createGitHubAdapter(
         }))
       }
 
+      const result = (
+        item: AccessDiffItem,
+        outcome: ProvisioningResult["outcome"],
+        details: string,
+        code?: ProvisioningResult["code"],
+      ): ProvisioningResult => ({
+        adapterId: GITHUB_ADAPTER_ID,
+        action: item.action,
+        identifier: item.identifier,
+        outcome,
+        details,
+        ...(code ? { code } : {}),
+      })
+
+      // Re-checked here, not only in the diff: the plan may be old, and an
+      // owner removed by mistake cannot be restored by the automation.
+      const protectedLogins = await resolveProtectedLogins(ctx)
+      if (!protectedLogins) {
+        return items.map((item) =>
+          result(
+            item,
+            "failed",
+            `Refused: the vault secret "${GITHUB_SECRET_NAMES.protectedLogins}" is missing, so no GitHub access is removed.`,
+            "protected_list_missing",
+          ),
+        )
+      }
+      const protectedSet = new Set([
+        ...protectedIdentifiers.map(normalizeIdentifier),
+        ...protectedLogins,
+      ])
+      const protectedRoleSet = new Set(protectedRoles.map(normalizeRole))
+
       const credentials = await resolveGitHubCredentials(ctx)
-      const client = buildClient(credentials)
+      const client = buildClient(credentials, ctx.signal)
       const results: ProvisioningResult[] = []
+
+      // A 404 means the access is already gone: the revoke is done, not failed.
+      const ignoreMissing = async (work: () => Promise<void>): Promise<boolean> => {
+        try {
+          await work()
+          return true
+        } catch (err) {
+          if (err instanceof GitHubApiError && err.status === 404) return false
+          throw err
+        }
+      }
 
       for (const item of items) {
         const identifier = item.identifier.trim()
         if (!identifier) {
-          results.push({
-            adapterId: GITHUB_ADAPTER_ID,
-            action: item.action,
-            identifier: item.identifier,
-            outcome: "failed",
-            details: "Missing GitHub username identifier for revocation.",
-          })
+          results.push(result(item, "failed", "Missing GitHub username identifier for revocation."))
+          continue
+        }
+
+        if (protectedSet.has(normalizeIdentifier(identifier))) {
+          results.push(result(item, "skipped", `Refused: "${identifier}" is a protected GitHub account.`, "protected"))
           continue
         }
 
@@ -747,109 +821,77 @@ export function createGitHubAdapter(
         const fullOrgRemoval =
           item.metadata?.removeOrgMembership === true ||
           item.metadata?.fullOrgRemoval === true
+        const isEmailInvitation = identifier.includes("@") && Boolean(item.externalId)
 
-        if (isOutsideCollaborator) {
-          const reposToRevoke = extractRepoRevokes(item.metadata, true)
-          if (reposToRevoke.length === 0) {
-            results.push({
-              adapterId: GITHUB_ADAPTER_ID,
-              action: item.action,
-              identifier: item.identifier,
-              outcome: "failed",
-              details: `Outside collaborator revocation for "${identifier}" requires at least one repository in metadata.repoRevokes.`,
-            })
+        try {
+          // The live role decides, not the role recorded when the plan was made.
+          if (isEmailInvitation) {
+            if (protectedRoleSet.has(normalizeRole(item.currentRole))) {
+              results.push(result(item, "skipped", `Refused: the invitation for "${identifier}" is for an owner.`, "protected"))
+              continue
+            }
+          } else {
+            const membership = await client.getOrgMembership(identifier)
+            if (membership && protectedRoleSet.has(normalizeRole(membership.role))) {
+              results.push(result(item, "skipped", `Refused: "${identifier}" is an organization owner; removal is manual.`, "protected"))
+              continue
+            }
+          }
+
+          if (isOutsideCollaborator) {
+            const reposToRevoke = extractRepoRevokes(item.metadata, true)
+            if (reposToRevoke.length === 0) {
+              results.push(result(item, "failed", `Outside collaborator revocation for "${identifier}" requires at least one repository in metadata.repoRevokes.`))
+              continue
+            }
+            let removedAny = false
+            for (const repo of reposToRevoke) {
+              removedAny = (await ignoreMissing(() => client.removeRepoCollaborator(repo, identifier))) || removedAny
+            }
+            results.push(
+              removedAny
+                ? result(item, "applied", `Removed GitHub outside collaborator "${identifier}" from repos [${reposToRevoke.join(", ")}] in "${credentials.org}".`)
+                : result(item, "skipped", `"${identifier}" had no access to [${reposToRevoke.join(", ")}].`, "absent"),
+            )
             continue
           }
 
-          try {
-            for (const repo of reposToRevoke) {
-              await client.removeRepoCollaborator(repo, identifier)
+          if (explicitRepoRevokes.length > 0 && !fullOrgRemoval) {
+            let removedAny = false
+            for (const repo of explicitRepoRevokes) {
+              removedAny = (await ignoreMissing(() => client.removeRepoCollaborator(repo, identifier))) || removedAny
             }
-            results.push({
-              adapterId: GITHUB_ADAPTER_ID,
-              action: item.action,
-              identifier: item.identifier,
-              outcome: "applied",
-              details: `Removed GitHub outside collaborator "${identifier}" from repos [${reposToRevoke.join(", ")}] in "${credentials.org}".`,
-            })
-          } catch (err) {
-            const message = formatErrorDetails(err)
-            ctx.logger?.error(
-              "Failed to revoke GitHub outside collaborator access",
-              {
-                adapterId: GITHUB_ADAPTER_ID,
-                identifier: item.identifier,
-                error: message,
-              },
+            results.push(
+              removedAny
+                ? result(item, "applied", `Removed GitHub repository collaborator access for "${identifier}" on repos [${explicitRepoRevokes.join(", ")}] in "${credentials.org}".`)
+                : result(item, "skipped", `"${identifier}" had no access to [${explicitRepoRevokes.join(", ")}].`, "absent"),
             )
-            results.push({
-              adapterId: GITHUB_ADAPTER_ID,
-              action: item.action,
-              identifier: item.identifier,
-              outcome: "failed",
-              details: message,
-            })
+            continue
           }
-          continue
-        }
 
-        if (explicitRepoRevokes.length > 0 && !fullOrgRemoval) {
-          try {
-            for (const repo of explicitRepoRevokes) {
-              await client.removeRepoCollaborator(repo, identifier)
-            }
-            results.push({
-              adapterId: GITHUB_ADAPTER_ID,
-              action: item.action,
-              identifier: item.identifier,
-              outcome: "applied",
-              details: `Removed GitHub repository collaborator access for "${identifier}" on repos [${explicitRepoRevokes.join(", ")}] in "${credentials.org}".`,
-            })
-          } catch (err) {
-            const message = formatErrorDetails(err)
-            ctx.logger?.error("Failed to revoke GitHub repository access", {
-              adapterId: GITHUB_ADAPTER_ID,
-              identifier: item.identifier,
-              error: message,
-            })
-            results.push({
-              adapterId: GITHUB_ADAPTER_ID,
-              action: item.action,
-              identifier: item.identifier,
-              outcome: "failed",
-              details: message,
-            })
+          if (isEmailInvitation) {
+            const cancelled = await ignoreMissing(() => client.cancelOrgInvitation(item.externalId as string))
+            results.push(
+              cancelled
+                ? result(item, "applied", `Cancelled pending GitHub org invitation ${item.externalId} for "${identifier}".`)
+                : result(item, "skipped", `The GitHub invitation for "${identifier}" no longer exists.`, "absent"),
+            )
+            continue
           }
-          continue
-        }
 
-        try {
-          if (identifier.includes("@") && item.externalId) {
-            await client.cancelOrgInvitation(item.externalId)
-            results.push({
-              adapterId: GITHUB_ADAPTER_ID,
-              action: item.action,
-              identifier: item.identifier,
-              outcome: "applied",
-              details: `Cancelled pending GitHub org invitation ${item.externalId} for "${identifier}".`,
-            })
-          } else {
-            await client.removeOrgMembership(identifier)
-            for (const repo of explicitRepoRevokes) {
-              await client.removeRepoCollaborator(repo, identifier)
-            }
-            const repoSuffix =
-              explicitRepoRevokes.length > 0
-                ? ` and removed repo access [${explicitRepoRevokes.join(", ")}]`
-                : ""
-            results.push({
-              adapterId: GITHUB_ADAPTER_ID,
-              action: item.action,
-              identifier: item.identifier,
-              outcome: "applied",
-              details: `Removed GitHub org "${credentials.org}" membership/invitation for "${identifier}"${repoSuffix}.`,
-            })
+          const removed = await ignoreMissing(() => client.removeOrgMembership(identifier))
+          for (const repo of explicitRepoRevokes) {
+            await ignoreMissing(() => client.removeRepoCollaborator(repo, identifier))
           }
+          const repoSuffix =
+            explicitRepoRevokes.length > 0
+              ? ` and removed repo access [${explicitRepoRevokes.join(", ")}]`
+              : ""
+          results.push(
+            removed
+              ? result(item, "applied", `Removed GitHub org "${credentials.org}" membership/invitation for "${identifier}"${repoSuffix}.`)
+              : result(item, "skipped", `"${identifier}" is not a member of "${credentials.org}".`, "absent"),
+          )
         } catch (err) {
           const message = formatErrorDetails(err)
           ctx.logger?.error("Failed to revoke GitHub access", {
@@ -857,13 +899,7 @@ export function createGitHubAdapter(
             identifier: item.identifier,
             error: message,
           })
-          results.push({
-            adapterId: GITHUB_ADAPTER_ID,
-            action: item.action,
-            identifier: item.identifier,
-            outcome: "failed",
-            details: message,
-          })
+          results.push(result(item, "failed", message))
         }
       }
 
@@ -873,7 +909,7 @@ export function createGitHubAdapter(
     async healthCheck(ctx: AdapterContext): Promise<AdapterHealthCheckResult> {
       try {
         const credentials = await resolveGitHubCredentials(ctx)
-        const client = buildClient(credentials)
+        const client = buildClient(credentials, ctx.signal)
         await client.getInstallationToken()
         const orgInfo = await client.getOrg()
         return {

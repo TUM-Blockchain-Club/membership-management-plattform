@@ -26,6 +26,10 @@ const guard = load('lib/server/accessOverview.ts', {
   'server-only': {},
   '@/lib/server/requestMember': { getRequestMember: async () => ({ user: session.user, member: session.member ?? null, isDevBypass: session.bypass === true, supabase: client, dataClient: client }) },
   '@/lib/server/access-provisioning': provisioning,
+  '@/lib/server/access-provisioning/desired': {
+    loadDesiredAccessState: (...args) => provisioning.loadAccessProvisioningState(...args),
+    platformsAffectedByRules: (id) => (id === 'vercel' ? ['vercel', 'vaultwarden'] : [id]),
+  },
   '@/lib/server/access-provisioning/overview': { checkPlatformAccess: async ({ adapter }) => { checks.push(adapter.id); return checkResult }, checkPlatformConnection: async ({ adapter }) => { checks.push(adapter.id); return adapter.mode === 'manual' ? 'manual' : 'connected' } },
   '@/lib/accessOverview': platforms,
 })
@@ -144,6 +148,15 @@ test('failed checks are not kept, and a saved rule clears its platform', async (
   await get('github')
   await get('notion')
   assert.deepEqual(checks, ['github', 'github', 'notion', 'github'])
+
+  // Vercel rules decide who must stay in Vaultwarden, so a Vercel change re-checks both.
+  checks = []
+  await get('vaultwarden')
+  await get('vercel')
+  guard.invalidateAccessChecks('vercel')
+  await get('vaultwarden')
+  await get('vercel')
+  assert.deepEqual(checks, ['vaultwarden', 'vercel', 'vaultwarden', 'vercel'])
 })
 
 test('connections are cached too, unless a platform failed to answer', async () => {

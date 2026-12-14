@@ -83,12 +83,23 @@ export type ProvisioningOutcome =
   | "skipped"
   | "failed"
 
+/**
+ * Machine-readable reason for a `skipped` or `failed` outcome. The run log stores
+ * only this code, never `details`, which can contain API response text.
+ */
+export type ProvisioningResultCode =
+  | "absent"
+  | "protected"
+  | "protected_list_missing"
+  | "timeout"
+
 export interface ProvisioningResult {
   adapterId: AdapterId
   action: AccessDiffAction
   identifier: string
   outcome: ProvisioningOutcome
   details?: string
+  code?: ProvisioningResultCode
 }
 
 export interface SecretProvider {
@@ -107,6 +118,11 @@ export interface AdapterContext {
   secrets: SecretProvider
   dryRun?: boolean
   logger?: AdapterLogger
+  /**
+   * Cancels the adapter's HTTP requests. Writes must be bounded with this, not with a
+   * Promise.race timeout, which lets the request carry on after the caller gives up.
+   */
+  signal?: AbortSignal
 }
 
 export interface AdapterHealthCheckResult {
@@ -154,6 +170,12 @@ export interface AccessAdapter {
   readonly roles: readonly AdapterRole[]
   /** Metadata arrays this adapter reads from rules, e.g. Google groups. */
   readonly ruleMetadataLists?: readonly RuleMetadataListKey[]
+  /**
+   * Privileged access the role flag cannot express, e.g. membership of a
+   * board-only Google group with the plain MEMBER role. Such changes always need
+   * approval, and nobody may approve one that gives this access to themselves.
+   */
+  isPrivilegedItem?(item: AccessDiffItem): boolean
   listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]>
   dryRunDiff(
     desired: DesiredEntitlement[],

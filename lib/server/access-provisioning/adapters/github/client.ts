@@ -71,6 +71,8 @@ export interface GitHubClient {
   listOrgInvitations(): Promise<GitHubInvitation[]>
   listTeamMembers(teamSlug: string): Promise<GitHubMember[]>
   listOutsideCollaborators(): Promise<GitHubMember[]>
+  /** The live membership, or null when the user is neither a member nor invited (HTTP 404). */
+  getOrgMembership(username: string): Promise<GitHubMembershipResponse | null>
   setOrgMembership(
     username: string,
     role: "member" | "admin",
@@ -444,6 +446,19 @@ export function createGitHubClient(
     async listOutsideCollaborators(): Promise<GitHubMember[]> {
       const url = `${apiBaseUrl}/orgs/${encodedOrg}/outside_collaborators?per_page=100`
       return fetchPaginated<GitHubMember>(url)
+    },
+
+    async getOrgMembership(
+      username: string,
+    ): Promise<GitHubMembershipResponse | null> {
+      const url = `${apiBaseUrl}/orgs/${encodedOrg}/memberships/${encodeURIComponent(username)}`
+      try {
+        const response = await requestWithInstallationToken("GET", url)
+        return (await response.json()) as GitHubMembershipResponse
+      } catch (err) {
+        if (err instanceof GitHubApiError && err.status === 404) return null
+        throw err
+      }
     },
 
     async setOrgMembership(

@@ -1434,3 +1434,57 @@ describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () =
     )
   })
 })
+
+describe('Vaultwarden revoke idempotency and cancellation (Step 4)', () => {
+  const members = [
+    { id: 'mem_leaver', email: 'leaver@tum-blockchain.com', type: 2, status: 2, accessAll: false, collections: [] },
+  ]
+
+  test('a member already out of the organization is skipped as absent', async () => {
+    const mock = createStatefulVaultwardenMock({ members })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const results = await adapter.revokeAccess(
+      [
+        { action: 'revoke', identifier: 'never-joined@tum-blockchain.com', currentRole: 'user', reason: 'Offboard' },
+        { action: 'revoke', identifier: 'gone@tum-blockchain.com', externalId: 'mem_deleted', currentRole: 'user', reason: 'Offboard' },
+      ],
+      createTestContext(),
+    )
+    assert.deepEqual(results.map((r) => r.outcome), ['skipped', 'skipped'])
+    assert.deepEqual(results.map((r) => r.code), ['absent', 'absent'])
+  })
+
+  test('a collection revoke for someone outside the organization is skipped as absent', async () => {
+    const mock = createStatefulVaultwardenMock({ members })
+    const adapter = createVaultwardenCollectionAdapter({
+      id: 'test-collection',
+      displayName: 'Test collection',
+      collectionIdSecretName: 'vaultwarden.test_collection_id',
+      fetchFn: mock.fetchFn,
+    })
+    const [result] = await adapter.revokeAccess(
+      [{ action: 'revoke', identifier: 'never-joined@tum-blockchain.com', reason: 'Offboard' }],
+      createTestContext({ secrets: { 'vaultwarden.test_collection_id': 'col_vercel' } }),
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'absent')
+  })
+
+  test('every request of a revoke, the token included, carries the abort signal', async () => {
+    const mock = createStatefulVaultwardenMock({ members })
+    const signals = []
+    const fetchFn = (url, init = {}) => {
+      signals.push(init.signal)
+      return mock.fetchFn(url, init)
+    }
+    const adapter = createVaultwardenAdapter({ fetchFn })
+    const controller = new AbortController()
+    const [result] = await adapter.revokeAccess(
+      [{ action: 'revoke', identifier: 'leaver@tum-blockchain.com', currentRole: 'user', reason: 'Offboard' }],
+      { ...createTestContext(), signal: controller.signal },
+    )
+    assert.equal(result.outcome, 'applied')
+    assert.ok(signals.length >= 3, 'token, member list and delete')
+    assert.ok(signals.every((signal) => signal === controller.signal))
+  })
+})

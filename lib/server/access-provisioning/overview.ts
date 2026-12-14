@@ -4,12 +4,10 @@ import type {
   AccessOverviewSummary,
   ConnectionStatus,
 } from "@/lib/accessOverview"
+import { resolveDesiredEntitlements } from "./desired"
 import { normalizeIdentifier } from "./diff"
 import { normalizeGitHubHandle, type PolicyMember } from "./policy"
-import {
-  evaluateEntitlementsFromStoredRules,
-  type AccessProvisioningState,
-} from "./rulesStore"
+import type { AccessProvisioningState } from "./rulesStore"
 import type {
   AccessAdapter,
   AccessDiff,
@@ -71,7 +69,8 @@ function safeErrorDetails(
   }
 }
 
-function intendedAction(item: AccessDiffItem): string {
+/** What a diff item does; a manual task keeps the change it stands for. */
+export function intendedAction(item: AccessDiffItem): string {
   if (item.action !== "manual_task") return item.action
   const original = item.metadata?.originalAction
   if (typeof original === "string") return original
@@ -85,6 +84,35 @@ function missingFieldLabel(adapterId: string, field: string): string {
 }
 
 /**
+ * Finds the member a platform account belongs to: by the diff's member id, else by
+ * the account (GitHub username, or club or university email).
+ */
+export function createMemberMatcher<M extends OverviewMember>(
+  adapterId: string,
+  members: readonly M[],
+): (identifier: string, memberId?: number) => M | undefined {
+  const byId = new Map(members.map((member) => [member.id, member]))
+  const byAccount = new Map<string, M>()
+  for (const member of members) {
+    const accounts =
+      adapterId === "github"
+        ? [normalizeGitHubHandle(member.GitHub)]
+        : [member["TBC Email"], member["University Email"]]
+    for (const account of accounts) {
+      if (account?.trim()) byAccount.set(normalizeIdentifier(account), member)
+    }
+  }
+  return (identifier, memberId) => {
+    // Google Workspace identifiers are "<member email>|<group email>".
+    const [account] = identifier.split("|")
+    return (
+      (memberId === undefined ? undefined : byId.get(memberId)) ??
+      byAccount.get(normalizeIdentifier(account))
+    )
+  }
+}
+
+/**
  * Reduces a diff to the few fields the browser may see. `memberKey` is the
  * `members_main.id`; the page joins it with the member directory it already has.
  */
@@ -94,26 +122,14 @@ export function summarizeAccessDiff(
   desired: readonly Pick<DesiredEntitlement, "memberId">[] = [],
 ): AccessOverviewSummary {
   const byId = new Map(members.map((member) => [member.id, member]))
-  const byAccount = new Map<string, OverviewMember>()
-  for (const member of members) {
-    const accounts =
-      diff.adapterId === "github"
-        ? [normalizeGitHubHandle(member.GitHub)]
-        : [member["TBC Email"], member["University Email"]]
-    for (const account of accounts) {
-      if (account?.trim()) byAccount.set(normalizeIdentifier(account), member)
-    }
-  }
+  const findMember = createMemberMatcher(diff.adapterId, members)
 
   const describe = (
     identifier: string,
     memberId?: number,
   ): AccessOverviewEntry => {
-    // Google Workspace identifiers are "<member email>|<group email>".
     const [account, group] = identifier.split("|")
-    const member =
-      (memberId === undefined ? undefined : byId.get(memberId)) ??
-      byAccount.get(normalizeIdentifier(account))
+    const member = findMember(identifier, memberId)
     return {
       memberKey: typeof member?.id === "number" ? member.id : null,
       name: member?.Name?.trim() || null,
@@ -196,7 +212,7 @@ export function summarizeAccessDiff(
  * Every required secret, plus Notion's token: it is optional for the adapter, but
  * without it the adapter lists nobody and the diff would call everyone missing.
  */
-async function hasCredentials(
+export async function hasCredentials(
   adapter: AccessAdapter,
   secrets: SecretProvider,
 ): Promise<boolean> {
@@ -225,13 +241,7 @@ export async function checkPlatformAccess({
     if (!(await hasCredentials(adapter, secrets))) {
       return { status: "not_connected" }
     }
-    const desired = evaluateEntitlementsFromStoredRules(
-      members,
-      state.rules,
-      state.grants,
-      adapter.id,
-      { identityKey: adapter.identityKey },
-    )
+    const desired = resolveDesiredEntitlements(members, state, adapter)
     const diff = await adapter.dryRunDiff(desired, { secrets, dryRun: true })
     return summarizeAccessDiff(diff, members, desired)
   }

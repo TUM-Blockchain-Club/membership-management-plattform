@@ -43,13 +43,22 @@ Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
 
 ## Access Management Page
 
-The Platform Access section of `/access-overview` shows the differences per platform and changes nothing. The Admin Access section below it is separate and board-only, see `docs/architecture/admin-access.md`. Either permission opens the page; each section and its API check their own. Each platform has its own request to `GET /api/access-overview/<platform>`, so a slow or failing one does not hold up the others.
+The Platform Access section of `/access-overview` shows the differences per platform. Comparing changes nothing; changes run only through the write path below. The Admin Access section below it is separate and board-only, see `docs/architecture/admin-access.md`. Either permission opens the page; each section and its API check their own. Each platform has its own request to `GET /api/access-overview/<platform>`, so a slow or failing one does not hold up the others.
 
 - `lib/server/accessOverview.ts` checks the caller (`can_manage_access_provisioning()`) before it opens the vault client. It reads credentials only from the vault, never from local variables.
 - `overview.ts` calls only `dryRunDiff`, groups `manualTasks` by `metadata.originalAction`, and stops waiting after 30 seconds. It sends names, member ids, accounts, groups and roles to the browser, never metadata, external IDs or adapter error text.
 - `GET /api/access-overview/connections` gives every platform a live status. "Connected" means the adapter's `healthCheck` succeeded just now; "Not finished" means credentials are missing from the vault. Health check details stay on the server.
 - Checks run when someone opens the page or presses Refresh. A completed result is reused for 2 minutes; Refresh bypasses it. There is no schedule yet. See `docs/architecture/access-platform-overview.md`.
 - A new adapter must be added to `PLATFORMS` in `lib/accessOverview.ts` (a test enforces this). Put it in `CHECKED_PLATFORMS` once its access differences should be shown. If it returns an empty list without an optional secret, as Notion does, also treat that secret as needed in `hasCredentials`.
+
+## Write Path (Step 4)
+
+`orchestrator.ts` is the only caller of `grantAccess` and `revokeAccess`; a test fails if any other source file outside the adapters calls them. See `docs/architecture/access-provisioning-write-path.md`.
+
+- `planRun` calls only `dryRunDiff` and records each change in `access_provisioning_runs` / `access_provisioning_actions` as `auto`, `approval` or `manual`.
+- `executeRun` runs only `auto` and approved changes, one at a time, after a fresh diff, and never retries. It does nothing unless `ACCESS_PROVISIONING_WRITES_ENABLED=true` and the platform is in `ACCESS_PROVISIONING_WRITE_PLATFORMS`, both read before every change.
+- Writes are bounded by `ctx.signal`, which adapters pass to `fetch`. Revokes of an account that is already gone return `skipped` with code `absent`.
+- `desired.ts` decides the desired state. Vaultwarden counts members of the Vercel collection as desired organization members, so it never removes them.
 
 ## Keep Internal Details Out of This Repository
 

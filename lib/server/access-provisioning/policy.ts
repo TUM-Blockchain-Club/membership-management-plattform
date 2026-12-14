@@ -142,6 +142,11 @@ export function normalizeGitHubHandle(
   return cleaned || undefined
 }
 
+/** The member column a platform's email identifier comes from. */
+export function memberEmailField(platformId: string): "University Email" | "TBC Email" {
+  return platformId === "notion" ? "University Email" : "TBC Email"
+}
+
 /**
  * Email the member uses on a platform. Notion needs a university address: without
  * one the result is empty and the member has no access. Every other platform uses
@@ -151,7 +156,7 @@ export function resolveMemberEmail(
   member: PolicyMember,
   platformId: string,
 ): string {
-  if (platformId === "notion") {
+  if (memberEmailField(platformId) === "University Email") {
     return member["University Email"]?.trim() ?? ""
   }
   const raw = member.email ?? member["TBC Email"] ?? ""

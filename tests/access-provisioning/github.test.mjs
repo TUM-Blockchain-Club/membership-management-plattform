@@ -33,6 +33,7 @@ const DEFAULT_SECRETS = {
   'github.app_installation_id': '987654321',
   'github.app_private_key': TEST_PRIVATE_KEY,
   'github.org': 'tum-blockchain',
+  'github.protected_logins': 'tbc-break-glass, tbc-owner',
 }
 
 function jsonResponse(body, { status = 200, headers = {} } = {}) {
@@ -205,8 +206,11 @@ describe('GitHub Organization Adapter — unit tests', () => {
         'github.app_installation_id',
         'github.app_private_key',
         'github.org',
+        'github.protected_logins',
       ],
     )
+    const protectedSecret = githubAdapter.requiredSecrets.find((s) => s.name === 'github.protected_logins')
+    assert.equal(protectedSecret.required, false)
   })
 
   test('signs a verifiable RS256 App JWT (9 min validity, iss=appId) and exchanges it once for an installation token', async () => {
@@ -561,6 +565,7 @@ describe('GitHub Organization Adapter — unit tests', () => {
           { status: 201 },
         )
       }
+      if (init.method === 'GET') return jsonResponse({ state: 'active', role: 'member' })
       calls.push({ method: init.method, pathname: parsed.pathname })
       return new Response(null, { status: 204 })
     }
@@ -653,8 +658,9 @@ describe('GitHub Organization Adapter — unit tests', () => {
       createTestContext(),
     )
     assert.equal(revokeResults.length, 2)
-    assert.equal(revokeResults[0].outcome, 'failed')
-    assert.match(revokeResults[0].details ?? '', /404/)
+    // Already gone is done, not failed: a re-run must not report an error.
+    assert.equal(revokeResults[0].outcome, 'skipped')
+    assert.equal(revokeResults[0].code, 'absent')
     assert.equal(revokeResults[1].outcome, 'applied')
   })
 
@@ -946,6 +952,11 @@ describe('GitHub Organization Adapter — unit tests', () => {
           { status: 201 },
         )
       }
+      if (init.method === 'GET') {
+        return parsed.pathname.endsWith('/brain-outside-user')
+          ? jsonResponse({ message: 'Not Found' }, { status: 404 })
+          : jsonResponse({ state: 'active', role: 'member' })
+      }
       calls.push({ method: init.method, pathname: parsed.pathname })
       return new Response(null, { status: 204 })
     }
@@ -1141,5 +1152,111 @@ describe('GitHub Organization Adapter — unit tests', () => {
     )
     assert.equal(outsideRecord?.role, 'outside_collaborator')
     assert.equal(outsideRecord?.raw?.outsideCollaborator, true)
+  })
+})
+
+describe('GitHub revoke safety (Step 4)', () => {
+  const tokenResponse = () =>
+    jsonResponse(
+      { token: 'ghs_safety', expires_at: new Date(Date.now() + 3600_000).toISOString() },
+      { status: 201 },
+    )
+
+  function recordingFetch(memberships = {}) {
+    const writes = []
+    const fetchFn = async (url, init = {}) => {
+      const parsed = new URL(url)
+      if (parsed.pathname.endsWith('/access_tokens')) return tokenResponse()
+      if (init.method === 'GET') {
+        const login = decodeURIComponent(parsed.pathname.split('/').pop())
+        const membership = memberships[login]
+        return membership
+          ? jsonResponse(membership)
+          : jsonResponse({ message: 'Not Found' }, { status: 404 })
+      }
+      writes.push({ method: init.method, pathname: parsed.pathname })
+      return new Response(null, { status: 204 })
+    }
+    return { fetchFn, writes }
+  }
+
+  const revoke = (identifier, extra = {}) => ({ action: 'revoke', identifier, reason: 'Offboard', ...extra })
+
+  test('refuses every revoke when github.protected_logins is missing or blank', async () => {
+    for (const value of [undefined, '', ' ,\n ']) {
+      const { fetchFn, writes } = recordingFetch({ 'former-member': { state: 'active', role: 'member' } })
+      const adapter = createGitHubAdapter({ fetchFn })
+      const secrets = { ...DEFAULT_SECRETS }
+      if (value === undefined) delete secrets['github.protected_logins']
+      else secrets['github.protected_logins'] = value
+      const results = await adapter.revokeAccess(
+        [revoke('former-member'), revoke('pending@tum-blockchain.com', { externalId: '9' })],
+        { secrets: createInMemorySecretProvider(secrets) },
+      )
+      assert.deepEqual(results.map((r) => r.outcome), ['failed', 'failed'])
+      assert.deepEqual(results.map((r) => r.code), ['protected_list_missing', 'protected_list_missing'])
+      assert.equal(writes.length, 0, 'no request may be sent without the protected list')
+    }
+  })
+
+  test('re-checks protected logins at revoke time, case-insensitively, even if the plan missed them', async () => {
+    const { fetchFn, writes } = recordingFetch({ 'TBC-Owner': { state: 'active', role: 'member' } })
+    const adapter = createGitHubAdapter({ fetchFn })
+    const results = await adapter.revokeAccess([revoke('TBC-Owner')], createTestContext())
+    assert.equal(results[0].outcome, 'skipped')
+    assert.equal(results[0].code, 'protected')
+    assert.equal(writes.length, 0)
+  })
+
+  test('re-checks the live org role: an admin is never removed, even when the plan said member', async () => {
+    const { fetchFn, writes } = recordingFetch({ 'promoted-later': { state: 'active', role: 'admin' } })
+    const adapter = createGitHubAdapter({ fetchFn })
+    const results = await adapter.revokeAccess(
+      [revoke('promoted-later', { currentRole: 'member' })],
+      createTestContext(),
+    )
+    assert.equal(results[0].outcome, 'skipped')
+    assert.equal(results[0].code, 'protected')
+    assert.equal(writes.length, 0)
+  })
+
+  test('the diff also protects logins from the vault list', async () => {
+    const fetchFn = async (url) => {
+      const parsed = new URL(url)
+      if (parsed.pathname.endsWith('/access_tokens')) return tokenResponse()
+      if (parsed.pathname.endsWith('/members')) {
+        const role = parsed.searchParams.get('role')
+        return jsonResponse(role === 'admin' ? [] : [{ id: 1, login: 'tbc-break-glass' }])
+      }
+      return jsonResponse([])
+    }
+    const adapter = createGitHubAdapter({ fetchFn })
+    const diff = await adapter.dryRunDiff([], createTestContext({ dryRun: true }))
+    assert.equal(diff.toRevoke.length, 0)
+    assert.ok(diff.protectedSkipped.includes('tbc-break-glass'))
+  })
+
+  test('an aborted signal cancels the request on the wire', async () => {
+    const seenSignals = []
+    const fetchFn = async (url, init = {}) => {
+      seenSignals.push(init.signal)
+      if (init.signal?.aborted) throw init.signal.reason
+      const parsed = new URL(url)
+      if (parsed.pathname.endsWith('/access_tokens')) return tokenResponse()
+      return new Promise((_, reject) => {
+        init.signal?.addEventListener('abort', () => reject(init.signal.reason))
+      })
+    }
+    const adapter = createGitHubAdapter({ fetchFn })
+    const controller = new AbortController()
+    const pending = adapter.revokeAccess([revoke('slow-user')], {
+      ...createTestContext(),
+      signal: controller.signal,
+    })
+    setTimeout(() => controller.abort(new DOMException('timed out', 'TimeoutError')), 10)
+    const results = await pending
+    assert.equal(results[0].outcome, 'failed')
+    assert.ok(seenSignals.length >= 2)
+    assert.ok(seenSignals.every((signal) => signal !== undefined), 'every request carries the signal')
   })
 })

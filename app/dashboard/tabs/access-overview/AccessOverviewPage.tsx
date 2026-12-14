@@ -5,13 +5,16 @@ import { KeyRoundIcon } from 'lucide-react'
 import { DashboardContext } from '@/app/dashboard/DashboardContext'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AdminAccessSection } from './AdminAccessSection'
+import { ChangesSection } from './changes/ChangesSection'
 import { PlatformAccessSection } from './platform/PlatformAccessSection'
 import { AccessRulesSection } from './rules/AccessRulesSection'
+import { showTab } from './showTab'
 
-// Platform access and Rules share the Platform Access permission; Admin access has its own.
+// Platform access, Rules and Changes share the Platform Access permission; Admin access has its own.
 const TABS = [
   { value: 'platform-access', label: 'Platform access', section: 'platform' },
   { value: 'rules', label: 'Rules', section: 'platform' },
+  { value: 'changes', label: 'Changes', section: 'platform' },
   { value: 'admin-access', label: 'Admin access', section: 'admin' },
 ] as const
 
@@ -24,12 +27,6 @@ const readHash = () => decodeURIComponent(window.location.hash.slice(1))
 // Unknown until hydration: no tab mounts before the hash is read, so opening
 // #admin-access never starts the Platform access checks.
 const readServerHash = () => null
-
-function showTab(value: string) {
-  // Replaces the entry, so switching tabs does not fill the back button's history.
-  window.history.replaceState(null, '', `#${value}`)
-  window.dispatchEvent(new HashChangeEvent('hashchange'))
-}
 
 export function AccessOverviewPage() {
   const dashboard = use(DashboardContext)
@@ -69,7 +66,8 @@ export function AccessOverviewPage() {
               <header className="flex flex-col gap-2">
                 <h3 id="platform-access-heading" className="text-xl font-semibold tracking-tight">Platform Access</h3>
                 <p className="text-sm text-muted-foreground">
-                  Compares who should have access to each platform with who has it now. This section only reads; it changes nothing.
+                  Compares who should have access to each platform with who has it now. Comparing only reads. Plan changes records
+                  what a platform needs without changing it; a change runs only when a manager runs it and the server allows writes.
                 </p>
                 <p className="text-sm text-muted-foreground">
                   Checks run when you open this tab. A result is reused for up to 2 minutes, so opening the tab again does not
@@ -83,6 +81,11 @@ export function AccessOverviewPage() {
         {dashboard.showPlatformAccess && (
           <TabsContent value="rules" {...keepMounted('rules')}>
             <AccessRulesSection />
+          </TabsContent>
+        )}
+        {dashboard.showPlatformAccess && (
+          <TabsContent value="changes" {...keepMounted('changes')}>
+            <ChangesSection />
           </TabsContent>
         )}
         {dashboard.showAdminAccess && (

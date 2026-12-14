@@ -11,6 +11,10 @@ const vercelMod = loadProvisioningModule('adapters/vercel/index.ts')
 
 const { createInMemorySecretProvider } = secretsMod
 const { createVercelAdapter, vercelAdapter, auditVercelSingleSeat } = vercelMod
+const { createVaultwardenAdapter } = loadProvisioningModule('adapters/vaultwarden/index.ts')
+const { resolveDesiredEntitlements, platformsAffectedByRules, platformsDecidingDesired } =
+  loadProvisioningModule('desired.ts')
+const { evaluateEntitlementsFromStoredRules } = loadProvisioningModule('rulesStore.ts')
 
 const VERCEL_COLLECTION_ID = 'col_vercel_shared_pro'
 
@@ -868,5 +872,97 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
       requests.some((r) => r.method === 'DELETE'),
       false,
     )
+  })
+})
+
+describe('Vercel and Vaultwarden share one organization (regression)', () => {
+  const rule = (platform_id, subject_type, subject_value, target_role) => ({
+    id: `rule-${platform_id}-${subject_type}-${subject_value}`,
+    platform_id,
+    subject_type,
+    subject_value,
+    target_role,
+    metadata: {},
+    enabled: true,
+    version: 1,
+  })
+  const grant = (member_id, platform_id) => ({
+    id: `grant-${member_id}-${platform_id}`,
+    member_id,
+    platform_id,
+    role: null,
+    metadata: {},
+    active: true,
+    expires_at: null,
+  })
+  const members = [
+    { id: 1, 'TBC Email': 'carol@tum-blockchain.com', Status: 'Active', Role: 'Core Member', Department: 'IT & Development' },
+    { id: 2, 'TBC Email': 'dave@tum-blockchain.com', Status: 'Active', Role: 'Core Member', Department: 'Marketing' },
+  ]
+  // Carol has Vercel only; Dave has Vaultwarden only.
+  const state = {
+    rules: [
+      rule('vercel', 'default', '*', null),
+      rule('vercel', 'explicit_grant', '*', 'vaultwarden_collection_member'),
+      rule('vaultwarden', 'default', '*', null),
+      rule('vaultwarden', 'explicit_grant', '*', 'user'),
+    ],
+    grants: [grant(1, 'vercel'), grant(2, 'vaultwarden')],
+  }
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+
+  test('the dependency is declared both ways', () => {
+    assert.deepEqual(plain(platformsDecidingDesired('vaultwarden')), ['vaultwarden', 'vercel'])
+    assert.deepEqual(plain(platformsAffectedByRules('vercel')), ['vercel', 'vaultwarden'])
+    assert.deepEqual(plain(platformsDecidingDesired('github')), ['github'])
+  })
+
+  test('granting Vercel and then syncing Vaultwarden keeps the Vercel member in the organization', async () => {
+    const mock = createCombinedMock({
+      vaultwardenMembers: [
+        { id: 'mem_owner', email: 'it@tum-blockchain.com', type: 0, status: 2, accessAll: true, collections: [] },
+      ],
+    })
+    const ctx = createTestContext()
+    const vercel = createVercelAdapter({ fetchFn: mock.fetchFn })
+    const vaultwarden = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+
+    // 1. Vercel: Carol is invited into the organization with the Vercel collection.
+    const vercelDesired = resolveDesiredEntitlements(members, state, vercel)
+    const vercelDiff = await vercel.dryRunDiff(vercelDesired, { ...ctx, dryRun: true })
+    assert.deepEqual(vercelDiff.toGrant.map((i) => i.identifier), ['carol@tum-blockchain.com'])
+    const granted = await vercel.grantAccess(vercelDiff.toGrant, ctx)
+    assert.deepEqual(granted.map((r) => r.outcome), ['applied'])
+
+    // Without the dependency, Vaultwarden would remove Carol again: this was the bug.
+    const ownOnly = evaluateEntitlementsFromStoredRules(members, state.rules, state.grants, 'vaultwarden', { identityKey: 'email' })
+    const buggyDiff = await vaultwarden.dryRunDiff(ownOnly, { ...ctx, dryRun: true })
+    assert.deepEqual(buggyDiff.toRevoke.map((i) => i.identifier), ['carol@tum-blockchain.com'])
+
+    // 2. Vaultwarden: Carol is wanted as a plain user, so nothing of hers is revoked or changed.
+    const vaultDesired = resolveDesiredEntitlements(members, state, vaultwarden)
+    const carol = vaultDesired.find((e) => e.memberId === 1)
+    assert.equal(carol.targetRole, 'user')
+    assert.deepEqual(plain(carol.metadata), { requiredBy: 'vercel' })
+    const vaultDiff = await vaultwarden.dryRunDiff(vaultDesired, { ...ctx, dryRun: true })
+    assert.deepEqual(vaultDiff.toRevoke, [])
+    assert.deepEqual(vaultDiff.toUpdate, [])
+    assert.deepEqual(vaultDiff.toGrant.map((i) => i.identifier), ['dave@tum-blockchain.com'])
+    await vaultwarden.grantAccess(vaultDiff.toGrant, ctx)
+    await vaultwarden.revokeAccess(vaultDiff.toRevoke, ctx)
+
+    // 3. Vercel again: Carol still holds the collection, so there is nothing to do.
+    const after = await vercel.dryRunDiff(vercelDesired, { ...ctx, dryRun: true })
+    assert.deepEqual([...after.toGrant, ...after.toRevoke, ...after.toUpdate], [])
+    assert.ok(mock.requests.every((r) => r.method !== 'DELETE'), 'no organization member was deleted')
+  })
+
+  test('a member wanted on both platforms keeps the Vaultwarden rule role', () => {
+    const both = { ...state, grants: [...state.grants, grant(1, 'vaultwarden')] }
+    const desired = resolveDesiredEntitlements(members, {
+      ...both,
+      rules: both.rules.map((r) => (r.platform_id === 'vaultwarden' && r.subject_type === 'explicit_grant' ? { ...r, target_role: 'manager' } : r)),
+    }, { id: 'vaultwarden', identityKey: 'email' })
+    assert.deepEqual(plain(desired.map((e) => [e.memberId, e.targetRole]).sort()), [[1, 'manager'], [2, 'manager']])
   })
 })

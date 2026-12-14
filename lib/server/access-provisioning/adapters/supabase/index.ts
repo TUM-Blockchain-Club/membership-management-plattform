@@ -274,6 +274,7 @@ export function createSupabaseAdapter(
     method: string,
     path: string,
     body?: Record<string, unknown>,
+    signal?: AbortSignal,
   ): Promise<unknown> => {
     const fetchImpl = resolveFetch()
     const headers: Record<string, string> = {
@@ -284,6 +285,7 @@ export function createSupabaseAdapter(
     const init: RequestInit = {
       method,
       headers,
+      ...(signal ? { signal } : {}),
     }
 
     if (body !== undefined) {
@@ -311,12 +313,15 @@ export function createSupabaseAdapter(
 
   const fetchMembersWithCredentials = async (
     creds: SupabaseCredentials,
+    signal?: AbortSignal,
   ): Promise<ActualAccessRecord[]> => {
     const encodedSlug = encodeURIComponent(creds.orgSlug)
     const payload = await requestJson(
       creds,
       "GET",
       `/v1/organizations/${encodedSlug}/members`,
+      undefined,
+      signal,
     )
     const members = extractMembersArray(payload)
     return members.map(mapSupabaseMember)
@@ -434,7 +439,7 @@ export function createSupabaseAdapter(
       if (memberIndex) {
         return memberIndex
       }
-      const members = await fetchMembersWithCredentials(creds)
+      const members = await fetchMembersWithCredentials(creds, ctx.signal)
       memberIndex = new Map<string, ActualAccessRecord>()
       for (const member of members) {
         const key = normalizeIdentifier(member.email ?? member.externalId)
@@ -497,6 +502,7 @@ export function createSupabaseAdapter(
                 },
               ],
             },
+            ctx.signal,
           )
           results.push({
             adapterId: SUPABASE_ADAPTER_ID,
@@ -535,6 +541,7 @@ export function createSupabaseAdapter(
               attributes: { role: apiRole },
             },
           },
+          ctx.signal,
         )
         results.push({
           adapterId: SUPABASE_ADAPTER_ID,
@@ -581,7 +588,7 @@ export function createSupabaseAdapter(
       if (memberIndex) {
         return memberIndex
       }
-      const members = await fetchMembersWithCredentials(creds)
+      const members = await fetchMembersWithCredentials(creds, ctx.signal)
       memberIndex = new Map<string, ActualAccessRecord>()
       for (const member of members) {
         const key = normalizeIdentifier(member.email ?? member.externalId)
@@ -630,22 +637,40 @@ export function createSupabaseAdapter(
           continue
         }
 
+        // The index is the live member list, so not finding the address means the
+        // access is already gone: the revoke is done, not failed.
         if (!userId) {
           results.push({
             adapterId: SUPABASE_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
-            details: `Unable to resolve Supabase user ID for "${item.identifier}".`,
+            outcome: "skipped",
+            code: "absent",
+            details: `${item.identifier} is not a member of Supabase organization "${creds.orgSlug}".`,
           })
           continue
         }
 
-        await requestJson(
-          creds,
-          "DELETE",
-          `/v2/organizations/${encodedSlug}/members/${encodeURIComponent(userId)}`,
-        )
+        try {
+          await requestJson(
+            creds,
+            "DELETE",
+            `/v2/organizations/${encodedSlug}/members/${encodeURIComponent(userId)}`,
+            undefined,
+            ctx.signal,
+          )
+        } catch (error) {
+          if (!(error instanceof SupabaseApiError && error.status === 404)) throw error
+          results.push({
+            adapterId: SUPABASE_ADAPTER_ID,
+            action: item.action,
+            identifier: item.identifier,
+            outcome: "skipped",
+            code: "absent",
+            details: `${item.identifier} was already removed from Supabase organization "${creds.orgSlug}".`,
+          })
+          continue
+        }
 
         results.push({
           adapterId: SUPABASE_ADAPTER_ID,
