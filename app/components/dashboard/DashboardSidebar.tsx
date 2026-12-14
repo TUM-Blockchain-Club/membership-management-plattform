@@ -96,6 +96,7 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
     label: 'Administration',
     items: [
       { key: 'admin-access', label: 'Admin Access', icon: ShieldCheckIcon },
+      { key: 'recruiting', label: 'Recruiting', icon: UserPlusIcon },
       { key: 'event-grants', label: 'Event Grants', icon: CalendarIcon },
       { key: 'stats', label: 'Statistics', icon: BarChart3Icon },
       { key: 'link-analytics', label: 'Link Analytics', icon: LinkIcon },
@@ -103,7 +104,6 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
       { key: 'nft-approvals', label: 'NFT Approvals', icon: HexagonIcon },
       { key: 'newsletter', label: 'Newsletter', icon: MailIcon },
       { key: 'yearbook-admin', label: 'Yearbook Admin', icon: BookHeartIcon },
-      { key: 'recruiting', label: 'Recruiting', icon: UserPlusIcon },
     ],
   },
 ]
