@@ -125,6 +125,7 @@ const loadAdminQueue = async () => {
 
   return {
     network: data.network,
+    chainWritesEnabled: data.chainWritesEnabled,
     requests: data.requests.map((request) =>
       toUiRequest(
         request,
@@ -299,6 +300,7 @@ export function useNftApprovals() {
 
   return {
     approvedCount: requests.filter((request) => request.status === "approved").length,
+    chainWritesEnabled: queueData?.chainWritesEnabled === true,
     error: displayError,
     filtered,
     handleApprove,

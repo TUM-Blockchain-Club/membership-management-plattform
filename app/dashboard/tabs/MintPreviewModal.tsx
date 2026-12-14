@@ -23,13 +23,14 @@ import { HexagonIcon } from 'lucide-react'
 interface MintPreviewModalProps {
   request: NFTRequest
   network: SolanaNetwork | null
+  chainWritesEnabled: boolean
   isMinting: boolean
   error: string | null
   onMint: () => void
   onCancel: () => void
 }
 
-export function MintPreviewModal({ request, network, isMinting, error, onMint, onCancel }: MintPreviewModalProps) {
+export function MintPreviewModal({ request, network, chainWritesEnabled, isMinting, error, onMint, onCancel }: MintPreviewModalProps) {
   const [imageFailed, setImageFailed] = useState(false)
   const previewUrl = useMemo(
     () => `${nftRequestService.getRequestCompositePreviewUrl(request.id)}?t=${encodeURIComponent(request.submittedAtValue)}`,
@@ -148,16 +149,16 @@ export function MintPreviewModal({ request, network, isMinting, error, onMint, o
               disabled={isMinting}
               className="border-white/12 text-white/65 sm:flex-1 hover:border-white/20 hover:text-white"
             >
-              Cancel
+              {chainWritesEnabled ? 'Cancel' : 'Close'}
             </Button>
-            <Button
+            {chainWritesEnabled && <Button
               onClick={onMint}
               disabled={isMinting}
               className="bg-[#5a038d] text-sm sm:flex-1 font-semibold text-white hover:bg-[#6e0ea5] disabled:bg-[#5a038d]/50"
             >
               {isMinting && <Spinner data-icon="inline-start" />}
               {isMinting ? "Submitting..." : request.assetAddress ? "Update NFT" : "Mint NFT"}
-            </Button>
+            </Button>}
           </div>
         </DialogFooter>
       </DialogContent>

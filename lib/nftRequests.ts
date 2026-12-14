@@ -246,18 +246,18 @@ export const nftRequestService = {
     })
 
     const payload = (await response.json()) as
-      | { requests: AdminQueueRequestRow[]; network: SolanaNetwork }
+      | { requests: AdminQueueRequestRow[]; network: SolanaNetwork; chainWritesEnabled: boolean }
       | { error?: string }
 
     if (!response.ok || !('requests' in payload)) {
       return {
-        data: { requests: [] as AdminQueueRequestRow[], network: null },
+        data: { requests: [] as AdminQueueRequestRow[], network: null, chainWritesEnabled: false },
         error: ('error' in payload ? payload.error : undefined) || 'Could not load the admin NFT queue.',
       }
     }
 
     return {
-      data: { requests: payload.requests, network: payload.network },
+      data: { requests: payload.requests, network: payload.network, chainWritesEnabled: payload.chainWritesEnabled },
       error: null,
     }
   },

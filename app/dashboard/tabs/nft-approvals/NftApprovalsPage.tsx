@@ -16,6 +16,7 @@ import { useNftApprovals } from "./useNftApprovals"
 export function NftApprovalsPage() {
   const {
     approvedCount,
+    chainWritesEnabled,
     error,
     filtered,
     handleApprove,
@@ -57,6 +58,11 @@ export function NftApprovalsPage() {
           Review the submitted member NFT requests, inspect the uploaded image, and decide what gets minted next.
         </p>
         <SolanaNetworkNotice network={network} className="ml-12 mt-3" />
+        {network === 'mainnet-beta' && !chainWritesEnabled && (
+          <p className="ml-12 mt-3 text-sm text-muted-foreground">
+            IT signs mainnet mints, updates, transfers, and revocations from the IT workstation.
+          </p>
+        )}
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -141,6 +147,7 @@ export function NftApprovalsPage() {
             <NftRequestCard
               key={request.id}
               request={request}
+              chainWritesEnabled={chainWritesEnabled}
               onApprove={handleApprove}
               onApproveClaim={handleApproveClaim}
               onReject={setRejectingId}
@@ -172,6 +179,7 @@ export function NftApprovalsPage() {
           key={previewingRequest.id}
           request={previewingRequest}
           network={network}
+          chainWritesEnabled={chainWritesEnabled}
           isMinting={mintingId === previewingRequest.id}
           error={error}
           onMint={() => void handleMint(previewingRequest.id)}

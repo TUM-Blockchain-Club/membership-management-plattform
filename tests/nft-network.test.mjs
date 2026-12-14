@@ -39,8 +39,34 @@ test('asset actions are refused when the asset lives on another network', async 
   })
 })
 
+test('mainnet writes require the signed-in local IT workstation', async () => {
+  const previousPath = process.env.SOLANA_MAINNET_IT_KEYPAIR_PATH
+  const previousVercel = process.env.VERCEL
+  process.env.SOLANA_MAINNET_IT_KEYPAIR_PATH = '/test/it-keypair.json'
+  delete process.env.VERCEL
+  try {
+    await withNetwork('mainnet-beta', () => {
+      const local = new Request('http://127.0.0.1:3000/api/nft-requests')
+      const external = new Request('https://plattform.tum-blockchain.com/api/nft-requests')
+      const crossOrigin = new Request(local.url, { headers: { Origin: 'https://example.com' } })
+      assert.equal(network.canWriteMembershipNfts(local, true), true)
+      for (const [request, signedIn] of [[local, false], [external, true], [crossOrigin, true]]) {
+        assert.throws(() => network.assertNftChainWriteAccess(request, signedIn), { status: 403 })
+      }
+      process.env.VERCEL = '1'
+      assert.throws(() => network.assertNftChainWriteAccess(local, true), { status: 403 })
+    })
+  } finally {
+    if (previousPath === undefined) delete process.env.SOLANA_MAINNET_IT_KEYPAIR_PATH
+    else process.env.SOLANA_MAINNET_IT_KEYPAIR_PATH = previousPath
+    if (previousVercel === undefined) delete process.env.VERCEL
+    else process.env.VERCEL = previousVercel
+  }
+})
+
 test('signer functions refuse an asset from another network before contacting Solana', async () => {
   const solana = load('lib/server/solanaMembership.ts', {
+    'node:fs/promises': {},
     'server-only': {}, '@metaplex-foundation/mpl-core': {}, '@metaplex-foundation/umi': {}, '@metaplex-foundation/umi-bundle-defaults': {},
     '@/lib/server/solanaNetwork': network,
   })
@@ -121,6 +147,15 @@ test('mint/update, lifecycle and claim routes refuse a devnet asset on mainnet b
       )
       assert.equal(response.status, 409)
       assert.match((await response.json()).error, /devnet/)
+    }
+    record.request.chain_network = 'mainnet-beta'
+    for (const [route, body] of routes) {
+      const response = await route.POST(
+        new Request('https://plattform.tum-blockchain.com/api', { method: 'POST', body: JSON.stringify(body) }),
+        { params: Promise.resolve({ requestId: 'r' }) }
+      )
+      assert.equal(response.status, 403)
+      assert.match((await response.json()).error, /IT workstation/)
     }
   })
   assert.deepEqual(sideEffects, [])

@@ -24,6 +24,7 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
     handleDeleteRequest,
     hasMintedNft,
     mintTxUrl,
+    network,
     setClaimWalletAddress,
     setDeleteConfirmationArmed,
     setSummaryImageFailed,
@@ -117,7 +118,9 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
                   className="border-white/10 bg-black/30 text-white"
                 />
                 <FieldDescription className="text-white/55">
-                  The NFT remains non-transferable. A board member confirms every claim or recovery request.
+                  {network === 'mainnet-beta'
+                    ? 'Only IT can transfer your NFT. IT confirms each claim or wallet recovery.'
+                    : 'A board member confirms each claim or wallet recovery on devnet.'}
                 </FieldDescription>
                 {existingRequest.claim_wallet_address && (
                   <FieldDescription className="text-amber-200/80">
@@ -130,7 +133,7 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
                   disabled={claiming || !claimWalletAddress.trim()}
                 >
                   {claiming && <Spinner data-icon="inline-start" />}
-                  {claiming ? 'Requesting...' : 'Request board approval'}
+                  {claiming ? 'Requesting...' : network === 'mainnet-beta' ? 'Request IT approval' : 'Request board approval'}
                 </Button>
               </Field>
             </CardContent>
