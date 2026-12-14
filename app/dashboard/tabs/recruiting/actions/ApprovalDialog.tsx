@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { RECRUITING_DEPARTMENTS, type RecruitingDepartment } from '@/lib/recruiting/constants'
+import { RECRUITING_FINAL_DEPARTMENTS, toFinalDepartment, type RecruitingFinalDepartment } from '@/lib/recruiting/constants'
 import type { RecruitingApplicationListItem } from '@/lib/recruiting/types'
 import { RECRUITING_REJECTION_REASON_MAX_LENGTH, topRatedDepartment, type RecruitingActionPayload } from './actionModel'
 import type { RecruitingActionPreviewResponse } from './actionTypes'
@@ -70,7 +70,9 @@ export function ApprovalDialog({ open, onOpenChange, action, applications, onCon
   const [preview, setPreview] = useState<RecruitingActionPreviewResponse | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
   // Mount per use (`{open && <ApprovalDialog … />}`): the department starts at the top-rated one.
-  const [department, setDepartment] = useState<string>(() => topRatedDepartment(first?.department_ratings) ?? NO_DEPARTMENT)
+  const topRated = topRatedDepartment(first?.department_ratings)
+  const topRatedFinal = topRated ? toFinalDepartment(topRated) : null
+  const [department, setDepartment] = useState<string>(() => topRatedFinal ?? NO_DEPARTMENT)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const firstId = first?.id
@@ -108,7 +110,7 @@ export function ApprovalDialog({ open, onOpenChange, action, applications, onCon
     setBusy(true)
     try {
       const payload: RecruitingActionPayload = accept
-        ? { final_department: department === NO_DEPARTMENT ? null : (department as RecruitingDepartment) }
+        ? { final_department: department === NO_DEPARTMENT ? null : (department as RecruitingFinalDepartment) }
         : reason.trim() ? { reason: reason.trim() } : {}
       const done = await onConfirm(payload)
       if (done !== false) onOpenChange(false)
@@ -139,9 +141,9 @@ export function ApprovalDialog({ open, onOpenChange, action, applications, onCon
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NO_DEPARTMENT}>Not decided yet</SelectItem>
-                  {RECRUITING_DEPARTMENTS.map((name) => (
+                  {RECRUITING_FINAL_DEPARTMENTS.map((name) => (
                     <SelectItem key={name} value={name}>
-                      {name}{name === topRatedDepartment(first?.department_ratings) ? ' (top rated)' : ''}
+                      {name}{name === topRatedFinal ? ' (top rated)' : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>

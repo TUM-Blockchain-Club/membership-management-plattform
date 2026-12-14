@@ -14,6 +14,7 @@ import {
   type RecruitingMessageState,
   type RecruitingStage,
   type RecruitingTemplateKey,
+  toFinalDepartment,
 } from '@/lib/recruiting/constants'
 import {
   getRecruitingIndicators,
@@ -452,7 +453,7 @@ export function computeDashboardMetrics(input: DashboardInput): RecruitingDashbo
       average_interest: ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : null,
       rated_high: ratings.filter((value) => value >= 4).length,
       top_choice: count((app) => topDepartment(app.department_ratings) === department),
-      accepted: count((app) => app.outcome === 'accepted' && app.final_department === department),
+      accepted: count((app) => app.outcome === 'accepted' && app.final_department === toFinalDepartment(department)),
     }
   })
 

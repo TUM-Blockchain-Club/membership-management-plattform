@@ -101,7 +101,7 @@ export const RECRUITING_SAMPLE_VARIABLES: Record<RecruitingTemplateVariable, str
   sender_name: 'Sam Sample',
   sender_role: 'IT & Development',
   booking_link: 'https://cal.example.invalid/sam/30min',
-  withdraw_link: 'https://www.tum-blockchain.com/membership/withdraw?token=sample',
+  withdraw_link: 'https://tum-blockchain.com/membership/withdraw?token=sample',
   follow_up_number: '1',
 }
 

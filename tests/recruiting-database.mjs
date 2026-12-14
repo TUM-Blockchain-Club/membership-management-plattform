@@ -605,7 +605,22 @@ try {
   }
   console.log('ok - synthetic fixture loads twice into its own partition')
 
+  // --- Go-live adjustments: member-side final department, withdraw links without www -------------
+  {
+    const golive = readFileSync('supabase/recruiting_e9_golive.sql', 'utf8')
+    sql(golive)
+    sql(golive)
+    assert.equal(scalar(`select value from public.recruiting_settings where key = 'website_base_url'`), 'https://tum-blockchain.com')
+    assert.equal(transition(BOARD, manual(BOARD).application_id, 'accept', { final_department: 'External Affairs' }).field, 'final_department')
+    const accepted = transition(BOARD, manual(BOARD).application_id, 'accept', { final_department: 'External Relations' })
+    assert.equal(accepted.ok, true)
+    assert.equal(accepted.application.final_department, 'External Relations')
+    assert.equal(transition(BOARD, manual(BOARD).application_id, 'accept', { final_department: 'Research' }).application.final_department, 'Research')
+  }
+  console.log('ok - go-live migration applies twice; final department uses External Relations')
+
   sql(migration)
+  sql(readFileSync('supabase/recruiting_e9_golive.sql', 'utf8'))
   assert.equal(scalar('select count(*) from public.recruiting_cycles'), '5')
   console.log('PASS: recruiting database')
 } finally {

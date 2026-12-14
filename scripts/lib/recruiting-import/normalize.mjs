@@ -150,6 +150,18 @@ export function normalizeDepartment(value) {
   return DEPARTMENTS.find((department) => department.toLowerCase() === lowered) ?? null
 }
 
+/** Member-side spelling used for `final_department` (lib/recruiting/constants.ts RECRUITING_FINAL_DEPARTMENTS). */
+export const FINAL_DEPARTMENTS = DEPARTMENTS.map((department) => (department === 'External Affairs' ? 'External Relations' : department))
+
+/** A tracker department in either spelling → member-side spelling, or null. */
+export function normalizeFinalDepartment(value) {
+  const lowered = clean(value).toLowerCase()
+  if (!lowered) return null
+  const index = DEPARTMENTS.findIndex((department) => department.toLowerCase() === lowered)
+  if (index >= 0) return FINAL_DEPARTMENTS[index]
+  return FINAL_DEPARTMENTS.find((department) => department.toLowerCase() === lowered) ?? null
+}
+
 // --- Time zones -----------------------------------------------------------------------------------
 
 const offsetFormatters = new Map()

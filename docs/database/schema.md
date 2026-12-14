@@ -687,10 +687,10 @@ Also adds:
 
 | Table | Purpose and key columns |
 | --- | --- |
-| `recruiting_settings` | Key/value; `website_base_url` (default `https://www.tum-blockchain.com`) builds withdraw links. |
+| `recruiting_settings` | Key/value; `website_base_url` builds withdraw links (seeded `https://www.tum-blockchain.com`, set to `https://tum-blockchain.com` by `recruiting_e9_golive.sql`). |
 | `recruiting_form_versions` | `version` PK, `definition jsonb` (version 1 = `lib/recruiting/form-v1.json`). |
 | `recruiting_cycles` | `id` slug PK (`^(wise\|sose)-[0-9]{4}(-[0-9]{2})?$`), `name`, `opens_at < closes_at <= screening_due_at`, `form_version`, `automation_enabled`, `created_by`. Exclusion constraint: no two `[opens_at, closes_at)` ranges overlap. Insert trigger creates and locks down the partition. |
-| `recruiting_applications` | `PARTITION BY LIST (cycle_id)`, one partition `recruiting_applications_<slug>` per cycle. PK `(cycle_id, id)`; unique per cycle: `email_normalized`, `reference` (`TBC-S27-7K2QF`), `idempotency_key`. Answers: typed columns (see plan 6.2), `answers jsonb` (essays), `department_ratings jsonb`. `cv_path`, `cv_status` (`pending_check`, `ok`, `invalid`, `missing`). Pipeline: `stage` (`applied`, `invited`, `scheduled`, `interviewed`), `outcome` (`accepted`, `rejected`, `withdrawn`), `outcome_at`, `outcome_by`, `final_department`, `rejection_reason`, `owner_member_id`, `co_interviewer_member_ids bigint[]`, `interview_at`. Email: `gmail_thread_id`, `last_outbound_at`, `last_inbound_at`, `follow_up_count`, `next_follow_up_at`, `unresponsive_at`. `withdraw_token_hash` (SHA-256). `updated_at` is bumped by trigger except for email/CV bookkeeping columns. Indexes: `(cycle_id, stage, outcome)`, `id`, token hash, idempotency key, `cv_path`, thread, email, `next_follow_up_at`. |
+| `recruiting_applications` | `PARTITION BY LIST (cycle_id)`, one partition `recruiting_applications_<slug>` per cycle. PK `(cycle_id, id)`; unique per cycle: `email_normalized`, `reference` (`TBC-S27-7K2QF`), `idempotency_key`. Answers: typed columns (see plan 6.2), `answers jsonb` (essays), `department_ratings jsonb`. `cv_path`, `cv_status` (`pending_check`, `ok`, `invalid`, `missing`). Pipeline: `stage` (`applied`, `invited`, `scheduled`, `interviewed`), `outcome` (`accepted`, `rejected`, `withdrawn`), `outcome_at`, `outcome_by`, `final_department` (member-side spelling, see go-live adjustments below), `rejection_reason`, `owner_member_id`, `co_interviewer_member_ids bigint[]`, `interview_at`. Email: `gmail_thread_id`, `last_outbound_at`, `last_inbound_at`, `follow_up_count`, `next_follow_up_at`, `unresponsive_at`. `withdraw_token_hash` (SHA-256). `updated_at` is bumped by trigger except for email/CV bookkeeping columns. Indexes: `(cycle_id, stage, outcome)`, `id`, token hash, idempotency key, `cv_path`, thread, email, `next_follow_up_at`. |
 | `recruiting_reviews` | `application_id`, `reviewer_member_id`, `kind` (`board`; `ai` reserved), `state` (`submitted`, `skipped`), `scores jsonb` (5 rubric keys, 1–4), `recommendation` (`strong_no`…`strong_yes`), `comment`. Unique `(application_id, reviewer_member_id, kind)`. |
 | `recruiting_potential_marks` | PK `(application_id, member_id)`. |
 | `recruiting_notes` | `author_member_id`, `body` (1–5000). |
@@ -759,6 +759,19 @@ cron jobs `/api/cron/recruiting/{outbox,cv-check,gmail-sync,follow-ups}`.
   reads of templates, applications and messages.
 
 Tests: `pnpm test:recruiting:mail` (isolated local stand-in + fake Google/Gmail server).
+
+### Recruiting go-live adjustments (`supabase/recruiting_e9_golive.sql`)
+
+Applied to production on 2026-12-14 (see `docs/recruiting/go-live-log.md`). Idempotent.
+
+- `final_department` stores the member-side spelling used by `members_main."Department"` and
+  `cms_departments`: **External Relations** instead of the form's External Affairs. The form, its
+  ratings and `department_ratings` keys keep External Affairs. `recruiting_transition` is recreated
+  with that list; TS mirror `RECRUITING_FINAL_DEPARTMENTS` / `toFinalDepartment` in
+  `lib/recruiting/constants.ts`; the importer maps tracker values with `normalizeFinalDepartment`.
+- `recruiting_settings.website_base_url` = `https://tum-blockchain.com` (no `www`).
+- Re-running `supabase/recruiting.sql` restores the old `recruiting_transition`; always re-apply this
+  file afterwards.
 
 ## Known Documentation And Type Gaps
 

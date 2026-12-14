@@ -2,7 +2,7 @@
 // pipeline (plan 5.2). Computed columns (Stage, Duplicate check, Top interest) are formulas in the
 // sheet; we read their cached results, never re-evaluate them.
 import ExcelJS from 'exceljs'
-import { normalizeDepartment, yesNo, zonedTimeToIso } from './normalize.mjs'
+import { normalizeDepartment, normalizeFinalDepartment, yesNo, zonedTimeToIso } from './normalize.mjs'
 
 export const TRACKER_SHEET = 'Applicants'
 
@@ -224,7 +224,7 @@ export function mapTrackerEntry(entry, owners, { submittedAt } = {}) {
 
   let finalDepartment = null
   if (entry.finalDepartment) {
-    finalDepartment = normalizeDepartment(entry.finalDepartment)
+    finalDepartment = normalizeFinalDepartment(entry.finalDepartment)
     if (!finalDepartment) warnings.push('tracker_final_department_unknown')
   }
   if (outcome !== 'accepted' && finalDepartment) {

@@ -1,7 +1,13 @@
 // Pure rules for pipeline actions (E6), shared by the action routes and the client: request
 // validation, the email variables a transition snapshots, which buttons the action bar shows and
 // why a button is disabled, and the user-facing error messages. Safe for client and server.
-import { RECRUITING_DEPARTMENTS, RECRUITING_STAGES, type RecruitingDepartment } from '@/lib/recruiting/constants'
+import {
+  RECRUITING_DEPARTMENTS,
+  RECRUITING_FINAL_DEPARTMENTS,
+  RECRUITING_STAGES,
+  type RecruitingDepartment,
+  type RecruitingFinalDepartment,
+} from '@/lib/recruiting/constants'
 import {
   isRecruitingAction,
   isTransitionAllowed,
@@ -24,7 +30,7 @@ export type RecruitingBulkAction = (typeof RECRUITING_BULK_ACTIONS)[number]
 export type RecruitingActionPayload = {
   interview_at?: string
   co_interviewer_member_ids?: number[]
-  final_department?: RecruitingDepartment | null
+  final_department?: RecruitingFinalDepartment | null
   reason?: string | null
 }
 
@@ -51,8 +57,8 @@ export function parseOffsetTimestamp(value: unknown): string | null {
   return year >= 2000 && year <= 2100 ? new Date(ms).toISOString() : null
 }
 
-const isDepartment = (value: unknown): value is RecruitingDepartment =>
-  typeof value === 'string' && (RECRUITING_DEPARTMENTS as readonly string[]).includes(value)
+const isFinalDepartment = (value: unknown): value is RecruitingFinalDepartment =>
+  typeof value === 'string' && (RECRUITING_FINAL_DEPARTMENTS as readonly string[]).includes(value)
 
 /** Validates and normalises the payload for one action. Keys an action does not use are dropped. */
 export function parseActionPayload(action: RecruitingAction, raw: unknown): PayloadResult {
@@ -79,7 +85,7 @@ export function parseActionPayload(action: RecruitingAction, raw: unknown): Payl
     case 'accept': {
       const department = input.final_department
       if (department === undefined || department === null || department === '') return { ok: true, payload: {} }
-      if (!isDepartment(department)) return { ok: false, field: 'final_department', message: 'Choose one of the seven departments.' }
+      if (!isFinalDepartment(department)) return { ok: false, field: 'final_department', message: 'Choose one of the seven departments.' }
       return { ok: true, payload: { final_department: department } }
     }
     case 'reject': {

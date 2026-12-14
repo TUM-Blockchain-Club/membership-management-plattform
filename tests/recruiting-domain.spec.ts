@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
-import { RECRUITING_DEPARTMENTS, RECRUITING_TEMPLATE_KEYS, isRecruitingCycleId, recruitingPartitionName } from '../lib/recruiting/constants'
+import {
+  RECRUITING_DEPARTMENTS,
+  RECRUITING_FINAL_DEPARTMENTS,
+  RECRUITING_TEMPLATE_KEYS,
+  isRecruitingCycleId,
+  recruitingPartitionName,
+  toFinalDepartment,
+} from '../lib/recruiting/constants'
 import { RECRUITING_FORM_V1, RECRUITING_FORM_V2, getStepFields, RECRUITING_FORM_STEPS } from '../lib/recruiting/formDefinition'
 import { findDuplicateNameIds, getRecruitingWarnings, hasKnockoutWarning, looksLikeNotAStudent } from '../lib/recruiting/knockouts'
 import { getRecruitingIndicators, getRecruitingStatus, getWaitingTone } from '../lib/recruiting/indicators'
@@ -27,6 +34,14 @@ const answers = (overrides: RecruitingAnswers = {}): RecruitingAnswers => ({
   university: 'TUM', subject: 'Informatics', degree: 'Bachelor', semester: '3', blockchain_connection: 'a',
   proud_projects: 'b', stand_out: 'c', hackathon_before: false, department_ratings: ratings, hours_per_week: 10,
   privacy_consent: true, ...overrides,
+})
+
+test('final department uses the member-side spelling and matches the go-live SQL', () => {
+  expect(RECRUITING_DEPARTMENTS.map(toFinalDepartment)).toEqual([...RECRUITING_FINAL_DEPARTMENTS])
+  expect(toFinalDepartment('External Affairs')).toBe('External Relations')
+  const golive = readFileSync('supabase/recruiting_e9_golive.sql', 'utf8')
+  const list = RECRUITING_FINAL_DEPARTMENTS.map((department) => `'${department}'`).join(',')
+  expect(golive).toContain(`(${list})`)
 })
 
 test('form v2 in SQL equals lib/recruiting/form-v2.json and only changes the onboarding question', () => {

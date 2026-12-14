@@ -1,7 +1,7 @@
 // Column registry for the applications views (plan 8.3). Pure: every column says how to read its
 // value for filtering/sorting/grouping and how to print it (CSV, group labels). Cell rendering
 // lives in ../table/cells.tsx.
-import { RECRUITING_CV_STATUSES, RECRUITING_DEPARTMENTS, RECRUITING_SOURCES } from '@/lib/recruiting/constants'
+import { RECRUITING_CV_STATUSES, RECRUITING_DEPARTMENTS, RECRUITING_FINAL_DEPARTMENTS, RECRUITING_SOURCES } from '@/lib/recruiting/constants'
 import { RECRUITING_STATUSES, RECRUITING_STATUS_LABELS } from '@/lib/recruiting/indicators'
 import { RECRUITING_WARNING_LABELS, type RecruitingWarningKey } from '@/lib/recruiting/knockouts'
 import { RECOMMENDATION_LABELS } from '@/lib/recruiting/rubric'
@@ -35,6 +35,7 @@ const dateOnly = (value: string | null) => (value ? value.slice(0, 10) : '')
 
 export const STATUS_OPTIONS: ColumnOption[] = RECRUITING_STATUSES.map((value) => ({ value, label: RECRUITING_STATUS_LABELS[value] }))
 const DEPARTMENT_OPTIONS: ColumnOption[] = RECRUITING_DEPARTMENTS.map((value) => ({ value, label: value }))
+const FINAL_DEPARTMENT_OPTIONS: ColumnOption[] = RECRUITING_FINAL_DEPARTMENTS.map((value) => ({ value, label: value }))
 const WARNING_OPTIONS: ColumnOption[] = (Object.keys(RECRUITING_WARNING_LABELS) as RecruitingWarningKey[]).map((value) => ({
   value,
   label: RECRUITING_WARNING_LABELS[value].label,
@@ -106,7 +107,7 @@ export const RECRUITING_COLUMNS: RecruitingColumn[] = [
   { id: 'unresponsive', label: 'Unresponsive', kind: 'boolean', width: 110, groupable: true, value: (r) => r.indicators.unresponsive, format: (r) => yesNo(r.indicators.unresponsive) },
   { id: 'cv_status', label: 'CV', kind: 'enum', width: 110, groupable: true,
     options: RECRUITING_CV_STATUSES.map((value) => ({ value, label: CV_LABELS[value] })), value: (r) => r.item.cv_status, format: (r) => CV_LABELS[r.item.cv_status] ?? r.item.cv_status },
-  { id: 'final_department', label: 'Final department', kind: 'enum', width: 150, groupable: true, options: DEPARTMENT_OPTIONS, value: (r) => r.item.final_department },
+  { id: 'final_department', label: 'Final department', kind: 'enum', width: 150, groupable: true, options: FINAL_DEPARTMENT_OPTIONS, value: (r) => r.item.final_department },
   { id: 'reference', label: 'Reference', kind: 'text', width: 140, value: (r) => r.item.reference },
 ]
 

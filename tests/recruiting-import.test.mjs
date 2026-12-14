@@ -13,7 +13,7 @@ import ExcelJS from 'exceljs'
 import { parseCsv, parseCsvTable } from '../scripts/lib/recruiting-import/csv.mjs'
 import { databaseUrlToEnv } from '../scripts/lib/recruiting-import/db.mjs'
 import {
-  normalizeDegree, normalizeHours, normalizeSemester, normalizeUniversity, parseCliInstant, parseLocalDateTime, url,
+  normalizeDegree, normalizeFinalDepartment, normalizeHours, normalizeSemester, normalizeUniversity, parseCliInstant, parseLocalDateTime, url,
 } from '../scripts/lib/recruiting-import/normalize.mjs'
 import { buildImportPlan } from '../scripts/lib/recruiting-import/plan.mjs'
 import { formatReport, runImport } from '../scripts/lib/recruiting-import/run.mjs'
@@ -140,6 +140,13 @@ describe('normalisation', () => {
     assert.equal(normalizeDegree('Diplom', '').other, 'Diplom')
     assert.equal(url('linkedin.com/in/x').value, 'https://linkedin.com/in/x')
     assert.equal(url('').value, null)
+  })
+
+  test('final department uses the member-side spelling', () => {
+    assert.equal(normalizeFinalDepartment('External Affairs'), 'External Relations')
+    assert.equal(normalizeFinalDepartment(' external relations '), 'External Relations')
+    assert.equal(normalizeFinalDepartment('Research'), 'Research')
+    assert.equal(normalizeFinalDepartment('Sales'), null)
   })
 
   test('time zones', () => {
