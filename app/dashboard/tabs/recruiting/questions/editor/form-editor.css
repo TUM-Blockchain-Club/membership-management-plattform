@@ -1,0 +1,37 @@
+/* Maps Puck's semantic colour tokens (@puckeditor/core 0.24) onto the dashboard's design tokens so the
+   editor chrome follows the dark theme. Loaded only with the form editor. */
+.recruiting-form-editor {
+  --puck-font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --puck-font-family-monospaced: var(--font-geist-mono), ui-monospace, monospace;
+  --puck-color-surface: var(--card);
+  --puck-color-surface-muted: var(--background);
+  --puck-color-surface-subtle: color-mix(in srgb, var(--card) 60%, var(--background));
+  --puck-color-surface-inverse: var(--foreground);
+  --puck-color-border: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --puck-color-border-hover: color-mix(in srgb, var(--foreground) 28%, transparent);
+  --puck-color-border-muted: var(--border);
+  --puck-color-border-inverse: var(--muted-foreground);
+  --puck-color-text: var(--foreground);
+  --puck-color-text-secondary: color-mix(in srgb, var(--foreground) 75%, transparent);
+  --puck-color-text-muted: var(--muted-foreground);
+  --puck-color-text-subtle: color-mix(in srgb, var(--foreground) 35%, transparent);
+  --puck-color-text-inverse: var(--background);
+  --puck-color-interactive: var(--primary);
+  --puck-color-interactive-hover: var(--accent-hover);
+  --puck-color-interactive-active: color-mix(in srgb, var(--primary) 70%, black);
+  --puck-color-interactive-subtle: color-mix(in srgb, var(--primary) 25%, transparent);
+  --puck-color-interactive-soft: color-mix(in srgb, var(--primary) 14%, transparent);
+  --puck-color-interactive-soft-hover: color-mix(in srgb, var(--primary) 22%, transparent);
+  --puck-color-interactive-neutral-hover: var(--muted);
+  --puck-color-interactive-inverse-hover: color-mix(in srgb, var(--foreground) 85%, transparent);
+  --puck-color-interactive-inverse-active: color-mix(in srgb, var(--foreground) 70%, transparent);
+  --puck-color-focus-ring: var(--primary);
+  --puck-color-selection-bg: color-mix(in srgb, var(--primary) 22%, transparent);
+  --puck-color-selection-border: var(--primary);
+  --puck-color-line-placeholder: var(--primary);
+  --puck-color-bg-disabled: var(--muted);
+  --puck-color-text-disabled: var(--muted-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 0.5rem);
+  overflow: hidden;
+}

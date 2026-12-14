@@ -5,7 +5,7 @@
 // Editor tree:
 //   root.props = { title, steps: [Step, ...] }               (steps is a slot that only allows Step)
 //   Step.props = { id, stepKey, title, questions: [...] }    (one fixed Step per website step)
-//   <Question>.props = { id, key, label, help, required, maps_to, ... }   (component name = type)
+//   <Question>.props = { id, fieldKey, label, help, required, maps_to, ... }   (component name = type)
 //
 // Every definition property has a prop, so a definition survives toEditorData → fromEditorData
 // unchanged (tests/recruiting-form-editor.spec.ts checks versions 1 and 2).
@@ -47,7 +47,8 @@ export type EditorOption = { value: string; label: string }
 /** Props of every question component. Empty strings/arrays stand for "not set". */
 export type EditorQuestionProps = {
   id: string
-  key: string
+  /** The field `key` (named differently because Puck spreads props into JSX, where `key` is reserved). */
+  fieldKey: string
   label: string
   help: string
   required: boolean
@@ -85,7 +86,7 @@ export function keyFromEditorId(id: string): string {
 export function emptyQuestionProps(overrides: Partial<EditorQuestionProps> = {}): EditorQuestionProps {
   return {
     id: '',
-    key: '',
+    fieldKey: '',
     label: '',
     help: '',
     required: false,
@@ -103,7 +104,7 @@ export function emptyQuestionProps(overrides: Partial<EditorQuestionProps> = {})
 export function fieldToQuestionProps(field: RecruitingFormField): EditorQuestionProps {
   return emptyQuestionProps({
     id: editorIdForKey(field.key),
-    key: field.key,
+    fieldKey: field.key,
     label: field.label,
     help: field.help ?? '',
     required: field.required,
@@ -161,7 +162,7 @@ export function effectiveQuestionKeys(data: Pick<EditorData, 'root'>): Map<strin
   const keys = new Map<string, string>()
   const used = new Set<string>()
   for (const { item } of listEditorQuestions(data)) {
-    let key = item.props.key?.trim() ?? ''
+    let key = item.props.fieldKey?.trim() ?? ''
     if (!key || used.has(key)) {
       const base = keyFromEditorId(item.props.id)
       key = base

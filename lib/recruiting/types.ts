@@ -383,6 +383,7 @@ export type RecruitingErrorCode =
   | 'missing_variable'
   | 'overlap'
   | 'invalid_state'
+  | 'form_frozen'
 
 export type RecruitingRpcError<E extends RecruitingErrorCode = RecruitingErrorCode> = {
   ok: false
@@ -434,6 +435,11 @@ export type RecruitingTemplateUpdateResult =
 export type RecruitingBookingUrlResult =
   | { ok: true; booking_url: string | null }
   | RecruitingRpcError<'forbidden' | 'invalid_payload'>
+
+/** `recruiting_publish_form_version` (supabase/recruiting_e11_form_editor.sql). */
+export type RecruitingFormPublishResult =
+  | { ok: true; version: number; cycle: RecruitingCycleRow }
+  | (RecruitingRpcError<'forbidden' | 'not_found' | 'conflict' | 'form_frozen' | 'invalid_payload'> & { form_version?: number })
 
 export type RecruitingCycleResult =
   | { ok: true; cycle: RecruitingCycleRow }

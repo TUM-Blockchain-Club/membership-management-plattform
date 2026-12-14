@@ -20,7 +20,7 @@ type Data = adapter.EditorData
 
 const clone = <T>(value: T): T => structuredClone(value)
 const questions = (data: Data) => data.root.props.steps.flatMap((step) => step.props.questions)
-const question = (data: Data, key: string) => questions(data).find((item) => item.props.key === key)!
+const question = (data: Data, key: string) => questions(data).find((item) => item.props.fieldKey === key)!
 const step = (data: Data, key: string) => data.root.props.steps.find((item) => item.props.stepKey === key)!.props
 const edited = (): Data => editFormV2(toEditorData(RECRUITING_FORM_V2), adapter) as Data
 const validate = (data: Data, base: RecruitingFormDefinition = RECRUITING_FORM_V2) => validateFormDefinition(fromEditorData(data, { version: 100 }), { base })
@@ -102,7 +102,7 @@ test('answers to an edited form validate and land in the answers column like the
 
 test('core questions cannot be removed, retyped, re-mapped or have locked properties changed', () => {
   const cases: [string, (data: Data) => void, RegExp][] = [
-    ['remove email', (data) => { const s = step(data, 'about_you'); s.questions = s.questions.filter((item) => item.props.key !== 'email') }, /core question .*cannot be removed/],
+    ['remove email', (data) => { const s = step(data, 'about_you'); s.questions = s.questions.filter((item) => item.props.fieldKey !== 'email') }, /core question .*cannot be removed/],
     ['retype in_munich', (data) => { question(data, 'in_munich').type = 'Checkbox' }, /cannot change its type/],
     ['re-map subject', (data) => { question(data, 'subject').props.maps_to = 'answers' }, /cannot change its type or where/],
     ['make github required', (data) => { question(data, 'github_url').props.required = true }, /can only be reworded/],
@@ -110,7 +110,7 @@ test('core questions cannot be removed, retyped, re-mapped or have locked proper
     ['rename an option value', (data) => { question(data, 'semester').props.options[0].value = 'first' }, /can only be reworded/],
     ['drop a department', (data) => { question(data, 'department_ratings').props.options.pop() }, /can only be reworded/],
     ['change a condition', (data) => { question(data, 'motivation_remote').props.showIfEquals = 'true' }, /can only be reworded/],
-    ['change a key', (data) => { question(data, 'linkedin_url').props.key = 'linkedin' }, /core question .*cannot be removed/],
+    ['change a key', (data) => { question(data, 'linkedin_url').props.fieldKey = 'linkedin' }, /core question .*cannot be removed/],
   ]
   for (const [name, mutate, expected] of cases) {
     const data = clone(toEditorData(RECRUITING_FORM_V2))

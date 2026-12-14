@@ -11,7 +11,7 @@ export const NEW_DETAIL_ID = 'ShortText-99999999-8888-4777-8666-0123456789ab'
 export function editFormV2(data, adapter) {
   const next = structuredClone(data)
   const step = (key) => next.root.props.steps.find((item) => item.props.stepKey === key).props
-  const question = (key) => next.root.props.steps.flatMap((item) => item.props.questions).find((item) => item.props.key === key).props
+  const question = (key) => next.root.props.steps.flatMap((item) => item.props.questions).find((item) => item.props.fieldKey === key).props
 
   next.root.props.title = 'Apply to TBC'
   step('your_story').title = 'Your story so far'
@@ -22,8 +22,8 @@ export function editFormV2(data, adapter) {
 
   // Delete a non-core question and move another one to a later step.
   const story = step('your_story')
-  story.questions = story.questions.filter((item) => item.props.key !== 'own_initiative')
-  const standOut = story.questions.find((item) => item.props.key === 'stand_out')
+  story.questions = story.questions.filter((item) => item.props.fieldKey !== 'own_initiative')
+  const standOut = story.questions.find((item) => item.props.fieldKey === 'stand_out')
   story.questions = story.questions.filter((item) => item !== standOut)
   step('departments').questions.push(standOut)
 

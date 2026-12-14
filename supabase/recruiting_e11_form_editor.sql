@@ -2,8 +2,9 @@
 --
 -- MUST BE APPLIED BEFORE DEPLOYING the platform change that adds /recruiting/questions/edit and
 -- PUT /api/recruiting/cycles/[cycleId]/form (the route calls recruiting_publish_form_version).
--- Apply after supabase/recruiting.sql, recruiting_e0_form_v2.sql, recruiting_e4_mail.sql and
--- recruiting_e9_golive.sql. Idempotent (safe to re-run). Adds no tables and changes no data.
+-- Apply after supabase/recruiting.sql and recruiting_e0_form_v2.sql; it does not depend on
+-- recruiting_e4_mail.sql or recruiting_e9_golive.sql. Idempotent (safe to re-run). Adds no tables and
+-- changes no data.
 --
 -- Board Members (capability `edit_templates`) publish an edited copy of a semester's application
 -- form as a NEW recruiting_form_versions row (published versions stay immutable) and point the

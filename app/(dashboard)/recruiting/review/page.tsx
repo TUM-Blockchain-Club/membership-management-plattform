@@ -5,6 +5,8 @@ import { ReviewQueuePage } from '@/app/dashboard/tabs/recruiting/screening/Revie
 import { loadReviewQueue } from '@/app/dashboard/tabs/recruiting/screening/reviewData'
 import { getRecruitingAccess } from '@/lib/server/recruiting/access'
 import { RecruitingSetupError, resolveSelectedCycle } from '@/lib/server/recruiting/db'
+import { getCycleFormDefinition } from '@/lib/server/recruiting/queries'
+import type { RecruitingFormDefinition } from '@/lib/recruiting/formDefinition'
 
 export const metadata: Metadata = {
   title: 'Review applications – TBC Member Portal',
@@ -14,12 +16,19 @@ export const metadata: Metadata = {
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams
   let data
+  let definition: RecruitingFormDefinition | null = null
   try {
     const access = await getRecruitingAccess()
     if (!access) redirect('/signin')
     if (!access.capabilities.access) redirect('/home')
     const { cycle } = await resolveSelectedCycle(params.cycle, access.db)
-    data = await loadReviewQueue(access.db, cycle, access.member.id)
+    // Editor-made form versions live only in the database.
+    const [queue, form] = await Promise.all([
+      loadReviewQueue(access.db, cycle, access.member.id),
+      cycle ? getCycleFormDefinition(cycle, access.db) : null,
+    ])
+    data = queue
+    definition = form
   } catch (error) {
     if (!(error instanceof RecruitingSetupError)) throw error
     return (
@@ -31,5 +40,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   }
 
   // Keyed by cycle so switching semesters starts a fresh session.
-  return <ReviewQueuePage key={data.cycle?.id ?? 'none'} initial={data} />
+  return <ReviewQueuePage key={data.cycle?.id ?? 'none'} initial={data} definition={definition} />
 }

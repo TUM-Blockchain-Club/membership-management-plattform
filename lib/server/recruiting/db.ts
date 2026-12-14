@@ -5,13 +5,14 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import type { RecruitingCapability, RecruitingCyclePhase, RecruitingRecommendation } from '@/lib/recruiting/constants'
-import type { RecruitingAnswers } from '@/lib/recruiting/formDefinition'
+import type { RecruitingAnswers, RecruitingFormDefinition } from '@/lib/recruiting/formDefinition'
 import type { RecruitingAction } from '@/lib/recruiting/pipeline'
 import type {
   RecruitingBookingUrlResult,
   RecruitingCycle,
   RecruitingCycleResult,
   RecruitingCycleRow,
+  RecruitingFormPublishResult,
   RecruitingManualApplicationResult,
   RecruitingMarkFailedResult,
   RecruitingMarkSentResult,
@@ -173,6 +174,23 @@ export const updateTemplate = (args: { actorMemberId: number; key: string; subje
   rpc<RecruitingTemplateUpdateResult>('recruiting_update_template', {
     p_actor_member_id: args.actorMemberId, p_key: args.key, p_subject: args.subject, p_body_md: args.bodyMd,
   })
+
+// ---------------------------------------------------------------------------------------------
+// Form editor (E11)
+// ---------------------------------------------------------------------------------------------
+
+/** Publishes an edited form as a new version for a semester without applications. Board Members. */
+export const publishFormVersion = (args: { actorMemberId: number; cycleId: string; baseVersion: number; definition: RecruitingFormDefinition }) =>
+  rpc<RecruitingFormPublishResult>('recruiting_publish_form_version', {
+    p_actor_member_id: args.actorMemberId, p_cycle_id: args.cycleId, p_base_version: args.baseVersion, p_definition: args.definition,
+  })
+
+/** Number of applications in a semester (the form is frozen once there is one). */
+export async function countCycleApplications(cycleId: string, db: RecruitingDbClient = getRecruitingDb()): Promise<number> {
+  const { count, error } = await db.from('recruiting_applications').select('id', { count: 'exact', head: true }).eq('cycle_id', cycleId)
+  if (error) fail(error, 'countCycleApplications')
+  return count ?? 0
+}
 
 // ---------------------------------------------------------------------------------------------
 // Outbox (E4)

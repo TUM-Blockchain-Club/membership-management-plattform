@@ -98,7 +98,8 @@ export function statusForRecruitingError(error: string): number {
     case 'invalid_transition':
     case 'duplicate_email':
     case 'overlap':
-    case 'invalid_state': return 409
+    case 'invalid_state':
+    case 'form_frozen': return 409
     case 'rate_limited': return 429
     default: return 400
   }
