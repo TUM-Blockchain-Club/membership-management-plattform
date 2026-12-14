@@ -12,6 +12,7 @@ type RouteContext = {
 type ReviewPayload = {
   status?: string
   reviewNote?: string | null
+  consentReceiptId?: string | null
 }
 
 const REVIEWABLE_STATUSES = new Set(["approved", "rejected"])
@@ -22,16 +23,20 @@ export async function POST(request: Request, context: RouteContext) {
     const payload = (await request.json()) as ReviewPayload
     const status = typeof payload.status === "string" ? payload.status.trim() : ""
     const reviewNote = typeof payload.reviewNote === "string" ? payload.reviewNote.trim() : null
+    const { consentReceiptId } = payload
 
-    if (!REVIEWABLE_STATUSES.has(status)) {
-      return NextResponse.json({ error: "Invalid review status." }, { status: 400 })
+    if (!REVIEWABLE_STATUSES.has(status) || (consentReceiptId != null && typeof consentReceiptId !== "string")) {
+      return NextResponse.json({ error: "Invalid review request." }, { status: 400 })
+    }
+    if (status === "approved" && !consentReceiptId) {
+      return NextResponse.json({ error: "Approval requires a request with recorded publication consent." }, { status: 400 })
     }
 
     const supabase = await createSupabaseServerClient()
     const { user } = await requireNftRequestAdmin(supabase, request)
     const dataClient = getSupabaseAdminClient() ?? supabase
 
-    const { data, error } = await dataClient
+    let pendingRequest = dataClient
       .from("nft_requests")
       .update({
         status,
@@ -40,14 +45,23 @@ export async function POST(request: Request, context: RouteContext) {
         reviewed_by: user?.id ?? null,
       })
       .eq("id", requestId)
-      .select("*")
-      .single()
+      .eq("status", "pending")
+      .neq("asset_state", "burned")
 
-    if (error || !data) {
-      return NextResponse.json(
-        { error: error?.message || "Could not update the NFT request." },
-        { status: 500 }
-      )
+    if (typeof consentReceiptId === "string") {
+      pendingRequest = pendingRequest.eq("consent_receipt_id", consentReceiptId)
+    } else if (consentReceiptId === null) {
+      pendingRequest = pendingRequest.is("consent_receipt_id", null)
+    }
+    const { data, error } = await pendingRequest
+      .select("*")
+      .maybeSingle()
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+    if (!data) {
+      return NextResponse.json({ error: "This request changed after you opened it. Refresh the queue and review it again." }, { status: 409 })
     }
 
     return NextResponse.json(data)

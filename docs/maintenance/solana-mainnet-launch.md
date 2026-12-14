@@ -28,7 +28,10 @@ club collection metadata.
 Use the platform's existing NFT Approvals workflow on an IT-controlled
 workstation. Restore the IT keypair from Vaultwarden into an owner-only file
 and configure the workstation with the same Supabase project as the hosted
-platform. Set these server-only variables in the workstation environment.
+platform. In the hosted queue, open **Review request** and choose **Approve
+request**. The request stays visible as **Awaiting IT mint** or **Awaiting IT
+update** until IT signs the publication. Set these server-only variables in
+the workstation environment.
 
 ```dotenv
 SOLANA_NETWORK=mainnet-beta

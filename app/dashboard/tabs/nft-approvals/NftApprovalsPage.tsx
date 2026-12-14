@@ -19,7 +19,8 @@ export function NftApprovalsPage() {
     chainWritesEnabled,
     error,
     filtered,
-    handleApprove,
+    handleApproveRequest,
+    handlePreview,
     handleApproveClaim,
     handleMint,
     handleRevoke,
@@ -44,6 +45,23 @@ export function NftApprovalsPage() {
     sortOrder,
     updatingId,
   } = useNftApprovals()
+
+  const reviewAction = previewingRequest && previewingRequest.status === 'pending' && network === 'mainnet-beta'
+    ? {
+      label: 'Approve request',
+      description: 'Approval records your review. IT signs the mainnet transaction from the IT workstation.',
+      run: () => void handleApproveRequest(previewingRequest),
+    }
+    : null
+  const publishAction = previewingRequest && chainWritesEnabled && previewingRequest.hasUnpublishedChanges
+    ? {
+      label: previewingRequest.assetAddress ? 'Update NFT' : 'Mint NFT',
+      run: () => void handleMint(previewingRequest.id),
+    }
+    : null
+  const previewSubmitting = Boolean(previewingRequest && (
+    updatingId === previewingRequest.id || mintingId === previewingRequest.id
+  ))
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
@@ -148,7 +166,7 @@ export function NftApprovalsPage() {
               key={request.id}
               request={request}
               chainWritesEnabled={chainWritesEnabled}
-              onApprove={handleApprove}
+              onPreview={handlePreview}
               onApproveClaim={handleApproveClaim}
               onReject={setRejectingId}
               onRevoke={handleRevoke}
@@ -176,15 +194,14 @@ export function NftApprovalsPage() {
 
       {previewingRequest && (
         <MintPreviewModal
-          key={previewingRequest.id}
+          key={previewingRequest.consentReceiptId ?? previewingRequest.id}
           request={previewingRequest}
           network={network}
-          chainWritesEnabled={chainWritesEnabled}
-          isMinting={mintingId === previewingRequest.id}
+          isSubmitting={previewSubmitting}
           error={error}
-          onMint={() => void handleMint(previewingRequest.id)}
+          action={reviewAction ?? publishAction}
           onCancel={() => {
-            if (mintingId !== previewingRequest.id) {
+            if (!previewSubmitting) {
               setPreviewingId(null)
               setError(null)
             }

@@ -15,7 +15,7 @@ import {
   renderAndUploadMembershipAssets,
 } from '@/lib/server/membershipNftAssets'
 import { mintMembershipAsset, updateMembershipAsset } from '@/lib/server/solanaMembership'
-import { assertAssetOnConfiguredNetwork, assertNftChainWriteAccess, NftChainWriteAccessError, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
+import { assertAssetOnConfiguredNetwork, assertNftChainWriteAccess, getConfiguredSolanaNetwork, NftChainWriteAccessError, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -43,6 +43,9 @@ export async function POST(request: Request, context: RouteContext) {
     }
     if (record.request.asset_address) assertAssetOnConfiguredNetwork(record.request.chain_network)
     assertNftChainWriteAccess(request, Boolean(user))
+    if (getConfiguredSolanaNetwork() === 'mainnet-beta' && record.request.status !== 'approved') {
+      return NextResponse.json({ error: 'Approve the request before publishing it on mainnet.' }, { status: 409 })
+    }
 
     const requestedOwnerAddress = record.request.asset_address
       ? null

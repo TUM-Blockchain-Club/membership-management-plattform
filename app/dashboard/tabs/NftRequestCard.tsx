@@ -29,6 +29,8 @@ export interface NFTRequest {
   memberInitials: string
   degreeAtUni: string | null
   requestImage: string
+  consentReceiptId: string | null
+  hasUnpublishedChanges: boolean
   displayName: string
   highlight: string | null
   submittedAt: string
@@ -50,7 +52,7 @@ export interface NFTRequest {
 interface NFTRequestCardProps {
   request: NFTRequest
   chainWritesEnabled: boolean
-  onApprove: (id: string) => void
+  onPreview: (id: string) => void
   onReject: (id: string) => void
   isUpdating?: boolean
   isMinting?: boolean
@@ -71,7 +73,7 @@ const shortenHash = (value: string) => `${value.slice(0, 10)}...${value.slice(-8
 export function NftRequestCard({
   request,
   chainWritesEnabled,
-  onApprove,
+  onPreview,
   onReject,
   isUpdating = false,
   isMinting = false,
@@ -80,7 +82,9 @@ export function NftRequestCard({
   onSyncLifecycle,
   onRevoke,
 }: NFTRequestCardProps) {
-  const isActionable = request.status === "pending"
+  const isPending = request.status === "pending"
+  const awaitsPublication = request.status === "approved" && request.assetState !== "burned" && request.hasUnpublishedChanges
+  const publicationLabel = request.assetAddress ? 'Awaiting IT update' : 'Awaiting IT mint'
   const [imageFailed, setImageFailed] = useState(false)
 
   return (
@@ -110,7 +114,7 @@ export function NftRequestCard({
           ) : (
             <ClockIcon className="h-3 w-3" />
           )}
-          <span className="capitalize">{request.status}</span>
+          <span className="capitalize">{awaitsPublication ? publicationLabel : request.status}</span>
         </Badge>
       </div>
 
@@ -202,23 +206,24 @@ export function NftRequestCard({
         </div>
       </CardContent>
 
-        {isActionable ? (
+        {isPending || awaitsPublication ? (
           <CardFooter className="gap-2 border-white/10 bg-transparent">
             <Button
-              onClick={() => onApprove(request.id)}
+              onClick={() => onPreview(request.id)}
               disabled={isUpdating || isMinting}
               className="flex-1 bg-emerald-500 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:bg-emerald-500/60"
             >
-              {isMinting ? "Minting..." : chainWritesEnabled ? "Approve" : "Preview"}
+              {isMinting ? 'Submitting...' : isPending ? 'Review request'
+                : !chainWritesEnabled ? 'Preview approved request' : request.assetAddress ? 'Update NFT' : 'Mint NFT'}
             </Button>
-            <Button
+            {isPending && <Button
               variant="outline"
               onClick={() => onReject(request.id)}
               disabled={isUpdating || isMinting}
               className="flex-1 border-rose-400/40 text-xs font-semibold text-rose-200 hover:bg-rose-500/10 disabled:border-rose-400/20 disabled:text-rose-200/60"
             >
               Reject
-            </Button>
+            </Button>}
           </CardFooter>
         ) : chainWritesEnabled && request.assetAddress && request.assetState !== 'burned' ? (
           <CardFooter className="flex-wrap gap-2 border-white/10 bg-transparent">
