@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { load } from './helpers/load-ts-module.mjs'
 import { buildRecruitingFixture, fixtureToSql } from './fixtures/recruiting.mjs'
+import { editFormV2, NEW_DETAIL_ID, NEW_EVENT_ID, NEW_SOURCE_ID } from './fixtures/recruiting-form-edit.mjs'
 
 const bin = process.env.PG_BIN || ['/usr/lib/postgresql/17/bin', '/usr/lib/postgresql/16/bin'].find((dir) => existsSync(join(dir, 'initdb')))
 if (!bin) throw new Error('PostgreSQL binaries not found; set PG_BIN')
@@ -665,11 +666,110 @@ try {
   }
   console.log('ok - e10 applies twice; every Board Member creates semesters, edits dates and reopens; the delegate does not')
 
+
+  // --- Form editor (E11): publish an edited copy while a semester has no applications -------------
+  const formEditorMigration = readFileSync('supabase/recruiting_e11_form_editor.sql', 'utf8')
+  {
+    sql(formEditorMigration)
+    sql(formEditorMigration)
+    const json = (file) => JSON.parse(readFileSync(file, 'utf8'))
+    const formDefinition = load('lib/recruiting/formDefinition.ts', { './form-v1.json': { default: json('lib/recruiting/form-v1.json') }, './form-v2.json': { default: json('lib/recruiting/form-v2.json') } })
+    const adapter = load('lib/recruiting/formEditorAdapter.ts', { './formDefinition': formDefinition })
+    const schema = load('lib/recruiting/formSchema.ts', { './formDefinition': formDefinition })
+    const v2 = formDefinition.RECRUITING_FORM_V2
+    const checked = schema.validateFormDefinition(adapter.fromEditorData(editFormV2(adapter.toEditorData(v2), adapter), { version: 2 }), { base: v2 })
+    assert.equal(checked.ok, true, JSON.stringify(checked.issues))
+    const edited = JSON.parse(JSON.stringify(checked.definition))
+    const eventKey = adapter.keyFromEditorId(NEW_EVENT_ID), sourceKey = adapter.keyFromEditorId(NEW_SOURCE_ID), detailKey = adapter.keyFromEditorId(NEW_DETAIL_ID)
+    const FUTURE = 'sose-2031'
+    const publish = (actor, cycle, base, definition) => svc(`public.recruiting_publish_form_version(${actor}, ${q(cycle)}, ${base}, ${j(definition)})`)
+    const sqlCheck = (definition, base = v2) => JSON.parse(scalar(`select coalesce(public.recruiting_check_form_definition(${j(base)}, ${j(definition)}), 'null'::jsonb)::text`))
+
+    // Every shipped version passes the SQL check against itself.
+    for (const version of [1, 2]) {
+      assert.equal(scalar(`select public.recruiting_check_form_definition(definition, definition) is null from public.recruiting_form_versions where version = ${version}`), 't')
+    }
+    assert.equal(sqlCheck(edited), null)
+
+    // Rejections: the SQL agrees with validateFormDefinition on each of them.
+    const change = (key, patch) => ({ ...edited, fields: edited.fields.map((field) => (field.key === key ? { ...field, ...patch } : field)) })
+    const omit = (key, prop) => ({ ...edited, fields: edited.fields.map((field) => { if (field.key !== key) return field; const copy = { ...field }; delete copy[prop]; return copy }) })
+    const yesNo = omit(eventKey, 'maxLength')
+    yesNo.fields = yesNo.fields.map((field) => (field.key === eventKey ? { ...field, type: 'yes_no' } : field))
+    const rejected = [
+      [{ ...edited, fields: edited.fields.filter((field) => field.key !== 'github_url') }, 'github_url', 'core_removed'],
+      [change('github_url', { required: true }), 'github_url', 'core_locked'],
+      [change('hours_per_week', { max: 80 }), 'hours_per_week', 'core_locked'],
+      [change('semester', { options: v2.fields.find((field) => field.key === 'semester').options.map((option, index) => (index ? option : { ...option, value: 'first' })) }), 'semester', 'core_locked'],
+      [change('motivation_remote', { showIf: { field: 'in_munich', equals: true } }), 'motivation_remote', 'core_locked'],
+      [change(eventKey, { maps_to: 'phone' }), eventKey, 'maps_to'],
+      [yesNo, eventKey, 'type'],
+      [omit(eventKey, 'maxLength'), eventKey, 'maxLength'],
+      [change(eventKey, { maxLength: '1000' }), eventKey, 'maxLength'],
+      [change(detailKey, { showIf: { field: sourceKey, equals: 'TikTok' } }), detailKey, 'showIf'],
+      [change('stand_out', { showIf: { field: detailKey, equals: 'x' } }), 'stand_out', 'showIf'],
+      [change(eventKey, { key: 'Bad Key' }), 'Bad Key', 'key'],
+      [change(eventKey, { key: 'proud_projects' }), 'proud_projects', 'key'],
+      [{ ...edited, steps: [...edited.steps].reverse() }, 'steps', 'fixed'],
+      [{ ...edited, steps: edited.steps.map((step) => ({ ...step, title: ' ' })) }, 'steps', 'title'],
+      [change('stand_out', { step: 'about_you' }), 'stand_out', 'step'],
+    ]
+    for (const [definition, field, reason] of rejected) {
+      assert.deepEqual(sqlCheck(definition), { ok: false, error: 'invalid_payload', field, reason }, `${field} ${reason}`)
+      assert.equal(schema.validateFormDefinition(definition, { base: v2 }).ok, false, `TS rejects ${field} ${reason}`)
+    }
+
+    // Permissions, concurrency and the frozen rule.
+    assert.equal(publish(DELEGATE, FUTURE, 2, edited).error, 'forbidden')
+    assert.equal(publish(MEMBER, FUTURE, 2, edited).error, 'forbidden')
+    assert.equal(publish(BOARD, 'sose-2099', 2, edited).error, 'not_found')
+    assert.deepEqual(publish(BOARD, FUTURE, 1, edited), { ok: false, error: 'conflict', field: 'base_version', form_version: 2 })
+    assert.equal(publish(BOARD, OPEN, 1, edited).error, 'form_frozen')
+    assert.equal(publish(BOARD, FUTURE, 2, change('github_url', { required: true })).reason, 'core_locked')
+    assert.equal(scalar(`select count(*) from public.recruiting_form_versions`), '2')
+
+    // Publish: version 100, the cycle points at it, an event records it; published rows stay as they are.
+    const published = publish(BOARD, FUTURE, 2, edited)
+    assert.equal(published.ok, true)
+    assert.equal(published.version, 100)
+    assert.equal(published.cycle.form_version, 100)
+    assert.deepEqual(JSON.parse(scalar(`select definition::text from public.recruiting_form_versions where version = 100`)), { ...edited, version: 100 })
+    assert.deepEqual(JSON.parse(scalar(`select definition::text from public.recruiting_form_versions where version = 2`)), v2)
+    assert.equal(scalar(`select payload::text from public.recruiting_events where cycle_id = '${FUTURE}' and type = 'form_version_published'`), '{"to_version": 100, "from_version": 2}')
+    assert.equal(publish(BOARD, FUTURE, 2, edited).error, 'conflict')
+    const again = publish(PRESIDENT, FUTURE, 100, { ...edited, title: 'Apply again' })
+    assert.equal(again.version, 101)
+    // The version just published is now the base: its core questions are protected the same way.
+    assert.equal(publish(PRESIDENT, FUTURE, 101, change('subject', { maxLength: 10 })).reason, 'core_locked')
+
+    // The SQL validator accepts answers to the edited form and stores the new ones in `answers`.
+    const answers = payload({ [sourceKey]: 'other', [detailKey]: ' A meetup ', [eventKey]: 'ETHMunich', own_initiative: 'not asked any more' })
+    const prepared = JSON.parse(scalar(`select public.recruiting_prepare_application(${j(edited)}, ${j(answers)})::text`))
+    assert.equal(prepared.ok, true)
+    assert.deepEqual(prepared.row.answers, { blockchain_connection: 'Synthetic answer', proud_projects: 'Synthetic answer', stand_out: 'Synthetic answer', [eventKey]: 'ETHMunich', [sourceKey]: 'other', [detailKey]: 'A meetup' })
+    assert.deepEqual(manual(BOARD, FUTURE, payload({ [sourceKey]: 'other' })), { ok: false, error: 'invalid_field', field: detailKey, reason: 'required' })
+    assert.equal(manual(BOARD, FUTURE, payload({ [sourceKey]: 'TikTok' })).reason, 'option')
+    const added = manual(BOARD, FUTURE, answers)
+    assert.equal(added.ok, true)
+    assert.deepEqual(app(added.application_id).answers, prepared.row.answers)
+
+    // Questions are frozen once a semester has applications.
+    assert.deepEqual(publish(BOARD, FUTURE, 101, edited), { ok: false, error: 'form_frozen' })
+    assert.equal(scalar(`select form_version from public.recruiting_cycles where id = '${FUTURE}'`), '101')
+    assert.equal(scalar(`select has_function_privilege('anon', 'public.recruiting_publish_form_version(bigint,text,integer,jsonb)', 'execute')`), 'f')
+    assert.equal(scalar(`select has_function_privilege('authenticated', 'public.recruiting_check_form_definition(jsonb,jsonb)', 'execute')`), 'f')
+    assert.equal(scalar(`select has_function_privilege('service_role', 'public.recruiting_publish_form_version(bigint,text,integer,jsonb)', 'execute')`), 't')
+  }
+  console.log('ok - form editor migration applies twice; publishes checked versions only while a semester has no applications')
+
+  // Re-running the base migration keeps every semester; later files must be re-applied after it.
+  const cyclesBefore = scalar('select count(*) from public.recruiting_cycles')
   sql(migration)
   sql(readFileSync('supabase/recruiting_e9_golive.sql', 'utf8'))
   assert.equal(can(BOARD, 'manage_cycles'), false, 're-running recruiting.sql restores President/VP only')
   sql(readFileSync('supabase/recruiting_e10_board_manage_cycles.sql', 'utf8'))
-  assert.equal(scalar('select count(*) from public.recruiting_cycles'), '6')
+  sql(formEditorMigration)
+  assert.equal(scalar('select count(*) from public.recruiting_cycles'), cyclesBefore)
   assert.equal(can(BOARD, 'manage_cycles'), true, 'e10 re-applied after recruiting.sql')
   assert.equal(can(DELEGATE, 'manage_cycles'), false, 'e10 re-applied after recruiting.sql')
   console.log('PASS: recruiting database')
