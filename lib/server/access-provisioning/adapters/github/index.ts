@@ -411,6 +411,27 @@ export function createGitHubAdapter(
     requiredSecrets: GITHUB_REQUIRED_SECRETS,
     roles: GITHUB_ROLES,
     ruleMetadataLists: ["teams"],
+
+    async listResources(ctx, resourceOptions = {}) {
+      const credentials = await resolveGitHubCredentials(ctx)
+      const client = buildClient(credentials, ctx.signal)
+      const teams = await client.listTeams()
+      const resources = []
+      for (const team of teams) {
+        if (!team.slug?.trim()) continue
+        const members = resourceOptions.includeMembers ? await client.listTeamMembers(team.slug) : undefined
+        resources.push({
+          key: team.slug.trim(),
+          name: team.name ?? null,
+          description: team.description?.trim() || null,
+          memberCount: members ? members.length : null,
+          ...(members
+            ? { members: members.filter((member) => member.login).map((member) => ({ identifier: normalizeIdentifier(member.login) })) }
+            : {}),
+        })
+      }
+      return { kind: "team" as const, resources }
+    },
     capabilities: {
       canList: true,
       canGrant: true,

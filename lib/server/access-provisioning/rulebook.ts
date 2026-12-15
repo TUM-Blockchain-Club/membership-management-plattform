@@ -1,10 +1,12 @@
 import {
-  GOVERNANCE_ROWS,
+  BOARD_ROW,
+  LEADERSHIP_SEATS,
+  NON_ACTIVE_STATUSES,
   RULEBOOK_GROUP_LABELS,
   RULE_METADATA_LIST_KEYS,
   STALE_RULE_MESSAGE,
-  subjectAllowsAdvisors,
-  type MemberCounts,
+  subjectKeyOf,
+  type AccessSummary,
   type RuleChange,
   type RuleMetadataListKey,
   type RuleMetadataPatch,
@@ -12,6 +14,7 @@ import {
   type RulePreviewEntry,
   type RulePreviewKind,
   type RuleSubjectType,
+  type RulebookCell,
   type RulebookGroup,
   type RulebookPlatform,
   type RulebookRow,
@@ -19,21 +22,27 @@ import {
   type RulebookRule,
 } from "@/lib/accessRules"
 import {
-  isActivePolicyMember,
-  isAdvisorMember,
-  resolveGovernanceRole,
+  resolveBoardPosition,
+  resolveMemberStatus,
   type PolicyMember,
 } from "./policy"
 import {
+  NO_ACCESS_METADATA_KEY,
+  REPLACE_LISTS_METADATA_KEY,
   evaluateEntitlementsFromStoredRules,
+  indexStoredRules,
+  isNoAccessRule,
+  resolveMemberAccess,
+  type ResolvedMemberAccess,
   type StoredAccessGrant,
   type StoredAccessRule,
 } from "./rulesStore"
 import type { DesiredEntitlement } from "./types"
 
 /**
- * Pure logic behind the access rulebook editor: matrix rows, validation of one
- * rule change, and an in-memory preview of its effect. No I/O and no platform calls.
+ * Pure logic behind the access rulebook editor: the row tree, what each cell gives and
+ * inherits, validation of one rule change, and an in-memory preview of its effect.
+ * No I/O and no platform calls.
  */
 
 export type RulebookMember = PolicyMember & { Name?: string | null }
@@ -47,8 +56,7 @@ export class RuleChangeError extends Error {
   }
 }
 
-const SUBJECT_TYPES: readonly RuleSubjectType[] = ["default", "governance_role", "department"]
-const LEADERSHIP_ROLES = new Set<string>(["head_of_it", "president", "vice_president"])
+const SUBJECT_TYPES: readonly RuleSubjectType[] = ["default", "governance_role", "department", "status", "member"]
 /**
  * Department values that name a leadership position. Those members are covered by
  * the Leadership rows, so they only get a department row once a rule exists for them.
@@ -82,52 +90,168 @@ function departmentParts(member: PolicyMember): string[] {
   return parts
 }
 
-function countMembers(members: readonly PolicyMember[]): MemberCounts {
-  let activeMembers = 0
-  let advisors = 0
-  for (const member of members) {
-    if (isActivePolicyMember(member)) activeMembers += 1
-    else if (isAdvisorMember(member)) advisors += 1
-  }
-  return { activeMembers, advisors }
+const memberName = (member: RulebookMember) => member.Name?.trim() || `Member #${member.id}`
+const byName = (a: RulebookMember, b: RulebookMember) => memberName(a).localeCompare(memberName(b))
+
+/** "Head of Legal & Finance" for a department, "Head of legal and finance" from a stored seat. */
+function seatLabel(position: string, department?: string) {
+  if (department?.trim()) return `Head of ${department.trim()}`
+  const words = position.replace(/^head_of_/, "").replace(/_/g, " ")
+  return `Head of ${position === "head_of_it" ? "IT" : words.charAt(0).toUpperCase() + words.slice(1)}`
 }
 
 /**
- * Matrix rows: everyone, the governance roles in fixed order, then every department
- * that members use or that already has a rule. Counts only, never names.
+ * The matrix rows, as a tree:
+ * - Active members (the `default` rule), listing every active member;
+ * - Leadership: President and Vice President, each listing its holder;
+ * - Board members, listing one row per department head seat, each listing its holder;
+ * - Departments, each listing its active members;
+ * - one row per other status, listing its members.
+ * Seats and departments that have a rule but no member stay listed.
  */
 export function buildRulebookRows(
-  members: readonly PolicyMember[],
+  members: readonly RulebookMember[],
   rules: readonly StoredAccessRule[],
 ): { groups: RulebookGroup[]; rows: RulebookRow[] } {
-  const rows: RulebookRow[] = [
-    {
-      subjectType: "default",
-      subjectValue: "*",
-      label: RULEBOOK_GROUP_LABELS.everyone,
-      group: "everyone",
-      ...countMembers(members),
-    },
-  ]
-
-  const governanceRoles = new Map(members.map((member) => [member, resolveGovernanceRole(member)]))
-  for (const row of GOVERNANCE_ROWS) {
-    rows.push({
-      subjectType: "governance_role",
-      subjectValue: row.value,
-      label: row.label,
-      group: row.group,
-      ...countMembers(members.filter((member) => governanceRoles.get(member) === row.value)),
-    })
+  const rows: RulebookRow[] = []
+  const memberCounts = new Map<RulebookRowGroup, Set<number>>()
+  const count = (group: RulebookRowGroup, list: readonly RulebookMember[]) => {
+    const set = memberCounts.get(group) ?? new Set<number>()
+    for (const member of list) set.add(member.id)
+    memberCounts.set(group, set)
   }
 
-  const departments = new Map<string, { value: string; fromRule: boolean; members: PolicyMember[] }>()
-  for (const member of members) {
+  const addRow = (row: Omit<RulebookRow, "subjectKey" | "childCount" | "depth"> & { depth?: number }) => {
+    const parent = row.parentId ? rows.find((item) => item.id === row.parentId) : undefined
+    const full: RulebookRow = {
+      ...row,
+      subjectKey: subjectKeyOf(row.subjectType, row.subjectValue),
+      depth: row.depth ?? (parent ? parent.depth + 1 : 0),
+      childCount: 0,
+    }
+    if (parent) parent.childCount += 1
+    rows.push(full)
+    return full
+  }
+
+  const addMembers = (parent: RulebookRow, list: readonly RulebookMember[], describe: (member: RulebookMember) => string | undefined) => {
+    for (const member of [...list].sort(byName)) {
+      addRow({
+        id: `${parent.id}>member:${member.id}`,
+        subjectType: "member",
+        subjectValue: String(member.id),
+        label: memberName(member),
+        description: describe(member),
+        group: parent.group,
+        parentId: parent.id,
+        memberCount: 1,
+      })
+    }
+  }
+
+  const status = new Map(members.map((member) => [member, resolveMemberStatus(member)]))
+  const active = members.filter((member) => status.get(member) === "Active")
+  const positions = new Map(active.map((member) => [member, resolveBoardPosition(member)]))
+  const departmentsOf = (member: RulebookMember) => departmentParts(member).join(", ") || undefined
+  const describeMember = (member: RulebookMember) =>
+    [status.get(member) ?? ((member.Status ?? member.status)?.trim() || "No status"), departmentsOf(member)]
+      .filter(Boolean)
+      .join(" · ")
+
+  // Active members.
+  const activeRow = addRow({
+    id: "default:*",
+    subjectType: "default",
+    subjectValue: "*",
+    label: RULEBOOK_GROUP_LABELS.active,
+    group: "active",
+    parentId: null,
+    memberCount: active.length,
+  })
+  addMembers(activeRow, active, departmentsOf)
+  count("active", active)
+
+  // Leadership seats.
+  for (const seat of LEADERSHIP_SEATS) {
+    const holders = active.filter((member) => positions.get(member) === seat.value)
+    const row = addRow({
+      id: `governance_role:${seat.value}`,
+      subjectType: "governance_role",
+      subjectValue: seat.value,
+      label: seat.label,
+      description: holders.map(memberName).join(", ") || "Vacant",
+      group: "leadership",
+      parentId: null,
+      depth: 0,
+      memberCount: holders.length,
+    })
+    addMembers(row, holders, departmentsOf)
+    count("leadership", holders)
+  }
+
+  // Board and the department head seats.
+  const heads = active.filter((member) => {
+    const position = positions.get(member)
+    return position !== null && position !== undefined && position !== "president" && position !== "vice_president"
+  })
+  const boardOnly = active.filter((member) => {
+    const position = positions.get(member)
+    return position === null && normalize(member.Role ?? member.role) === "board member"
+  })
+  const boardRow = addRow({
+    id: `governance_role:${BOARD_ROW.value}`,
+    subjectType: "governance_role",
+    subjectValue: BOARD_ROW.value,
+    label: BOARD_ROW.label,
+    group: "board",
+    parentId: null,
+    memberCount: heads.length + boardOnly.length,
+  })
+  count("board", [...heads, ...boardOnly])
+  const seats = new Map<string, { label: string; holders: RulebookMember[] }>()
+  for (const member of heads) {
+    const position = positions.get(member) as string
+    const department = (member.Department ?? member.department ?? "").trim()
+    const seat = seats.get(position) ?? { label: seatLabel(position, department), holders: [] }
+    seat.holders.push(member)
+    seats.set(position, seat)
+  }
+  for (const rule of rules) {
+    if (rule.subject_type !== "governance_role") continue
+    const value = rule.subject_value.trim()
+    if (value.startsWith("head_of_") && !seats.has(value)) seats.set(value, { label: seatLabel(value), holders: [] })
+  }
+  for (const [position, seat] of [...seats.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label))) {
+    const row = addRow({
+      id: `governance_role:${position}`,
+      subjectType: "governance_role",
+      subjectValue: position,
+      label: seat.label,
+      description: seat.holders.map(memberName).join(", ") || "Vacant",
+      group: "board",
+      parentId: boardRow.id,
+      memberCount: seat.holders.length,
+    })
+    addMembers(row, seat.holders, departmentsOf)
+  }
+  // Board members without a department have no seat, so they are listed directly.
+  addMembers(boardRow, boardOnly, () => "Board member without a department")
+
+  // Departments, with their active members.
+  const departments = new Map<string, { value: string; fromRule: boolean; members: RulebookMember[] }>()
+  for (const member of active) {
     for (const part of departmentParts(member)) {
       const key = part.toLowerCase()
       const entry = departments.get(key) ?? { value: part, fromRule: false, members: [] }
       entry.members.push(member)
       departments.set(key, entry)
+    }
+  }
+  for (const member of members) {
+    // A department only non-active members name still gets a row, so its rule stays reachable.
+    for (const part of departmentParts(member)) {
+      const key = part.toLowerCase()
+      if (!departments.has(key)) departments.set(key, { value: part, fromRule: false, members: [] })
     }
   }
   for (const rule of rules) {
@@ -139,33 +263,165 @@ export function buildRulebookRows(
     if (!entry) departments.set(key, { value, fromRule: true, members: [] })
     else if (!entry.fromRule) Object.assign(entry, { value, fromRule: true })
   }
-
-  const departmentRows = [...departments.entries()]
+  const departmentEntries = [...departments.entries()]
     .filter(([key, entry]) => entry.fromRule || !LEADERSHIP_DEPARTMENT_VALUES.has(key))
-    .map(([, entry]): RulebookRow => ({
+    .sort((a, b) => a[1].value.localeCompare(b[1].value))
+  for (const [, entry] of departmentEntries) {
+    const row = addRow({
+      id: `department:${entry.value.toLowerCase()}`,
       subjectType: "department",
       subjectValue: entry.value,
       label: entry.value,
       group: "departments",
-      ...countMembers(entry.members),
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label))
-  rows.push(...departmentRows)
-
-  const departmentKeys = new Set(departmentRows.map((row) => row.subjectValue.toLowerCase()))
-  const inGroup: Record<RulebookRowGroup, (member: PolicyMember) => boolean> = {
-    everyone: () => true,
-    leadership: (member) => LEADERSHIP_ROLES.has(governanceRoles.get(member) ?? ""),
-    board: (member) => governanceRoles.get(member) === "board_member",
-    departments: (member) => departmentParts(member).some((part) => departmentKeys.has(part.toLowerCase())),
+      parentId: null,
+      memberCount: entry.members.length,
+    })
+    addMembers(row, entry.members, (member) => {
+      const position = positions.get(member)
+      return position ? (position === "president" ? "President" : position === "vice_president" ? "Vice President" : "Head") : undefined
+    })
+    count("departments", entry.members)
   }
-  const groups = (Object.keys(inGroup) as RulebookRowGroup[]).map((id) => ({
+
+  // Every other status.
+  for (const value of NON_ACTIVE_STATUSES) {
+    const list = members.filter((member) => status.get(member) === value)
+    const row = addRow({
+      id: `status:${value}`,
+      subjectType: "status",
+      subjectValue: value,
+      label: value,
+      group: "statuses",
+      parentId: null,
+      memberCount: list.length,
+    })
+    addMembers(row, list, describeMember)
+    count("statuses", list)
+  }
+
+  const groups = (Object.keys(RULEBOOK_GROUP_LABELS) as RulebookRowGroup[]).map((id) => ({
     id,
     label: RULEBOOK_GROUP_LABELS[id],
-    ...countMembers(members.filter(inGroup[id])),
+    memberCount: memberCounts.get(id)?.size ?? 0,
   }))
-
   return { groups, rows }
+}
+
+const LEVEL_LABELS = { member: "this member's own rule", explicit_grant: "a personal grant", board: BOARD_ROW.label } as const
+
+function sourceLabel(access: ResolvedMemberAccess, rowLabel: (subjectKey: string) => string | undefined): string | null {
+  if (!access.level) return null
+  const fromRow = access.rule && access.level !== "member" ? rowLabel(subjectKeyOf(access.rule.subject_type, access.rule.subject_value)) : undefined
+  if (fromRow) return fromRow
+  if (access.level === "member" || access.level === "explicit_grant" || access.level === "board") return LEVEL_LABELS[access.level]
+  const value = access.rule?.subject_value ?? ""
+  if (access.level === "status") return access.rule?.subject_type === "default" ? RULEBOOK_GROUP_LABELS.active : value
+  if (access.level === "position") {
+    return LEADERSHIP_SEATS.find((seat) => seat.value === value)?.label ?? seatLabel(value)
+  }
+  return value
+}
+
+function listsOf(metadata: Record<string, unknown>): AccessSummary["lists"] {
+  const lists: AccessSummary["lists"] = {}
+  for (const key of RULE_METADATA_LIST_KEYS) {
+    const list = metadata[key]
+    if (Array.isArray(list) && list.length) lists[key] = list.filter((item): item is string => typeof item === "string")
+  }
+  return lists
+}
+
+const summarize = (access: ResolvedMemberAccess, rowLabel: (subjectKey: string) => string | undefined): AccessSummary => ({
+  role: access.role,
+  source: sourceLabel(access, rowLabel),
+  lists: access.role ? listsOf(access.metadata) : {},
+})
+
+const sameLists = (a: AccessSummary["lists"], b: AccessSummary["lists"]) =>
+  RULE_METADATA_LIST_KEYS.every((key) => {
+    const left = (a[key] ?? []).map(normalize).sort()
+    const right = (b[key] ?? []).map(normalize).sort()
+    return left.length === right.length && left.every((item, index) => item === right[index])
+  })
+
+/** Which row a row inherits from, for the rows that are not members. */
+function parentSubjectKey(row: RulebookRow): string | null {
+  if (row.subjectType === "governance_role") {
+    return row.subjectValue.startsWith("head_of_") ? subjectKeyOf("governance_role", BOARD_ROW.value) : subjectKeyOf("default", "*")
+  }
+  return row.subjectType === "department" ? subjectKeyOf("default", "*") : null
+}
+
+/**
+ * What every row gives on every platform, with and without its own rule. Member rows
+ * run the real evaluator; the other rows follow the row they inherit from, so a
+ * department or seat whose rule differs from the row above it is highlighted.
+ */
+export function buildRulebookCells(
+  rows: readonly RulebookRow[],
+  members: readonly RulebookMember[],
+  rules: readonly StoredAccessRule[],
+  grants: readonly StoredAccessGrant[],
+  platformIds: readonly string[],
+  options: { now?: () => Date } = {},
+): Record<string, Partial<Record<string, RulebookCell>>> {
+  const cells: Record<string, Partial<Record<string, RulebookCell>>> = {}
+  const membersById = new Map(members.map((member) => [String(member.id), member]))
+  const subjectRows = new Map<string, RulebookRow>()
+  for (const row of rows) if (!subjectRows.has(row.subjectKey)) subjectRows.set(row.subjectKey, row)
+
+  for (const platformId of platformIds) {
+    const index = indexStoredRules(rules, grants, platformId, options.now)
+    const groupCells = new Map<string, RulebookCell>()
+
+    const groupCell = (row: RulebookRow): RulebookCell => {
+      const cached = groupCells.get(row.subjectKey)
+      if (cached) return cached
+      const parentKey = parentSubjectKey(row)
+      const parentRow = parentKey ? subjectRows.get(parentKey) : undefined
+      const inherited: AccessSummary = parentRow ? groupCell(parentRow).effective : { role: null, source: null, lists: {} }
+      const rule = index.byKey.get(`${row.subjectType}|${normalize(row.subjectValue)}`)
+      const role = rule?.target_role?.trim() || null
+      let cell: RulebookCell
+      if (rule && (role || isNoAccessRule(rule))) {
+        const lists = role ? listsOf(isPlainObject(rule.metadata) ? rule.metadata : {}) : {}
+        const merged: AccessSummary["lists"] = {}
+        for (const key of RULE_METADATA_LIST_KEYS) {
+          const all = [...(inherited.role ? inherited.lists[key] ?? [] : []), ...(lists[key] ?? [])]
+          const unique = [...new Map(all.map((item) => [normalize(item), item])).values()]
+          if (role && unique.length) merged[key] = unique
+        }
+        const effective = { role, source: row.label, lists: merged }
+        cell = { effective, inherited, differs: Boolean(parentRow) && normalize(role) !== normalize(inherited.role) }
+      } else {
+        cell = { effective: inherited, inherited, differs: false }
+      }
+      groupCells.set(row.subjectKey, cell)
+      return cell
+    }
+
+    for (const [key, row] of subjectRows) {
+      const target = (cells[key] ??= {})
+      if (row.subjectType !== "member") {
+        target[platformId] = groupCell(row)
+        continue
+      }
+      const member = membersById.get(row.subjectValue)
+      if (!member) continue
+      const rowLabel = (subjectKey: string) => subjectRows.get(subjectKey)?.label
+      const effective = summarize(resolveMemberAccess(member, index), rowLabel)
+      const inherited = summarize(resolveMemberAccess(member, index, { skipMember: true }), rowLabel)
+      const hasRule = index.byKey.has(`member|${normalize(row.subjectValue)}`)
+      target[platformId] = {
+        effective,
+        inherited,
+        differs:
+          hasRule &&
+          (normalize(effective.role) !== normalize(inherited.role) || !sameLists(effective.lists, inherited.lists)),
+      }
+    }
+  }
+  return cells
 }
 
 export function toRulebookRule(rule: StoredAccessRule): RulebookRule {
@@ -175,6 +431,7 @@ export function toRulebookRule(rule: StoredAccessRule): RulebookRule {
     subjectType: rule.subject_type,
     subjectValue: rule.subject_value,
     targetRole: rule.target_role?.trim() || null,
+    noAccess: isNoAccessRule(rule),
     enabled: rule.enabled,
     version: rule.version,
     metadata: isPlainObject(rule.metadata) ? rule.metadata : {},
@@ -233,7 +490,7 @@ function parseList(key: RuleMetadataListKey, value: unknown): string[] {
 /** Checks the request's shape. Rulebook-specific checks happen in `validateRuleChange`. */
 export function parseRuleChange(body: unknown): RuleChange {
   if (!isPlainObject(body)) throw new RuleChangeError("Send the rule change as a JSON object.")
-  const { platformId, subjectType, subjectValue, targetRole, enabled, expectedVersion, metadataPatch } = body
+  const { platformId, subjectType, subjectValue, targetRole, noAccess, enabled, expectedVersion, metadataPatch } = body
 
   if (typeof platformId !== "string" || !platformId.trim()) throw new RuleChangeError("Choose a platform.")
   if (!SUBJECT_TYPES.includes(subjectType as RuleSubjectType)) throw new RuleChangeError("Unknown rule row.")
@@ -243,6 +500,7 @@ export function parseRuleChange(body: unknown): RuleChange {
   if (targetRole !== null && (typeof targetRole !== "string" || targetRole.length > MAX_ROLE_LENGTH)) {
     throw new RuleChangeError("Choose a role from the list, or Not set.")
   }
+  if (noAccess !== undefined && typeof noAccess !== "boolean") throw new RuleChangeError("No access must be on or off.")
   if (typeof enabled !== "boolean") throw new RuleChangeError("Say whether the rule is enabled.")
   if (expectedVersion !== null && !(Number.isInteger(expectedVersion) && (expectedVersion as number) >= 1)) {
     throw new RuleChangeError("Reload the rules and try again.")
@@ -252,22 +510,24 @@ export function parseRuleChange(body: unknown): RuleChange {
   if (metadataPatch !== undefined) {
     if (!isPlainObject(metadataPatch)) throw new RuleChangeError("Unsupported rule settings.")
     for (const [key, value] of Object.entries(metadataPatch)) {
-      if (key === "allowAdvisors") {
-        if (typeof value !== "boolean") throw new RuleChangeError("Include advisors must be on or off.")
-        patch.allowAdvisors = value
+      if (key === "replaceLists") {
+        if (typeof value !== "boolean") throw new RuleChangeError("Replace inherited lists must be on or off.")
+        patch.replaceLists = value
       } else if ((RULE_METADATA_LIST_KEYS as readonly string[]).includes(key)) {
         patch[key as RuleMetadataListKey] = parseList(key as RuleMetadataListKey, value)
       } else {
-        throw new RuleChangeError("Only advisors, groups, teams, collections and teamspaces can be edited here.")
+        throw new RuleChangeError("Only groups, teams, collections and teamspaces can be edited here.")
       }
     }
   }
 
+  const role = typeof targetRole === "string" && targetRole.trim() ? targetRole.trim() : null
   return {
     platformId: platformId.trim(),
     subjectType: subjectType as RuleSubjectType,
     subjectValue: subjectValue.trim(),
-    targetRole: typeof targetRole === "string" && targetRole.trim() ? targetRole.trim() : null,
+    targetRole: role,
+    noAccess: role === null && noAccess === true,
     enabled,
     metadataPatch: patch,
     expectedVersion: expectedVersion as number | null,
@@ -285,13 +545,17 @@ export function validateRuleChange(
 ): RulebookRow {
   const { platform, rows, existing } = context
   if (!platform) throw new RuleChangeError("Unknown platform.")
-  if (change.targetRole !== null && !platform.roles.some((role) => role.id === change.targetRole)) {
-    throw new RuleChangeError(`"${change.targetRole}" is not a ${platform.name} role.`)
+  if (change.targetRole !== null) {
+    const role = platform.roles.find((item) => item.id === change.targetRole)
+    // A disabled role is refused unless the stored rule already has it, so other edits still save.
+    const keeps = existing?.target_role?.trim() === change.targetRole
+    if (!role) throw new RuleChangeError(`"${change.targetRole}" is not a ${platform.name} role.`)
+    if (role.disabled && !keeps) throw new RuleChangeError(role.note ?? `${role.label} can't be assigned on ${platform.name}.`)
   }
   const row = findRow(rows, change.subjectType, change.subjectValue)
   if (!row) throw new RuleChangeError("This row is not in the rulebook.")
-  if (change.metadataPatch.allowAdvisors !== undefined && !subjectAllowsAdvisors(change.subjectType)) {
-    throw new RuleChangeError("Advisors can only be included on department and everyone rules.")
+  if (change.metadataPatch.replaceLists !== undefined && change.subjectType !== "member") {
+    throw new RuleChangeError("Only a member's rule can replace the lists it inherits.")
   }
   for (const key of RULE_METADATA_LIST_KEYS) {
     if (change.metadataPatch[key] === undefined) continue
@@ -307,10 +571,15 @@ export function validateRuleChange(
 export function mergeRuleMetadata(
   current: Record<string, unknown>,
   patch: RuleMetadataPatch,
+  options: { noAccess?: boolean } = {},
 ): Record<string, unknown> {
   const next: Record<string, unknown> = { ...current }
-  if (patch.allowAdvisors === true) next.allowAdvisors = true
-  else if (patch.allowAdvisors === false) delete next.allowAdvisors
+  // Replaced by status and member rules; dropped on the next save of any rule that still has it.
+  delete next.allowAdvisors
+  if (options.noAccess) next[NO_ACCESS_METADATA_KEY] = true
+  else delete next[NO_ACCESS_METADATA_KEY]
+  if (patch.replaceLists === true) next[REPLACE_LISTS_METADATA_KEY] = true
+  else if (patch.replaceLists === false) delete next[REPLACE_LISTS_METADATA_KEY]
   for (const key of RULE_METADATA_LIST_KEYS) {
     const list = patch[key]
     if (list === undefined || (list.length === 0 && !(key in current))) continue
@@ -348,11 +617,14 @@ export function planRuleSave(
   if ((existing?.version ?? null) !== change.expectedVersion) {
     throw new RuleChangeError(STALE_RULE_MESSAGE, 409)
   }
-  if (!existing && change.targetRole === null) {
-    throw new RuleChangeError("Choose a role to create this rule.")
+  const adjustsLists =
+    change.subjectType === "member" &&
+    RULE_METADATA_LIST_KEYS.some((key) => (change.metadataPatch[key]?.length ?? 0) > 0 || change.metadataPatch.replaceLists)
+  if (!existing && change.targetRole === null && !change.noAccess && !adjustsLists) {
+    throw new RuleChangeError("Choose a role or No access to create this rule.")
   }
   const currentMetadata = existing && isPlainObject(existing.metadata) ? existing.metadata : {}
-  const metadata = mergeRuleMetadata(currentMetadata, change.metadataPatch)
+  const metadata = mergeRuleMetadata(currentMetadata, change.metadataPatch, { noAccess: change.noAccess })
   const proposed: StoredAccessRule = {
     id: existing?.id ?? "proposed-rule",
     platform_id: change.platformId,

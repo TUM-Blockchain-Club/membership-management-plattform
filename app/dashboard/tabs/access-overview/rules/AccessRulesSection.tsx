@@ -27,6 +27,7 @@ export function AccessRulesSection() {
   const platform = cell && data?.platforms.find((item) => item.id === cell.platformId)
   const row = cell && data?.rows.find((item) => item.subjectType === cell.subjectType && item.subjectValue === cell.subjectValue)
   const rule = cell && data ? findCellRule(data.rules, cell) : undefined
+  const ruleCell = row && data ? data.cells[row.subjectKey]?.[row && cell ? cell.platformId : ''] : undefined
 
   function openEditor(key: CellKey, opener: HTMLElement) {
     openerRef.current = opener
@@ -39,8 +40,10 @@ export function AccessRulesSection() {
       <header className="flex flex-col gap-2">
         <h3 id="access-rules-heading" className="text-xl font-semibold tracking-tight">Rules</h3>
         <p className="text-sm text-muted-foreground">
-          Which role each group of members should have on each platform. Saving changes a rule and records it in the
-          audit log; nothing is sent to a platform from here. The Platform access tab then shows who needs changing.
+          Which role each group of members should have on each platform. Expand a row to set a seat or a single
+          member apart; the most specific rule wins, and highlighted cells differ from what they would inherit. Saving
+          changes a rule and records it in the audit log; nothing is sent to a platform from here. The Platform access
+          tab then shows who needs changing.
         </p>
       </header>
 
@@ -85,6 +88,7 @@ export function AccessRulesSection() {
         platform={platform || undefined}
         row={row || undefined}
         rule={rule}
+        cell={ruleCell}
         onSaved={() => mutate()}
         onReload={() => mutate()}
         returnFocusTo={openerRef}

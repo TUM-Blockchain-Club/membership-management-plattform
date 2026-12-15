@@ -1,7 +1,7 @@
 import {
-  isActivePolicyMember,
-  isAdvisorMember,
+  resolveBoardPosition,
   resolveMemberEmail,
+  resolveMemberStatus,
   resolveGovernanceRole,
   type EvaluateEntitlementsOptions,
   type GitHubRepoGrant,
@@ -14,6 +14,8 @@ export type AccessRuleSubjectType =
   | "governance_role"
   | "department"
   | "explicit_grant"
+  | "status"
+  | "member"
 
 export interface StoredAccessRule {
   id: string
@@ -296,19 +298,227 @@ export async function loadAccessProvisioningState(
   return { rules, grants }
 }
 
+/** The level of the rulebook a member's access comes from, most specific first. */
+export type AccessRuleLevel =
+  | "member"
+  | "explicit_grant"
+  | "position"
+  | "board"
+  | "department"
+  | "status"
+
+/** Metadata flag for a rule that gives "No access" and stops the levels below it. */
+export const NO_ACCESS_METADATA_KEY = "noAccess"
+/** Metadata flag for a member rule whose groups, teams and collections replace the inherited ones. */
+export const REPLACE_LISTS_METADATA_KEY = "replaceLists"
+
+export const isNoAccessRule = (rule: Pick<StoredAccessRule, "target_role" | "metadata">) =>
+  !rule.target_role?.trim() && asPlainObject(rule.metadata)[NO_ACCESS_METADATA_KEY] === true
+
+export interface ResolvedMemberAccess {
+  /** The role the member should have, or null for no access. */
+  role: string | null
+  /** The level that decided, or null when no rule applies at all. */
+  level: AccessRuleLevel | null
+  /** The rule that decided (`explicit_grant` has none when the grant names its role). */
+  rule?: StoredAccessRule
+  metadata: Record<string, unknown>
+}
+
+export interface RuleIndex {
+  platformId: string
+  byKey: Map<string, StoredAccessRule>
+  grantsByMember: Map<number, StoredAccessGrant[]>
+  wildcardExplicitRule?: StoredAccessRule
+}
+
+const ruleKey = (subjectType: AccessRuleSubjectType, subjectValue: string) =>
+  `${subjectType}|${normalizeText(subjectValue)}`
+
+/** Indexes the enabled rules and active grants of one platform. */
+export function indexStoredRules(
+  rules: readonly StoredAccessRule[],
+  grants: readonly StoredAccessGrant[],
+  platformId: AdapterId,
+  now: () => Date = () => new Date(),
+): RuleIndex {
+  const platform = normalizeText(platformId)
+  const nowMs = now().getTime()
+  const byKey = new Map<string, StoredAccessRule>()
+  for (const rule of rules) {
+    if (!rule.enabled || normalizeText(rule.platform_id) !== platform) continue
+    const key = ruleKey(rule.subject_type, rule.subject_value)
+    if (!byKey.has(key)) byKey.set(key, rule)
+  }
+  const grantsByMember = new Map<number, StoredAccessGrant[]>()
+  for (const grant of grants) {
+    if (normalizeText(grant.platform_id) !== platform || !isStoredGrantActive(grant, nowMs)) continue
+    const list = grantsByMember.get(grant.member_id) ?? []
+    list.push(grant)
+    grantsByMember.set(grant.member_id, list)
+  }
+  return {
+    platformId: platform,
+    byKey,
+    grantsByMember,
+    wildcardExplicitRule: byKey.get(ruleKey("explicit_grant", "*")),
+  }
+}
+
+interface LevelCandidate {
+  level: AccessRuleLevel
+  rules: StoredAccessRule[]
+  /** A personal grant, which decides like a rule but is stored in the grants table. */
+  grant?: { role: string; metadata: Record<string, unknown>[]; rule?: StoredAccessRule }
+}
+
 /**
- * Pure evaluator resolving DesiredEntitlement[] for `platformId` directly from
- * Supabase-stored `access_provisioning_rules` and `access_provisioning_grants`.
- *
- * Precedence for active members:
- * 1. Matching enabled `governance_role` rule with a non-null `target_role`
- * 2. Active, non-expired `StoredAccessGrant` (using `grant.role` or the
- *    platform's `explicit_grant` rule `target_role`)
- * 3. Matching enabled `department` rule with a non-null `target_role`
- * 4. Enabled `default` (`*`) rule with a non-null `target_role`
- *
- * Non-active members (Passive / Left / Kicked out / Alumni / etc.) ALWAYS
- * resolve to zero entitlements regardless of rules or stale grants.
+ * The rules that apply to a member, most specific first:
+ * member → personal grant → board seat (President, Vice President, Head of …) → Board →
+ * department → status. Active members' status rule is the `default` `*` rule; every
+ * other status has its own `status` rule, and only member rules apply above it.
+ */
+function memberLevels(member: PolicyMember, index: RuleIndex, options: { skipMember?: boolean }): LevelCandidate[] {
+  const get = (type: AccessRuleSubjectType, value: string) => index.byKey.get(ruleKey(type, value))
+  const levels: LevelCandidate[] = []
+  const push = (level: AccessRuleLevel, rules: (StoredAccessRule | undefined)[]) => {
+    const present = rules.filter((rule): rule is StoredAccessRule => Boolean(rule))
+    if (present.length) levels.push({ level, rules: present })
+  }
+
+  if (!options.skipMember) push("member", [get("member", String(member.id))])
+
+  const status = resolveMemberStatus(member)
+  if (status !== "Active") {
+    if (status) push("status", [get("status", status)])
+    return levels
+  }
+
+  const memberGrants = index.grantsByMember.get(member.id) ?? []
+  const latestGrant = memberGrants[memberGrants.length - 1]
+  if (latestGrant) {
+    const explicitRule =
+      (latestGrant.role ? get("explicit_grant", latestGrant.role) : undefined) ?? index.wildcardExplicitRule
+    const role = latestGrant.role?.trim() || explicitRule?.target_role?.trim()
+    if (role) {
+      levels.push({
+        level: "explicit_grant",
+        rules: [],
+        grant: { role, metadata: memberGrants.map((grant) => asPlainObject(grant.metadata)), rule: explicitRule },
+      })
+    }
+  }
+
+  const position = resolveBoardPosition(member)
+  if (position) push("position", [get("governance_role", position)])
+  const governance = resolveGovernanceRole(member)
+  // President and Vice President have their own rows; the Board rule covers the department heads.
+  if (governance === "board_member" || governance === "head_of_it") push("board", [get("governance_role", "board_member")])
+  push("department", extractMemberDepartments(member).map((department) => get("department", department)))
+  push("status", [get("default", "*")])
+  return levels
+}
+
+const ruleRole = (rule: StoredAccessRule) => rule.target_role?.trim() || null
+
+/**
+ * Resolves one member's access on one platform. The most specific level with a role
+ * or "No access" decides the role; a level with no role ("Not set") passes on to the
+ * next. Groups, teams and collections add up from the deciding level and every level
+ * below it that gives a role, unless a member rule replaces them.
+ */
+export function resolveMemberAccess(
+  member: PolicyMember,
+  index: RuleIndex,
+  options: { skipMember?: boolean } = {},
+): ResolvedMemberAccess {
+  const levels = memberLevels(member, index, options)
+  const memberRule = levels[0]?.level === "member" ? levels[0].rules[0] : undefined
+  // A member rule without a role keeps the inherited role and only adjusts the lists.
+  if (memberRule && !ruleRole(memberRule) && !isNoAccessRule(memberRule)) {
+    const inherited = resolveLevels(levels.slice(1), index.platformId)
+    return inherited.role ? adjustLists(inherited, memberRule) : inherited
+  }
+  return resolveLevels(levels, index.platformId)
+}
+
+const LIST_KEYS = ["groups", "teams", "collections", "teamspaces"] as const
+
+/** Adds a member rule's lists to the inherited ones, or replaces them when it says so. */
+function adjustLists(access: ResolvedMemberAccess, rule: StoredAccessRule): ResolvedMemberAccess {
+  const own = asPlainObject(rule.metadata)
+  const replaces = own[REPLACE_LISTS_METADATA_KEY] === true
+  const metadata = { ...access.metadata }
+  for (const key of LIST_KEYS) {
+    const lists = extractStringArray(own[key])
+    if (!(key in own)) continue
+    const merged = replaces ? lists : [...extractStringArray(metadata[key]), ...lists]
+    if (merged.length) metadata[key] = dedupeStrings(merged)
+    else delete metadata[key]
+  }
+  return { ...access, metadata: { ...metadata, memberRuleVersion: rule.version } }
+}
+
+function resolveLevels(levels: readonly LevelCandidate[], platformId: string): ResolvedMemberAccess {
+  for (let position = 0; position < levels.length; position += 1) {
+    const candidate = levels[position]
+    if (candidate.grant) {
+      const { role, rule } = candidate.grant
+      const outside = platformId === "github" && normalizeText(role) === "outside_collaborator"
+      const below = outside ? [] : inheritedMetadata(levels.slice(position + 1))
+      const metadata = mergeMetadataRecords(
+        [
+          ...below,
+          ...(outside || !rule ? [] : [asPlainObject(rule.metadata)]),
+          ...candidate.grant.metadata,
+          { policySource: "explicit_grant", ...(rule ? { ruleVersion: rule.version } : {}) },
+        ],
+        { dropRuleTeams: outside },
+      )
+      return { role, level: "explicit_grant", rule, metadata }
+    }
+
+    const deciding = candidate.rules.find(ruleRole) ?? candidate.rules.find(isNoAccessRule)
+    if (!deciding) continue
+    if (isNoAccessRule(deciding)) return { role: null, level: candidate.level, rule: deciding, metadata: {} }
+
+    const own = candidate.rules.filter(ruleRole).map((rule) => asPlainObject(rule.metadata))
+    const replaces = candidate.level === "member" && asPlainObject(deciding.metadata)[REPLACE_LISTS_METADATA_KEY] === true
+    const below = replaces ? [] : inheritedMetadata(levels.slice(position + 1))
+    const metadata = mergeMetadataRecords([
+      ...below,
+      ...own,
+      {
+        policySource: `${candidate.level}_rule`,
+        ...(candidate.level === "department" ? { departmentRule: deciding.subject_value } : {}),
+        ...(candidate.level === "position" || candidate.level === "board"
+          ? { governanceRole: deciding.subject_value }
+          : {}),
+        ruleVersion: deciding.version,
+      },
+    ])
+    delete metadata[REPLACE_LISTS_METADATA_KEY]
+    return { role: ruleRole(deciding), level: candidate.level, rule: deciding, metadata }
+  }
+  return { role: null, level: null, metadata: {} }
+}
+
+/** Metadata from the levels below the deciding one, up to the first "No access". */
+function inheritedMetadata(levels: readonly LevelCandidate[]): Record<string, unknown>[] {
+  const sources: Record<string, unknown>[] = []
+  // Least specific first, so a more specific rule's settings win in the merge.
+  for (const candidate of levels) {
+    if (candidate.grant) continue
+    if (candidate.rules.some(isNoAccessRule) && !candidate.rules.some(ruleRole)) break
+    for (const rule of candidate.rules) if (ruleRole(rule)) sources.unshift(asPlainObject(rule.metadata))
+  }
+  return sources
+}
+
+/**
+ * Pure evaluator resolving DesiredEntitlement[] for `platformId` from the stored
+ * `access_provisioning_rules` and `access_provisioning_grants`; see resolveMemberAccess
+ * for the precedence. A member without a role on the platform gets no entitlement.
  */
 export function evaluateEntitlementsFromStoredRules(
   members: readonly PolicyMember[],
@@ -317,225 +527,24 @@ export function evaluateEntitlementsFromStoredRules(
   platformId: AdapterId,
   options: EvaluateStoredRulesOptions = {},
 ): DesiredEntitlement[] {
-  const nowMs = (options.now ?? (() => new Date()))().getTime()
   const normalizedPlatform = normalizeText(platformId)
-  if (!normalizedPlatform) {
-    return []
-  }
-
-  const platformRules = rules.filter(
-    (rule) =>
-      rule.enabled && normalizeText(rule.platform_id) === normalizedPlatform,
-  )
-
-  const defaultRule = platformRules.find(
-    (r) => r.subject_type === "default" && normalizeText(r.subject_value) === "*",
-  )
-
-  const governanceRulesByRole = new Map<string, StoredAccessRule>()
-  const departmentRulesByName = new Map<string, StoredAccessRule>()
-  const explicitGrantRulesByKey = new Map<string, StoredAccessRule>()
-
-  for (const rule of platformRules) {
-    const key = normalizeText(rule.subject_value)
-    if (rule.subject_type === "governance_role") {
-      governanceRulesByRole.set(key, rule)
-    } else if (rule.subject_type === "department") {
-      departmentRulesByName.set(key, rule)
-    } else if (rule.subject_type === "explicit_grant") {
-      explicitGrantRulesByKey.set(key, rule)
-    }
-  }
-
-  const wildcardExplicitRule = explicitGrantRulesByKey.get("*")
-
-  const activeGrantsByMember = new Map<number, StoredAccessGrant[]>()
-  for (const grant of grants) {
-    if (normalizeText(grant.platform_id) !== normalizedPlatform) {
-      continue
-    }
-    if (!isStoredGrantActive(grant, nowMs)) {
-      continue
-    }
-    const existing = activeGrantsByMember.get(grant.member_id) ?? []
-    existing.push(grant)
-    activeGrantsByMember.set(grant.member_id, existing)
-  }
-
-  const includeGitHubHandle =
-    normalizedPlatform === "github" ||
-    options.identityKey === "externalHandle"
+  if (!normalizedPlatform) return []
+  const index = indexStoredRules(rules, grants, normalizedPlatform, options.now)
+  const includeGitHubHandle = normalizedPlatform === "github" || options.identityKey === "externalHandle"
 
   const entitlements: DesiredEntitlement[] = []
-
   for (const member of members) {
-    const isActive = isActivePolicyMember(member)
-    const memberDepts = extractMemberDepartments(member)
-    const matchingDeptRules = memberDepts
-      .map((dept) => departmentRulesByName.get(dept))
-      .filter((r): r is StoredAccessRule => Boolean(r && r.target_role?.trim()))
-
-    const email = resolveMemberEmail(member, normalizedPlatform)
-    const externalHandle = includeGitHubHandle
-      ? normalizeGitHubHandle(member.githubUsername ?? member.GitHub)
-      : undefined
-
-    const buildEntitlement = (
-      targetRole: string,
-      metadata: Record<string, unknown>,
-    ): DesiredEntitlement => ({
+    const access = resolveMemberAccess(member, index)
+    if (!access.role) continue
+    entitlements.push({
       memberId: member.id,
-      email,
-      ...(includeGitHubHandle ? { externalHandle } : {}),
-      targetRole,
-      metadata,
+      email: resolveMemberEmail(member, normalizedPlatform),
+      ...(includeGitHubHandle
+        ? { externalHandle: normalizeGitHubHandle(member.githubUsername ?? member.GitHub) }
+        : {}),
+      targetRole: access.role,
+      metadata: access.metadata,
     })
-
-    // Non-active members ALWAYS evaluate to zero entitlements, EXCEPT advisors covered
-    // by a department or default rule that opts in with `allowAdvisors: true`
-    // (department Google Groups, Tally).
-    if (!isActive) {
-      if (isAdvisorMember(member)) {
-        const advisorDeptRules = matchingDeptRules.filter(
-          (r) => asPlainObject(r.metadata).allowAdvisors === true,
-        )
-        if (advisorDeptRules.length > 0) {
-          const primaryAdvisorRule = advisorDeptRules[0]
-          const advisorRole = primaryAdvisorRule.target_role?.trim()
-          if (advisorRole) {
-            const metadata = mergeMetadataRecords([
-              ...advisorDeptRules.map((r) => asPlainObject(r.metadata)),
-              {
-                policySource: "department_advisor_rule",
-                departmentRule: primaryAdvisorRule.subject_value,
-                ruleVersion: primaryAdvisorRule.version,
-              },
-            ])
-            entitlements.push(buildEntitlement(advisorRole, metadata))
-          }
-        } else {
-          const advisorDefaultRole = defaultRule?.target_role?.trim()
-          const defaultMetadata = asPlainObject(defaultRule?.metadata)
-          if (advisorDefaultRole && defaultMetadata.allowAdvisors === true) {
-            entitlements.push(
-              buildEntitlement(advisorDefaultRole, {
-                ...defaultMetadata,
-                policySource: "default_advisor_rule",
-                ruleVersion: defaultRule?.version,
-              }),
-            )
-          }
-        }
-      }
-      continue
-    }
-
-    const govRole = resolveGovernanceRole(member)
-    const govRule = governanceRulesByRole.get(govRole)
-    const memberGrants = activeGrantsByMember.get(member.id) ?? []
-    const latestGrant = memberGrants[memberGrants.length - 1]
-    const grantMetadataSources = memberGrants.map((g) => asPlainObject(g.metadata))
-    const defaultMetaSources = defaultRule?.target_role?.trim()
-      ? [asPlainObject(defaultRule.metadata)]
-      : []
-
-    // 1. Governance role rule with explicit non-null target_role
-    const govTargetRole = govRule?.target_role?.trim() || null
-    if (govTargetRole) {
-      const metadata = mergeMetadataRecords([
-        ...defaultMetaSources,
-        ...matchingDeptRules.map((r) => asPlainObject(r.metadata)),
-        asPlainObject(govRule?.metadata),
-        ...grantMetadataSources,
-        {
-          governanceRole: govRole,
-          policySource: "governance_role_rule",
-          ...(govRule?.version !== undefined
-            ? { ruleVersion: govRule.version }
-            : {}),
-        },
-      ])
-      entitlements.push(buildEntitlement(govTargetRole, metadata))
-      continue
-    }
-
-    // 2. Explicit member grant
-    if (latestGrant) {
-      const explicitRuleForGrant =
-        (latestGrant.role
-          ? explicitGrantRulesByKey.get(normalizeText(latestGrant.role))
-          : undefined) ?? wildcardExplicitRule
-      const explicitTargetRole =
-        latestGrant.role?.trim() ||
-        explicitRuleForGrant?.target_role?.trim() ||
-        null
-
-      if (explicitTargetRole) {
-        const isOutsideCollaborator =
-          normalizedPlatform === "github" &&
-          normalizeText(explicitTargetRole) === "outside_collaborator"
-
-        const ruleMetadataSources = isOutsideCollaborator
-          ? []
-          : [
-              ...defaultMetaSources,
-              ...matchingDeptRules.map((r) => asPlainObject(r.metadata)),
-              asPlainObject(explicitRuleForGrant?.metadata),
-            ]
-
-        const metadata = mergeMetadataRecords(
-          [
-            ...ruleMetadataSources,
-            ...grantMetadataSources,
-            {
-              policySource: "explicit_grant",
-              ...(explicitRuleForGrant?.version !== undefined
-                ? { ruleVersion: explicitRuleForGrant.version }
-                : {}),
-            },
-          ],
-          { dropRuleTeams: isOutsideCollaborator },
-        )
-
-        entitlements.push(buildEntitlement(explicitTargetRole, metadata))
-        continue
-      }
-    }
-
-    // 3. Department rule
-    if (matchingDeptRules.length > 0) {
-      const primaryDeptRule = matchingDeptRules[0]
-      const deptTargetRole = primaryDeptRule.target_role?.trim()
-      if (deptTargetRole) {
-        const metadata = mergeMetadataRecords([
-          ...defaultMetaSources,
-          ...matchingDeptRules.map((r) => asPlainObject(r.metadata)),
-          {
-            policySource: "department_rule",
-            departmentRule: primaryDeptRule.subject_value,
-            ruleVersion: primaryDeptRule.version,
-          },
-        ])
-        entitlements.push(buildEntitlement(deptTargetRole, metadata))
-        continue
-      }
-    }
-
-    // 4. Default ('*') rule
-    const defaultTargetRole = defaultRule?.target_role?.trim() || null
-    if (defaultTargetRole) {
-      const metadata = mergeMetadataRecords([
-        asPlainObject(defaultRule?.metadata),
-        {
-          policySource: "default_rule",
-          ...(defaultRule?.version !== undefined
-            ? { ruleVersion: defaultRule.version }
-            : {}),
-        },
-      ])
-      entitlements.push(buildEntitlement(defaultTargetRole, metadata))
-    }
   }
-
   return entitlements
 }

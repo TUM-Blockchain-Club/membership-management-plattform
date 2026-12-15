@@ -4,6 +4,7 @@ import type { AccessRulebook, RulePreview, RuleSaveResult, RulebookPlatform } fr
 import { defaultAdapterRegistry, type StoredAccessGrant, type StoredAccessRule } from '@/lib/server/access-provisioning'
 import {
   RuleChangeError,
+  buildRulebookCells,
   buildRulebookRows,
   findStoredRule,
   parseRuleChange,
@@ -20,9 +21,8 @@ import { AccessOverviewError, invalidateAccessChecks, requireAccessOverviewSessi
 
 const RULE_COLUMNS = 'id, platform_id, subject_type, subject_value, target_role, metadata, enabled, version, updated_at'
 const GRANT_COLUMNS = 'id, member_id, platform_id, role, metadata, active, expires_at'
-// Counts need no names; only the preview lists the members a change affects.
-const COUNT_MEMBER_COLUMNS = 'id, Status, Role, Department'
-const PREVIEW_MEMBER_COLUMNS = 'id, Name, Status, Role, Department'
+// Rows list members by name so each can have its own rule; the API is for access managers only.
+const MEMBER_COLUMNS = 'id, Name, Status, Role, Department'
 
 type Client = Awaited<ReturnType<typeof requireAccessOverviewSession>>['client']
 
@@ -42,6 +42,8 @@ export function rulebookPlatforms(): RulebookPlatform[] {
       mode: adapter.mode,
       roles: adapter.roles.map((role) => ({ ...role })),
       metadataLists: [...(adapter.ruleMetadataLists ?? [])],
+      // Platforms that can read their own groups or teams offer them in a picker.
+      resourceLists: adapter.listResources ? [...(adapter.ruleMetadataLists ?? [])] : [],
     }
   })
 }
@@ -61,19 +63,17 @@ async function loadRules(client: Client): Promise<StoredAccessRule[]> {
   return ((data ?? []) as unknown as StoredAccessRule[]).map((rule) => ({ ...rule, metadata: asObject(rule.metadata) }))
 }
 
-async function loadActiveGrants(client: Client, platformId: string): Promise<StoredAccessGrant[]> {
-  const { data, error } = await client
-    .from('access_provisioning_grants')
-    .select(GRANT_COLUMNS)
-    .eq('platform_id', platformId)
-    .eq('active', true)
+async function loadActiveGrants(client: Client, platformId?: string): Promise<StoredAccessGrant[]> {
+  let query = client.from('access_provisioning_grants').select(GRANT_COLUMNS).eq('active', true)
+  if (platformId) query = query.eq('platform_id', platformId)
+  const { data, error } = await query
   if (error) throw new LoadError('access_provisioning_grants', error.code)
   return ((data ?? []) as unknown as StoredAccessGrant[]).map((grant) => ({ ...grant, metadata: asObject(grant.metadata) }))
 }
 
 export async function loadAccessRulebook(): Promise<AccessRulebook> {
   const { client } = await requireAccessOverviewSession()
-  const [members, rules] = await Promise.all([loadMembers(client, COUNT_MEMBER_COLUMNS), loadRules(client)])
+  const [members, rules, grants] = await Promise.all([loadMembers(client, MEMBER_COLUMNS), loadRules(client), loadActiveGrants(client)])
   const platforms = rulebookPlatforms()
   const known = new Set<string>(platforms.map((platform) => platform.id))
   const { groups, rows } = buildRulebookRows(members, rules)
@@ -81,6 +81,7 @@ export async function loadAccessRulebook(): Promise<AccessRulebook> {
     platforms,
     groups,
     rows,
+    cells: buildRulebookCells(rows, members, rules, grants, platforms.map((platform) => platform.id)),
     // Rules for retired platforms without an adapter (Strapi) cannot be edited, so they are left out.
     rules: rules.filter((rule) => known.has(rule.platform_id)).map(toRulebookRule),
   }
@@ -91,7 +92,7 @@ async function prepareChange(client: Client, body: unknown) {
   const change = parseRuleChange(body)
   const platform = rulebookPlatforms().find((item) => item.id === change.platformId)
   if (!platform) throw new RuleChangeError('Unknown platform.')
-  const [members, rules] = await Promise.all([loadMembers(client, PREVIEW_MEMBER_COLUMNS), loadRules(client)])
+  const [members, rules] = await Promise.all([loadMembers(client, MEMBER_COLUMNS), loadRules(client)])
   const { rows } = buildRulebookRows(members, rules)
   const existing = findStoredRule(rules, change.platformId, change.subjectType, change.subjectValue)
   const row = validateRuleChange(change, { platform, rows, existing })

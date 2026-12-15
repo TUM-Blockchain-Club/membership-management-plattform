@@ -4,8 +4,9 @@ The **Rules** tab on `/access-overview` edits `access_provisioning_rules`: which
 should have on each platform. It changes only the stored rules. Nothing is sent to a platform; the
 Platform access tab then shows the difference between the rules and each platform.
 
-It adds no tables or migrations. The role list lives in TypeScript, and every write goes through the
-existing `upsert_access_provisioning_rule` RPC, which versions the rule and writes the audit row.
+The role list lives in TypeScript, and every write goes through the `upsert_access_provisioning_rule` RPC,
+which versions the rule and writes the audit row. `supabase/access_provisioning_rule_hierarchy.sql` adds the
+`status` and `member` rule subjects and the tables behind the group and team pickers.
 
 ## Pieces
 
@@ -15,7 +16,8 @@ existing `upsert_access_provisioning_rule` RPC, which versions the rule and writ
 | Shared types and wording | `lib/accessRules.ts` |
 | Rows, validation, metadata merge, preview | `lib/server/access-provisioning/rulebook.ts` (pure, unit-tested) |
 | Data access and the RPC call | `lib/server/accessRules.ts` |
-| API | `app/api/access-rules/route.ts` (GET, PUT), `app/api/access-rules/preview/route.ts` (POST) |
+| API | `app/api/access-rules/route.ts` (GET, PUT), `app/api/access-rules/preview/route.ts` (POST), `app/api/access-resources/[platform]/route.ts` (GET stored list, POST read from the platform) |
+| Group and team pickers | `lib/server/accessResources.ts`, each adapter's `listResources` |
 | UI | `app/dashboard/tabs/access-overview/rules/` |
 | Tests | `tests/access-provisioning/{role-catalog,rulebook,access-rules-api}.test.mjs` |
 
@@ -27,8 +29,8 @@ same `showPlatformAccess` flag. Admin access keeps its own board permission; nei
 Responses are `Cache-Control: private, no-store`. Errors are logged with the action, error name, table and
 code only, never member data.
 
-`GET` reads `members_main` without names: rows carry only counts of active members and advisors. The
-preview reads names because it lists the affected members, and returns them only to managers.
+`GET` reads `members_main` names (no addresses), because every member is a row of its own that can be set
+apart. It is returned only to managers.
 
 ## Role catalog
 
@@ -39,13 +41,13 @@ rule and fails when a seeded role is missing from its platform's catalog.
 
 | Platform | Roles (admin-level in bold) | Lists the editor edits |
 | --- | --- | --- |
-| GitHub | `member`, `outside_collaborator`, **`admin`** ("admin / owner (removal is manual)") | teams |
-| Google Workspace | `MEMBER`, **`MANAGER`** | groups |
-| Tally | `member`, **`admin`** ("admin (set by hand in Tally — automation grants member only)") | |
+| GitHub | `member`, `outside_collaborator`, **`admin`** ("admin / owner (removal is manual)") | teams (picked from the organization's teams) |
+| Google Workspace | `MEMBER`, **`SUPER_ADMIN`** ("Super admin (granted by hand in Google Admin)") | groups (picked from the domain's groups) |
+| Tally | `member`, ~~`owner`~~ (listed disabled: the workspace is not the club's) | |
 | Vaultwarden | `user`, **`manager`**, **`admin`** | collections |
 | Vercel | `vaultwarden_collection_member`, `read_only`, **`manage`** | |
 | Supabase | `Read-only`, `Developer`, **`Administrator`** | |
-| Mailgun | `basic`, `support`, **`billing`**, **`developer`**, **`admin`** | |
+| Mailgun | `basic`, **`admin`** | |
 | Notion | `teamspace_member`, **`board_group`** | teamspaces |
 | Plausible | `viewer`, `editor`, **`admin`** | |
 | Ghost | `contributor`, `author`, `editor`, **`admin`** | |
@@ -53,8 +55,19 @@ rule and fails when a seeded role is missing from its platform's catalog.
 | Pitch | `member`, **`admin`** | |
 
 Admin-level means the role can manage other people's access, API keys, billing or every teamspace; the
-editor warns before saving one. Mailgun `developer` and `billing`, Vaultwarden `manager` and Notion
-`board_group` count as admin-level for that reason.
+editor warns before saving one. Vaultwarden `manager` and Notion `board_group` count as admin-level for that
+reason.
+
+A role can be listed `disabled` with a `note`: the editor shows it greyed out with the note and the API refuses
+it, unless the stored rule already has it (so other edits to that rule still save). Tally `owner` is the only
+one today.
+
+- **Google Workspace `SUPER_ADMIN`.** Group memberships stay `MEMBER` either way. When a rule wants a super
+  admin and the account is not one, the diff adds a manual task ("Make … a super admin in Google Admin") that
+  needs approval; the automation never changes admin roles, and taking super admin away is always by hand.
+- **Tally.** Adding members is automatic; every removal becomes a manual task (the workspace is not the club's,
+  and Tally lets only the organization's creator remove users). Tally is therefore a hybrid platform.
+- **Mailgun.** Only `basic` and `admin` can be assigned. Live accounts with other Mailgun roles are still read.
 
 Owner-level roles (Google group `OWNER`, Supabase `Owner`, Vaultwarden `owner` and `custom`, Ghost and
 Plausible owners) are left out on purpose: the engine could grant them but must never revoke them.
@@ -68,24 +81,66 @@ Plausible list their staff and site roles; WhatsApp and Pitch list the roles the
 
 ## Matrix rows and precedence
 
-Rows: **Everyone active** (`default` `*`), then the governance roles in a fixed order (`head_of_it`,
-`president`, `vice_president`, `board_member`), then departments: the distinct `Department` tokens in
-`members_main` (split on `,` `;` `/`, matched case-insensitively) plus every department that already has a
-rule. A rule's spelling wins over a member's.
+The matrix is a tree. Every row with children has a chevron; Expand all, Collapse all and a search box (which
+shows matching rows with their parents) help with long lists.
 
-`President` and `Vice President` appear in the `Department` column as leadership positions and resolve to
-governance roles, so they are not department rows unless a department rule already exists for them.
+- **Active members** (`default` `*`), listing every active member.
+- **Leadership:** President and Vice President (`governance_role`), each listing its holder.
+- **Board members** (`governance_role` `board_member`), listing one row per department head seat
+  (`governance_role` `head_of_<department>`, e.g. `head_of_it`, `head_of_marketing`), each listing its holder.
+  A seat is keyed by the department, not the person, so its rule stays when the head changes. A seat or
+  department that has a rule but no member stays listed (as Vacant). Board members without a department are
+  listed directly under Board.
+- **Departments:** the distinct `Department` tokens in `members_main` (split on `,` `;` `/`, matched
+  case-insensitively) plus every department that has a rule, each listing its active members. A rule's spelling
+  wins over a member's. `President` and `Vice President` are seats, not department rows, unless a department rule
+  already exists for them.
+- **Other statuses:** one `status` row per non-Active `Status` (Passive, Honorary, Alumni, Advisor, Left,
+  Kicked out), each listing its members. "Advisory…" statuses count as Advisor.
+- Every member row edits that member's own rule (`member`, keyed by `members_main.id`), wherever the member
+  appears.
 
-Precedence is the evaluator's: leadership → personal grant → department → everyone. A rule with no role
-(`null`) is shown as **Not set**, not "No access": like a disabled rule, it gives nothing and lets the
-next rule apply, so it never blocks access. The legend tooltip and the editor say so. The review list still
-says "No access" for a member who ends up with no access at all, because that is the member's state.
-Personal-grant rules (`explicit_grant`) are not edited in the matrix. Rules of platforms that are no longer
-registered (Strapi) are not shown.
+**The most specific rule wins:** member → personal grant → seat (President, Vice President, Head of …) → Board
+(heads only) → department → status. For Active members the status rule is `default` `*`; seats, Board and
+department rules only apply to Active members. Every other status gets access only from its status row or a
+member rule. Groups, teams and collections add up from the deciding row and every less specific row that gives a
+role. Each cell can be:
+
+- a role;
+- **Not set** (no role): passes on to the next, less specific rule;
+- **No access** (no role, `metadata.noAccess`): stops the less specific rules;
+- for a member, no role but lists: keeps the inherited role and adds lists, or replaces them with
+  `metadata.replaceLists` ("Choose every group for this member"), so an inherited group can be removed.
+
+A cell shows its own rule solid and an inherited value muted. **A highlighted (amber) cell differs from what it
+would inherit:** for a member, the role or the lists differ from what every other rule gives; for a seat, Board
+or department, its role differs from the row above it (Board for a seat, Active members otherwise). Statuses
+have nothing above them. The editor states what the row gets without and with its rule, and a member rule can be
+reset to inherit. Personal-grant rules (`explicit_grant`) are not edited in the matrix. Rules of platforms that
+are no longer registered (Strapi) are not shown.
+
+The retired "Include advisors" switch (`metadata.allowAdvisors`) is gone. The migration turned it into Advisor
+status rules and per-advisor member rules, so no advisor's planned access changed, and the editor drops the key
+on the next save of any rule that still has it.
+
+## Group and team pickers
+
+Platforms whose adapter has `listResources` (Google Workspace groups, GitHub teams) offer their lists in a
+searchable picker. The stored list is shown; **Read from Google Workspace / GitHub** (POST
+`/api/access-resources/[platform]`) reads the platform with its read-only API and stores:
+
+- the resources in `access_provisioning_resources`. Google: the first read hides every existing group except the
+  20 the migration lists, and groups created later are offered automatically. A resource that disappears is
+  marked `missing_since` and no longer offered. Hide or show one with an `update` on `hidden`;
+- who is in each in `access_provisioning_resource_memberships`, matched to members by club email or GitHub
+  login. A member's editor shows what they were in when last read.
+
+Until a platform has been read, the lists are typed as before. A Google group a rule names is also compared on
+the Platform access tab, so it is not granted again on every run.
 
 ## Saving
 
-1. The editor sends the full proposed rule: role, enabled, `allowAdvisors` (departments and everyone only)
+1. The editor sends the full proposed rule: role or No access, enabled, `replaceLists` (member rules only)
    and the lists the adapter reads (`groups`, `teams`, `collections`, `teamspaces`). Other metadata keys
    are shown read-only and kept as stored.
 2. **Review change** calls the preview. It evaluates every member twice in memory with

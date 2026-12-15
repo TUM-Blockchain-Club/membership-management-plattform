@@ -34,6 +34,14 @@ export interface GitHubMember {
   site_admin?: boolean
 }
 
+export interface GitHubTeam {
+  id: number
+  slug: string
+  name?: string | null
+  description?: string | null
+  privacy?: string | null
+}
+
 export interface GitHubInvitation {
   id: number
   login?: string | null
@@ -70,6 +78,8 @@ export interface GitHubClient {
   listOrgMembers(role?: "all" | "admin" | "member"): Promise<GitHubMember[]>
   listOrgInvitations(): Promise<GitHubInvitation[]>
   listTeamMembers(teamSlug: string): Promise<GitHubMember[]>
+  /** Every team of the organization. */
+  listTeams(): Promise<GitHubTeam[]>
   listOutsideCollaborators(): Promise<GitHubMember[]>
   /** The live membership, or null when the user is neither a member nor invited (HTTP 404). */
   getOrgMembership(username: string): Promise<GitHubMembershipResponse | null>
@@ -441,6 +451,10 @@ export function createGitHubClient(
     async listTeamMembers(teamSlug: string): Promise<GitHubMember[]> {
       const url = `${apiBaseUrl}/orgs/${encodedOrg}/teams/${encodeURIComponent(teamSlug)}/members?per_page=100`
       return fetchPaginated<GitHubMember>(url)
+    },
+
+    async listTeams(): Promise<GitHubTeam[]> {
+      return fetchPaginated<GitHubTeam>(`${apiBaseUrl}/orgs/${encodedOrg}/teams?per_page=100`)
     },
 
     async listOutsideCollaborators(): Promise<GitHubMember[]> {

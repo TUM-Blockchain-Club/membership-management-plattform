@@ -236,11 +236,19 @@ export function parseGroupMembershipId(
   return { memberEmail, groupEmail }
 }
 
-// Group membership roles from normalizeGoogleGroupRole. OWNER is protected, so rules cannot assign it.
+/** The Google Workspace admin role a rule can ask for. Group memberships stay MEMBER. */
+export const GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE = "SUPER_ADMIN"
+
+// A rule gives a member either a plain account or a super admin account; either way they join
+// the rule's groups as MEMBER. Making someone super admin is a manual task in Google Admin:
+// the automation never changes admin roles.
 export const GOOGLE_WORKSPACE_ROLES: readonly AdapterRole[] = [
   { id: "MEMBER", label: "Member", privileged: false },
-  { id: "MANAGER", label: "Manager", privileged: true },
+  { id: GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE, label: "Super admin (granted by hand in Google Admin)", privileged: true },
 ]
+
+const isSuperAdminRole = (role?: string | null) =>
+  typeof role === "string" && role.trim().toUpperCase() === GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE
 
 export function normalizeGoogleGroupRole(
   role?: string | null,
@@ -675,12 +683,14 @@ export function createGoogleWorkspaceAdapter(
   const listAccessWithConfig = async (
     config: ResolvedGoogleWorkspaceConfig,
     ctx: AdapterContext,
+    extraGroups: readonly string[] = [],
   ): Promise<ActualAccessRecord[]> => {
     const client = buildClient(config.credentials, ctx.signal)
     const records: ActualAccessRecord[] = []
     const seenCompositeIds = new Set<string>()
 
-    for (const groupEmail of config.managedGroups) {
+    // A group a rule names is compared too, so it is not granted again on every run.
+    for (const groupEmail of dedupeEmails([...config.managedGroups, ...extraGroups])) {
       const members = await client.listGroupMembers(groupEmail)
       for (const member of members) {
         if (
@@ -749,9 +759,38 @@ export function createGoogleWorkspaceAdapter(
     identityKey: "email",
     requiredSecrets: GOOGLE_WORKSPACE_REQUIRED_SECRETS,
     roles: GOOGLE_WORKSPACE_ROLES,
-    isPrivilegedItem: isPrivilegedGroupItem,
+    isPrivilegedItem: (item) => isPrivilegedGroupItem(item) || isSuperAdminRole(item.desiredRole),
     ruleMetadataLists: ["groups"],
     capabilities: GOOGLE_WORKSPACE_CAPABILITIES,
+
+    async listResources(ctx, resourceOptions = {}) {
+      const config = await resolveGoogleWorkspaceConfig(ctx, options)
+      const client = buildClient(config.credentials, ctx.signal)
+      const groups = await client.listGroups(config.domain)
+      const resources = []
+      for (const group of groups) {
+        const key = typeof group.email === "string" ? normalizeIdentifier(group.email) : ""
+        if (!key) continue
+        const count = Number.parseInt(String(group.directMembersCount ?? ""), 10)
+        resources.push({
+          key,
+          name: typeof group.name === "string" ? group.name : null,
+          description: typeof group.description === "string" && group.description.trim() ? group.description.trim() : null,
+          memberCount: Number.isFinite(count) ? count : null,
+          ...(resourceOptions.includeMembers
+            ? {
+                members: (await client.listGroupMembers(key))
+                  .filter((member) => typeof member.email === "string" && member.email.trim())
+                  .map((member) => ({
+                    identifier: normalizeIdentifier(member.email as string),
+                    role: normalizeGoogleGroupRole(member.role),
+                  })),
+              }
+            : {}),
+        })
+      }
+      return { kind: "group" as const, resources }
+    },
 
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
       const config = await resolveGoogleWorkspaceConfig(ctx, options)
@@ -763,12 +802,15 @@ export function createGoogleWorkspaceAdapter(
       ctx: AdapterContext,
     ): Promise<AccessDiff> {
       const config = await resolveGoogleWorkspaceConfig(ctx, options)
-      const actual = await listAccessWithConfig(config, ctx)
       const expandedDesired = expandDesiredEntitlements(
         desired,
         config.allMembersGroupEmail,
         preserveUserAccounts,
       )
+      const desiredGroups = expandedDesired
+        .map((entry) => (typeof entry.metadata?.groupEmail === "string" ? entry.metadata.groupEmail : ""))
+        .filter(Boolean)
+      const actual = await listAccessWithConfig(config, ctx, desiredGroups)
 
       const knownGroups = new Set<string>(config.managedGroups)
       for (const record of actual) {
@@ -785,7 +827,7 @@ export function createGoogleWorkspaceAdapter(
         [...knownGroups],
       )
 
-      return computeAccessDiff({
+      const diff = computeAccessDiff({
         adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
         identityKey: adapter.identityKey,
         desired: expandedDesired,
@@ -796,6 +838,29 @@ export function createGoogleWorkspaceAdapter(
         now,
         requiresApproval: options.requiresApproval ?? defaultRequiresApproval,
       })
+
+      // Super admin is an account role, not a group role: ask a person to grant it when the
+      // rules want it and the account does not have it. Taking it away is always by hand.
+      const client = buildClient(config.credentials, ctx.signal)
+      for (const entry of desired) {
+        const email = typeof entry.email === "string" ? normalizeIdentifier(entry.email) : ""
+        if (!email || !isSuperAdminRole(entry.targetRole) || parseGroupMembershipId(email)) continue
+        const user = await client.getUser(email)
+        if (user?.isAdmin === true) continue
+        diff.manualTasks.push({
+          action: "manual_task",
+          memberId: entry.memberId,
+          identifier: email,
+          desiredRole: GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE,
+          currentRole: user ? (user.isDelegatedAdmin ? "DELEGATED_ADMIN" : "USER") : undefined,
+          reason: user
+            ? `Make ${email} a super admin in Google Admin (Account → Admin roles)`
+            : `Create ${email} in Google Admin, then make it a super admin`,
+          requiresApproval: true,
+          metadata: { originalAction: "grant", memberEmail: email },
+        })
+      }
+      return diff
     },
 
     async grantAccess(

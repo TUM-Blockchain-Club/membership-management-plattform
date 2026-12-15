@@ -150,7 +150,7 @@ describe('tally adapter — unit tests', () => {
   test('default singleton exposes expected metadata, capabilities, and secrets', () => {
     assert.equal(tallyAdapter.id, TALLY_ADAPTER_ID)
     assert.equal(tallyAdapter.displayName, 'Tally Forms')
-    assert.equal(tallyAdapter.mode, 'automated')
+    assert.equal(tallyAdapter.mode, 'hybrid')
     assert.equal(tallyAdapter.identityKey, 'email')
     assert.deepEqual(tallyAdapter.capabilities, {
       canList: true,
@@ -317,11 +317,13 @@ describe('tally adapter — unit tests', () => {
       diff.toGrant.map((i) => i.identifier),
       ['new-grantee@tum-blockchain.com'],
     )
+    // Removing is manual: the workspace is not the club's, so removals become tasks for a person.
+    assert.deepEqual(diff.toRevoke, [])
     assert.deepEqual(
-      diff.toRevoke.map((i) => ({ id: i.identifier, ext: i.externalId })),
+      diff.manualTasks.map((i) => ({ id: i.identifier, ext: i.externalId, action: i.action, original: i.metadata?.originalAction })),
       [
-        { id: 'former@tum-blockchain.com', ext: 'user:u3' },
-        { id: 'stale-invite@tum-blockchain.com', ext: 'invite:i1' },
+        { id: 'former@tum-blockchain.com', ext: 'user:u3', action: 'manual_task', original: 'revoke' },
+        { id: 'stale-invite@tum-blockchain.com', ext: 'invite:i1', action: 'manual_task', original: 'revoke' },
       ],
     )
     assert.deepEqual(diff.protectedSkipped, ['it@tum-blockchain.com'])
@@ -559,7 +561,7 @@ describe('tally adapter — unit tests', () => {
     const diff = await adapter.dryRunDiff([], ctx)
     assert.deepEqual(diff.protectedSkipped, ['one@partner.example'])
     assert.deepEqual(
-      diff.toRevoke.map((item) => item.identifier),
+      diff.manualTasks.map((item) => item.identifier),
       ['former@tum-blockchain.com'],
     )
 

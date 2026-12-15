@@ -93,9 +93,19 @@ const SEEDED_RULES = [
   ['pitch', 'explicit_grant', '*', 'member'],
 ]
 
-test('every seeded target_role exists in its platform role catalog, with the same casing', () => {
+// supabase/access_provisioning_rule_hierarchy.sql narrows Mailgun to basic or admin and
+// Tally to member; the rules as they are after it.
+const MIGRATED_ROLES = { mailgun: { developer: 'basic', support: 'basic', billing: 'basic' }, tally: { admin: 'member' } }
+const CURRENT_RULES = SEEDED_RULES.map(([platform, subjectType, subjectValue, targetRole]) => [
+  platform,
+  subjectType,
+  subjectValue,
+  MIGRATED_ROLES[platform]?.[targetRole] ?? targetRole,
+])
+
+test('every seeded target_role, after the hierarchy migration, exists in its platform role catalog with the same casing', () => {
   const missing = []
-  for (const [platform, subjectType, subjectValue, targetRole] of SEEDED_RULES) {
+  for (const [platform, subjectType, subjectValue, targetRole] of CURRENT_RULES) {
     if (targetRole === null) continue
     const adapter = defaultAdapterRegistry.get(platform)
     assert.ok(adapter, `no adapter registered for seeded platform "${platform}"`)
@@ -117,9 +127,10 @@ test('every seeded platform has a catalog and leadership roles are marked privil
       }
     }
   }
-  // Owner-level roles are protected by the adapters, so rules must not be able to assign them.
+  // Owner-level roles are protected by the adapters, so rules must not be able to assign them:
+  // one may only be listed disabled, to show it is not available.
   for (const adapter of defaultAdapterRegistry.list()) {
-    assert.ok(!adapter.roles.some((role) => /^owner$/i.test(role.id)), `${adapter.id} lists an owner role`)
+    assert.ok(!adapter.roles.some((role) => /^owner$/i.test(role.id) && !role.disabled), `${adapter.id} lists an owner role`)
   }
 })
 
@@ -146,21 +157,23 @@ test('admin-level flags, cautionary labels and the manual-platform roles are as 
   }
   // Roles that can manage keys, billing, other people's access or every teamspace.
   for (const [platform, id] of [
-    ['mailgun', 'developer'],
-    ['mailgun', 'billing'],
     ['mailgun', 'admin'],
     ['vaultwarden', 'manager'],
     ['vaultwarden', 'admin'],
     ['notion', 'board_group'],
     ['github', 'admin'],
-    ['tally', 'admin'],
+    ['google-workspace', 'SUPER_ADMIN'],
+    ['tally', 'owner'],
   ]) {
     assert.equal(role(platform, id).privileged, true, `${platform} ${id} must be privileged`)
   }
   for (const [platform, id] of [['ghost', 'contributor'], ['ghost', 'editor'], ['plausible', 'editor']]) {
     assert.equal(role(platform, id).privileged, false, `${platform} ${id} is not admin-level`)
   }
-  assert.equal(role('tally', 'admin').label, 'admin (set by hand in Tally — automation grants member only)')
+  assert.deepEqual(defaultAdapterRegistry.require('google-workspace').roles.map((item) => item.id), ['MEMBER', 'SUPER_ADMIN'])
+  assert.deepEqual(defaultAdapterRegistry.require('mailgun').roles.map((item) => item.id), ['basic', 'admin'])
+  assert.deepEqual(defaultAdapterRegistry.require('tally').roles.map((item) => [item.id, item.disabled === true]), [['member', false], ['owner', true]])
+  assert.match(role('tally', 'owner').note, /not owned by the club/)
   assert.equal(role('github', 'admin').label, 'admin / owner (removal is manual)')
   assert.deepEqual(defaultAdapterRegistry.require('ghost').roles.map((item) => item.id), ['contributor', 'author', 'editor', 'admin'])
   assert.deepEqual(defaultAdapterRegistry.require('plausible').roles.map((item) => item.id), ['viewer', 'editor', 'admin'])

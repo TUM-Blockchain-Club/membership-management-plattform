@@ -17,7 +17,7 @@ const MEMBERS = [
 const freshDb = () => ({
   members_main: MEMBERS.map((member) => ({ ...member })),
   access_provisioning_rules: [
-    { id: 'r1', platform_id: 'google-workspace', subject_type: 'department', subject_value: 'Research', target_role: 'MEMBER', metadata: { groups: ['research@tum-blockchain.com'], allowAdvisors: true, preserveUserAccounts: true }, enabled: false, version: 2, updated_at: '2026-12-08T20:13:01Z' },
+    { id: 'r1', platform_id: 'google-workspace', subject_type: 'department', subject_value: 'Research', target_role: 'MEMBER', metadata: { groups: ['research@tum-blockchain.com'], preserveUserAccounts: true }, enabled: false, version: 2, updated_at: '2026-12-08T20:13:01Z' },
     { id: 'r2', platform_id: 'github', subject_type: 'governance_role', subject_value: 'head_of_it', target_role: 'admin', metadata: {}, enabled: true, version: 1, updated_at: null },
     { id: 'r3', platform_id: 'strapi', subject_type: 'default', subject_value: '*', target_role: null, metadata: {}, enabled: true, version: 1, updated_at: null },
   ],
@@ -74,7 +74,7 @@ const upserts = () => calls.filter(([kind, name]) => kind === 'rpc' && name === 
 
 const enableResearch = {
   platformId: 'google-workspace', subjectType: 'department', subjectValue: 'Research',
-  targetRole: 'MEMBER', enabled: true, expectedVersion: 2, metadataPatch: { allowAdvisors: true, groups: ['research@tum-blockchain.com'] },
+  targetRole: 'MEMBER', enabled: true, expectedVersion: 2, metadataPatch: { groups: ['research@tum-blockchain.com'] },
 }
 
 test.beforeEach(() => {
@@ -122,16 +122,23 @@ describe('GET /api/access-rules', () => {
     const github = body.platforms.find((platform) => platform.id === 'github')
     assert.equal(github.mode, 'automated')
     assert.ok(github.roles.some((role) => role.id === 'admin' && role.privileged))
-    assert.deepEqual(body.rows.map((row) => row.subjectValue), ['*', 'head_of_it', 'president', 'vice_president', 'board_member', 'IT & Development', 'Research'])
-    assert.deepEqual(body.rows.find((row) => row.subjectValue === 'Research'), {
-      subjectType: 'department', subjectValue: 'Research', label: 'Research', group: 'departments', activeMembers: 1, advisors: 1,
+    assert.deepEqual(
+      body.rows.filter((row) => row.parentId === null).map((row) => row.subjectValue),
+      ['*', 'president', 'vice_president', 'board_member', 'IT & Development', 'Research', 'Passive', 'Honorary', 'Alumni', 'Advisor', 'Left', 'Kicked out'],
+    )
+    assert.deepEqual(body.rows.find((row) => row.id === 'department:research'), {
+      id: 'department:research', subjectKey: 'department:research', subjectType: 'department', subjectValue: 'Research',
+      label: 'Research', group: 'departments', parentId: null, depth: 0, memberCount: 1, childCount: 1,
     })
+    // Members are rows of their own, so they can be set apart; only names are read, never addresses.
+    assert.deepEqual(body.rows.filter((row) => row.parentId === 'status:Advisor').map((row) => [row.label, row.subjectKey]), [['Ben', 'member:2']])
+    const memberSelect = calls.find(([kind, table]) => kind === 'select' && table === 'members_main')
+    assert.ok(!/Email|GitHub/.test(memberSelect[2]))
     // Disabled rules are included; rules of retired platforms are not.
     assert.deepEqual(body.rules.map((rule) => [rule.id, rule.enabled, rule.version]), [['r1', false, 2], ['r2', true, 1]])
-    // Counts need no names, so names are never read or sent.
-    const memberSelect = calls.find(([kind, table]) => kind === 'select' && table === 'members_main')
-    assert.ok(!/Name|Email|GitHub/.test(memberSelect[2]))
-    assert.ok(!JSON.stringify(body).includes('Ada'))
+    // Every subject has a cell per platform.
+    assert.equal(body.cells['member:3'].github.effective.role, 'admin')
+    assert.equal(body.cells['member:3'].github.effective.source, 'Head of IT & Development')
   })
 })
 
@@ -141,11 +148,11 @@ describe('POST /api/access-rules/preview', () => {
     assert.equal(response.status, 200)
     assert.match(response.headers.get('cache-control'), /private, no-store/)
     const body = await response.json()
-    // This fake database has no Google Workspace "everyone" rule, so both members gain access.
-    assert.deepEqual(body.counts, { gain: 2, lose: 0, role: 0, details: 0 })
+    // This fake database has no Google Workspace "everyone" rule, so the active member gains access.
+    // A department rule never reaches the advisor: advisors have their own row.
+    assert.deepEqual(body.counts, { gain: 1, lose: 0, role: 0, details: 0 })
     assert.deepEqual(body.entries.map((entry) => [entry.name, entry.memberStatus, entry.afterRole, entry.added]), [
       ['Ada', 'Active', 'MEMBER', ['research@tum-blockchain.com']],
-      ['Ben', 'Advisor', 'MEMBER', ['research@tum-blockchain.com']],
     ])
     assert.deepEqual(upserts(), [])
   })
@@ -158,7 +165,7 @@ describe('POST /api/access-rules/preview', () => {
 
 describe('PUT /api/access-rules', () => {
   test('saves through the RPC with the session client and keeps untouched metadata', async () => {
-    const response = await put({ ...enableResearch, metadataPatch: { allowAdvisors: false } })
+    const response = await put({ ...enableResearch, metadataPatch: {} })
     assert.equal(response.status, 200)
     assert.match(response.headers.get('cache-control'), /private, no-store/)
     const [[, , args]] = upserts()
@@ -215,9 +222,20 @@ describe('PUT /api/access-rules', () => {
   })
 
   test('creates a rule for a cell that has none', async () => {
-    const response = await put({ platformId: 'tally', subjectType: 'governance_role', subjectValue: 'board_member', targetRole: 'admin', enabled: true, expectedVersion: null, metadataPatch: {} })
+    const response = await put({ platformId: 'tally', subjectType: 'governance_role', subjectValue: 'board_member', targetRole: 'member', enabled: true, expectedVersion: null, metadataPatch: {} })
     assert.equal(response.status, 200)
     const [[, , args]] = upserts()
-    assert.deepEqual([args.p_platform_id, args.p_subject_value, args.p_target_role, args.p_metadata], ['tally', 'board_member', 'admin', {}])
+    assert.deepEqual([args.p_platform_id, args.p_subject_value, args.p_target_role, args.p_metadata], ['tally', 'board_member', 'member', {}])
+  })
+
+  test('saves No access for a member and refuses a role that is not available', async () => {
+    const blocked = await put({ platformId: 'github', subjectType: 'member', subjectValue: '1', targetRole: null, noAccess: true, enabled: true, expectedVersion: null })
+    assert.equal(blocked.status, 200)
+    const [[, , args]] = upserts()
+    assert.deepEqual([args.p_subject_type, args.p_subject_value, args.p_target_role, args.p_metadata], ['member', '1', null, { noAccess: true }])
+
+    const owner = await put({ platformId: 'tally', subjectType: 'status', subjectValue: 'Advisor', targetRole: 'owner', enabled: true, expectedVersion: null })
+    assert.equal(owner.status, 400)
+    assert.match((await owner.json()).error, /not owned by the club/)
   })
 })

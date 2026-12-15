@@ -21,6 +21,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/coffee_chats.sql`
   - `supabase/access_provisioning_rules.sql` (main membership database; stores editable platform rules, per-member grants, and rule/grant audit history)
   - `supabase/access_provisioning_runs.sql` (main membership database; additive run log for planned platform changes, their approval and results; apply after `access_provisioning_rules.sql`)
+  - `supabase/access_provisioning_rule_hierarchy.sql` (main membership database; `status` and `member` rule subjects, retires `allowAdvisors`, narrows Mailgun and Tally roles, and adds the resource catalog tables; apply after `access_provisioning_runs.sql`)
   - `supabase/access_provisioning_lifecycle.sql` (main membership database; queues member changes that can change platform access, through one `AFTER` trigger on `members_main`; apply after `access_provisioning_runs.sql`. Rollback: `drop trigger if exists access_provisioning_member_events_queue on public.members_main;`)
   - `supabase/access_provisioning_tally_active_members.sql` (main membership database; gives Active members and advisors Tally access)
   - `supabase/access_provisioning_notion_active_members.sql` (main membership database; gives Active members and advisors Notion access)
@@ -419,10 +420,10 @@ Stores declarative, versioned Central Access Provisioning Engine rules in the ma
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | no | `gen_random_uuid()` | Primary key. |
 | `platform_id` | `text` | no | none | Lowercase adapter slug (`^[a-z0-9][a-z0-9-]{1,63}$`). |
-| `subject_type` | `text` | no | none | Check-constrained to `default`, `governance_role`, `department`, or `explicit_grant`. |
-| `subject_value` | `text` | no | none | Non-empty subject key (e.g. `*`, `head_of_it`, `president`, `vice_president`, or a department name). |
-| `target_role` | `text` | yes | none | Platform role to assign (`null` means no automatic access / deny). |
-| `metadata` | `jsonb` | no | `{}` | Rule metadata JSON object (e.g. `{"teams":["members"]}`, `{"backedBy":"vaultwarden","collection":"vercel"}`). |
+| `subject_type` | `text` | no | none | Check-constrained to `default`, `governance_role`, `department`, `explicit_grant`, `status` or `member` (the last two from `access_provisioning_rule_hierarchy.sql`). |
+| `subject_value` | `text` | no | none | Non-empty subject key: `*` (default, i.e. Active members); `president`, `vice_president`, `board_member` or a head seat `head_of_<department>` (governance_role); a department name; a non-Active `Status` value (`Passive`, `Honorary`, `Alumni`, `Advisor`, `Left`, `Kicked out`); or a `members_main.id` (member). The RPC rejects unknown statuses and member ids. |
+| `target_role` | `text` | yes | none | Platform role to assign. `null` is "Not set" (the next, less specific rule applies) unless `metadata.noAccess` is `true`, which is "No access" and stops the less specific rules. |
+| `metadata` | `jsonb` | no | `{}` | Rule metadata JSON object (e.g. `{"teams":["members"]}`, `{"groups":["members@tum-blockchain.com"]}`). `noAccess: true` blocks access; on member rules `replaceLists: true` makes the lists replace the inherited ones instead of adding to them. The retired `allowAdvisors` flag is removed by `access_provisioning_rule_hierarchy.sql` and ignored. |
 | `enabled` | `boolean` | no | `true` | Soft toggle for disabling a rule without deleting history. |
 | `version` | `integer` | no | `1` | Monotonically incremented by `upsert_access_provisioning_rule`. |
 | `updated_by` | `bigint` | yes | none | References `members_main(id)` (`on delete set null`). |
@@ -437,7 +438,7 @@ Constraints and indexes:
 
 ### `public.access_provisioning_grants`
 
-Stores explicit per-member platform access grants in the main membership database (`supabase/access_provisioning_rules.sql`). Active grants are evaluated together with `access_provisioning_rules` by `lib/server/access-provisioning/rulesStore.ts`; non-active members always evaluate to zero entitlements.
+Stores explicit per-member platform access grants in the main membership database (`supabase/access_provisioning_rules.sql`). Active grants are evaluated together with `access_provisioning_rules` by `lib/server/access-provisioning/rulesStore.ts`, after a member's own rule and before seat, Board, department and status rules. Grants apply to Active members only; other statuses get access only from their `status` rule or a `member` rule.
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
@@ -656,6 +657,13 @@ Special-access emails are currently encoded in DB policies and app-side admin ch
 - Authenticated special-access users can read, insert, update, and delete newsletter delivery rows.
 - Inserts require `created_by = auth.uid()` in normal authenticated sessions.
 - Authenticated special-access users can read, insert, and delete synced newsletter delivery events.
+
+### Access Provisioning Resources (Main Membership Database)
+
+- `supabase/access_provisioning_rule_hierarchy.sql` adds three tables. Only managers (`can_manage_access_provisioning()`) can read them; only `service_role` writes them, from `lib/server/accessResources.ts` after its own permission check. No platform is ever written from there.
+- `public.access_provisioning_resources` (`platform_id`, `kind` (`group`, `team`, `collection`, `teamspace`), `resource_key`) primary key; `name`, `description`, `member_count`, `hidden`, `missing_since`, `first_seen_at`, `last_seen_at`, `members_synced_at`. The Google groups and GitHub teams the Rules tab offers. Hidden or missing resources are not offered. The migration seeds the 20 offered Google groups; on the first read of Google every other existing group is stored hidden, and groups created later are offered automatically.
+- `public.access_provisioning_resource_memberships` (`platform_id`, `kind`, `resource_key`, `identifier`) primary key, references the resource (`on delete cascade`); `member_id` (references `members_main(id)`, `on delete set null`, matched by club email for Google and GitHub login for GitHub), `role`, `observed_at`. Who was in each resource when it was last read; each read replaces a resource's rows.
+- `public.access_provisioning_resource_settings` (`platform_id`, `kind`) primary key; `baseline_read_at`, the first read, which decides which existing resources are hidden.
 
 ### Access Provisioning Rules And Grants (Main Membership Database)
 

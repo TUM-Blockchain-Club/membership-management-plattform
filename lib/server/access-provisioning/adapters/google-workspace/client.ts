@@ -43,6 +43,14 @@ export interface GoogleDirectoryGroupMember {
   [key: string]: unknown
 }
 
+export interface GoogleDirectoryUser {
+  primaryEmail?: string
+  isAdmin?: boolean
+  isDelegatedAdmin?: boolean
+  suspended?: boolean
+  [key: string]: unknown
+}
+
 export interface GoogleAccessToken {
   accessToken: string
   expiresAt: string
@@ -51,6 +59,10 @@ export interface GoogleAccessToken {
 export interface GoogleWorkspaceClient {
   getAccessToken(): Promise<GoogleAccessToken>
   getGroup(groupKey: string): Promise<GoogleDirectoryGroup>
+  /** Every group of the domain. Needs only the group read scope. */
+  listGroups(domain: string): Promise<GoogleDirectoryGroup[]>
+  /** The user, or null when there is none (HTTP 404). Reads `isAdmin` for super admins. */
+  getUser(userKey: string): Promise<GoogleDirectoryUser | null>
   listGroupMembers(groupKey: string): Promise<GoogleDirectoryGroupMember[]>
   /** The live membership, or null when the address is not in the group (HTTP 404). */
   getGroupMember(
@@ -422,6 +434,39 @@ export function createGoogleWorkspaceClient(
       const url = `${directoryApiBaseUrl}/groups/${encodedGroup}`
       const response = await requestWithToken("GET", url)
       return (await response.json()) as GoogleDirectoryGroup
+    },
+
+    async listGroups(domain: string): Promise<GoogleDirectoryGroup[]> {
+      const groups: GoogleDirectoryGroup[] = []
+      let pageToken: string | undefined
+      let pageCount = 0
+      do {
+        if (pageCount >= maxPages) {
+          throw new Error(`Google Directory pagination exceeded maximum page limit (${maxPages}) for groups of "${domain}"`)
+        }
+        pageCount += 1
+        const params = new URLSearchParams({ domain: domain.trim().toLowerCase(), maxResults: String(pageSize) })
+        if (pageToken) params.set("pageToken", pageToken)
+        const response = await requestWithToken("GET", `${directoryApiBaseUrl}/groups?${params.toString()}`)
+        const payload = (await response.json()) as { groups?: unknown; nextPageToken?: unknown }
+        if (Array.isArray(payload.groups)) groups.push(...(payload.groups as GoogleDirectoryGroup[]))
+        pageToken =
+          typeof payload.nextPageToken === "string" && payload.nextPageToken.trim()
+            ? payload.nextPageToken.trim()
+            : undefined
+      } while (pageToken)
+      return groups
+    },
+
+    async getUser(userKey: string): Promise<GoogleDirectoryUser | null> {
+      const url = `${directoryApiBaseUrl}/users/${encodeURIComponent(userKey.trim().toLowerCase())}`
+      try {
+        const response = await requestWithToken("GET", url)
+        return (await response.json()) as GoogleDirectoryUser
+      } catch (err) {
+        if (err instanceof GoogleWorkspaceApiError && err.status === 404) return null
+        throw err
+      }
     },
 
     async listGroupMembers(

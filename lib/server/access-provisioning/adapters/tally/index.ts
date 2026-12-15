@@ -49,11 +49,24 @@ export const TALLY_DISPLAY_NAME = "Tally Forms"
 export const TALLY_DEFAULT_BASE_URL = "https://api.tally.so"
 export const TALLY_DEFAULT_MEMBER_ROLE = "member"
 
-// Tally has one membership level: the adapter grants "member" and keeps "admin" only as requestedRole.
+export const TALLY_OWNER_ROLE = "owner"
+
+// Tally has one membership level, so rules grant "member". The workspace is not owned by the
+// club and nobody can be made owner, so that option is listed but disabled.
 export const TALLY_ROLES: readonly AdapterRole[] = [
   { id: "member", label: "Member", privileged: false },
-  { id: "admin", label: "admin (set by hand in Tally — automation grants member only)", privileged: true },
+  {
+    id: TALLY_OWNER_ROLE,
+    label: "Owner",
+    privileged: true,
+    disabled: true,
+    note: "Not available: the Tally workspace is not owned by the club, so nobody can be made owner.",
+  },
 ]
+
+/** Removing someone is a task for a person; adding is automatic. */
+export const TALLY_MANUAL_REMOVAL_NOTE =
+  "Removing someone from Tally is a manual task: the workspace is not owned by the club, and Tally lets only the organization's creator remove users through the API."
 
 export const TALLY_OWNERSHIP_PREREQUISITE_NOTE =
   "Prerequisite: Tally organization ownership must be transferred from a personal account to the club role account (it@tum-blockchain.com), and tally.api_key must be created under it@tum-blockchain.com so DELETE /organizations/{organizationId}/users/{userId} is authorized by Tally."
@@ -603,7 +616,8 @@ export function createTallyAdapter(
   const adapter: AccessAdapter = {
     id: TALLY_ADAPTER_ID,
     displayName: TALLY_DISPLAY_NAME,
-    mode: "automated",
+    // Adding is automatic, removing is a manual task.
+    mode: "hybrid",
     identityKey: "email",
     requiredSecrets: TALLY_REQUIRED_SECRETS,
     roles: TALLY_ROLES,
@@ -649,7 +663,7 @@ export function createTallyAdapter(
         },
       }))
 
-      return computeAccessDiff({
+      const diff = computeAccessDiff({
         adapterId: TALLY_ADAPTER_ID,
         identityKey: adapter.identityKey,
         desired: normalizedDesired,
@@ -660,6 +674,15 @@ export function createTallyAdapter(
         requiresApproval: options.requiresApproval,
         now,
       })
+
+      // Adding is automatic; removing is a task for a person (TALLY_MANUAL_REMOVAL_NOTE).
+      const removals = diff.toRevoke.map((item): AccessDiffItem => ({
+        ...item,
+        action: "manual_task",
+        reason: `Remove ${item.identifier} from the Tally workspace by hand (Settings → Members)`,
+        metadata: { ...(item.metadata ?? {}), originalAction: "revoke" },
+      }))
+      return { ...diff, toRevoke: [], manualTasks: [...diff.manualTasks, ...removals] }
     },
 
     async grantAccess(

@@ -139,10 +139,27 @@ export interface AdapterRole {
   label: string
   /** Admin- or owner-level access. The rulebook warns before assigning it. */
   privileged: boolean
+  /** Listed for completeness but not assignable now; the rulebook greys it out and shows `note`. */
+  disabled?: boolean
+  note?: string
 }
 
 /** Metadata arrays that rules can set and that an adapter reads. */
 export type RuleMetadataListKey = "groups" | "teams" | "collections" | "teamspaces"
+
+export interface AdapterResource {
+  key: string
+  name?: string | null
+  description?: string | null
+  memberCount?: number | null
+  /** Only with `includeMembers`. Email for Google groups, login for GitHub teams. */
+  members?: { identifier: string; role?: string | null }[]
+}
+
+export interface AdapterResourceSnapshot {
+  kind: "group" | "team" | "collection" | "teamspace"
+  resources: AdapterResource[]
+}
 
 export interface AdapterMetadata {
   id: AdapterId
@@ -170,6 +187,11 @@ export interface AccessAdapter {
   readonly roles: readonly AdapterRole[]
   /** Metadata arrays this adapter reads from rules, e.g. Google groups. */
   readonly ruleMetadataLists?: readonly RuleMetadataListKey[]
+  /**
+   * Reads the resources rules can list (Google groups, GitHub teams) and, when asked,
+   * who is in each. Read-only. The rulebook offers them in its pickers.
+   */
+  listResources?(ctx: AdapterContext, options?: { includeMembers?: boolean }): Promise<AdapterResourceSnapshot>
   /**
    * Privileged access the role flag cannot express, e.g. membership of a
    * board-only Google group with the plain MEMBER role. Such changes always need

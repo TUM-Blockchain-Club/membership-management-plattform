@@ -339,7 +339,7 @@ describe('evaluateEntitlementsFromStoredRules', () => {
     assert.equal(emailFor('tally'), 'president@tum-blockchain.com')
   })
 
-  test('a default rule covers advisors only when it sets allowAdvisors', () => {
+  test('the default rule covers active members only; every other status has its own rule', () => {
     const members = [
       ...SAMPLE_MEMBERS,
       {
@@ -349,16 +349,15 @@ describe('evaluateEntitlementsFromStoredRules', () => {
         Role: 'Ex-Core Member',
       },
     ]
-    const idsFor = (metadata) =>
-      evaluateEntitlementsFromStoredRules(
-        members,
-        [makeRule('tally', 'default', '*', 'member', metadata)],
-        [],
-        'tally',
-      ).map((e) => e.memberId)
+    const idsFor = (rules) => evaluateEntitlementsFromStoredRules(members, rules, [], 'tally').map((e) => e.memberId)
+    const everyone = makeRule('tally', 'default', '*', 'member')
 
-    assert.deepEqual(idsFor({ allowAdvisors: true }), [1, 2, 3, 4, 5, 6, 10])
-    assert.deepEqual(idsFor({}), [1, 2, 3, 4, 5, 6])
+    // The retired allowAdvisors flag no longer does anything.
+    assert.deepEqual(idsFor([makeRule('tally', 'default', '*', 'member', { allowAdvisors: true })]), [1, 2, 3, 4, 5, 6])
+    assert.deepEqual(idsFor([everyone, makeRule('tally', 'status', 'Advisor', 'member')]), [1, 2, 3, 4, 5, 6, 10])
+    assert.deepEqual(idsFor([everyone, makeRule('tally', 'status', 'Passive', 'member')]), [1, 2, 3, 4, 5, 6, 7])
+    // A seat or department rule never reaches a member who is not active.
+    assert.deepEqual(idsFor([makeRule('tally', 'department', 'IT & Development', 'member')]), [1, 5])
   })
 
   test('evaluates seeded TBC rules identically to TBC governance policies (including Mailgun Head-of-IT-only default & GitHub members team)', () => {
@@ -566,11 +565,15 @@ describe('evaluateEntitlementsFromStoredRules', () => {
       'research@tum-blockchain.com',
     ])
 
-    // Advisor in IT & Development (id 21): ONLY it@ (NO members@ or board@)
-    assert.deepEqual(
-      gwDesired.find((e) => e.memberId === 21)?.metadata?.groups,
-      ['it@tum-blockchain.com'],
+    // An advisor gets nothing from department rules; their own rule gives them it@ only.
+    assert.equal(gwDesired.some((e) => e.memberId === 21), false)
+    const withAdvisorRule = evaluateEntitlementsFromStoredRules(
+      [...SAMPLE_MEMBERS, itAdvisor],
+      [...SEEDED_TBC_RULES, makeRule('google-workspace', 'member', '21', 'MEMBER', { groups: ['it@tum-blockchain.com'] })],
+      [],
+      'google-workspace',
     )
+    assert.deepEqual(withAdvisorRule.find((e) => e.memberId === 21)?.metadata?.groups, ['it@tum-blockchain.com'])
 
     // Passive / Left / Kicked out (7, 8, 9): zero groups
     assert.equal(gwDesired.some((e) => e.memberId === 7), false)
@@ -658,5 +661,95 @@ describe('evaluateEntitlementsFromStoredRules', () => {
         'it-dev@tum-blockchain.com',
       ],
     )
+  })
+})
+
+describe('rule hierarchy', () => {
+  const GROUPS = (...names) => names.map((name) => `${name}@tum-blockchain.com`)
+  const base = [
+    makeRule('google-workspace', 'default', '*', 'MEMBER', { groups: GROUPS('members') }),
+    makeRule('google-workspace', 'governance_role', 'board_member', 'MEMBER', { groups: GROUPS('board') }),
+    makeRule('google-workspace', 'department', 'Marketing', 'MEMBER', { groups: GROUPS('marketing') }),
+    makeRule('google-workspace', 'department', 'Research', 'MEMBER', { groups: GROUPS('research') }),
+  ]
+  const evaluate = (rules, members = SAMPLE_MEMBERS) =>
+    new Map(evaluateEntitlementsFromStoredRules(members, rules, [], 'google-workspace').map((e) => [e.memberId, e]))
+
+  test('department heads fall back to the Board rule; their own seat rule wins over it', () => {
+    const plain = evaluate(base)
+    assert.deepEqual(plain.get(4).metadata.groups, GROUPS('members', 'marketing', 'board'))
+    // The Head of IT sits on the board too.
+    assert.deepEqual(plain.get(1).metadata.groups, GROUPS('members', 'board'))
+    // President and Vice President have their own rows and do not inherit the Board rule.
+    assert.deepEqual(plain.get(2).metadata.groups, GROUPS('members'))
+
+    const seat = evaluate([...base, makeRule('google-workspace', 'governance_role', 'head_of_marketing', 'SUPER_ADMIN')])
+    assert.equal(seat.get(4).targetRole, 'SUPER_ADMIN')
+    assert.equal(seat.get(4).metadata.governanceRole, 'head_of_marketing')
+    assert.equal(seat.get(1).targetRole, 'MEMBER')
+  })
+
+  test('a member rule is the most specific and wins over every other row', () => {
+    const result = evaluate([...base, makeRule('google-workspace', 'member', '6', 'SUPER_ADMIN', { groups: GROUPS('it') })])
+    assert.equal(result.get(6).targetRole, 'SUPER_ADMIN')
+    assert.deepEqual(result.get(6).metadata.groups, GROUPS('members', 'research', 'it'))
+    assert.equal(result.get(6).metadata.policySource, 'member_rule')
+  })
+
+  test('No access blocks what the rows below would give; Not set passes on', () => {
+    const blocked = evaluate([
+      ...base.filter((rule) => rule.subject_value !== 'Research'),
+      makeRule('google-workspace', 'department', 'Research', null, { noAccess: true }),
+    ])
+    assert.equal(blocked.has(6), false)
+    // Member 5 is in IT & Development and Research: the Research rule decides first and blocks.
+    assert.equal(blocked.has(5), false)
+    const notSet = evaluate([...base, makeRule('google-workspace', 'member', '4', null, {})])
+    assert.equal(notSet.get(4).targetRole, 'MEMBER')
+    const memberBlock = evaluate([...base, makeRule('google-workspace', 'member', '4', null, { noAccess: true })])
+    assert.equal(memberBlock.has(4), false)
+  })
+
+  test('a member rule without a role keeps the inherited role and adds or replaces lists', () => {
+    const added = evaluate([...base, makeRule('google-workspace', 'member', '6', null, { groups: GROUPS('trading') })])
+    assert.equal(added.get(6).targetRole, 'MEMBER')
+    assert.deepEqual(added.get(6).metadata.groups, GROUPS('members', 'research', 'trading'))
+
+    const replaced = evaluate([
+      ...base,
+      makeRule('google-workspace', 'member', '6', null, { groups: GROUPS('research'), replaceLists: true }),
+    ])
+    assert.deepEqual(replaced.get(6).metadata.groups, GROUPS('research'))
+
+    const replacedWithRole = evaluate([
+      ...base,
+      makeRule('google-workspace', 'member', '6', 'MEMBER', { groups: GROUPS('trading'), replaceLists: true }),
+    ])
+    assert.deepEqual(replacedWithRole.get(6).metadata.groups, GROUPS('trading'))
+    assert.equal('replaceLists' in replacedWithRole.get(6).metadata, false)
+
+    // With nothing to inherit, a list-only member rule gives nothing.
+    const alumni = { id: 30, 'TBC Email': 'alumna@tum-blockchain.com', Status: 'Alumni' }
+    const none = evaluate([...base, makeRule('google-workspace', 'member', '30', null, { groups: GROUPS('alumni') })], [alumni])
+    assert.equal(none.has(30), false)
+  })
+
+  test('statuses other than Active use their status rule and member rules only', () => {
+    const alumni = { id: 30, 'TBC Email': 'alumna@tum-blockchain.com', Status: 'alumni', Department: 'Marketing' }
+    const advisor = { id: 31, 'TBC Email': 'adv@tum-blockchain.com', Status: 'Advisory Board' }
+    const rules = [
+      ...base,
+      makeRule('google-workspace', 'status', 'Alumni', 'MEMBER', { groups: GROUPS('alumni') }),
+      makeRule('google-workspace', 'status', 'Advisor', 'MEMBER', { groups: GROUPS('advisors') }),
+    ]
+    const result = evaluate(rules, [alumni, advisor])
+    assert.deepEqual(result.get(30).metadata.groups, GROUPS('alumni'))
+    assert.deepEqual(result.get(31).metadata.groups, GROUPS('advisors'))
+    assert.equal(result.get(30).metadata.policySource, 'status_rule')
+  })
+
+  test('a disabled rule is ignored', () => {
+    const result = evaluate([...base, makeRule('google-workspace', 'member', '4', null, { noAccess: true }, { enabled: false })])
+    assert.equal(result.get(4).targetRole, 'MEMBER')
   })
 })

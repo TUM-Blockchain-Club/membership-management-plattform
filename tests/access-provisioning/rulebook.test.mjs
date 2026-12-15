@@ -4,6 +4,7 @@ import { loadProvisioningModule } from './contract.helper.mjs'
 
 const {
   RuleChangeError,
+  buildRulebookCells,
   buildRulebookRows,
   findStoredRule,
   mergeRuleMetadata,
@@ -45,10 +46,10 @@ const RULES = [
   ...['head_of_it', 'president', 'vice_president', 'board_member'].map((role) =>
     rule('google-workspace', 'governance_role', role, 'MEMBER', BOARD_GROUPS)),
   rule('google-workspace', 'department', 'Research', 'MEMBER',
-    { groups: ['research@tum-blockchain.com'], allowAdvisors: true, preserveUserAccounts: true },
+    { groups: ['research@tum-blockchain.com'], preserveUserAccounts: true },
     { enabled: false, version: 2 }),
   rule('google-workspace', 'department', 'Marketing', 'MEMBER',
-    { groups: ['marketing@tum-blockchain.com'], allowAdvisors: true, preserveUserAccounts: true }),
+    { groups: ['marketing@tum-blockchain.com'], preserveUserAccounts: true }),
   rule('google-workspace', 'department', 'IT&Dev', 'MEMBER', { groups: ['it@tum-blockchain.com'] }),
   rule('github', 'default', '*', null, { basePermission: 'none' }),
   rule('github', 'governance_role', 'head_of_it', 'admin'),
@@ -80,26 +81,50 @@ function preview(change, { grants = [], rules = RULES } = {}) {
 const names = (result, kind) => result.entries.filter((entry) => entry.kind === kind).map((entry) => entry.name)
 
 describe('rulebook rows', () => {
-  test('lists everyone, the governance roles in fixed order, then departments with counts only', () => {
-    assert.deepEqual(
-      rows.map((row) => [row.subjectType, row.subjectValue, row.activeMembers, row.advisors]),
-      [
-        ['default', '*', 7, 1],
-        ['governance_role', 'head_of_it', 1, 0],
-        ['governance_role', 'president', 1, 0],
-        ['governance_role', 'vice_president', 0, 0],
-        ['governance_role', 'board_member', 1, 0],
-        ['department', 'IT & Development', 1, 0],
-        ['department', 'IT&Dev', 0, 0],
-        ['department', 'Marketing', 2, 0],
-        ['department', 'Research', 2, 1],
-      ],
-    )
-    for (const row of rows) assert.ok(!('Name' in row) && !('members' in row))
+  const top = rows.filter((row) => row.parentId === null).map((row) => [row.group, row.subjectType, row.subjectValue, row.memberCount])
+
+  test('lists active members, the two leadership seats, Board, departments and every other status', () => {
+    assert.deepEqual(top, [
+      ['active', 'default', '*', 7],
+      ['leadership', 'governance_role', 'president', 1],
+      ['leadership', 'governance_role', 'vice_president', 0],
+      ['board', 'governance_role', 'board_member', 2],
+      ['departments', 'department', 'IT & Development', 1],
+      ['departments', 'department', 'IT&Dev', 0],
+      ['departments', 'department', 'Marketing', 2],
+      ['departments', 'department', 'Research', 2],
+      ['statuses', 'status', 'Passive', 0],
+      ['statuses', 'status', 'Honorary', 0],
+      ['statuses', 'status', 'Alumni', 1],
+      ['statuses', 'status', 'Advisor', 1],
+      ['statuses', 'status', 'Left', 0],
+      ['statuses', 'status', 'Kicked out', 0],
+    ])
+  })
+
+  test('Board expands to the department head seats, and every seat to its holder', () => {
+    const seats = rows.filter((row) => row.parentId === 'governance_role:board_member')
+    assert.deepEqual(seats.map((row) => [row.subjectValue, row.label, row.description]), [
+      ['head_of_it', 'Head of IT & Development', 'Eve'],
+      ['head_of_marketing', 'Head of Marketing', 'Gia'],
+    ])
+    const holders = rows.filter((row) => row.parentId === 'governance_role:head_of_marketing')
+    assert.deepEqual(holders.map((row) => [row.subjectKey, row.label, row.depth]), [['member:7', 'Gia', 2]])
+    assert.equal(rows.find((row) => row.id === 'governance_role:president').description, 'Finn')
+  })
+
+  test('departments and statuses expand to their members; a member keeps one rule wherever they appear', () => {
+    const research = rows.filter((row) => row.parentId === 'department:research').map((row) => row.label)
+    assert.deepEqual(research, ['Ada', 'Hal'])
+    const advisors = rows.filter((row) => row.parentId === 'status:Advisor')
+    assert.deepEqual(advisors.map((row) => [row.label, row.description]), [['Cleo', 'Advisor · Research']])
+    const gia = rows.filter((row) => row.subjectKey === 'member:7')
+    assert.ok(gia.length >= 3)
+    assert.equal(new Set(rows.map((row) => row.id)).size, rows.length)
   })
 
   test('merges department spellings case-insensitively and keeps the stored rule spelling', () => {
-    assert.equal(rows.filter((row) => row.subjectValue.toLowerCase() === 'research').length, 1)
+    assert.equal(rows.filter((row) => row.subjectType === 'department' && row.subjectValue.toLowerCase() === 'research').length, 1)
     assert.ok(rows.some((row) => row.subjectValue === 'Research'))
   })
 
@@ -109,27 +134,67 @@ describe('rulebook rows', () => {
     assert.ok(withRule.rows.some((row) => row.subjectType === 'department' && row.subjectValue === 'President'))
   })
 
+  test('a seat with a rule but no holder stays listed as vacant', () => {
+    const withRule = buildRulebookRows(MEMBERS, [...RULES, rule('github', 'governance_role', 'head_of_research', 'member')])
+    const seat = withRule.rows.find((row) => row.subjectValue === 'head_of_research')
+    assert.deepEqual([seat.label, seat.description, seat.parentId], ['Head of Research', 'Vacant', 'governance_role:board_member'])
+  })
+
   test('group counts do not double count', () => {
     const { groups } = buildRulebookRows(MEMBERS, RULES)
-    assert.deepEqual(groups.map((group) => [group.id, group.activeMembers, group.advisors]), [
-      ['everyone', 7, 1],
-      ['leadership', 2, 0],
-      ['board', 1, 0],
-      ['departments', 5, 1],
+    assert.deepEqual(groups.map((group) => [group.id, group.memberCount]), [
+      ['active', 7],
+      ['leadership', 1],
+      ['board', 2],
+      ['departments', 5],
+      ['statuses', 2],
     ])
   })
 })
 
+describe('rulebook cells', () => {
+  const cellsFor = (rules) => buildRulebookCells(rows, MEMBERS, rules, [], ['google-workspace', 'github'])
+
+  test('a member rule that differs from what the member inherits is highlighted', () => {
+    const cells = cellsFor([...RULES, rule('google-workspace', 'member', '2', 'MANAGER')])
+    const ben = cells['member:2']['google-workspace']
+    assert.equal(ben.differs, true)
+    assert.equal(ben.inherited.role, 'MEMBER')
+    assert.equal(ben.inherited.source, 'Marketing')
+    assert.equal(ben.effective.role, 'MANAGER')
+    assert.equal(ben.effective.source, "this member's own rule")
+    assert.equal(cells['member:1']['google-workspace'].differs, false)
+  })
+
+  test('a member rule that only changes the lists is highlighted too, and one that changes nothing is not', () => {
+    const added = cellsFor([...RULES, rule('google-workspace', 'member', '1', null, { groups: ['trading@tum-blockchain.com'] })])
+    assert.equal(added['member:1']['google-workspace'].differs, true)
+    assert.deepEqual(added['member:1']['google-workspace'].effective.lists.groups, ['members@tum-blockchain.com', 'trading@tum-blockchain.com'])
+    const same = cellsFor([...RULES, rule('google-workspace', 'member', '1', 'MEMBER')])
+    assert.equal(same['member:1']['google-workspace'].differs, false)
+  })
+
+  test('a row whose role differs from the row above it is highlighted; one that only adds groups is not', () => {
+    const cells = cellsFor([...RULES, rule('github', 'department', 'Marketing', null, {}, {}), rule('github', 'governance_role', 'board_member', 'member')])
+    assert.equal(cells['department:marketing']['google-workspace'].differs, false)
+    assert.deepEqual(cells['department:marketing']['google-workspace'].effective.lists.groups, ['members@tum-blockchain.com', 'marketing@tum-blockchain.com'])
+    assert.equal(cells['governance_role:board_member'].github.differs, true)
+    assert.equal(cells['governance_role:head_of_it'].github.differs, true)
+    assert.equal(cells['governance_role:head_of_it'].github.inherited.role, 'member')
+    // A status has nothing above it.
+    assert.equal(cells['status:Alumni'].github.differs, false)
+  })
+})
+
 describe('previewRuleChange', () => {
-  test('enabling a disabled department rule adds its group to members and gives opted-in advisors access', () => {
+  test('enabling a disabled department rule adds its group to its active members only', () => {
     const result = preview({ platformId: 'google-workspace', subjectType: 'department', subjectValue: 'Research', targetRole: 'MEMBER', enabled: true, expectedVersion: 2 })
-    assert.deepEqual(result.counts, { gain: 1, lose: 0, role: 0, details: 2 })
-    assert.deepEqual(names(result, 'gain'), ['Cleo'])
+    assert.deepEqual(result.counts, { gain: 0, lose: 0, role: 0, details: 2 })
     assert.deepEqual(names(result, 'details'), ['Ada', 'Hal'])
     const ada = result.entries.find((entry) => entry.name === 'Ada')
     assert.deepEqual([ada.beforeRole, ada.afterRole, ada.added, ada.removed], ['MEMBER', 'MEMBER', ['research@tum-blockchain.com'], []])
-    // Alumni never get access, whatever the rules say.
-    assert.ok(!result.entries.some((entry) => entry.name === 'Dan'))
+    // Department rules never reach the advisor or the alumnus in Research.
+    assert.ok(!result.entries.some((entry) => entry.name === 'Dan' || entry.name === 'Cleo'))
   })
 
   test('a change to a rule that stays disabled has no effect', () => {
@@ -167,10 +232,16 @@ describe('previewRuleChange', () => {
     assert.deepEqual(names(result, 'gain'), ['Gia'])
   })
 
-  test('advisors are included only when the rule opts in', () => {
-    const optOut = preview({ platformId: 'google-workspace', subjectType: 'department', subjectValue: 'Research', targetRole: 'MEMBER', enabled: true, expectedVersion: 2, metadataPatch: { allowAdvisors: false } })
-    assert.equal(optOut.counts.gain, 0)
-    assert.ok(!optOut.entries.some((entry) => entry.name === 'Cleo'))
+  test('a status rule gives that status access; a member rule sets one member apart', () => {
+    const alumni = preview({ platformId: 'google-workspace', subjectType: 'status', subjectValue: 'Alumni', targetRole: 'MEMBER', noAccess: false, enabled: true, expectedVersion: null, metadataPatch: { groups: ['alumni@tum-blockchain.com'] } })
+    assert.deepEqual(names(alumni, 'gain'), ['Dan'])
+    const block = preview({ platformId: 'google-workspace', subjectType: 'member', subjectValue: '2', targetRole: null, noAccess: true, enabled: true, expectedVersion: null })
+    assert.deepEqual(names(block, 'lose'), ['Ben'])
+    const extra = preview({ platformId: 'google-workspace', subjectType: 'member', subjectValue: '2', targetRole: null, noAccess: false, enabled: true, expectedVersion: null, metadataPatch: { groups: ['trading@tum-blockchain.com'] } })
+    assert.deepEqual(extra.entries, [{
+      name: 'Ben', memberStatus: 'Active', kind: 'details', beforeRole: 'MEMBER', afterRole: 'MEMBER',
+      added: ['trading@tum-blockchain.com'], removed: [],
+    }])
   })
 })
 
@@ -197,6 +268,8 @@ describe('validation and saving', () => {
     rejects({ ...base, subjectValue: 'Sales' }, 400, /not in the rulebook/)
     rejects({ ...base, subjectType: 'governance_role', subjectValue: 'treasurer' }, 400, /not in the rulebook/)
     rejects({ ...base, subjectType: 'explicit_grant', subjectValue: '*' }, 400, /Unknown rule row/)
+    rejects({ ...base, subjectType: 'status', subjectValue: 'Active', expectedVersion: null }, 400, /not in the rulebook/)
+    rejects({ ...base, subjectType: 'member', subjectValue: '99', expectedVersion: null }, 400, /not in the rulebook/)
   })
 
   test('rejects a stale or missing version with the reload message', () => {
@@ -205,27 +278,41 @@ describe('validation and saving', () => {
     rejects({ ...base, subjectValue: 'Web3 Talents', expectedVersion: null }, 400, /not in the rulebook/)
   })
 
-  test('rejects settings the platform does not use and advisors on governance rules', () => {
+  test('rejects settings the platform does not use, the retired advisors flag and replaced lists outside member rules', () => {
     rejects({ ...base, metadataPatch: { teams: ['x'] } }, 400, /no teams/)
     rejects({ ...base, metadataPatch: { preserveUserAccounts: false } }, 400, /can be edited here/)
-    rejects({ ...base, subjectType: 'governance_role', subjectValue: 'board_member', metadataPatch: { allowAdvisors: true } }, 400, /Advisors/)
+    rejects({ ...base, metadataPatch: { allowAdvisors: true } }, 400, /can be edited here/)
+    rejects({ ...base, metadataPatch: { replaceLists: true } }, 400, /Only a member's rule/)
+  })
+
+  test('refuses a role the platform lists as not available, unless the rule already has it', () => {
+    const platform = { ...PLATFORMS.github, roles: [...PLATFORMS.github.roles, { id: 'owner', label: 'Owner', privileged: true, disabled: true, note: 'Not available.' }] }
+    const parsed = parseRuleChange({ ...base, platformId: 'github', subjectValue: 'Research', targetRole: 'owner', expectedVersion: null })
+    assert.throws(() => validateRuleChange(parsed, { platform, rows, existing: undefined }), /Not available/)
+    const kept = rule('github', 'department', 'Research', 'owner')
+    assert.doesNotThrow(() => validateRuleChange(parsed, { platform, rows, existing: kept }))
   })
 
   test('keeps metadata keys the editor does not change', () => {
-    const result = plan({ ...base, metadataPatch: { groups: ['marketing@tum-blockchain.com', 'events@tum-blockchain.com'], allowAdvisors: false } })
+    const result = plan({ ...base, metadataPatch: { groups: ['marketing@tum-blockchain.com', 'events@tum-blockchain.com'] } })
     assert.deepEqual(result.proposed.metadata, {
       groups: ['marketing@tum-blockchain.com', 'events@tum-blockchain.com'],
       preserveUserAccounts: true,
     })
     assert.equal(result.unchanged, false)
     assert.deepEqual(mergeRuleMetadata({ basePermission: 'none' }, { teams: [] }), { basePermission: 'none' })
+    // The retired advisors flag is dropped on the next save; No access is stored as a flag.
+    assert.deepEqual(mergeRuleMetadata({ allowAdvisors: true, groups: ['a'] }, {}, { noAccess: true }), { groups: ['a'], noAccess: true })
+    assert.deepEqual(mergeRuleMetadata({ noAccess: true }, {}), {})
   })
 
   test('marks an identical save as unchanged and needs a role to create a rule', () => {
     assert.equal(plan(base).unchanged, true)
     assert.throws(
       () => plan({ ...base, platformId: 'github', subjectValue: 'Research', targetRole: null, expectedVersion: null }),
-      /Choose a role/,
+      /Choose a role or No access/,
     )
+    const noAccess = plan({ ...base, platformId: 'github', subjectValue: 'Research', targetRole: null, noAccess: true, expectedVersion: null })
+    assert.deepEqual([noAccess.proposed.target_role, noAccess.proposed.metadata], [null, { noAccess: true }])
   })
 })

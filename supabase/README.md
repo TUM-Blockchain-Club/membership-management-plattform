@@ -86,6 +86,13 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Main membership database migration (apply after `access_provisioning_rules.sql` on installations where Strapi rules were previously seeded).
   - Idempotently disables any enabled `strapi` rules and revokes any active `strapi` grants while recording audit entries.
 
+- `access_provisioning_rule_hierarchy.sql`
+  - Main membership database migration (apply after `access_provisioning_runs.sql`). Idempotent.
+  - Adds `status` and `member` rule subjects to `access_provisioning_rules` and `upsert_access_provisioning_rule`.
+  - Replaces "Include advisors": a default rule with `allowAdvisors` becomes an Advisor status rule, a department rule with it becomes a member rule per advisor in that department; the flag is then removed. Every change is versioned and audited.
+  - Narrows Mailgun rules to `basic`/`admin` and Tally rules to `member`.
+  - Creates the resource catalog tables (`access_provisioning_resources`, `_resource_memberships`, `_resource_settings`) and seeds the offered Google groups.
+
 - `access_provisioning_secrets.sql`
   - Standalone migration for the dedicated, isolated Access Provisioning Vault Supabase project (separate from the main membership database; no dependency on `admin_access.sql`).
   - Enables the `supabase_vault` extension (`vault` schema) for central access provisioning credentials.

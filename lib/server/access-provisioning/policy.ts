@@ -914,3 +914,58 @@ export function evaluateAllPlatformEntitlements(
   }
   return result
 }
+
+/** Every value of `members_main."Status"`, in the order the rulebook shows them. */
+export const MEMBER_STATUSES = [
+  "Active",
+  "Passive",
+  "Honorary",
+  "Alumni",
+  "Advisor",
+  "Left",
+  "Kicked out",
+] as const
+
+export type MemberStatusValue = (typeof MEMBER_STATUSES)[number]
+
+/**
+ * The member's status as one of MEMBER_STATUSES, or null when the column is empty
+ * or holds something else. "Advisory" and "Advisor (…)" count as Advisor.
+ */
+export function resolveMemberStatus(
+  member: PolicyMember | null | undefined,
+): MemberStatusValue | null {
+  const status = normalizeText(member?.status ?? member?.Status)
+  if (!status) return null
+  const exact = MEMBER_STATUSES.find((value) => value.toLowerCase() === status)
+  if (exact) return exact
+  if (status.includes("advisor") || status.includes("advisory")) return "Advisor"
+  return null
+}
+
+/** `head_of_<department>` for the board seat a department head holds, e.g. `head_of_marketing`. */
+export function headPositionForDepartment(department: string): string | null {
+  if (isItDepartment(department)) return "head_of_it"
+  const slug = normalizeText(department)
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+  return slug ? `head_of_${slug}` : null
+}
+
+/**
+ * The seat a board member holds: `president`, `vice_president` or `head_of_<department>`.
+ * Null for everyone else, and for a board member without a department. Like
+ * resolveGovernanceRole, it reads only the board-managed `Role` and `Department`.
+ */
+export function resolveBoardPosition(
+  member: PolicyMember | null | undefined,
+): string | null {
+  const role = resolveGovernanceRole(member)
+  if (role === "member") return null
+  if (role === "president" || role === "vice_president" || role === "head_of_it") return role
+  const department = member?.Department ?? member?.department
+  return typeof department === "string" && department.trim()
+    ? headPositionForDepartment(department)
+    : null
+}

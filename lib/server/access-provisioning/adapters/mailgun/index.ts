@@ -43,12 +43,10 @@ export const MAILGUN_ACCOUNT_ROLES = [
   "basic",
 ] as const
 
-// MAILGUN_ACCOUNT_ROLES with labels for the rulebook.
+// The roles rules may assign. Mailgun has more account roles (MAILGUN_ACCOUNT_ROLES), which
+// are still read and shown, but the club only hands out Basic or Admin.
 export const MAILGUN_ROLES: readonly AdapterRole[] = [
   { id: "basic", label: "Basic", privileged: false },
-  { id: "support", label: "Support", privileged: false },
-  { id: "billing", label: "Billing", privileged: true },
-  { id: "developer", label: "Developer", privileged: true },
   { id: "admin", label: "Admin", privileged: true },
 ]
 
