@@ -326,6 +326,34 @@ describe('computeAccessDiff', () => {
     assert.equal(diff.toRevoke[0].identifier, 'regular@tum-blockchain.com')
   })
 
+  test('never plans a role change for a protected role or identifier; lists it as protected instead', () => {
+    const diff = computeAccessDiff({
+      adapterId: 'vercel',
+      identityKey: 'email',
+      now: fixedNow,
+      desired: [
+        { memberId: 1, email: 'president@tum-blockchain.com', targetRole: 'member' },
+        { memberId: 2, email: 'it@tum-blockchain.com', targetRole: 'owner' },
+        { memberId: 3, email: 'lead@tum-blockchain.com', targetRole: 'member' },
+        { memberId: 4, email: 'steady@tum-blockchain.com', targetRole: 'OWNER' },
+      ],
+      actual: [
+        { externalId: 'u-owner', email: 'president@tum-blockchain.com', role: 'OWNER', status: 'active' },
+        { externalId: 'u-it', email: 'IT@tum-blockchain.com', role: 'admin', status: 'active' },
+        { externalId: 'u-lead', email: 'lead@tum-blockchain.com', role: 'admin', status: 'active' },
+        { externalId: 'u-steady', email: 'steady@tum-blockchain.com', role: 'owner', status: 'active' },
+      ],
+      protectedIdentifiers: ['it@tum-blockchain.com'],
+      protectedRoles: ['owner'],
+    })
+
+    assert.deepEqual(diff.toUpdate.map((item) => item.identifier), ['lead@tum-blockchain.com'])
+    assert.deepEqual(diff.protectedSkipped, ['president@tum-blockchain.com', 'it@tum-blockchain.com'])
+    assert.equal(diff.unchangedCount, 1, 'an owner who keeps the owner role is simply correct')
+    assert.deepEqual(diff.toRevoke, [])
+    assert.deepEqual(diff.toGrant, [])
+  })
+
   test('converts all actions to manualTasks when manualOnly is true while preserving originalAction and requiresApproval', () => {
     const diff = computeAccessDiff({
       adapterId: 'plausible',

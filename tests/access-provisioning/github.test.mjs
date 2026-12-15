@@ -521,7 +521,12 @@ describe('GitHub Organization Adapter — unit tests', () => {
     assert.equal(results[0].outcome, 'applied')
     assert.equal(results[1].outcome, 'applied')
 
-    assert.deepEqual(calls, [
+    // The role change re-reads the live membership first; a new grant does not.
+    assert.deepEqual(
+      calls.filter((call) => call.method === 'GET').map((call) => call.pathname),
+      ['/orgs/tum-blockchain/memberships/bob-lead'],
+    )
+    assert.deepEqual(calls.filter((call) => call.method !== 'GET'), [
       {
         method: 'PUT',
         pathname: '/orgs/tum-blockchain/memberships/alice-dev',
@@ -1258,5 +1263,61 @@ describe('GitHub revoke safety (Step 4)', () => {
     assert.equal(results[0].outcome, 'failed')
     assert.ok(seenSignals.length >= 2)
     assert.ok(seenSignals.every((signal) => signal !== undefined), 'every request carries the signal')
+  })
+})
+
+describe('GitHub owner protection on role changes', () => {
+  function recordingFetch(memberships = {}) {
+    const writes = []
+    const fetchFn = async (url, init = {}) => {
+      const parsed = new URL(url)
+      if (parsed.pathname.endsWith('/access_tokens')) {
+        return jsonResponse(
+          { token: 'ghs_update', expires_at: new Date(Date.now() + 3600_000).toISOString() },
+          { status: 201 },
+        )
+      }
+      if (init.method === 'GET') {
+        const login = decodeURIComponent(parsed.pathname.split('/').pop())
+        const membership = memberships[login]
+        return membership ? jsonResponse(membership) : jsonResponse({ message: 'Not Found' }, { status: 404 })
+      }
+      writes.push({ method: init.method, pathname: parsed.pathname })
+      return jsonResponse({ state: 'active', role: 'member' })
+    }
+    return { fetchFn, writes }
+  }
+
+  const update = (identifier, currentRole, desiredRole) => ({ action: 'update', identifier, currentRole, desiredRole, reason: 'Role change' })
+
+  test('refuses to demote a live org admin, even when the plan said member', async () => {
+    const { fetchFn, writes } = recordingFetch({ 'promoted-later': { state: 'active', role: 'admin' } })
+    const adapter = createGitHubAdapter({ fetchFn })
+    const [result] = await adapter.grantAccess([update('promoted-later', 'member', 'member')], createTestContext())
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'protected')
+    assert.deepEqual(writes, [])
+  })
+
+  test('refuses a role change for a protected login, case-insensitively, without asking GitHub', async () => {
+    const { fetchFn, writes } = recordingFetch({ 'TBC-Owner': { state: 'active', role: 'member' } })
+    const adapter = createGitHubAdapter({ fetchFn })
+    const [result] = await adapter.grantAccess([update('TBC-Owner', 'member', 'admin')], createTestContext())
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'protected')
+    assert.deepEqual(writes, [])
+  })
+
+  test('refuses every role change when github.protected_logins is missing, but still sends new invitations', async () => {
+    const { fetchFn, writes } = recordingFetch({ 'regular-dev': { state: 'active', role: 'member' } })
+    const adapter = createGitHubAdapter({ fetchFn })
+    const secrets = { ...DEFAULT_SECRETS }
+    delete secrets['github.protected_logins']
+    const results = await adapter.grantAccess(
+      [update('regular-dev', 'member', 'admin'), { action: 'grant', identifier: 'new-dev', desiredRole: 'member', reason: 'Join' }],
+      { secrets: createInMemorySecretProvider(secrets) },
+    )
+    assert.deepEqual(results.map((r) => [r.outcome, r.code]), [['failed', 'protected_list_missing'], ['applied', undefined]])
+    assert.ok(writes.every((write) => !write.pathname.endsWith('/regular-dev')))
   })
 })

@@ -514,12 +514,22 @@ export function createSupabaseAdapter(
           continue
         }
 
-        let memberId = item.externalId?.trim()
-        if (!memberId) {
-          const members = await ensureMemberIndex()
-          memberId = members.get(normalizeIdentifier(item.identifier))?.externalId
+        // Re-checked at write time, not only in the diff: the plan may be old,
+        // and the live role decides. A protected member's role is changed by hand.
+        const live = (await ensureMemberIndex()).get(normalizeIdentifier(item.identifier))
+        if (isProtectedItem(item.identifier, item.currentRole, live)) {
+          results.push({
+            adapterId: SUPABASE_ADAPTER_ID,
+            action: item.action,
+            identifier: item.identifier,
+            outcome: "skipped",
+            code: "protected",
+            details: `Refused: ${item.identifier} is a protected Supabase member or role (${live?.role ?? item.currentRole ?? item.identifier}); its role is changed by hand.`,
+          })
+          continue
         }
 
+        const memberId = item.externalId?.trim() || live?.externalId
         if (!memberId) {
           results.push({
             adapterId: SUPABASE_ADAPTER_ID,

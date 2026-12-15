@@ -698,3 +698,40 @@ describe('Supabase revoke idempotency and cancellation (Step 4)', () => {
     assert.ok(signals.every((signal) => signal === controller.signal))
   })
 })
+
+describe('Supabase owner protection on role changes', () => {
+  const update = (identifier, extra = {}) => ({
+    action: 'update',
+    identifier,
+    currentRole: 'Developer',
+    desiredRole: 'Administrator',
+    reason: 'Role change',
+    ...extra,
+  })
+  const patches = (server) => server.calls.filter((call) => call.method === 'PATCH')
+
+  test('refuses to change the role of a live Owner, even when the plan said Developer', async () => {
+    const server = createMockSupabaseServer({
+      members: [{ user_id: 'u-owner', email: 'owner@tum-blockchain.com', role_name: 'Owner' }],
+    })
+    const adapter = createSupabaseAdapter({ fetchFn: server.fetchFn })
+    const [result] = await adapter.grantAccess([update('owner@tum-blockchain.com', { externalId: 'u-owner' })], createSupabaseContext())
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'protected')
+    assert.deepEqual(patches(server), [])
+  })
+
+  test('refuses a role change for a protected address or a planned Owner role', async () => {
+    const server = createMockSupabaseServer({ members: [] })
+    const adapter = createSupabaseAdapter({ fetchFn: server.fetchFn })
+    const results = await adapter.grantAccess(
+      [
+        update('IT@tum-blockchain.com', { externalId: 'u-it' }),
+        update('stale@tum-blockchain.com', { externalId: 'u-stale', currentRole: 'Owner', desiredRole: 'Developer' }),
+      ],
+      createSupabaseContext(),
+    )
+    assert.deepEqual(results.map((r) => [r.outcome, r.code]), [['skipped', 'protected'], ['skipped', 'protected']])
+    assert.deepEqual(patches(server), [])
+  })
+})

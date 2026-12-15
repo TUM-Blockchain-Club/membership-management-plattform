@@ -621,6 +621,20 @@ export function createGoogleWorkspaceAdapter(
     options.protectedRoles !== undefined
       ? [...options.protectedRoles]
       : [...GOOGLE_WORKSPACE_DEFAULT_PROTECTED_ROLES]
+  const protectedRoleSet = new Set(
+    protectedRoles.map((role) => role.trim().toUpperCase()),
+  )
+  // Re-checked at write time, not only in the diff: the plan may be old, and a
+  // removed or demoted owner or break-glass account cannot be restored by the automation.
+  const isProtectedTarget = (target: ParsedGroupMembershipId): boolean => {
+    const protectedIds = new Set(
+      expandProtectedIdentifiers(baseProtectedIdentifiers, [target.groupEmail]),
+    )
+    return (
+      protectedIds.has(normalizeIdentifier(target.memberEmail)) ||
+      protectedIds.has(formatGroupMembershipId(target.memberEmail, target.groupEmail))
+    )
+  }
   const now = options.now ?? (() => new Date())
 
   const baseFetch: GoogleWorkspaceFetchLike =
@@ -823,8 +837,44 @@ export function createGoogleWorkspaceAdapter(
         const role = normalizeGoogleGroupRole(item.desiredRole)
         const isUpdate = item.action === "update"
 
+        if (isUpdate && isProtectedTarget(target)) {
+          results.push({
+            adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+            action: item.action,
+            identifier: item.identifier,
+            outcome: "skipped",
+            code: "protected",
+            details: `Refused: ${target.memberEmail} is a protected Google Workspace account; its role is changed by hand.`,
+          })
+          continue
+        }
+
         try {
           if (isUpdate) {
+            // The live role decides, not the role recorded when the plan was made.
+            const live = await client.getGroupMember(target.groupEmail, target.memberEmail)
+            if (!live) {
+              results.push({
+                adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+                action: item.action,
+                identifier: item.identifier,
+                outcome: "skipped",
+                code: "absent",
+                details: `${target.memberEmail} is not a member of Google Group ${target.groupEmail}, so there is no role to change.`,
+              })
+              continue
+            }
+            if (protectedRoleSet.has((live.role ?? "").trim().toUpperCase())) {
+              results.push({
+                adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+                action: item.action,
+                identifier: item.identifier,
+                outcome: "skipped",
+                code: "protected",
+                details: `Refused: ${target.memberEmail} is ${live.role} of ${target.groupEmail}; its role is changed by hand.`,
+              })
+              continue
+            }
             await client.updateGroupMember(
               target.groupEmail,
               target.memberEmail,
@@ -906,9 +956,6 @@ export function createGoogleWorkspaceAdapter(
       const config = await resolveGoogleWorkspaceConfig(ctx, options)
       const client = buildClient(config.credentials, ctx.signal)
       const results: ProvisioningResult[] = []
-      const protectedRoleSet = new Set(
-        protectedRoles.map((role) => role.trim().toUpperCase()),
-      )
 
       for (const item of items) {
         const target = resolveItemMembershipTarget(item)
@@ -931,15 +978,7 @@ export function createGoogleWorkspaceAdapter(
             ? item.metadata.preserveUserAccounts !== false
             : preserveUserAccounts
 
-        // Re-checked here, not only in the diff: the plan may be old, and a
-        // removed owner or break-glass account cannot be restored by the automation.
-        const protectedIds = new Set(
-          expandProtectedIdentifiers(baseProtectedIdentifiers, [target.groupEmail]),
-        )
-        if (
-          protectedIds.has(normalizeIdentifier(target.memberEmail)) ||
-          protectedIds.has(formatGroupMembershipId(target.memberEmail, target.groupEmail))
-        ) {
+        if (isProtectedTarget(target)) {
           results.push({
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
             action: item.action,

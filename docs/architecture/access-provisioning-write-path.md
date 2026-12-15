@@ -39,7 +39,8 @@ While either blocks a platform, "Run safe changes" is disabled and says why, and
 
 - Writes are bounded by an `AbortSignal` that the adapters pass to `fetch`, so a timeout cancels the request instead of leaving it running behind a `Promise.race`. A timed-out action is `failed` with code `timeout`.
 - Revoking an account that is already gone is `skipped` with code `absent` (GitHub 404, Supabase, Tally, Vaultwarden).
-- GitHub reads protected logins from the vault secret `github.protected_logins` and refuses every revoke while it is missing. GitHub and Google Workspace re-read the live role at revoke time and skip owners and admins.
+- GitHub reads protected logins from the vault secret `github.protected_logins` and refuses every revoke and role change while it is missing. GitHub and Google Workspace re-read the live role at revoke time and skip owners and admins.
+- Protected accounts are never demoted either. The diff lists an account with a protected role or identifier under "Protected" instead of planning a role change (a Google group OWNER whose rules say MEMBER stays OWNER). At write time, a role change is refused with code `protected` when the live role or the address is protected: Google Workspace and GitHub re-read the live role, Supabase and Vaultwarden (including collection adapters such as Vercel) check the live member list. Tally has no role-change API, and Notion, Mailgun and the manual platforms turn role changes into manual tasks.
 - An action is claimed with a compare-and-set from `approved` to `executing`, so two runs cannot execute it twice. A run stuck in `executing` is recovered only by cancelling it (see Cancel above); a late result from the stopped function cannot overwrite the `interrupted` mark.
 
 ## Vercel and Vaultwarden

@@ -606,6 +606,49 @@ export function createGitHubAdapter(
       const client = buildClient(credentials, ctx.signal)
       const results: ProvisioningResult[] = []
 
+      // Re-checked at write time, not only in the diff: the plan may be old, and a
+      // demoted owner cannot be restored by the automation. The live role decides.
+      const protectedRoleSet = new Set(protectedRoles.map(normalizeRole))
+      let protectedSet: Set<string> | null | undefined
+      const refuseProtectedUpdate = async (
+        item: AccessDiffItem,
+        username: string,
+      ): Promise<ProvisioningResult | null> => {
+        const refusal = (
+          outcome: ProvisioningResult["outcome"],
+          details: string,
+          code: ProvisioningResult["code"],
+        ): ProvisioningResult => ({
+          adapterId: GITHUB_ADAPTER_ID,
+          action: item.action,
+          identifier: item.identifier,
+          outcome,
+          details,
+          code,
+        })
+        if (protectedSet === undefined) {
+          const logins = await resolveProtectedLogins(ctx)
+          protectedSet = logins
+            ? new Set([...protectedIdentifiers.map(normalizeIdentifier), ...logins])
+            : null
+        }
+        if (!protectedSet) {
+          return refusal(
+            "failed",
+            `Refused: the vault secret "${GITHUB_SECRET_NAMES.protectedLogins}" is missing, so no GitHub role is changed.`,
+            "protected_list_missing",
+          )
+        }
+        if (protectedSet.has(normalizeIdentifier(username))) {
+          return refusal("skipped", `Refused: "${username}" is a protected GitHub account; its role is changed by hand.`, "protected")
+        }
+        const membership = await client.getOrgMembership(username)
+        if (membership && protectedRoleSet.has(normalizeRole(membership.role))) {
+          return refusal("skipped", `Refused: "${username}" is an organization owner; its role is changed by hand.`, "protected")
+        }
+        return null
+      }
+
       for (const item of items) {
         const username = item.identifier.trim()
         if (!username) {
@@ -617,6 +660,25 @@ export function createGitHubAdapter(
             details: "Missing GitHub username identifier.",
           })
           continue
+        }
+
+        if (item.action === "update") {
+          try {
+            const refusal = await refuseProtectedUpdate(item, username)
+            if (refusal) {
+              results.push(refusal)
+              continue
+            }
+          } catch (err) {
+            results.push({
+              adapterId: GITHUB_ADAPTER_ID,
+              action: item.action,
+              identifier: item.identifier,
+              outcome: "failed",
+              details: formatErrorDetails(err),
+            })
+            continue
+          }
         }
 
         const role = parseDesiredGitHubRole(item.desiredRole)

@@ -1488,3 +1488,78 @@ describe('Vaultwarden revoke idempotency and cancellation (Step 4)', () => {
     assert.ok(signals.every((signal) => signal === controller.signal))
   })
 })
+
+describe('Vaultwarden owner protection on role changes', () => {
+  const owner = () => ({
+    id: 'mem_owner',
+    email: 'president@tum-blockchain.com',
+    type: 0,
+    status: 2,
+    accessAll: true,
+    collections: [{ id: 'col_vercel', readOnly: false, hidePasswords: false, manage: true }],
+  })
+  const user = () => ({
+    id: 'mem_user',
+    email: 'member@tum-blockchain.com',
+    type: 2,
+    status: 2,
+    accessAll: false,
+    collections: [],
+  })
+  const mutations = (mock) => mock.requests.filter((req) => req.method !== 'GET' && !req.url.includes('/connect/token'))
+
+  test('grantAccess refuses to change the role of a live owner, even when the plan said admin', async () => {
+    const mock = createStatefulVaultwardenMock({ members: [owner()] })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const [result] = await adapter.grantAccess(
+      [{ action: 'update', identifier: 'president@tum-blockchain.com', externalId: 'mem_owner', currentRole: 'admin', desiredRole: 'user', reason: 'Demote' }],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'protected')
+    assert.equal(mock.state.members[0].type, 0)
+    assert.deepEqual(mutations(mock), [])
+  })
+
+  test('grantAccess refuses a role change for a protected address and never retypes a protected member through a grant', async () => {
+    const mock = createStatefulVaultwardenMock({
+      members: [{ ...user(), id: 'mem_it', email: 'it@tum-blockchain.com' }, owner()],
+    })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const results = await adapter.grantAccess(
+      [
+        { action: 'update', identifier: 'IT@tum-blockchain.com', currentRole: 'user', desiredRole: 'manager', reason: 'Promote' },
+        { action: 'grant', identifier: 'president@tum-blockchain.com', desiredRole: 'user', reason: 'Stale grant' },
+      ],
+      createTestContext(),
+    )
+    assert.deepEqual(results.map((r) => [r.outcome, r.code]), [['skipped', 'protected'], ['skipped', 'protected']])
+    assert.deepEqual(mock.state.members.map((m) => m.type), [2, 0])
+    assert.deepEqual(mutations(mock), [])
+  })
+
+  test('an unprotected role change still goes through', async () => {
+    const mock = createStatefulVaultwardenMock({ members: [user()] })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const [result] = await adapter.grantAccess(
+      [{ action: 'update', identifier: 'member@tum-blockchain.com', currentRole: 'user', desiredRole: 'manager', reason: 'Promote' }],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'applied')
+    assert.equal(mock.state.members[0].type, 3)
+  })
+
+  test('grantCollectionAccess refuses to change a protected owner\'s access to the collection', async () => {
+    const mock = createStatefulVaultwardenMock({ members: [owner()] })
+    const [result] = await grantCollectionAccess(
+      'col_vercel',
+      [{ action: 'update', identifier: 'president@tum-blockchain.com', currentRole: 'manage', desiredRole: 'read_only', reason: 'Demote' }],
+      createTestContext(),
+      { fetchFn: mock.fetchFn },
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'protected')
+    assert.deepEqual(mock.state.members[0].collections, owner().collections)
+    assert.deepEqual(mutations(mock), [])
+  })
+})

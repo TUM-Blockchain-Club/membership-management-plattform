@@ -139,42 +139,6 @@ export function computeAccessDiff(
   const protectedSkippedSet = new Set<string>()
   let unchangedCount = 0
 
-  for (const [identifier, desiredEntry] of desiredById) {
-    const actualRecord = activeActualById.get(identifier)
-    if (!actualRecord) {
-      const grantItem: AccessDiffItem = {
-        action: "grant",
-        memberId: desiredEntry.memberId,
-        identifier,
-        desiredRole: desiredEntry.targetRole,
-        reason: `Grant ${desiredEntry.targetRole} access`,
-        ...(desiredEntry.metadata ? { metadata: desiredEntry.metadata } : {}),
-      }
-      rawGrants.push(applyApprovalFlag(grantItem, requiresApproval))
-      continue
-    }
-
-    const currentRoleNorm = normalizeIdentifier(actualRecord.role)
-    const desiredRoleNorm = normalizeIdentifier(desiredEntry.targetRole)
-
-    if (currentRoleNorm === desiredRoleNorm) {
-      unchangedCount += 1
-      continue
-    }
-
-    const updateItem: AccessDiffItem = {
-      action: "update",
-      memberId: desiredEntry.memberId,
-      identifier,
-      externalId: actualRecord.externalId,
-      currentRole: actualRecord.role,
-      desiredRole: desiredEntry.targetRole,
-      reason: `Update role from ${actualRecord.role} to ${desiredEntry.targetRole}`,
-      ...(desiredEntry.metadata ? { metadata: desiredEntry.metadata } : {}),
-    }
-    rawUpdates.push(applyApprovalFlag(updateItem, requiresApproval))
-  }
-
   const isProtectedRecord = (
     identifier: string,
     record: ActualAccessRecord,
@@ -200,16 +164,63 @@ export function computeAccessDiff(
     return false
   }
 
+  const markProtected = (identifier: string) => {
+    if (!protectedSkippedSet.has(identifier)) {
+      protectedSkippedSet.add(identifier)
+      protectedSkipped.push(identifier)
+    }
+  }
+
+  for (const [identifier, desiredEntry] of desiredById) {
+    const actualRecord = activeActualById.get(identifier)
+    if (!actualRecord) {
+      const grantItem: AccessDiffItem = {
+        action: "grant",
+        memberId: desiredEntry.memberId,
+        identifier,
+        desiredRole: desiredEntry.targetRole,
+        reason: `Grant ${desiredEntry.targetRole} access`,
+        ...(desiredEntry.metadata ? { metadata: desiredEntry.metadata } : {}),
+      }
+      rawGrants.push(applyApprovalFlag(grantItem, requiresApproval))
+      continue
+    }
+
+    const currentRoleNorm = normalizeIdentifier(actualRecord.role)
+    const desiredRoleNorm = normalizeIdentifier(desiredEntry.targetRole)
+
+    if (currentRoleNorm === desiredRoleNorm) {
+      unchangedCount += 1
+      continue
+    }
+
+    // A protected account keeps its role: demoting an owner is as hard to undo as
+    // removing one, so it is listed as protected instead of planned as an update.
+    if (isProtectedRecord(identifier, actualRecord)) {
+      markProtected(identifier)
+      continue
+    }
+
+    const updateItem: AccessDiffItem = {
+      action: "update",
+      memberId: desiredEntry.memberId,
+      identifier,
+      externalId: actualRecord.externalId,
+      currentRole: actualRecord.role,
+      desiredRole: desiredEntry.targetRole,
+      reason: `Update role from ${actualRecord.role} to ${desiredEntry.targetRole}`,
+      ...(desiredEntry.metadata ? { metadata: desiredEntry.metadata } : {}),
+    }
+    rawUpdates.push(applyApprovalFlag(updateItem, requiresApproval))
+  }
+
   for (const [identifier, actualRecord] of activeActualById) {
     if (desiredById.has(identifier)) {
       continue
     }
 
     if (isProtectedRecord(identifier, actualRecord)) {
-      if (!protectedSkippedSet.has(identifier)) {
-        protectedSkippedSet.add(identifier)
-        protectedSkipped.push(identifier)
-      }
+      markProtected(identifier)
       continue
     }
 

@@ -152,6 +152,8 @@ export interface VaultwardenCollectionHelperOptions {
 export interface VaultwardenGrantCollectionOptions {
   fetchFn?: VaultwardenFetchLike
   adapterId?: string
+  protectedIdentifiers?: readonly string[]
+  protectedRoles?: readonly string[]
   readOnly?: boolean
   hidePasswords?: boolean
   manage?: boolean
@@ -1342,6 +1344,10 @@ async function grantCollectionAccessWithClient(
     options.defaultMemberRole ?? "user",
     2,
   )
+  const isProtected = createProtectionChecker(
+    options.protectedIdentifiers ?? VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS,
+    options.protectedRoles ?? VAULTWARDEN_DEFAULT_PROTECTED_ROLES,
+  )
   const members = await client.listRawMembers(ctx)
   const index = buildMemberLookupIndex(members)
   const results: ProvisioningResult[] = []
@@ -1371,6 +1377,23 @@ async function grantCollectionAccessWithClient(
 
     try {
       const existingMember = resolveMemberFromIndex(index, item)
+
+      // Re-checked at write time against the live member: a protected account's
+      // access level on the collection is changed by hand.
+      if (
+        item.action === "update" &&
+        isProtected(item.identifier, item.currentRole, existingMember)
+      ) {
+        results.push({
+          adapterId,
+          action: item.action,
+          identifier: item.identifier,
+          outcome: "skipped",
+          code: "protected",
+          details: `Refused: "${item.identifier}" is a protected Vaultwarden member or role; its access is changed by hand.`,
+        })
+        continue
+      }
 
       if (existingMember) {
         const currentCollections = normalizeCollections(
@@ -1794,6 +1817,8 @@ export function createVaultwardenCollectionAdapter(
       const collectionId = await resolveCollectionId(ctx)
       return grantCollectionAccessWithClient(client, collectionId, items, ctx, {
         adapterId: config.id,
+        protectedIdentifiers,
+        protectedRoles,
         readOnly: config.readOnly,
         hidePasswords: config.hidePasswords,
         manage: config.manage,
@@ -2000,6 +2025,29 @@ export function createVaultwardenAdapter(
 
         try {
           const existingMember = resolveMemberFromIndex(index, item)
+          const refuseProtected = (role: string) =>
+            results.push({
+              adapterId: VAULTWARDEN_ADAPTER_ID,
+              action: item.action,
+              identifier: item.identifier,
+              outcome: "skipped",
+              code: "protected",
+              details: `Refused: "${item.identifier}" is a protected Vaultwarden member or role (${role}); its role is changed by hand.`,
+            })
+
+          // Re-checked at write time against the live member, not only in the diff:
+          // the plan may be old, and a demoted owner cannot be restored by the automation.
+          if (
+            item.action === "update" &&
+            isProtected(item.identifier, item.currentRole, existingMember)
+          ) {
+            refuseProtected(
+              existingMember
+                ? mapVaultwardenMemberTypeToRole(existingMember.type)
+                : item.currentRole ?? item.identifier,
+            )
+            continue
+          }
 
           if (existingMember) {
             const currentCollections = normalizeCollections(
@@ -2014,6 +2062,13 @@ export function createVaultwardenAdapter(
                   existingMember.type,
                 )
               : existingMember.type
+            if (
+              nextType !== existingMember.type &&
+              isProtected(item.identifier, item.currentRole, existingMember)
+            ) {
+              refuseProtected(mapVaultwardenMemberTypeToRole(existingMember.type))
+              continue
+            }
             const nextAccessAll =
               requestedAccessAll ?? resolveMemberAccessAll(existingMember)
 

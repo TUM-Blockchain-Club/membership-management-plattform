@@ -867,3 +867,117 @@ describe('google-workspace revoke safety (Step 4)', () => {
     assert.ok(signals.every((signal) => signal === controller.signal))
   })
 })
+
+describe('google-workspace owner protection on role changes', () => {
+  test('dryRunDiff: an OWNER whose rules say MEMBER gets no update and is listed as protected', async () => {
+    const { fetchFn, requests } = createContractMockFetch([
+      {
+        externalId: 'marketing@tum-blockchain.com:201',
+        email: 'lead@tum-blockchain.com|marketing@tum-blockchain.com',
+        role: 'OWNER',
+        status: 'active',
+      },
+      {
+        externalId: 'marketing@tum-blockchain.com:202',
+        email: 'helper@tum-blockchain.com|marketing@tum-blockchain.com',
+        role: 'MANAGER',
+        status: 'active',
+      },
+    ])
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn, managedGroups: DEFAULT_MANAGED_TEST_GROUPS })
+    const diff = await adapter.dryRunDiff(
+      [
+        { memberId: 1, email: 'lead@tum-blockchain.com', targetRole: 'MEMBER', metadata: { groups: ['marketing@tum-blockchain.com'] } },
+        { memberId: 2, email: 'helper@tum-blockchain.com', targetRole: 'MEMBER', metadata: { groups: ['marketing@tum-blockchain.com'] } },
+      ],
+      createTestContext({ dryRun: true }),
+    )
+
+    assert.deepEqual(
+      diff.toUpdate.map((item) => item.identifier),
+      ['helper@tum-blockchain.com|marketing@tum-blockchain.com'],
+      'only the unprotected MANAGER is planned for a role change',
+    )
+    assert.ok(diff.protectedSkipped.includes('lead@tum-blockchain.com|marketing@tum-blockchain.com'))
+    assert.equal(diff.toRevoke.some((item) => item.identifier.startsWith('lead@')), false)
+    assert.deepEqual(requests.filter((req) => req.method !== 'GET' && req.url !== DEFAULT_GOOGLE_OAUTH_TOKEN_URL), [])
+  })
+
+  function updateFetch(liveRoles) {
+    const puts = []
+    const fetchFn = async (url, init = {}) => {
+      const method = (init.method ?? 'GET').toUpperCase()
+      if (url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
+        return jsonResponse({ access_token: 'ya29.update', expires_in: 3600 })
+      }
+      if (method === 'GET' && url.includes('/members/')) {
+        const email = decodeURIComponent(url.split('/members/')[1])
+        const role = liveRoles[email]
+        return role
+          ? jsonResponse({ email, role })
+          : jsonResponse({ error: { code: 404, errors: [{ reason: 'notFound' }] } }, { status: 404 })
+      }
+      if (method === 'PUT') {
+        puts.push(url)
+        return jsonResponse({ role: JSON.parse(init.body).role })
+      }
+      return jsonResponse({ error: { message: 'Unexpected call' } }, { status: 500 })
+    }
+    return { fetchFn, puts }
+  }
+
+  const update = (identifier, currentRole, desiredRole) => ({
+    action: 'update',
+    identifier,
+    currentRole,
+    desiredRole,
+    reason: 'Role change',
+  })
+
+  test('grantAccess refuses to change the role of a live OWNER, even when the plan said MANAGER', async () => {
+    const { fetchFn, puts } = updateFetch({ 'promoted@tum-blockchain.com': 'OWNER' })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const [result] = await adapter.grantAccess(
+      [update('promoted@tum-blockchain.com|marketing@tum-blockchain.com', 'MANAGER', 'MEMBER')],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'protected')
+    assert.deepEqual(puts, [])
+  })
+
+  test('grantAccess refuses a role change for a protected account without calling Google', async () => {
+    const { fetchFn, puts } = updateFetch({ 'it@tum-blockchain.com': 'MEMBER' })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const [result] = await adapter.grantAccess(
+      [update('IT@tum-blockchain.com|members@tum-blockchain.com', 'MEMBER', 'MANAGER')],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'protected')
+    assert.deepEqual(puts, [])
+  })
+
+  test('a role change for an address no longer in the group is skipped as absent', async () => {
+    const { fetchFn, puts } = updateFetch({})
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const [result] = await adapter.grantAccess(
+      [update('gone@tum-blockchain.com|marketing@tum-blockchain.com', 'MANAGER', 'MEMBER')],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.equal(result.code, 'absent')
+    assert.deepEqual(puts, [])
+  })
+
+  test('an unprotected role change still goes through', async () => {
+    const { fetchFn, puts } = updateFetch({ 'helper@tum-blockchain.com': 'MANAGER' })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const [result] = await adapter.grantAccess(
+      [update('helper@tum-blockchain.com|marketing@tum-blockchain.com', 'MANAGER', 'MEMBER')],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'applied')
+    assert.equal(puts.length, 1)
+  })
+})
