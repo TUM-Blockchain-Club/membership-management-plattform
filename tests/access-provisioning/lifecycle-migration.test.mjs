@@ -5,7 +5,14 @@ import test, { beforeEach, describe } from 'node:test'
 
 import { PGlite } from '@electric-sql/pglite'
 
-const migration = readFileSync('supabase/access_provisioning_lifecycle.sql', 'utf8')
+import { upgradeStatements } from './lifecycle-upgrade.helper.mjs'
+
+// LF everywhere, as applied: a CRLF checkout would otherwise change the function bodies compared below.
+const readSql = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
+const migration = readSql('supabase/access_provisioning_lifecycle.sql')
+// The first version, as applied to production on 2026-12-15.
+const firstVersion = readSql('tests/access-provisioning/fixtures/access_provisioning_lifecycle.v1.sql')
+const productionUpgrade = upgradeStatements(migration)
 
 const STUBS = `
   create role authenticated; create role anon; create role service_role bypassrls;
@@ -147,6 +154,63 @@ describe('lifecycle queue migration', () => {
     assert.deepEqual([event.kind, event.old_status, event.snapshot_tbc_email, event.change_count], ['delete', 'Active', 'test@tum-blockchain.com', 2])
   })
 
+  test('an identifier change stores the old value; other changes store none', async () => {
+    const id = await addMember(db)
+    await markProcessed(db)
+    await db.query(`update public.members_main set "Status" = 'Passive' where id = $1`, [id])
+    let [event] = await pending(db)
+    assert.deepEqual([event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github], [null, null, null])
+    await markProcessed(db)
+
+    await db.query(`update public.members_main set "TBC Email" = 'new@tum-blockchain.com' where id = $1`, [id]);
+    [event] = await pending(db)
+    assert.deepEqual(
+      [event.kind, event.changed_columns, event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github],
+      ['update', ['TBC Email'], 'test@tum-blockchain.com', null, null],
+    )
+    await markProcessed(db)
+
+    await db.query(`update public.members_main set "University Email" = 'new@tum.de', "GitHub" = 'new-gh' where id = $1`, [id]);
+    [event] = await pending(db)
+    assert.deepEqual([event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github], [null, 'test@tum.de', 'test-gh'])
+  })
+
+  test('two changes in a row keep the ORIGINAL old value, not the intermediate one', async () => {
+    const id = await addMember(db, { GitHub: null })
+    await markProcessed(db)
+    await db.query(`update public.members_main set "Status" = 'Passive' where id = $1`, [id])
+    await db.query(`update public.members_main set "TBC Email" = 'second@tum-blockchain.com', "GitHub" = 'first-gh' where id = $1`, [id])
+    await db.query(`update public.members_main set "TBC Email" = 'third@tum-blockchain.com', "GitHub" = 'second-gh' where id = $1`, [id])
+    const [event] = await pending(db)
+    assert.deepEqual(
+      [event.change_count, event.changed_columns, event.snapshot_tbc_email, event.snapshot_github, event.snapshot_university_email],
+      [3, ['GitHub', 'Status', 'TBC Email'], 'test@tum-blockchain.com', null, null],
+      'GitHub had no value before the first change, so there is no old account',
+    )
+  })
+
+  test('an identifier change then a delete keeps the original identifier', async () => {
+    const id = await addMember(db)
+    await markProcessed(db)
+    await db.query(`update public.members_main set "TBC Email" = 'renamed@tum-blockchain.com' where id = $1`, [id])
+    await db.query(`delete from public.members_main where id = $1`, [id])
+    const [event] = await pending(db)
+    assert.deepEqual(
+      [event.kind, event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github],
+      ['delete', 'test@tum-blockchain.com', 'test@tum.de', 'test-gh'],
+    )
+  })
+
+  test('a new member has no old identifiers, even after a change', async () => {
+    const id = await addMember(db)
+    await db.query(`update public.members_main set "TBC Email" = 'fixed@tum-blockchain.com' where id = $1`, [id])
+    let [event] = await pending(db)
+    assert.deepEqual([event.kind, event.snapshot_tbc_email], ['insert', null])
+    await db.query(`delete from public.members_main where id = $1`, [id]);
+    [event] = await pending(db)
+    assert.deepEqual([event.kind, event.snapshot_tbc_email, event.snapshot_github], ['delete', 'fixed@tum-blockchain.com', 'test-gh'], 'its last identifiers')
+  })
+
   test('a member editing their own row queues through the definer function without any grant on the queue', async () => {
     const id = await addMember(db)
     await markProcessed(db)
@@ -175,10 +239,11 @@ describe('lifecycle queue migration', () => {
       await tx.exec(`set local role member_writer`)
       const { rows: [{ id: newId }] } = await tx.query(`insert into public.members_main ("Name", "Status", "TBC Email") values ('A', 'Active', 'a@tum-blockchain.com') returning id`)
       await tx.query(`update public.members_main set "Status" = 'Left' where id = $1`, [newId])
+      await tx.query(`update public.members_main set "TBC Email" = 'a2@tum-blockchain.com', "GitHub" = 'a-gh' where id = $1`, [newId])
       return Number(newId)
     })
-    const { rows: [saved] } = await db.query(`select "Status" from public.members_main where id = $1`, [id])
-    assert.equal(saved.Status, 'Left', 'the update committed')
+    const { rows: [saved] } = await db.query(`select "Status", "TBC Email" from public.members_main where id = $1`, [id])
+    assert.deepEqual([saved.Status, saved["TBC Email"]], ['Left', 'a2@tum-blockchain.com'], 'the updates committed')
     assert.deepEqual(await events(db), [], 'nothing was queued')
 
     // Owned again by the table owner (as in production, where both belong to postgres),
@@ -190,6 +255,7 @@ describe('lifecycle queue migration', () => {
     // 2. The queue table is gone entirely.
     await db.exec(`alter table public.access_provisioning_member_events rename to broken_queue`)
     await db.query(`update public.members_main set "Department" = 'Industry' where id = $1`, [id])
+    await db.query(`update public.members_main set "University Email" = 'a@tum.de' where id = $1`, [id])
     await db.query(`delete from public.members_main where id = $1`, [id])
     const { rows } = await db.query(`select count(*)::int as n from public.members_main where id = $1`, [id])
     assert.equal(rows[0].n, 0, 'the delete committed')
@@ -216,11 +282,12 @@ describe('lifecycle queue migration', () => {
     await denied(as('authenticated', { manager: true }, `select public.queue_access_provisioning_member_event()`))
   })
 
-  test('a snapshot is refused on anything but a delete', async () => {
+  test('an event of a new member never holds old identifiers', async () => {
     await assert.rejects(
-      db.query(`insert into public.access_provisioning_member_events (member_id, kind, snapshot_tbc_email) values (1, 'update', 'x@tum-blockchain.com')`),
+      db.query(`insert into public.access_provisioning_member_events (member_id, kind, snapshot_tbc_email) values (1, 'insert', 'x@tum-blockchain.com')`),
       (e) => e.code === '23514',
     )
+    await db.query(`insert into public.access_provisioning_member_events (member_id, kind, snapshot_tbc_email) values (2, 'update', 'x@tum-blockchain.com')`)
   })
 })
 
@@ -233,6 +300,8 @@ describe('applying the migration', () => {
       `select policyname || cmd || roles::text || qual as d from pg_policies where tablename = 'access_provisioning_member_events'`,
       `select grantee || privilege_type as d from information_schema.role_table_grants where table_name = 'access_provisioning_member_events' order by 1`,
       `select column_name || data_type || is_nullable as d from information_schema.columns where table_name = 'access_provisioning_member_events' order by ordinal_position`,
+      `select conname || ' ' || pg_get_constraintdef(oid) as d from pg_constraint where conrelid = 'public.access_provisioning_member_events'::regclass order by conname`,
+      `select proacl::text as d from pg_proc where oid = 'public.queue_access_provisioning_member_event()'::regprocedure`,
     ]
     const out = []
     for (const sql of queries) out.push((await db.query(sql)).rows.map((row) => row.d))
@@ -251,6 +320,59 @@ describe('applying the migration', () => {
     await db.query(`update public.members_main set "Status" = 'Left' where id = $1`, [id])
     assert.equal((await pending(db)).length, 1, 'still exactly one trigger firing')
     assert.equal((await pending(db))[0].change_count, 2)
+  })
+
+  // Pending events of every kind written by the first version, plus a processed one.
+  const seedFirstVersion = async (db) => {
+    await db.exec(firstVersion)
+    const kept = await addMember(db, { 'TBC Email': 'kept@tum-blockchain.com' })
+    const gone = await addMember(db, { 'TBC Email': 'gone@tum-blockchain.com' })
+    await markProcessed(db)
+    await db.query(`update public.members_main set "Status" = 'Left' where id = $1`, [kept])
+    await db.query(`delete from public.members_main where id = $1`, [gone])
+    await addMember(db, { 'TBC Email': 'new@tum-blockchain.com' })
+    return kept
+  }
+  const freshCatalog = async () => {
+    const db = await freshDatabase()
+    await db.exec(migration)
+    return catalog(db)
+  }
+
+  test('upgrading the first version with the whole file equals a fresh install, and keeps every event', async () => {
+    const db = await freshDatabase()
+    await seedFirstVersion(db)
+    const rowsBefore = await events(db)
+    assert.match(await catalog(db), /snapshot_delete_only/)
+    await db.exec(migration)
+    assert.equal(await catalog(db), await freshCatalog())
+    assert.deepEqual(await events(db), rowsBefore)
+  })
+
+  test('the production upgrade is only the constraint swap and the function, and equals a fresh install', async () => {
+    // Exactly two statements inside one transaction: no trigger, table, grant or members_main change.
+    const body = productionUpgrade.replace(/--[^\n]*/g, '')
+    assert.equal((body.match(/^do \$\$/gm) ?? []).length, 1)
+    assert.equal((body.match(/^create or replace function public\.queue_access_provisioning_member_event\(\)/gm) ?? []).length, 1)
+    assert.doesNotMatch(body, /\btrigger access_provisioning|members_main|\bgrant\b|\brevoke\b|create table|create (unique )?index|policy/i)
+    assert.deepEqual(
+      [...body.matchAll(/alter table public\.access_provisioning_member_events\s+(add|drop) constraint (\w+)/g)].map((m) => [m[1], m[2]]),
+      [['add', 'access_provisioning_member_events_snapshot_not_insert'], ['drop', 'access_provisioning_member_events_snapshot_delete_only']],
+    )
+
+    const db = await freshDatabase()
+    const kept = await seedFirstVersion(db)
+    const rowsBefore = await events(db)
+    await db.exec(productionUpgrade)
+    assert.equal(await catalog(db), await freshCatalog(), 'same trigger, function, constraints and privileges')
+    assert.deepEqual(await events(db), rowsBefore)
+    await db.exec(productionUpgrade)
+    assert.equal(await catalog(db), await freshCatalog(), 'applying it again changes nothing')
+
+    // The upgraded function stores old identifiers, merging into the event the first version wrote.
+    await db.query(`update public.members_main set "TBC Email" = 'kept2@tum-blockchain.com' where id = $1`, [kept])
+    const event = (await pending(db)).find((row) => Number(row.member_id) === kept)
+    assert.deepEqual([event.kind, event.change_count, event.snapshot_tbc_email], ['update', 2, 'kept@tum-blockchain.com'])
   })
 
   test('stops before changing anything when a prerequisite is missing', async () => {

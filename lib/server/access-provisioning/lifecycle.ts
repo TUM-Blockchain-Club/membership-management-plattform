@@ -63,6 +63,42 @@ export interface ReconcilerDeps {
   logger?: Pick<AdapterLogger, "error">
 }
 
+const IDENTIFIERS = [
+  ["TBC Email", "snapshot_tbc_email"],
+  ["University Email", "snapshot_university_email"],
+  ["GitHub", "snapshot_github"],
+] as const
+
+/**
+ * The identifiers a member had before their pending change, for each one that changed.
+ * Kept even when it was empty: an identifier set for the first time had no old account.
+ */
+function formerIdentifiers(event: MemberEventRow): Partial<Pick<OverviewMember, (typeof IDENTIFIERS)[number][0]>> {
+  if (event.kind !== "update") return {}
+  return Object.fromEntries(
+    IDENTIFIERS.filter(([column]) => event.changed_columns.includes(column)).map(([column, field]) => [column, event[field]]),
+  )
+}
+
+/**
+ * The member under the identifiers they had before an update, so their old accounts
+ * are planned for removal. Null when no identifier changed or none had a value.
+ */
+export function formerIdentity(event: MemberEventRow): OverviewMember | null {
+  const former = formerIdentifiers(event)
+  if (!Object.values(former).some((value) => value?.trim())) return null
+  return {
+    id: event.member_id,
+    Name: null,
+    Status: null,
+    Role: null,
+    Department: null,
+    "TBC Email": former["TBC Email"] ?? null,
+    "University Email": former["University Email"] ?? null,
+    GitHub: former.GitHub ?? null,
+  }
+}
+
 /** A deleted member, rebuilt from the identifiers the trigger kept. */
 export function snapshotMember(event: MemberEventRow): OverviewMember {
   return {
@@ -80,7 +116,8 @@ export function snapshotMember(event: MemberEventRow): OverviewMember {
 /**
  * The member as they were before their first queued change, for manual platforms,
  * which cannot read who has access. A new member had no access; a deleted one had
- * the Status, Role and Department of the deleted row.
+ * the Status, Role and Department of the deleted row; a changed identifier had its
+ * old value.
  */
 export function baselineMember(event: MemberEventRow, current: OverviewMember | undefined): OverviewMember | null {
   if (event.kind === "delete") {
@@ -88,7 +125,13 @@ export function baselineMember(event: MemberEventRow, current: OverviewMember | 
   }
   if (!current) return null
   if (event.kind === "insert") return { ...current, Status: null, Role: null, Department: null }
-  return { ...current, Status: event.old_status, Role: event.old_role, Department: event.old_department }
+  return {
+    ...current,
+    ...formerIdentifiers(event),
+    Status: event.old_status,
+    Role: event.old_role,
+    Department: event.old_department,
+  }
 }
 
 const EMPTY: Omit<ReconcileResult, "notExecuted"> = {
@@ -128,6 +171,11 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
       const manualBaseline = claimed
         .map((event) => baselineMember(event, byId.get(event.member_id)))
         .filter((member): member is OverviewMember => member !== null)
+      // Old identifiers of members still here: their old accounts are removed.
+      const formerIdentities = claimed
+        .filter((event) => byId.has(event.member_id))
+        .map(formerIdentity)
+        .filter((member): member is OverviewMember => member !== null)
 
       superseded = await orchestrator.supersedeMemberActions(changedAt)
       plan = await orchestrator.planRun({
@@ -137,6 +185,7 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
         startedBy,
         removedMembers,
         manualBaseline,
+        formerIdentities,
         plannedSince: changedAt,
       })
     } catch (error) {

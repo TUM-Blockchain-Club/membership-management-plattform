@@ -79,6 +79,7 @@ Member changes plan themselves. `supabase/access_provisioning_lifecycle.sql` add
 | One run | All settled events in one `lifecycle` run over every platform, planned with `memberIds`, so only those members' identifiers can get actions |
 | Settle | An event is processed once its latest change is 2 minutes old; quick edits merge first |
 | Deleted members | Removals are planned from the event's identifier snapshot, which is then set to null |
+| Changed identifiers | When `TBC Email`, `University Email` or `GitHub` changes, the event keeps the value from before the first pending change. Accounts under it are planned for removal (approval) and the new identifier gets the usual grants; an old identifier that now belongs to another member is left alone. Manual platforms get a removal task and an add task. The old values are set to null after processing |
 | Supersede | The member's earlier `pending_approval`, `approved` or `open` actions created before the latest change become `cancelled`, `error_code` `superseded`; the event records the new run in `superseded_by` |
 | Already planned | A change planned since the member's latest change, or already queued, is not planned again |
 | Execute | Only safe (`auto`) actions, only when `ACCESS_PROVISIONING_WRITES_ENABLED=true` and the platform is in `ACCESS_PROVISIONING_WRITE_PLATFORMS`; otherwise the run stays planned in the Changes tab |

@@ -150,6 +150,13 @@ export function createSupabaseMemberEventStore(client: MemberEventClient): Membe
   }
 }
 
+type IdentifierColumn = "TBC Email" | "University Email" | "GitHub"
+const IDENTIFIER_SNAPSHOTS = [
+  ["TBC Email", "snapshot_tbc_email"],
+  ["University Email", "snapshot_university_email"],
+  ["GitHub", "snapshot_github"],
+] as const satisfies readonly (readonly [IdentifierColumn, keyof MemberEventRow])[]
+
 /** A members_main change as the trigger sees it, for the in-memory store. */
 export interface MemberChange {
   memberId: number
@@ -174,11 +181,13 @@ export function createMemoryMemberEventStore(now: () => Date = () => new Date())
     record(change) {
       const at = now().toISOString()
       const deleted = change.kind === "delete"
-      const snapshot = {
-        snapshot_tbc_email: deleted ? change.before?.["TBC Email"] ?? null : null,
-        snapshot_university_email: deleted ? change.before?.["University Email"] ?? null : null,
-        snapshot_github: deleted ? change.before?.GitHub ?? null : null,
-      }
+      const changed = change.changedColumns ?? []
+      // Old identifiers: all of them for a delete, the changed ones for an update.
+      const former = (column: IdentifierColumn) =>
+        deleted || (change.kind === "update" && changed.includes(column)) ? change.before?.[column] ?? null : null
+      const snapshot = Object.fromEntries(
+        IDENTIFIER_SNAPSHOTS.map(([column, field]) => [field, former(column)]),
+      ) as Pick<MemberEventRow, (typeof IDENTIFIER_SNAPSHOTS)[number][1]>
       const after = deleted ? {} : change.after ?? {}
       const existing = pendingFor(change.memberId)
       if (!existing) {
@@ -204,13 +213,22 @@ export function createMemoryMemberEventStore(now: () => Date = () => new Date())
         })
         return
       }
+      // Keep the identifier from before the FIRST pending change; a new member had none.
+      const merged = Object.fromEntries(
+        IDENTIFIER_SNAPSHOTS.map(([column, field]) => [
+          field,
+          existing.kind === "insert"
+            ? deleted ? snapshot[field] : null
+            : existing.changed_columns.includes(column) ? existing[field] : snapshot[field],
+        ]),
+      )
       Object.assign(existing, {
         kind: deleted ? "delete" : existing.kind === "insert" || existing.kind === "delete" ? "insert" : "update",
         changed_columns: [...new Set([...existing.changed_columns, ...(change.changedColumns ?? [])])].sort(),
         new_status: after.Status ?? null,
         new_role: after.Role ?? null,
         new_department: after.Department ?? null,
-        ...snapshot,
+        ...merged,
         changed_at: at,
         change_count: existing.change_count + 1,
       })

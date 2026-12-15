@@ -11,6 +11,13 @@
 -- FAIL-SAFE: the trigger function catches every error and only raises a warning, so
 -- a queue failure can never block or roll back a member save.
 --
+-- Old identifiers: when "TBC Email", "University Email" or "GitHub" changes, the event
+-- keeps the value the member had before the first pending change, so processing can
+-- remove the old account and add the new one. Processing clears them.
+--
+-- Upgrading the first version (constraint snapshot_delete_only) replaces that one
+-- check constraint and the trigger function; the trigger itself is unchanged.
+--
 -- Rollback (stops queueing; keeps the queue table and its rows):
 --   drop trigger if exists access_provisioning_member_events_queue on public.members_main;
 --
@@ -64,8 +71,9 @@ create table if not exists public.access_provisioning_member_events (
   new_role text,
   old_department text,
   new_department text,
-  -- Deletes only: the identifiers needed to revoke the deleted member's accounts.
-  -- Processing sets them to NULL.
+  -- Identifiers the member had before the first pending change, needed to remove
+  -- their old accounts: all three for a delete, the changed ones for an update, none
+  -- for a new member. Processing sets them to NULL.
   snapshot_tbc_email text,
   snapshot_university_email text,
   snapshot_github text,
@@ -82,14 +90,40 @@ create table if not exists public.access_provisioning_member_events (
   run_id uuid,
   -- The later run that cancelled this event's still-pending actions.
   superseded_by uuid,
-  constraint access_provisioning_member_events_snapshot_delete_only check (
-    kind = 'delete'
+  constraint access_provisioning_member_events_snapshot_not_insert check (
+    kind <> 'insert'
     or (snapshot_tbc_email is null and snapshot_university_email is null and snapshot_github is null)
   ),
   constraint access_provisioning_member_events_processed_unclaimed check (
     processed_at is null or claimed_at is null
   )
 );
+
+-- Upgrade from the first version, which allowed the identifier snapshot on deletes
+-- only. Rows written by it are deletes or have no snapshot, so they stay valid.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.access_provisioning_member_events'::regclass
+      and conname = 'access_provisioning_member_events_snapshot_not_insert'
+  ) then
+    alter table public.access_provisioning_member_events
+      add constraint access_provisioning_member_events_snapshot_not_insert check (
+        kind <> 'insert'
+        or (snapshot_tbc_email is null and snapshot_university_email is null and snapshot_github is null)
+      );
+  end if;
+  if exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.access_provisioning_member_events'::regclass
+      and conname = 'access_provisioning_member_events_snapshot_delete_only'
+  ) then
+    alter table public.access_provisioning_member_events
+      drop constraint access_provisioning_member_events_snapshot_delete_only;
+  end if;
+end
+$$;
 
 -- At most ONE unprocessed event per member: a new change updates it instead.
 create unique index if not exists access_provisioning_member_events_one_pending_idx
@@ -136,6 +170,9 @@ declare
   member bigint;
   change_kind text;
   changed text[];
+  former_tbc_email text;
+  former_university_email text;
+  former_github text;
 begin
   -- FAIL-SAFE: any error below is caught here and only logged, so the member's
   -- insert, update or delete always goes through.
@@ -166,10 +203,17 @@ begin
       if cardinality(changed) = 0 then
         return null;
       end if;
+      -- The old value of each changed identifier, to remove the old account.
+      if 'TBC Email' = any(changed) then former_tbc_email := left(old."TBC Email"::text, 320); end if;
+      if 'University Email' = any(changed) then former_university_email := left(old."University Email"::text, 320); end if;
+      if 'GitHub' = any(changed) then former_github := left(old."GitHub"::text, 320); end if;
     elsif tg_op = 'DELETE' then
       member := old.id;
       change_kind := 'delete';
       changed := '{}';
+      former_tbc_email := left(old."TBC Email"::text, 320);
+      former_university_email := left(old."University Email"::text, 320);
+      former_github := left(old."GitHub"::text, 320);
     else
       return null;
     end if;
@@ -186,9 +230,9 @@ begin
       case when tg_op <> 'DELETE' then left(new."Role"::text, 200) end,
       case when tg_op <> 'INSERT' then left(old."Department"::text, 200) end,
       case when tg_op <> 'DELETE' then left(new."Department"::text, 200) end,
-      case when tg_op = 'DELETE' then left(old."TBC Email"::text, 320) end,
-      case when tg_op = 'DELETE' then left(old."University Email"::text, 320) end,
-      case when tg_op = 'DELETE' then left(old."GitHub"::text, 320) end
+      former_tbc_email,
+      former_university_email,
+      former_github
     )
     on conflict (member_id) where processed_at is null do update set
       kind = case
@@ -203,9 +247,23 @@ begin
       new_status = excluded.new_status,
       new_role = excluded.new_role,
       new_department = excluded.new_department,
-      snapshot_tbc_email = case when excluded.kind = 'delete' then excluded.snapshot_tbc_email end,
-      snapshot_university_email = case when excluded.kind = 'delete' then excluded.snapshot_university_email end,
-      snapshot_github = case when excluded.kind = 'delete' then excluded.snapshot_github end,
+      -- The identifier before the FIRST pending change: kept once the column has changed.
+      -- A new member had none; if they are deleted, their last identifiers are used.
+      snapshot_tbc_email = case
+        when pending.kind = 'insert' then case when excluded.kind = 'delete' then excluded.snapshot_tbc_email end
+        when 'TBC Email' = any(pending.changed_columns) then pending.snapshot_tbc_email
+        else excluded.snapshot_tbc_email
+      end,
+      snapshot_university_email = case
+        when pending.kind = 'insert' then case when excluded.kind = 'delete' then excluded.snapshot_university_email end
+        when 'University Email' = any(pending.changed_columns) then pending.snapshot_university_email
+        else excluded.snapshot_university_email
+      end,
+      snapshot_github = case
+        when pending.kind = 'insert' then case when excluded.kind = 'delete' then excluded.snapshot_github end
+        when 'GitHub' = any(pending.changed_columns) then pending.snapshot_github
+        else excluded.snapshot_github
+      end,
       changed_at = excluded.changed_at,
       change_count = pending.change_count + 1;
   exception when others then

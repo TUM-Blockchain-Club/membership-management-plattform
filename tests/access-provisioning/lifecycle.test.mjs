@@ -61,8 +61,9 @@ function world({ platforms, members = [], rules, grants = [], env = {} }) {
     },
   }
   const advance = (ms) => { clock.now = new Date(clock.now.getTime() + ms) }
+  const reconcileMembersOnly = (ids) => reconciler.reconcileMembers(ids, { trigger: 'manual', startedBy: MANAGER })
   const settle = () => advance(LIFECYCLE_SETTLE_MS)
-  return { clock, advance, settle, runs, events, db, edit, orchestrator, reconciler, environment, hooks }
+  return { clock, advance, settle, runs, events, db, edit, orchestrator, reconciler, reconcileMembersOnly, environment, hooks }
 }
 
 const decider = (memberId) => ({ memberId, identifiers: [] })
@@ -198,6 +199,81 @@ describe('lifecycle queue', () => {
     const [event] = w.events.events
     assert.deepEqual([event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github], [null, null, null])
     assert.equal(event.run_id, result.run.id)
+  })
+
+  test('a changed club email: the old account is removed and the new one added; old values are cleared', async () => {
+    const mock = mockPlatform({ accounts: [{ account: 'm1@tum-blockchain.com', role: 'member' }] })
+    const w = world({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')], env: ON('mock') })
+    w.edit.update(1, { 'TBC Email': 'renamed1@tum-blockchain.com' })
+    assert.equal(w.events.events[0].snapshot_tbc_email, 'm1@tum-blockchain.com')
+    w.settle()
+    const result = await w.reconciler.processLifecycleQueue()
+    assert.deepEqual(summary(actionsOf(w, result.run.id)), [
+      ['mock', 'grant', 'renamed1@tum-blockchain.com', 'auto', 'succeeded'],
+      ['mock', 'revoke', 'm1@tum-blockchain.com', 'approval', 'pending_approval'],
+    ])
+    assert.ok(actionsOf(w, result.run.id).every((a) => a.member_id === 1))
+    assert.deepEqual(plain(mock.state.writes), [{ kind: 'grant', identifier: 'renamed1@tum-blockchain.com', role: 'member' }], 'the removal waits for approval')
+    const [event] = w.events.events
+    assert.deepEqual([event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github], [null, null, null])
+  })
+
+  test('a changed GitHub handle: removing the old one and adding the new one both need approval', async () => {
+    const github = mockPlatform({ id: 'github', identityKey: 'externalHandle', accounts: [{ account: 'm1-gh', role: 'member' }] })
+    const w = world({ platforms: [github], members: [member(1)], rules: [rule('github', 'default', '*', 'member')], env: ON('github') })
+    w.edit.update(1, { GitHub: 'm1-renamed' })
+    w.settle()
+    const result = await w.reconciler.processLifecycleQueue()
+    assert.deepEqual(summary(actionsOf(w, result.run.id)), [
+      ['github', 'grant', 'm1-renamed', 'approval', 'pending_approval'],
+      ['github', 'revoke', 'm1-gh', 'approval', 'pending_approval'],
+    ])
+    assert.equal(github.state.writes.length, 0)
+  })
+
+  test('two changes in a row: the original account is removed and the intermediate one is never planned', async () => {
+    const mock = mockPlatform({ accounts: [{ account: 'm1@tum-blockchain.com', role: 'member' }] })
+    const w = world({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] })
+    w.edit.update(1, { 'TBC Email': 'typo1@tum-blockchain.com' })
+    w.advance(MINUTE / 2)
+    w.edit.update(1, { 'TBC Email': 'fixed1@tum-blockchain.com' })
+    assert.equal(w.events.events[0].snapshot_tbc_email, 'm1@tum-blockchain.com', 'the original, not the typo')
+    w.settle()
+    const result = await w.reconciler.processLifecycleQueue()
+    const identifiers = actionsOf(w, result.run.id).map((a) => [a.action, a.identifier])
+    assert.deepEqual(identifiers, [['grant', 'fixed1@tum-blockchain.com'], ['revoke', 'm1@tum-blockchain.com']])
+  })
+
+  test('an old address that now belongs to someone else is never removed', async () => {
+    const mock = mockPlatform({
+      accounts: [{ account: 'm1@tum-blockchain.com', role: 'member' }, { account: 'm2@tum-blockchain.com', role: 'member' }],
+    })
+    const w = world({ platforms: [mock], members: [member(1), member(2)], rules: [rule('mock', 'default', '*', 'member')] })
+    // Member 1 moves to a new address, and member 2 takes over member 1's old one.
+    w.edit.update(1, { 'TBC Email': 'new1@tum-blockchain.com' })
+    w.edit.update(2, { 'TBC Email': 'm1@tum-blockchain.com' })
+    // Only member 1, first: the old address is member 2's now, so it is not touched.
+    const alone = await w.reconcileMembersOnly([1])
+    assert.deepEqual(actionsOf(w, alone.run.id).map((a) => [a.action, a.identifier]), [['grant', 'new1@tum-blockchain.com']])
+    w.settle()
+    const both = await w.reconciler.processLifecycleQueue()
+    assert.deepEqual(
+      actionsOf(w, both.run.id).map((a) => [a.member_id, a.action, a.identifier]),
+      [[2, 'revoke', 'm2@tum-blockchain.com']],
+      'member 2 loses their old address; m1@ is now theirs and stays',
+    )
+  })
+
+  test('manual platforms: an email change gives a removal task for the old address and an add task for the new one', async () => {
+    const pitch = mockPlatform({ id: 'pitch', mode: 'manual', roles: [{ id: 'member', label: 'M', privileged: false }] })
+    const w = world({ platforms: [pitch], members: [member(1)], rules: [rule('pitch', 'default', '*', 'member')] })
+    w.edit.update(1, { 'TBC Email': 'new1@tum-blockchain.com' })
+    w.settle()
+    const result = await w.reconciler.processLifecycleQueue()
+    assert.deepEqual(summary(actionsOf(w, result.run.id)), [
+      ['pitch', 'grant', 'new1@tum-blockchain.com', 'manual', 'open'],
+      ['pitch', 'revoke', 'm1@tum-blockchain.com', 'manual', 'open'],
+    ])
   })
 
   test('never plans for anyone outside the queued members', async () => {

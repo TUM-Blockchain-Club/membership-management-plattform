@@ -202,6 +202,13 @@ export interface PlanRunInput {
    */
   manualBaseline?: readonly OverviewMember[]
   /**
+   * Members whose TBC Email, University Email or GitHub changed, with the identifiers
+   * they had before (same id). Accounts under those identifiers are matched to the
+   * member, so they are planned for removal; they never get access themselves. An
+   * identifier that now belongs to someone else stays theirs.
+   */
+  formerIdentities?: readonly OverviewMember[]
+  /**
    * Per member: a change already planned (in any status) at or after this time is not
    * planned again. Makes processing the same member change twice do nothing.
    */
@@ -479,7 +486,8 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
           continue
         }
         const { diff } = planned
-        const findMember = createMemberMatcher(adapter.id, members)
+        // Current members come last, so an old identifier now used by someone else maps to them.
+        const findMember = createMemberMatcher(adapter.id, [...(input.formerIdentities ?? []), ...members])
         let actionCount = 0
         let alreadyQueued = 0
         for (const item of [...diff.toGrant, ...diff.toUpdate, ...diff.toRevoke, ...diff.manualTasks]) {
