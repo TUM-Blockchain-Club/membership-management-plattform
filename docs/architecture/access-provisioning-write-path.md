@@ -72,7 +72,7 @@ All routes require the Platform Access permission and answer `Cache-Control: pri
 
 Member changes plan themselves. `supabase/access_provisioning_lifecycle.sql` adds one `AFTER` trigger on `members_main` (insert, delete, and an update that changes `Status`, `Role`, `Department`, `TBC Email`, `University Email` or `GitHub`). It upserts the member's single pending row in `access_provisioning_member_events`; a second change before processing merges into it. The trigger body catches every error and only raises a warning, so a queue problem can never block or roll back a member save. Rollback: `drop trigger if exists access_provisioning_member_events_queue on public.members_main;`
 
-`reconcileMembers(memberIds, { trigger, startedBy })` in `lib/server/accessProvisioningLifecycle.ts` is the single public entry point that plans and executes. It checks no permission itself: server code calls it after its own check. The processor `processLifecycleQueue()` calls it for every settled event.
+`reconcileMembers(memberIds, { trigger, startedBy })` in `lib/server/accessProvisioningLifecycle.ts` is the single public entry point that plans and executes. It checks no permission itself: server code calls it after its own check. The processor `processLifecycleQueue()` calls it for every settled event. How the joiner funnel uses it: [joiner-funnel-integration.md](joiner-funnel-integration.md).
 
 | Rule | How |
 | --- | --- |
