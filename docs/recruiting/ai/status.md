@@ -43,6 +43,7 @@ Status values: `not started`, `in progress`, `blocked`, `in review`, `done`.
 | Task | Who | Status |
 | --- | --- | --- |
 | Answer the open questions below | Board (you) | open |
+| Steering lead fills in the steering questionnaire (a Claude doc kept by the board: who we are, who we look for, category ranking, outstanding, past rounds). Answers feed the base prompt anchors, indicator weights and the hidden steering prompt; never commit them. | Next round's steering lead | sent |
 | Provide the Anthropic API key (Vercel Production, Sensitive; never in chat or files) | Board | open |
 | Run the length query in plan §14.6 on WiSe 26/27 and paste the aggregate result here | someone with Supabase access | open |
 | Provide older semesters' exports and outcomes, if any (kept outside the repo) | Board | open |
