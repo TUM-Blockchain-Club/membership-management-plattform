@@ -13,6 +13,7 @@ import {
   NO_ACCESS_LABEL,
   PLATFORM_MODE_LABELS,
   RULEBOOK_GROUP_LABELS,
+  DERIVED_ACCESS_NOTES,
   ruleSubjectAllowed,
   type AccessRulebook,
   type AccessSummary,
@@ -273,15 +274,19 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
                       const cell = rulebook.cells[row.subjectKey]?.[platform.id]
                       const differs = cell?.differs === true
                       // Access Management takes only its seats and single members; other rows show what they get.
-                      if (!ruleSubjectAllowed(platform, row.subjectType, row.subjectValue)) {
+                      // Pitch follows Google Workspace; Access Management takes only its seats and single members.
+                      // Neither cell opens the editor; both show what the row gets.
+                      const readOnlyNote = platform.derivedFrom
+                        ? DERIVED_ACCESS_NOTES[platform.id]?.cell ?? `${platform.name} follows another platform and has no rules of its own.`
+                        : !ruleSubjectAllowed(platform, row.subjectType, row.subjectValue)
+                          ? `${platform.name} can only be set for its seats or a single member.`
+                          : null
+                      if (readOnlyNote) {
                         return (
                           <TableCell key={platform.id} className={cn('p-1 text-center', groupStarts.has(platform.id) && 'border-l')}>
-                            <div
-                              title={`${platform.name} can only be set for its seats or a single member.`}
-                              className="inline-flex min-h-9 w-full items-center justify-center px-1.5 opacity-60"
-                            >
+                            <div title={readOnlyNote} className="inline-flex min-h-9 w-full items-center justify-center px-1.5 opacity-60">
                               <span className="sr-only">{platform.name}, {row.label}, not editable: </span>
-                              <CellValue platform={platform} rule={undefined} cell={cell} />
+                              <CellValue platform={platform} rule={undefined} cell={cell && { ...cell, inherited: cell.effective }} />
                             </div>
                           </TableCell>
                         )

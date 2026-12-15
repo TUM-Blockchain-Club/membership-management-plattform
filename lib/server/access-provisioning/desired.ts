@@ -5,7 +5,8 @@ import {
   type AccessProvisioningState,
   type SupabaseRulesClient,
 } from "./rulesStore"
-import type { AccessAdapter, AdapterId, DesiredEntitlement } from "./types"
+import { PITCH_ADAPTER_ID, PITCH_DERIVED_FROM } from "./adapters/pitch"
+import type { AccessAdapter, AdapterId, DerivedAccess, DesiredEntitlement } from "./types"
 
 export interface DesiredAccessDependency {
   /** The platform whose access lives inside the host platform's account. */
@@ -26,8 +27,18 @@ export const DESIRED_ACCESS_DEPENDENCIES: Readonly<
   vaultwarden: [{ platformId: "vercel", role: "user" }],
 }
 
+/**
+ * Platforms with no rules of their own: everyone with a role on the source platform gets
+ * the derived role. Keep in step with each adapter's `derivedFrom` (a test checks).
+ */
+export const DERIVED_ACCESS: Readonly<Record<AdapterId, DerivedAccess>> = {
+  [PITCH_ADAPTER_ID]: PITCH_DERIVED_FROM,
+}
+
 /** Platforms whose rules decide who should have `platformId`, itself first. */
 export function platformsDecidingDesired(platformId: AdapterId): AdapterId[] {
+  const derived = DERIVED_ACCESS[platformId]
+  if (derived) return [platformId, derived.platformId]
   return [
     platformId,
     ...(DESIRED_ACCESS_DEPENDENCIES[platformId] ?? []).map((d) => d.platformId),
@@ -39,7 +50,10 @@ export function platformsAffectedByRules(platformId: AdapterId): AdapterId[] {
   const hosts = Object.entries(DESIRED_ACCESS_DEPENDENCIES)
     .filter(([, deps]) => deps.some((d) => d.platformId === platformId))
     .map(([host]) => host)
-  return [platformId, ...hosts]
+  const derived = Object.entries(DERIVED_ACCESS)
+    .filter(([, access]) => access.platformId === platformId)
+    .map(([id]) => id)
+  return [platformId, ...hosts, ...derived]
 }
 
 /**
@@ -62,6 +76,18 @@ export function resolveDesiredEntitlements(
       platformId,
       { identityKey: adapter.identityKey, now: options.now },
     )
+
+  // A derived platform ignores its own rules and grants: it follows its source.
+  const derived = DERIVED_ACCESS[adapter.id]
+  if (derived) {
+    return evaluate(derived.platformId).map((entry) => ({
+      memberId: entry.memberId,
+      email: entry.email,
+      ...(entry.externalHandle ? { externalHandle: entry.externalHandle } : {}),
+      targetRole: derived.role,
+      metadata: { derivedFrom: derived.platformId },
+    }))
+  }
 
   const desired = evaluate(adapter.id)
   const dependencies = DESIRED_ACCESS_DEPENDENCIES[adapter.id] ?? []

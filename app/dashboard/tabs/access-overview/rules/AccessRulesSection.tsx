@@ -89,6 +89,7 @@ export function AccessRulesSection() {
         row={row || undefined}
         rule={rule}
         cell={ruleCell}
+        followers={platform ? data?.platforms.filter((item) => item.derivedFrom?.platformId === platform.id) : undefined}
         onSaved={() => mutate()}
         onReload={() => mutate()}
         returnFocusTo={openerRef}

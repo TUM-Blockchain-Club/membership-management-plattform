@@ -51,6 +51,18 @@ code only, never member data.
 `GET` reads `members_main` names (no addresses), because every member is a row of its own that can be set
 apart. It is returned only to managers.
 
+### Pitch follows Google Workspace
+
+Pitch has no rules of its own. People sign in to Pitch with Google, the club's workspace sees everything,
+and it is on the free plan, so everyone with a Google Workspace account is a Pitch **Admin** (its only role).
+
+- The Pitch adapter declares `derivedFrom: { platformId: 'google-workspace', role: 'admin' }`, mirrored by
+  `DERIVED_ACCESS` in `lib/server/access-provisioning/desired.ts` (a test checks they match).
+- Desired Pitch access is the Google Workspace result with the role replaced by `admin`; stored Pitch rules
+  and grants are ignored. A Google Workspace rule change also refreshes Pitch.
+- The Pitch column mirrors the Google Workspace column and is read-only; the API refuses Pitch rules. The
+  review step of a Google Workspace change says it also changes Pitch.
+
 ## Role catalog
 
 Each adapter declares `roles: { id, label, privileged }[]`. The `id` is the exact `target_role` text the

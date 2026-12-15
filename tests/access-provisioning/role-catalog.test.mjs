@@ -52,7 +52,6 @@ const SEEDED_RULES = [
   ['google-workspace', 'governance_role', 'vice_president', 'MEMBER'],
   ['google-workspace', 'governance_role', 'board_member', 'MEMBER'],
   ['google-workspace', 'department', 'IT & Development', 'MEMBER'],
-  ['google-workspace', 'department', 'IT&Dev', 'MEMBER'],
   ['google-workspace', 'department', 'Marketing', 'MEMBER'],
   ['google-workspace', 'department', 'Industry', 'MEMBER'],
   ['google-workspace', 'department', 'Legal & Finance', 'MEMBER'],
@@ -85,12 +84,6 @@ const SEEDED_RULES = [
   ['ghost', 'governance_role', 'president', 'admin'],
   ['ghost', 'governance_role', 'vice_president', 'admin'],
   ['ghost', 'explicit_grant', '*', 'author'],
-  // pitch
-  ['pitch', 'default', '*', 'member'],
-  ['pitch', 'governance_role', 'head_of_it', 'admin'],
-  ['pitch', 'governance_role', 'president', 'admin'],
-  ['pitch', 'governance_role', 'vice_president', 'admin'],
-  ['pitch', 'explicit_grant', '*', 'member'],
 ]
 
 // supabase/access_provisioning_rule_hierarchy.sql narrows Mailgun to basic or admin and
@@ -109,6 +102,8 @@ test('every seeded target_role, after the hierarchy migration, exists in its pla
     if (targetRole === null) continue
     const adapter = defaultAdapterRegistry.get(platform)
     assert.ok(adapter, `no adapter registered for seeded platform "${platform}"`)
+    // A derived platform (Pitch) ignores its stored rules: it follows its source platform.
+    if (adapter.derivedFrom) continue
     if (!adapter.roles.some((role) => role.id === targetRole)) {
       missing.push(`${platform} ${subjectType} ${subjectValue}: "${targetRole}"`)
     }

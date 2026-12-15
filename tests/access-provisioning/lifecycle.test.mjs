@@ -265,14 +265,15 @@ describe('lifecycle queue', () => {
   })
 
   test('manual platforms: an email change gives a removal task for the old address and an add task for the new one', async () => {
-    const pitch = mockPlatform({ id: 'pitch', mode: 'manual', roles: [{ id: 'member', label: 'M', privileged: false }] })
-    const w = world({ platforms: [pitch], members: [member(1)], rules: [rule('pitch', 'default', '*', 'member')] })
+    // Plausible: a manual platform with rules of its own (Pitch now follows Google Workspace).
+    const plausible = mockPlatform({ id: 'plausible', mode: 'manual', roles: [{ id: 'member', label: 'M', privileged: false }] })
+    const w = world({ platforms: [plausible], members: [member(1)], rules: [rule('plausible', 'default', '*', 'member')] })
     w.edit.update(1, { 'TBC Email': 'new1@tum-blockchain.com' })
     w.settle()
     const result = await w.reconciler.processLifecycleQueue()
     assert.deepEqual(summary(actionsOf(w, result.run.id)), [
-      ['pitch', 'grant', 'new1@tum-blockchain.com', 'manual', 'open'],
-      ['pitch', 'revoke', 'm1@tum-blockchain.com', 'manual', 'open'],
+      ['plausible', 'grant', 'new1@tum-blockchain.com', 'manual', 'open'],
+      ['plausible', 'revoke', 'm1@tum-blockchain.com', 'manual', 'open'],
     ])
   })
 

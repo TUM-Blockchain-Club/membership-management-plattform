@@ -1,6 +1,7 @@
 import { normalizeIdentifier } from "../../diff"
 import type {
   AdapterRole,
+  DerivedAccess,
   AccessAdapter,
   AccessDiff,
   AccessDiffItem,
@@ -19,13 +20,20 @@ export const PITCH_DEFAULT_DOMAIN = "tum-blockchain.com"
 export const PITCH_DEFAULT_RUNBOOK_URL = "https://app.pitch.com"
 
 export const PITCH_PROVISIONING_NOTE =
-  "Pitch (pitch.com) workspace access is granted automatically when members sign in with their @tum-blockchain.com Google account; no separate provisioning or credential management is required."
+  "Pitch (pitch.com) follows Google Workspace: everyone with a @tum-blockchain.com Google Workspace account signs in with Google and is an Admin, because the club's Pitch workspace is on the free plan. Pitch has no rules, credentials or provisioning of its own."
 
-// Informational only: Pitch access follows Google sign-in.
+export const PITCH_ADMIN_ROLE = "admin"
+
+// Informational only: Pitch access follows Google sign-in, and everyone is an admin.
 export const PITCH_ROLES: readonly AdapterRole[] = [
-  { id: "member", label: "Member", privileged: false },
-  { id: "admin", label: "Admin", privileged: true },
+  { id: PITCH_ADMIN_ROLE, label: "Admin", privileged: true },
 ]
+
+/** Everyone with a Google Workspace role is a Pitch admin. Pitch has no rules of its own. */
+export const PITCH_DERIVED_FROM: DerivedAccess = {
+  platformId: "google-workspace",
+  role: PITCH_ADMIN_ROLE,
+}
 
 export interface PitchAdapterOptions {
   domain?: string
@@ -62,6 +70,7 @@ export function createPitchAdapter(
     identityKey: "email",
     requiredSecrets: [],
     roles: PITCH_ROLES,
+    derivedFrom: { ...PITCH_DERIVED_FROM },
     capabilities: { ...PITCH_CAPABILITIES },
 
     async listAccess(): Promise<ActualAccessRecord[]> {

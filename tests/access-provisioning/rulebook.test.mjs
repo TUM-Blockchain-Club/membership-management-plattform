@@ -50,7 +50,8 @@ const RULES = [
     { enabled: false, version: 2 }),
   rule('google-workspace', 'department', 'Marketing', 'MEMBER',
     { groups: ['marketing@tum-blockchain.com'], preserveUserAccounts: true }),
-  rule('google-workspace', 'department', 'IT&Dev', 'MEMBER', { groups: ['it@tum-blockchain.com'] }),
+  // A department with a rule but no members still gets a row.
+  rule('google-workspace', 'department', 'Legal & Finance', 'MEMBER', { groups: ['legalfinance@tum-blockchain.com'] }),
   rule('github', 'default', '*', null, { basePermission: 'none' }),
   rule('github', 'governance_role', 'head_of_it', 'admin'),
   rule('github', 'explicit_grant', '*', 'member', { teams: ['members'] }),
@@ -90,7 +91,7 @@ describe('rulebook rows', () => {
       ['leadership', 'governance_role', 'vice_president', 0],
       ['board', 'governance_role', 'board_member', 2],
       ['departments', 'department', 'IT & Development', 1],
-      ['departments', 'department', 'IT&Dev', 0],
+      ['departments', 'department', 'Legal & Finance', 0],
       ['departments', 'department', 'Marketing', 2],
       ['departments', 'department', 'Research', 2],
       ['statuses', 'status', 'Passive', 0],
@@ -183,6 +184,24 @@ describe('rulebook cells', () => {
     assert.equal(cells['governance_role:head_of_it'].github.inherited.role, 'member')
     // A status has nothing above it.
     assert.equal(cells['status:Alumni'].github.differs, false)
+  })
+
+  test('a derived platform mirrors its source: everyone with Google Workspace is a Pitch admin', () => {
+    const derived = { pitch: { platformId: 'google-workspace', role: 'admin', sourceName: 'Google Workspace' } }
+    // A stored Pitch rule is ignored: Pitch has no rules of its own.
+    const rules = [...RULES, rule('pitch', 'default', '*', 'member'), rule('google-workspace', 'member', '2', null, { noAccess: true })]
+    const cells = buildRulebookCells(rows, MEMBERS, rules, [], ['google-workspace', 'pitch'], { derived })
+    const ada = cells['member:1']
+    assert.ok(ada['google-workspace'].effective.role)
+    assert.deepEqual(JSON.parse(JSON.stringify(ada.pitch.effective)), { role: 'admin', source: 'Google Workspace', lists: {} })
+    // Ben has No access on Google, so no Pitch either, and the highlight follows Google's.
+    const ben = cells['member:2']
+    assert.equal(ben['google-workspace'].effective.role, null)
+    assert.equal(ben.pitch.effective.role, null)
+    assert.equal(ben.pitch.inherited.role, 'admin')
+    assert.equal(ben.pitch.differs, true)
+    // Lists and sources of other platforms never leak into the mirror.
+    assert.deepEqual(Object.keys(cells['department:marketing'].pitch.effective.lists), [])
   })
 })
 
@@ -283,6 +302,12 @@ describe('validation and saving', () => {
     rejects({ ...base, metadataPatch: { preserveUserAccounts: false } }, 400, /can be edited here/)
     rejects({ ...base, metadataPatch: { allowAdvisors: true } }, 400, /can be edited here/)
     rejects({ ...base, metadataPatch: { replaceLists: true } }, 400, /Only a member's rule/)
+  })
+
+  test('refuses any rule on a platform that follows another one', () => {
+    const platform = { ...PLATFORMS.github, id: 'pitch', name: 'Pitch', roles: [{ id: 'admin', label: 'Admin', privileged: true }], derivedFrom: { platformId: 'google-workspace', role: 'admin' } }
+    const parsed = parseRuleChange({ ...base, platformId: 'pitch', subjectValue: 'Research', targetRole: 'admin', metadataPatch: {}, expectedVersion: null })
+    assert.throws(() => validateRuleChange(parsed, { platform, rows, existing: undefined }), /Pitch follows Google Workspace and has no rules of its own/)
   })
 
   test('refuses a role the platform lists as not available, unless the rule already has it', () => {

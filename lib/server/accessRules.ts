@@ -45,8 +45,20 @@ export function rulebookPlatforms(): RulebookPlatform[] {
       // Platforms that can read their own groups or teams offer them in a picker.
       resourceLists: adapter.listResources ? [...(adapter.ruleMetadataLists ?? [])] : [],
       ...(adapter.ruleSeats ? { ruleSeats: [...adapter.ruleSeats] } : {}),
+      ...(adapter.derivedFrom ? { derivedFrom: { ...adapter.derivedFrom } } : {}),
     }
   })
+}
+
+/** Derived platforms (Pitch) with the name of the platform they follow, for the matrix cells. */
+function derivedPlatforms(platforms: readonly RulebookPlatform[]) {
+  return Object.fromEntries(
+    platforms.flatMap((platform) => {
+      if (!platform.derivedFrom) return []
+      const source = platforms.find((item) => item.id === platform.derivedFrom?.platformId)
+      return [[platform.id, { ...platform.derivedFrom, sourceName: source?.name ?? platform.derivedFrom.platformId }]]
+    }),
+  )
 }
 
 const asObject = (value: unknown): Record<string, unknown> =>
@@ -82,7 +94,9 @@ export async function loadAccessRulebook(): Promise<AccessRulebook> {
     platforms,
     groups,
     rows,
-    cells: buildRulebookCells(rows, members, rules, grants, platforms.map((platform) => platform.id)),
+    cells: buildRulebookCells(rows, members, rules, grants, platforms.map((platform) => platform.id), {
+      derived: derivedPlatforms(platforms),
+    }),
     // Rules for retired platforms without an adapter (Strapi) cannot be edited, so they are left out.
     rules: rules.filter((rule) => known.has(rule.platform_id)).map(toRulebookRule),
   }

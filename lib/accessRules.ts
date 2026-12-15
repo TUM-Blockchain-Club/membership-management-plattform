@@ -30,6 +30,8 @@ export type RulebookPlatform = {
   resourceLists: RuleMetadataListKey[]
   /** When set, only these seats and single members can have a rule on this platform. */
   ruleSeats?: string[]
+  /** Access that follows another platform: everyone with a role there gets `role` here. No rules of its own. */
+  derivedFrom?: { platformId: string; role: string }
 }
 
 /** Whether a row can have its own rule on a platform. Access Management takes only its seats and members. */
@@ -214,6 +216,15 @@ export const PLATFORM_MODE_LABELS: Record<PlatformMode, string> = {
  * Rule changes that also change who should be on another platform. Keep in step with
  * DESIRED_ACCESS_DEPENDENCIES in lib/server/access-provisioning/desired.ts (a test checks).
  */
+/** Shown on a derived platform's cells and on its source platform's review step. */
+export const DERIVED_ACCESS_NOTES: Partial<Record<PlatformId, { cell: string; source: string }>> = {
+  pitch: {
+    cell: 'Pitch follows Google Workspace: everyone with a Google Workspace account is an Admin.',
+    source:
+      'Pitch follows Google Workspace: everyone this gives a Google Workspace account also gets Pitch as an Admin, and losing Google Workspace removes Pitch. The club Pitch is on the free plan, so everyone is an admin.',
+  },
+}
+
 export const SHARED_ORGANIZATION_NOTES: Partial<Record<PlatformId, string>> = {
   vercel:
     'Vercel access is a collection inside the Vaultwarden organization, so this also changes Vaultwarden membership: everyone who should have Vercel access should also be a Vaultwarden member (role User). Check the Vaultwarden card after saving.',

@@ -258,4 +258,19 @@ describe('PUT /api/access-rules', () => {
     assert.equal(response.status, 409)
     assert.match((await response.json()).error, /Give someone else access first/)
   })
+
+  test('Pitch has no rules of its own: saving one is refused, and its cells follow Google Workspace', async () => {
+    const response = await put({ platformId: 'pitch', subjectType: 'default', subjectValue: '*', targetRole: 'admin', enabled: true, expectedVersion: null })
+    assert.equal(response.status, 400)
+    assert.match((await response.json()).error, /Pitch follows Google Workspace and has no rules of its own/)
+    assert.deepEqual(upserts(), [])
+    const body = await (await rulesRoute.GET()).json()
+    const pitch = body.platforms.find((platform) => platform.id === 'pitch')
+    assert.deepEqual(pitch.roles.map((role) => role.id), ['admin'])
+    assert.deepEqual(pitch.derivedFrom, { platformId: 'google-workspace', role: 'admin' })
+    for (const [key, cells] of Object.entries(body.cells)) {
+      const google = cells['google-workspace']?.effective.role ?? null
+      assert.equal(cells.pitch?.effective.role ?? null, google ? 'admin' : null, key)
+    }
+  })
 })

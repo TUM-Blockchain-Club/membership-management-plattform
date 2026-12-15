@@ -161,3 +161,36 @@ describe('Pitch (pitch.com) adapter', () => {
     assert.match(health.details, /https:\/\/pitch\.example\.org/)
   })
 })
+
+describe('Pitch follows Google Workspace', () => {
+  const { resolveDesiredEntitlements, platformsDecidingDesired, platformsAffectedByRules, DERIVED_ACCESS } =
+    loadProvisioningModule('desired.ts')
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+
+  test('the only role is admin, and the adapter says it follows Google Workspace', () => {
+    assert.deepEqual(plain(pitchAdapter.roles), [{ id: 'admin', label: 'Admin', privileged: true }])
+    assert.deepEqual(plain(pitchAdapter.derivedFrom), { platformId: 'google-workspace', role: 'admin' })
+    assert.deepEqual(plain(DERIVED_ACCESS[PITCH_ADAPTER_ID]), plain(pitchAdapter.derivedFrom))
+  })
+
+  test('Google Workspace rules decide Pitch, and a Google rule change affects Pitch', () => {
+    assert.deepEqual(plain(platformsDecidingDesired('pitch')), ['pitch', 'google-workspace'])
+    assert.ok(platformsAffectedByRules('google-workspace').includes('pitch'))
+  })
+
+  test('everyone with a Google Workspace role is a Pitch admin; Pitch rules and grants are ignored', () => {
+    const members = [
+      { id: 1, Name: 'Ada', Status: 'Active', Role: 'Core Member', Department: 'Research', 'TBC Email': 'ada@tum-blockchain.com' },
+      { id: 2, Name: 'Ben', Status: 'Alumni', Role: 'Member', Department: 'Research', 'TBC Email': 'ben@tum-blockchain.com' },
+    ]
+    const rule = (platform_id, subject_type, subject_value, target_role) => ({
+      id: `${platform_id}-${subject_type}-${subject_value}`, platform_id, subject_type, subject_value, target_role, metadata: {}, enabled: true, version: 1,
+    })
+    const state = {
+      rules: [rule('google-workspace', 'default', '*', 'MEMBER'), rule('pitch', 'default', '*', 'member'), rule('pitch', 'status', 'Alumni', 'admin')],
+      grants: [{ id: 'g1', member_id: 2, platform_id: 'pitch', role: 'admin', metadata: {}, active: true, expires_at: null }],
+    }
+    const desired = resolveDesiredEntitlements(members, state, pitchAdapter)
+    assert.deepEqual(plain(desired.map((entry) => [entry.memberId, entry.targetRole, entry.metadata.derivedFrom])), [[1, 'admin', 'google-workspace']])
+  })
+})

@@ -22,6 +22,7 @@ import {
   NOT_SET_LABEL,
   NO_ACCESS_LABEL,
   SHARED_ORGANIZATION_NOTES,
+  DERIVED_ACCESS_NOTES,
   ACCESS_MANAGEMENT_RULE_NOTE,
   type AccessResourceList,
   type AccessSummary,
@@ -62,6 +63,8 @@ type EditorProps = {
   row: RulebookRow
   rule: RulebookRule | undefined
   cell: RulebookCell | undefined
+  /** Platforms that follow this one (Pitch follows Google Workspace). */
+  followers?: RulebookPlatform[]
   onSaved: () => void
   onReload: () => void
 }
@@ -117,6 +120,7 @@ export function RuleEditorSheet({
   row,
   rule,
   cell,
+  followers,
   onSaved,
   onReload,
   returnFocusTo,
@@ -143,6 +147,7 @@ export function RuleEditorSheet({
             row={row}
             rule={rule}
             cell={cell}
+            followers={followers}
             onSaved={() => {
               onSaved()
               onOpenChange(false)
@@ -189,7 +194,7 @@ function useResources(platform: RulebookPlatform) {
   return { url, data, error, options, reading, readFromPlatform }
 }
 
-function RuleEditorForm({ platform, row, rule, cell, onSaved, onReload }: EditorProps) {
+function RuleEditorForm({ platform, row, rule, cell, followers = [], onSaved, onReload }: EditorProps) {
   const listKeys = editableLists(platform, rule)
   const isMember = row.subjectType === 'member'
   const inheritedLists: Lists = cell?.inherited.role ? cell.inherited.lists : {}
@@ -302,7 +307,7 @@ function RuleEditorForm({ platform, row, rule, cell, onSaved, onReload }: Editor
 
       <div className="flex-1 overflow-y-auto p-4">
         {preview ? (
-          <ReviewStep focusRef={reviewRef} platform={platform} preview={preview} privilegedRole={grantsPrivilegedRole ? selectedRole?.label : undefined} />
+          <ReviewStep focusRef={reviewRef} platform={platform} followers={followers} preview={preview} privilegedRole={grantsPrivilegedRole ? selectedRole?.label : undefined} />
         ) : (
           <FieldGroup>
             {cell && (
@@ -523,11 +528,13 @@ function ResourceStatus({
 function ReviewStep({
   focusRef,
   platform,
+  followers: derivedFollowers,
   preview,
   privilegedRole,
 }: {
   focusRef: RefObject<HTMLDivElement | null>
   platform: RulebookPlatform
+  followers: RulebookPlatform[]
   preview: RulePreview
   privilegedRole?: string
 }) {
@@ -555,6 +562,13 @@ function ReviewStep({
           <AlertDescription>{ACCESS_MANAGEMENT_RULE_NOTE}</AlertDescription>
         </Alert>
       )}
+      {derivedFollowers.map((follower) => (
+        <Alert key={follower.id}>
+          <InfoIcon aria-hidden="true" />
+          <AlertTitle>Also changes {follower.name}</AlertTitle>
+          <AlertDescription>{DERIVED_ACCESS_NOTES[follower.id]?.source ?? `${follower.name} follows ${platform.name}.`}</AlertDescription>
+        </Alert>
+      ))}
       {SHARED_ORGANIZATION_NOTES[platform.id] && (
         <Alert>
           <InfoIcon aria-hidden="true" />

@@ -88,6 +88,8 @@ For the live schema overview, table columns, relationships, RLS summary, storage
 
 - `access_provisioning_rule_hierarchy.sql`
 - `access_management_permission.sql` (after the rule hierarchy: Access Management becomes its own rulebook row and `can_manage_access_provisioning()` reads it; at least one person always keeps access)
+- `access_provisioning_remove_it_dev.sql` (after the Access Management permission: deletes the stray `IT&Dev` department rule, audit action `deleted`, and the `IT&Dev` alias of the Head of IT seat)
+- `access_provisioning_pitch_follows_google.sql` (after the IT&Dev removal: deletes every stored Pitch rule, audited, and refuses new ones; Pitch follows Google Workspace and everyone is admin)
   - Main membership database migration (apply after `access_provisioning_runs.sql`). Idempotent.
   - Adds `status` and `member` rule subjects to `access_provisioning_rules` and `upsert_access_provisioning_rule`.
   - Replaces "Include advisors": a default rule with `allowAdvisors` becomes an Advisor status rule, a department rule with it becomes a member rule per advisor in that department; the flag is then removed. Every change is versioned and audited.

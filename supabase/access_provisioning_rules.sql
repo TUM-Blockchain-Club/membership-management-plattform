@@ -90,8 +90,6 @@ as $$
         'president',
         'vice president',
         'it',
-        'it&dev',
-        'it & dev',
         'it & development',
         'it and development'
       )
@@ -541,7 +539,6 @@ with seeded as (
     ('google-workspace', 'governance_role', 'vice_president', 'MEMBER', '{"groups":["members@tum-blockchain.com","board@tum-blockchain.com"],"preserveUserAccounts":true}'::jsonb),
     ('google-workspace', 'governance_role', 'board_member', 'MEMBER', '{"groups":["members@tum-blockchain.com","board@tum-blockchain.com"],"preserveUserAccounts":true}'::jsonb),
     ('google-workspace', 'department', 'IT & Development', 'MEMBER', '{"groups":["it@tum-blockchain.com"],"allowAdvisors":true,"preserveUserAccounts":true}'::jsonb),
-    ('google-workspace', 'department', 'IT&Dev', 'MEMBER', '{"groups":["it@tum-blockchain.com"],"allowAdvisors":true,"preserveUserAccounts":true}'::jsonb),
     ('google-workspace', 'department', 'Marketing', 'MEMBER', '{"groups":["marketing@tum-blockchain.com"],"allowAdvisors":true,"preserveUserAccounts":true}'::jsonb),
     ('google-workspace', 'department', 'Industry', 'MEMBER', '{"groups":["industry@tum-blockchain.com"],"allowAdvisors":true,"preserveUserAccounts":true}'::jsonb),
     ('google-workspace', 'department', 'Legal & Finance', 'MEMBER', '{"groups":["legalfinance@tum-blockchain.com"],"allowAdvisors":true,"preserveUserAccounts":true}'::jsonb),
@@ -578,14 +575,8 @@ with seeded as (
     ('ghost', 'governance_role', 'head_of_it', 'admin', '{}'::jsonb),
     ('ghost', 'governance_role', 'president', 'admin', '{}'::jsonb),
     ('ghost', 'governance_role', 'vice_president', 'admin', '{}'::jsonb),
-    ('ghost', 'explicit_grant', '*', 'author', '{}'::jsonb),
-
-    -- Pitch (pitch.com): automatic via @tum-blockchain.com Google sign-in; tracked for visibility.
-    ('pitch', 'default', '*', 'member', '{"accessModel":"google_sso"}'::jsonb),
-    ('pitch', 'governance_role', 'head_of_it', 'admin', '{"accessModel":"google_sso"}'::jsonb),
-    ('pitch', 'governance_role', 'president', 'admin', '{"accessModel":"google_sso"}'::jsonb),
-    ('pitch', 'governance_role', 'vice_president', 'admin', '{"accessModel":"google_sso"}'::jsonb),
-    ('pitch', 'explicit_grant', '*', 'member', '{"accessModel":"google_sso"}'::jsonb)
+    ('ghost', 'explicit_grant', '*', 'author', '{}'::jsonb)
+    -- Pitch has no rules: everyone with Google Workspace access is a Pitch admin.
   on conflict (platform_id, subject_type, subject_value) do nothing
   returning *
 )

@@ -8,6 +8,8 @@ import { PGlite } from '@electric-sql/pglite'
 const rulesMigration = readFileSync('supabase/access_provisioning_rules.sql', 'utf8')
 const hierarchyMigration = readFileSync('supabase/access_provisioning_rule_hierarchy.sql', 'utf8')
 const permissionMigration = readFileSync('supabase/access_management_permission.sql', 'utf8')
+const removeItDevMigration = readFileSync('supabase/access_provisioning_remove_it_dev.sql', 'utf8')
+const pitchMigration = readFileSync('supabase/access_provisioning_pitch_follows_google.sql', 'utf8')
 
 const STUBS = `
   create role authenticated; create role anon; create role service_role bypassrls;
@@ -121,4 +123,34 @@ test('a member change that leaves nobody with access is refused too', async () =
   commit;`)
   const [{ allowed }] = await rows('select public.access_management_allows(5) as allowed')
   assert.equal(allowed, true)
+})
+
+test('the IT&Dev department rule is deleted and audited, and IT&Dev is no IT seat', async () => {
+  // The first seed created it; production still had it.
+  await db.exec(`insert into public.access_provisioning_rules (platform_id, subject_type, subject_value, target_role, metadata)
+    values ('google-workspace', 'department', 'IT&Dev', 'MEMBER', '{}')`)
+  await db.exec(removeItDevMigration)
+  await db.exec(removeItDevMigration)
+  const left = await rows(`select 1 from public.access_provisioning_rules where lower(subject_value) in ('it&dev', 'it & dev')`)
+  assert.equal(left.length, 0)
+  const [audit] = await rows(`select before_state ->> 'subject_value' as subject from public.access_provisioning_rule_audit where action = 'deleted'`)
+  assert.equal(audit.subject, 'IT&Dev')
+  const [{ seat, old }] = await rows(`select public.access_management_seat('Board Member', 'IT & Development') as seat,
+    public.access_management_seat('Board Member', 'IT&Dev') as old`)
+  assert.equal(seat, 'head_of_it')
+  assert.equal(old, null)
+})
+
+test('stored Pitch rules are deleted and audited, and new ones are refused', async () => {
+  await db.exec(`insert into public.access_provisioning_rules (platform_id, subject_type, subject_value, target_role, metadata)
+    values ('pitch', 'default', '*', 'member', '{}'), ('pitch', 'governance_role', 'president', 'admin', '{}')`)
+  await db.exec(pitchMigration)
+  await db.exec(pitchMigration)
+  assert.equal((await rows(`select 1 from public.access_provisioning_rules where platform_id = 'pitch'`)).length, 0)
+  assert.equal((await rows(`select 1 from public.access_provisioning_rule_audit where platform_id = 'pitch' and action = 'deleted'`)).length, 2)
+  // An earlier test handed the Head of IT seat to member 5.
+  await assert.rejects(
+    as(claims(5, 'al@tum-blockchain.com'), `select public.upsert_access_provisioning_rule('pitch', 'default', '*', 'admin', '{}', true)`),
+    /Pitch follows Google Workspace/,
+  )
 })

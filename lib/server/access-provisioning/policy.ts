@@ -54,8 +54,6 @@ export const GOOGLE_WORKSPACE_DEPARTMENT_GROUPS: Readonly<
   Record<string, string>
 > = {
   it: "it@tum-blockchain.com",
-  "it&dev": "it@tum-blockchain.com",
-  "it & dev": "it@tum-blockchain.com",
   "it & development": "it@tum-blockchain.com",
   "it and development": "it@tum-blockchain.com",
   marketing: "marketing@tum-blockchain.com",
@@ -118,8 +116,6 @@ function isItDepartment(value: string | null | undefined): boolean {
   }
   return (
     normalized === "it" ||
-    normalized === "it&dev" ||
-    normalized === "it & dev" ||
     normalized === "it & development" ||
     normalized === "it and development"
   )
@@ -853,22 +849,15 @@ export function evaluateDesiredEntitlements(
       }
 
       case "pitch": {
-        // Members automatically get Pitch access by signing in with their TBC Gmail.
+        // Pitch follows Google Workspace sign-in, and the free club workspace makes everyone an admin.
         entitlements.push({
           memberId: member.id,
           email,
-          targetRole: isLeadership
-            ? "admin"
-            : latestGrant?.role?.trim() || "member",
+          targetRole: "admin",
           metadata: {
             ...mergedMeta,
             accessModel: "google_sso",
-            ...(isLeadership ? { governanceRole: govRole } : {}),
-            policySource: isLeadership
-              ? "leadership"
-              : hasExplicitGrant
-                ? "explicit_grant"
-                : "active_member",
+            policySource: "google_workspace",
           },
         })
         break

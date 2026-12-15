@@ -114,16 +114,17 @@ describe('TBC governance role resolution & provisioning authority', () => {
     assert.equal(resolveGovernanceRole(SAMPLE_MEMBERS[3]), 'board_member')
     assert.equal(resolveGovernanceRole(SAMPLE_MEMBERS[4]), 'member')
 
-    // Alternative spellings of the IT department
+    // Other spellings of the IT department; "IT&Dev" was never a department and is not one.
     assert.equal(
       resolveGovernanceRole({
         id: 101,
         Status: 'Active',
         Role: 'Board Member',
-        Department: 'IT&Dev',
+        Department: 'IT and Development',
       }),
       'head_of_it',
     )
+    assert.equal(resolveGovernanceRole({ id: 102, Status: 'Active', Role: 'Board Member', Department: 'IT&Dev' }), 'board_member')
   })
 
   test('leadership needs the Board Member role together with a leadership department', () => {
@@ -632,7 +633,7 @@ describe('Platform-specific TBC policy rules', () => {
     )
   })
 
-  test('pitch: every active member automatically has access via TBC Gmail, non-active do not', () => {
+  test('pitch: every active member has access via Google sign-in, and everyone is an admin (free plan)', () => {
     const pitch = evaluateDesiredEntitlements(SAMPLE_MEMBERS, [], 'pitch')
     assert.deepEqual(
       pitch.map((e) => ({
@@ -644,10 +645,10 @@ describe('Platform-specific TBC policy rules', () => {
         { memberId: 1, targetRole: 'admin', accessModel: 'google_sso' },
         { memberId: 2, targetRole: 'admin', accessModel: 'google_sso' },
         { memberId: 3, targetRole: 'admin', accessModel: 'google_sso' },
-        { memberId: 4, targetRole: 'member', accessModel: 'google_sso' },
-        { memberId: 5, targetRole: 'member', accessModel: 'google_sso' },
-        { memberId: 6, targetRole: 'member', accessModel: 'google_sso' },
-        { memberId: 7, targetRole: 'member', accessModel: 'google_sso' },
+        { memberId: 4, targetRole: 'admin', accessModel: 'google_sso' },
+        { memberId: 5, targetRole: 'admin', accessModel: 'google_sso' },
+        { memberId: 6, targetRole: 'admin', accessModel: 'google_sso' },
+        { memberId: 7, targetRole: 'admin', accessModel: 'google_sso' },
       ],
     )
   })

@@ -25,7 +25,7 @@ as $$
     when lower(btrim(coalesce(p_role, ''))) <> 'board member' then null
     when lower(btrim(coalesce(p_department, ''))) = 'president' then 'president'
     when lower(btrim(coalesce(p_department, ''))) = 'vice president' then 'vice_president'
-    when lower(btrim(coalesce(p_department, ''))) in ('it', 'it&dev', 'it & dev', 'it & development', 'it and development')
+    when lower(btrim(coalesce(p_department, ''))) in ('it', 'it & development', 'it and development')
       then 'head_of_it'
   end
 $$;

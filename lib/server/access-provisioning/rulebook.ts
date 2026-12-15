@@ -364,14 +364,20 @@ export function buildRulebookCells(
   rules: readonly StoredAccessRule[],
   grants: readonly StoredAccessGrant[],
   platformIds: readonly string[],
-  options: { now?: () => Date } = {},
+  options: {
+    now?: () => Date
+    /** Platforms that mirror another one's cells (Pitch follows Google Workspace). */
+    derived?: Readonly<Record<string, { platformId: string; role: string; sourceName: string }>>
+  } = {},
 ): Record<string, Partial<Record<string, RulebookCell>>> {
   const cells: Record<string, Partial<Record<string, RulebookCell>>> = {}
   const membersById = new Map(members.map((member) => [String(member.id), member]))
   const subjectRows = new Map<string, RulebookRow>()
   for (const row of rows) if (!subjectRows.has(row.subjectKey)) subjectRows.set(row.subjectKey, row)
 
+  const derived = options.derived ?? {}
   for (const platformId of platformIds) {
+    if (derived[platformId]) continue
     const index = indexStoredRules(rules, grants, platformId, options.now)
     const groupCells = new Map<string, RulebookCell>()
 
@@ -420,6 +426,21 @@ export function buildRulebookCells(
           hasRule &&
           (normalize(effective.role) !== normalize(inherited.role) || !sameLists(effective.lists, inherited.lists)),
       }
+    }
+  }
+
+  // A derived platform has no rules: each cell shows what its source platform's cell gives.
+  for (const platformId of platformIds) {
+    const access = derived[platformId]
+    if (!access) continue
+    const mirror = (summary: AccessSummary): AccessSummary =>
+      summary.role ? { role: access.role, source: access.sourceName, lists: {} } : { role: null, source: null, lists: {} }
+    for (const target of Object.values(cells)) {
+      const sourceCell = target?.[access.platformId]
+      if (!target || !sourceCell) continue
+      const effective = mirror(sourceCell.effective)
+      const inherited = mirror(sourceCell.inherited)
+      target[platformId] = { effective, inherited, differs: sourceCell.differs && effective.role !== inherited.role }
     }
   }
   return cells
@@ -535,6 +556,8 @@ export function parseRuleChange(body: unknown): RuleChange {
   }
 }
 
+const derivedSourceName = (platformId: string) => (platformId === "google-workspace" ? "Google Workspace" : platformId)
+
 /** Checks the change against the role catalog, the matrix rows and the platform's metadata lists. */
 export function validateRuleChange(
   change: RuleChange,
@@ -546,6 +569,9 @@ export function validateRuleChange(
 ): RulebookRow {
   const { platform, rows, existing } = context
   if (!platform) throw new RuleChangeError("Unknown platform.")
+  if (platform.derivedFrom) {
+    throw new RuleChangeError(`${platform.name} follows ${derivedSourceName(platform.derivedFrom.platformId)} and has no rules of its own.`)
+  }
   if (change.targetRole !== null) {
     const role = platform.roles.find((item) => item.id === change.targetRole)
     // A disabled role is refused unless the stored rule already has it, so other edits still save.

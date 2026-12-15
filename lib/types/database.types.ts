@@ -11,8 +11,7 @@ export type Department =
   | 'External Relations'
   | 'Research'
   | 'Marketing'
-  | 'IT & Development'
-  | 'IT&Dev';
+  | 'IT & Development';
 
 export type MerchSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL';
 

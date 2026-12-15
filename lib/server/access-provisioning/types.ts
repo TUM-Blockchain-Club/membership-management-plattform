@@ -172,6 +172,12 @@ export interface AdapterMetadata {
   ruleMetadataLists: readonly RuleMetadataListKey[]
 }
 
+/** See AccessAdapter.derivedFrom. */
+export interface DerivedAccess {
+  platformId: AdapterId
+  role: string
+}
+
 export interface AccessAdapter {
   readonly id: AdapterId
   readonly displayName: string
@@ -192,6 +198,11 @@ export interface AccessAdapter {
    * single member. Every other row of the Rules tab is read-only for it.
    */
   readonly ruleSeats?: readonly string[]
+  /**
+   * Access that follows another platform instead of rules of its own: everyone with a
+   * role on `platformId` gets `role` here. Such a platform has no rules to edit.
+   */
+  readonly derivedFrom?: DerivedAccess
   /**
    * Reads the resources rules can list (Google groups, GitHub teams) and, when asked,
    * who is in each. Read-only. The rulebook offers them in its pickers.
