@@ -30,6 +30,7 @@ import type {
   GoogleAccessToken,
   GoogleDirectoryGroup,
   GoogleDirectoryGroupMember,
+  GoogleDirectoryUser,
   GoogleGroupMemberRole,
   GoogleServiceAccountCredentials,
   GoogleWorkspaceClient,
@@ -248,6 +249,8 @@ export const GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE = "SUPER_ADMIN"
  * account is never created for it, and a suspended account is never reactivated automatically.
  */
 export const GOOGLE_WORKSPACE_SUSPENDED_ROLE = "SUSPENDED"
+/** Shown as the current state of a member the rules give an account they do not have. */
+export const GOOGLE_WORKSPACE_NO_ACCOUNT_ROLE = "NO_ACCOUNT"
 
 // A rule gives a member a plain account, a super admin account or a suspended account. With
 // the first two they join the rule's groups as MEMBER. Making someone super admin is a manual
@@ -924,38 +927,62 @@ export function createGoogleWorkspaceAdapter(
         requiresApproval: options.requiresApproval ?? defaultRequiresApproval,
       })
 
-      // A suspended account cannot use its groups, so adding it again does nothing. When the
-      // rules want it active again, a person reactivates it in Google Admin.
-      const suspendedAccounts = new Set<string>()
+      // Accounts are created and reactivated by hand, never by the automation. A member the
+      // rules give access whose account is suspended or does not exist gets a task of its own
+      // ("Reactivate", "Create"), and their group memberships are left out of the plan until then.
+      // A member without a club email stays unmatched: the task there is to add the address.
+      const client = buildClient(config.credentials, ctx.signal)
+      // Without the user list (a read error), accounts that may not exist are not judged, and
+      // suspended ones are still known from their group memberships.
+      let users: Map<string, GoogleDirectoryUser> | null = new Map()
+      try {
+        for (const user of await client.listUsers(config.domain)) {
+          if (typeof user.primaryEmail === "string") users.set(normalizeIdentifier(user.primaryEmail), user)
+        }
+      } catch (err) {
+        users = null
+        ctx.logger?.warn("Could not list Google Workspace users; account tasks may be incomplete", {
+          adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+          error: formatErrorDetails(err),
+        })
+      }
+      const suspendedInGroups = new Set<string>()
       for (const record of actual) {
         const parsed = record.status === "inactive" && record.email ? parseGroupMembershipId(record.email) : null
-        if (parsed) suspendedAccounts.add(parsed.memberEmail)
+        if (parsed) suspendedInGroups.add(parsed.memberEmail)
       }
-      if (suspendedAccounts.size > 0) {
-        const reactivate = new Map<string, AccessDiffItem>()
+      const accountTasks = new Map<string, AccessDiffItem>()
+      for (const entry of desired) {
+        if (isSuspendedRole(entry.targetRole)) continue
+        const email = typeof entry.email === "string" ? normalizeIdentifier(entry.email) : ""
+        if (!email || parseGroupMembershipId(email) || accountTasks.has(email)) continue
+        const user = users?.get(email)
+        const suspended = user?.suspended === true || suspendedInGroups.has(email)
+        const noAccount = users !== null && !user
+        if (!suspended && !noAccount) continue
+        accountTasks.set(email, {
+          action: "manual_task",
+          memberId: entry.memberId,
+          identifier: email,
+          currentRole: suspended ? GOOGLE_WORKSPACE_SUSPENDED_ROLE : GOOGLE_WORKSPACE_NO_ACCOUNT_ROLE,
+          desiredRole: "MEMBER",
+          reason: suspended
+            ? `Reactivate ${email} in Google Admin (Users → Reactivate): the rules give it access`
+            : `Create ${email} in Google Admin: the rules give it access and it has no account`,
+          requiresApproval: true,
+          metadata: { originalAction: "update", memberEmail: email, accountAction: suspended ? "reactivate" : "create" },
+        })
+      }
+      if (accountTasks.size > 0) {
         diff.toGrant = diff.toGrant.filter((item) => {
           const target = resolveItemMembershipTarget(item)
-          if (!target || !suspendedAccounts.has(target.memberEmail)) return true
-          if (!reactivate.has(target.memberEmail)) {
-            reactivate.set(target.memberEmail, {
-              action: "manual_task",
-              memberId: item.memberId,
-              identifier: target.memberEmail,
-              currentRole: GOOGLE_WORKSPACE_SUSPENDED_ROLE,
-              desiredRole: "MEMBER",
-              reason: `Reactivate ${target.memberEmail} in Google Admin (Users → Reactivate): the rules give it access again`,
-              requiresApproval: true,
-              metadata: { originalAction: "update", memberEmail: target.memberEmail, accountAction: "reactivate" },
-            })
-          }
-          return false
+          return !target || !accountTasks.has(target.memberEmail)
         })
-        diff.manualTasks.push(...reactivate.values())
+        diff.manualTasks.push(...accountTasks.values())
       }
 
       // Super admin is an account role, not a group role: ask a person to grant it when the
       // rules want it and the account does not have it. Taking it away is always by hand.
-      const client = buildClient(config.credentials, ctx.signal)
 
       // Suspension is planned for approval, never run automatically. Super admins, the account
       // the automation acts as and protected accounts are never suspended.
@@ -969,7 +996,7 @@ export function createGoogleWorkspaceAdapter(
           markProtected()
           continue
         }
-        const user = await client.getUser(email)
+        const user = users ? (users.get(email) ?? null) : await client.getUser(email)
         if (!user) continue // No account: nothing to suspend, and none is created.
         if (user.suspended === true) {
           diff.unchangedCount += 1

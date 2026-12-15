@@ -990,7 +990,7 @@ describe('google-workspace owner protection on role changes', () => {
 
 describe('google-workspace account suspension (Left and Kicked out)', () => {
   // Groups from `groups`, users from `users` (email → { suspended, isAdmin }); records PATCHes and token scopes.
-  function directoryFetch({ groups = {}, users = {} }) {
+  function directoryFetch({ groups = {}, users = {}, listUsers = false }) {
     const patches = []
     const scopes = []
     const fetchFn = async (url, init = {}) => {
@@ -1004,6 +1004,12 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
       const members = path.match(/\/groups\/([^/]+)\/members$/)
       if (method === 'GET' && members) {
         return jsonResponse({ members: groups[decodeURIComponent(members[1])] ?? [] })
+      }
+      // The domain's user list, only when a test passes `listUsers` (otherwise it fails, as without the scope).
+      if (method === 'GET' && path === '/admin/directory/v1/users') {
+        return listUsers
+          ? jsonResponse({ users: Object.entries(users).map(([email, fields]) => ({ primaryEmail: email, ...fields })) })
+          : jsonResponse({ error: { message: 'users list not offered' } }, { status: 403 })
       }
       const user = path.match(/\/users\/([^/]+)$/)
       if (user) {
@@ -1070,6 +1076,39 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
     assert.deepEqual(diff.manualTasks.map((task) => [task.identifier, task.currentRole, task.desiredRole, task.metadata.originalAction]), [
       ['back@tum-blockchain.com', 'SUSPENDED', 'MEMBER', 'update'],
     ])
+  })
+
+  test('an account the rules want is a task of its own: Create when it does not exist, Reactivate when suspended', async () => {
+    const { fetchFn, patches } = directoryFetch({
+      listUsers: true,
+      groups: { 'members@tum-blockchain.com': [member('here@tum-blockchain.com')] },
+      users: {
+        'here@tum-blockchain.com': { suspended: false },
+        'paused@tum-blockchain.com': { suspended: true },
+      },
+    })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn, managedGroups: DEFAULT_MANAGED_TEST_GROUPS })
+    const groups = { groups: ['members@tum-blockchain.com'] }
+    const diff = await adapter.dryRunDiff(
+      [
+        { memberId: 1, email: 'here@tum-blockchain.com', targetRole: 'MEMBER', metadata: groups },
+        { memberId: 2, email: 'paused@tum-blockchain.com', targetRole: 'MEMBER', metadata: groups },
+        { memberId: 3, email: 'new@tum-blockchain.com', targetRole: 'MEMBER', metadata: groups },
+      ],
+      createTestContext({ dryRun: true }),
+    )
+    // Neither is a missing group membership: nothing is granted to them.
+    assert.deepEqual(diff.toGrant, [])
+    assert.deepEqual(
+      diff.manualTasks.map((task) => [task.identifier, task.currentRole, task.desiredRole, task.metadata.accountAction]).sort(),
+      [
+        ['new@tum-blockchain.com', 'NO_ACCOUNT', 'MEMBER', 'create'],
+        ['paused@tum-blockchain.com', 'SUSPENDED', 'MEMBER', 'reactivate'],
+      ],
+    )
+    assert.match(diff.manualTasks.find((task) => task.identifier === 'new@tum-blockchain.com').reason, /^Create /)
+    assert.ok(diff.manualTasks.every((task) => task.requiresApproval === true))
+    assert.deepEqual(patches, [])
   })
 
   test('grantAccess suspends with the user write scope after re-reading the live account', async () => {

@@ -106,6 +106,14 @@ one today.
   asks for the `admin.directory.user` scope; every read keeps `admin.directory.user.readonly`. Account
   creation belongs to the joiner funnel (see [joiner-funnel-integration.md](joiner-funnel-integration.md));
   deleting accounts is not built.
+- **Account tasks.** The check reads the domain's user list once. A member the rules give Google access
+  whose account is suspended gets the task `Suspended → Member` ("Reactivate … in Google Admin"); one whose
+  club email has no account gets `No account → Member` ("Create … in Google Admin"). Both are manual tasks
+  listed under role changes, not as missing access, and no group is granted to them until the account is
+  there. They stay listed until done: the club decided (Dec 2026) not to reactivate or create accounts just
+  because the rules allow it, but to keep the record. A member without a club email stays under "Can't be
+  matched" (TBC Email missing). If the user list can't be read, suspended accounts are still found from their
+  group memberships and missing accounts are not judged.
 - **Group owners and managers.** A member the rules give a group who is its owner or manager there (a
   department head in their department's group) has the access they should have: the higher group role is
   kept, counted as correct and not listed as protected. Owners are still never demoted or removed

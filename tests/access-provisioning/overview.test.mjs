@@ -83,6 +83,18 @@ describe('access overview summary', () => {
     assert.deepEqual(result.protectedAccounts, [{ memberKey: null, name: null, memberStatus: null, account: 'admin@club.example', group: 'all@club.example' }])
   })
 
+  test('account tasks are role changes, not missing access', () => {
+    const result = plain(summarizeAccessDiff({
+      ...emptyDiff,
+      adapterId: 'google-workspace',
+      manualTasks: [
+        { action: 'manual_task', identifier: 'cy@club.example', currentRole: 'NO_ACCOUNT', desiredRole: 'MEMBER', reason: 'Create', metadata: { originalAction: 'update' } },
+      ],
+    }, MEMBERS))
+    assert.deepEqual(result.missing, [])
+    assert.deepEqual(result.wrongRole.map((entry) => [entry.name, entry.currentRole, entry.expectedRole]), [['Cy Example', 'NO_ACCOUNT', 'MEMBER']])
+  })
+
   test('names the department of members who should get or lose access', () => {
     const members = MEMBERS.map((member) => (member.Name === 'Cy Example' ? { ...member, Department: ' Research ' } : member))
     const result = plain(summarizeAccessDiff({

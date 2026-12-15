@@ -62,6 +62,8 @@ export interface GoogleWorkspaceClient {
   /** Every group of the domain. Needs only the group read scope. */
   listGroups(domain: string): Promise<GoogleDirectoryGroup[]>
   /** The user, or null when there is none (HTTP 404). Reads `isAdmin` for super admins. */
+  /** Every user account of the domain with its suspended and admin flags. Read-only. */
+  listUsers(domain: string): Promise<GoogleDirectoryUser[]>
   getUser(userKey: string): Promise<GoogleDirectoryUser | null>
   listGroupMembers(groupKey: string): Promise<GoogleDirectoryGroupMember[]>
   /** The live membership, or null when the address is not in the group (HTTP 404). */
@@ -466,6 +468,32 @@ export function createGoogleWorkspaceClient(
             : undefined
       } while (pageToken)
       return groups
+    },
+
+    async listUsers(domain: string): Promise<GoogleDirectoryUser[]> {
+      const users: GoogleDirectoryUser[] = []
+      let pageToken: string | undefined
+      let pageCount = 0
+      do {
+        if (pageCount >= maxPages) {
+          throw new Error(`Google Directory pagination exceeded maximum page limit (${maxPages}) for users of "${domain}"`)
+        }
+        pageCount += 1
+        const params = new URLSearchParams({
+          domain: domain.trim().toLowerCase(),
+          maxResults: String(pageSize),
+          fields: "users(primaryEmail,suspended,isAdmin,isDelegatedAdmin),nextPageToken",
+        })
+        if (pageToken) params.set("pageToken", pageToken)
+        const response = await requestWithToken("GET", `${directoryApiBaseUrl}/users?${params.toString()}`)
+        const payload = (await response.json()) as { users?: unknown; nextPageToken?: unknown }
+        if (Array.isArray(payload.users)) users.push(...(payload.users as GoogleDirectoryUser[]))
+        pageToken =
+          typeof payload.nextPageToken === "string" && payload.nextPageToken.trim()
+            ? payload.nextPageToken.trim()
+            : undefined
+      } while (pageToken)
+      return users
     },
 
     async getUser(userKey: string): Promise<GoogleDirectoryUser | null> {
