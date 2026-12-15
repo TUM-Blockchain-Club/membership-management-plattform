@@ -45,7 +45,15 @@ export function rulebookPlatforms(): RulebookPlatform[] {
       // Platforms that can read their own groups or teams offer them in a picker.
       resourceLists: adapter.listResources ? [...(adapter.ruleMetadataLists ?? [])] : [],
       ...(adapter.ruleSeats ? { ruleSeats: [...adapter.ruleSeats] } : {}),
-      ...(adapter.derivedFrom ? { derivedFrom: { ...adapter.derivedFrom } } : {}),
+      ...(adapter.derivedFrom
+        ? {
+            derivedFrom: {
+              platformId: adapter.derivedFrom.platformId,
+              role: adapter.derivedFrom.role,
+              ...(adapter.derivedFrom.exceptRoles ? { exceptRoles: [...adapter.derivedFrom.exceptRoles] } : {}),
+            },
+          }
+        : {}),
     }
   })
 }

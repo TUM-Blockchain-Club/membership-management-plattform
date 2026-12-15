@@ -80,7 +80,10 @@ export function resolveDesiredEntitlements(
   // A derived platform ignores its own rules and grants: it follows its source.
   const derived = DERIVED_ACCESS[adapter.id]
   if (derived) {
-    return evaluate(derived.platformId).map((entry) => ({
+    const excepted = new Set((derived.exceptRoles ?? []).map((role) => role.trim().toUpperCase()))
+    return evaluate(derived.platformId)
+      .filter((entry) => !excepted.has(entry.targetRole.trim().toUpperCase()))
+      .map((entry) => ({
       memberId: entry.memberId,
       email: entry.email,
       ...(entry.externalHandle ? { externalHandle: entry.externalHandle } : {}),

@@ -267,7 +267,7 @@ describe('PUT /api/access-rules', () => {
     const body = await (await rulesRoute.GET()).json()
     const pitch = body.platforms.find((platform) => platform.id === 'pitch')
     assert.deepEqual(pitch.roles.map((role) => role.id), ['admin'])
-    assert.deepEqual(pitch.derivedFrom, { platformId: 'google-workspace', role: 'admin' })
+    assert.deepEqual(pitch.derivedFrom, { platformId: 'google-workspace', role: 'admin', exceptRoles: ['SUSPENDED'] })
     for (const [key, cells] of Object.entries(body.cells)) {
       const google = cells['google-workspace']?.effective.role ?? null
       assert.equal(cells.pitch?.effective.role ?? null, google ? 'admin' : null, key)

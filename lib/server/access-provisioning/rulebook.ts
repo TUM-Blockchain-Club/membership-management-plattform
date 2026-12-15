@@ -367,7 +367,7 @@ export function buildRulebookCells(
   options: {
     now?: () => Date
     /** Platforms that mirror another one's cells (Pitch follows Google Workspace). */
-    derived?: Readonly<Record<string, { platformId: string; role: string; sourceName: string }>>
+    derived?: Readonly<Record<string, { platformId: string; role: string; sourceName: string; exceptRoles?: readonly string[] }>>
   } = {},
 ): Record<string, Partial<Record<string, RulebookCell>>> {
   const cells: Record<string, Partial<Record<string, RulebookCell>>> = {}
@@ -433,8 +433,11 @@ export function buildRulebookCells(
   for (const platformId of platformIds) {
     const access = derived[platformId]
     if (!access) continue
+    const excepted = new Set((access.exceptRoles ?? []).map((role) => role.trim().toUpperCase()))
     const mirror = (summary: AccessSummary): AccessSummary =>
-      summary.role ? { role: access.role, source: access.sourceName, lists: {} } : { role: null, source: null, lists: {} }
+      summary.role && !excepted.has(summary.role.trim().toUpperCase())
+        ? { role: access.role, source: access.sourceName, lists: {} }
+        : { role: null, source: null, lists: {} }
     for (const target of Object.values(cells)) {
       const sourceCell = target?.[access.platformId]
       if (!target || !sourceCell) continue

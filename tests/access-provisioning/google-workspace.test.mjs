@@ -869,7 +869,7 @@ describe('google-workspace revoke safety (Step 4)', () => {
 })
 
 describe('google-workspace owner protection on role changes', () => {
-  test('dryRunDiff: an OWNER whose rules say MEMBER gets no update and is listed as protected', async () => {
+  test('dryRunDiff: a head who owns or manages the group the rules give them has the access they should have', async () => {
     const { fetchFn, requests } = createContractMockFetch([
       {
         externalId: 'marketing@tum-blockchain.com:201',
@@ -883,6 +883,12 @@ describe('google-workspace owner protection on role changes', () => {
         role: 'MANAGER',
         status: 'active',
       },
+      {
+        externalId: 'marketing@tum-blockchain.com:203',
+        email: 'former@tum-blockchain.com|marketing@tum-blockchain.com',
+        role: 'OWNER',
+        status: 'active',
+      },
     ])
     const adapter = createGoogleWorkspaceAdapter({ fetchFn, managedGroups: DEFAULT_MANAGED_TEST_GROUPS })
     const diff = await adapter.dryRunDiff(
@@ -893,13 +899,13 @@ describe('google-workspace owner protection on role changes', () => {
       createTestContext({ dryRun: true }),
     )
 
-    assert.deepEqual(
-      diff.toUpdate.map((item) => item.identifier),
-      ['helper@tum-blockchain.com|marketing@tum-blockchain.com'],
-      'only the unprotected MANAGER is planned for a role change',
-    )
-    assert.ok(diff.protectedSkipped.includes('lead@tum-blockchain.com|marketing@tum-blockchain.com'))
-    assert.equal(diff.toRevoke.some((item) => item.identifier.startsWith('lead@')), false)
+    // Not demoted, not protected: their higher group role is kept and counts as correct.
+    assert.deepEqual(diff.toUpdate, [])
+    assert.equal(diff.protectedSkipped.some((id) => id.startsWith('lead@') || id.startsWith('helper@')), false)
+    assert.equal(diff.unchangedCount, 2)
+    // An owner the rules do not give the group is still never removed automatically.
+    assert.deepEqual(diff.protectedSkipped, ['former@tum-blockchain.com|marketing@tum-blockchain.com'])
+    assert.equal(diff.toRevoke.some((item) => item.identifier.startsWith('former@')), false)
     assert.deepEqual(requests.filter((req) => req.method !== 'GET' && req.url !== DEFAULT_GOOGLE_OAUTH_TOKEN_URL), [])
   })
 
@@ -979,5 +985,132 @@ describe('google-workspace owner protection on role changes', () => {
     )
     assert.equal(result.outcome, 'applied')
     assert.equal(puts.length, 1)
+  })
+})
+
+describe('google-workspace account suspension (Left and Kicked out)', () => {
+  // Groups from `groups`, users from `users` (email → { suspended, isAdmin }); records PATCHes and token scopes.
+  function directoryFetch({ groups = {}, users = {} }) {
+    const patches = []
+    const scopes = []
+    const fetchFn = async (url, init = {}) => {
+      const method = (init.method ?? 'GET').toUpperCase()
+      if (url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
+        const assertion = new URLSearchParams(init.body).get('assertion')
+        scopes.push(JSON.parse(Buffer.from(assertion.split('.')[1], 'base64url').toString()).scope)
+        return jsonResponse({ access_token: 'ya29.suspend', expires_in: 3600 })
+      }
+      const path = new URL(url).pathname
+      const members = path.match(/\/groups\/([^/]+)\/members$/)
+      if (method === 'GET' && members) {
+        return jsonResponse({ members: groups[decodeURIComponent(members[1])] ?? [] })
+      }
+      const user = path.match(/\/users\/([^/]+)$/)
+      if (user) {
+        const email = decodeURIComponent(user[1])
+        if (method === 'PATCH') {
+          patches.push({ email, body: JSON.parse(init.body) })
+          return jsonResponse({ primaryEmail: email, suspended: true })
+        }
+        return users[email]
+          ? jsonResponse({ primaryEmail: email, ...users[email] })
+          : jsonResponse({ error: { code: 404, errors: [{ reason: 'notFound' }] } }, { status: 404 })
+      }
+      return jsonResponse({ error: { message: `Unexpected ${method} ${url}` } }, { status: 500 })
+    }
+    return { fetchFn, patches, scopes }
+  }
+  const member = (email, role = 'MEMBER', status = 'ACTIVE') => ({ id: email, email, role, type: 'USER', status })
+
+  test('dryRunDiff plans an approval-gated suspension and removes the groups, for active accounts only', async () => {
+    const { fetchFn, patches } = directoryFetch({
+      groups: { 'members@tum-blockchain.com': [member('gone@tum-blockchain.com'), member('admin@tum-blockchain.com')] },
+      users: {
+        'gone@tum-blockchain.com': { suspended: false },
+        'done@tum-blockchain.com': { suspended: true },
+        'admin@tum-blockchain.com': { suspended: false, isAdmin: true },
+      },
+    })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn, managedGroups: DEFAULT_MANAGED_TEST_GROUPS })
+    const diff = await adapter.dryRunDiff(
+      [
+        { memberId: 1, email: 'gone@tum-blockchain.com', targetRole: 'SUSPENDED', metadata: { groups: ['members@tum-blockchain.com'] } },
+        { memberId: 2, email: 'done@tum-blockchain.com', targetRole: 'SUSPENDED' },
+        { memberId: 3, email: 'nobody@tum-blockchain.com', targetRole: 'SUSPENDED' },
+        { memberId: 4, email: 'admin@tum-blockchain.com', targetRole: 'SUSPENDED' },
+        { memberId: 5, email: 'it@tum-blockchain.com', targetRole: 'SUSPENDED' },
+      ],
+      createTestContext({ dryRun: true }),
+    )
+    assert.deepEqual(diff.toUpdate.map((item) => [item.identifier, item.currentRole, item.desiredRole, item.requiresApproval]), [
+      ['gone@tum-blockchain.com', 'MEMBER', 'SUSPENDED', true],
+    ])
+    // No group is granted to a suspended account; the memberships it has are removed.
+    assert.deepEqual(diff.toGrant, [])
+    assert.deepEqual(diff.toRevoke.map((item) => item.identifier).sort(), [
+      'admin@tum-blockchain.com|members@tum-blockchain.com',
+      'gone@tum-blockchain.com|members@tum-blockchain.com',
+    ])
+    assert.equal(diff.unchangedCount, 1, 'an account that is already suspended needs nothing')
+    // Admins, the account the automation acts as and protected accounts are never suspended.
+    assert.deepEqual([...diff.protectedSkipped].sort(), ['admin@tum-blockchain.com', 'it@tum-blockchain.com'])
+    assert.deepEqual(patches, [])
+  })
+
+  test('a suspended account the rules want active again becomes a manual task, not a grant', async () => {
+    const { fetchFn } = directoryFetch({
+      groups: { 'members@tum-blockchain.com': [member('back@tum-blockchain.com', 'MEMBER', 'SUSPENDED')] },
+    })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn, managedGroups: DEFAULT_MANAGED_TEST_GROUPS })
+    const diff = await adapter.dryRunDiff(
+      [{ memberId: 7, email: 'back@tum-blockchain.com', targetRole: 'MEMBER', metadata: { groups: ['members@tum-blockchain.com', 'it@tum-blockchain.com'] } }],
+      createTestContext({ dryRun: true }),
+    )
+    assert.deepEqual(diff.toGrant, [])
+    assert.deepEqual(diff.manualTasks.map((task) => [task.identifier, task.currentRole, task.desiredRole, task.metadata.originalAction]), [
+      ['back@tum-blockchain.com', 'SUSPENDED', 'MEMBER', 'update'],
+    ])
+  })
+
+  test('grantAccess suspends with the user write scope after re-reading the live account', async () => {
+    const { fetchFn, patches, scopes } = directoryFetch({ users: { 'gone@tum-blockchain.com': { suspended: false } } })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const [result] = await adapter.grantAccess(
+      [{ action: 'update', identifier: 'gone@tum-blockchain.com', currentRole: 'MEMBER', desiredRole: 'SUSPENDED', metadata: { accountAction: 'suspend', memberEmail: 'gone@tum-blockchain.com' } }],
+      createTestContext(),
+    )
+    assert.equal(result.outcome, 'applied')
+    assert.deepEqual(patches, [{ email: 'gone@tum-blockchain.com', body: { suspended: true } }])
+    assert.ok(scopes.some((scope) => scope.split(' ').includes('https://www.googleapis.com/auth/admin.directory.user')))
+  })
+
+  test('grantAccess refuses to suspend an admin, a protected account or one already suspended', async () => {
+    const { fetchFn, patches } = directoryFetch({
+      users: { 'boss@tum-blockchain.com': { isAdmin: true }, 'done@tum-blockchain.com': { suspended: true } },
+    })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const suspend = (email) => ({ action: 'update', identifier: email, desiredRole: 'SUSPENDED', metadata: { accountAction: 'suspend' } })
+    const results = await adapter.grantAccess(
+      ['boss@tum-blockchain.com', 'it@tum-blockchain.com', 'done@tum-blockchain.com', 'nobody@tum-blockchain.com'].map(suspend),
+      createTestContext(),
+    )
+    assert.deepEqual(results.map((r) => [r.outcome, r.code ?? null]), [
+      ['skipped', 'protected'],
+      ['skipped', 'protected'],
+      ['skipped', null],
+      ['skipped', 'absent'],
+    ])
+    assert.deepEqual(patches, [])
+  })
+
+  test('dry-run grantAccess never suspends', async () => {
+    const { fetchFn, patches } = directoryFetch({ users: { 'gone@tum-blockchain.com': {} } })
+    const adapter = createGoogleWorkspaceAdapter({ fetchFn })
+    const [result] = await adapter.grantAccess(
+      [{ action: 'update', identifier: 'gone@tum-blockchain.com', desiredRole: 'SUSPENDED', metadata: { accountAction: 'suspend' } }],
+      createTestContext({ dryRun: true }),
+    )
+    assert.equal(result.outcome, 'skipped')
+    assert.deepEqual(patches, [])
   })
 })

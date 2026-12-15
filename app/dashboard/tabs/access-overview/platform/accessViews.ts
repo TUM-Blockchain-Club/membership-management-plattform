@@ -27,6 +27,7 @@ export type PersonRow = {
   memberKey: number | null
   name: string | null
   memberStatus: string | null
+  department: string | null
   account: string | null
   groups: string[]
   currentRole?: string
@@ -51,6 +52,7 @@ export function groupByPerson(entries: readonly AccessOverviewEntry[]): PersonRo
         memberKey: entry.memberKey,
         name: entry.name,
         memberStatus: entry.memberStatus,
+        department: entry.department ?? null,
         account: entry.account,
         groups: [],
         ...(entry.currentRole ? { currentRole: entry.currentRole } : {}),

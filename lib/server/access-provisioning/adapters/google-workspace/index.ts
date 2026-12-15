@@ -12,6 +12,7 @@ import type {
   AdapterHealthCheckResult,
   DesiredEntitlement,
   ProvisioningResult,
+  ProvisioningResultCode,
   SecretRequirement,
 } from "../../types"
 import {
@@ -21,6 +22,7 @@ import {
   DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
   DEFAULT_GOOGLE_WORKSPACE_SCOPES,
   GOOGLE_JWT_BEARER_GRANT_TYPE,
+  GOOGLE_WORKSPACE_USER_WRITE_SCOPE,
   GoogleWorkspaceApiError,
   signGoogleServiceAccountJwt,
 } from "./client"
@@ -43,6 +45,7 @@ export {
   DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
   DEFAULT_GOOGLE_WORKSPACE_SCOPES,
   GOOGLE_JWT_BEARER_GRANT_TYPE,
+  GOOGLE_WORKSPACE_USER_WRITE_SCOPE,
   GoogleWorkspaceApiError,
   signGoogleServiceAccountJwt,
 }
@@ -239,16 +242,32 @@ export function parseGroupMembershipId(
 /** The Google Workspace admin role a rule can ask for. Group memberships stay MEMBER. */
 export const GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE = "SUPER_ADMIN"
 
-// A rule gives a member either a plain account or a super admin account; either way they join
-// the rule's groups as MEMBER. Making someone super admin is a manual task in Google Admin:
-// the automation never changes admin roles.
+/**
+ * The account should be suspended (meant for the Left and Kicked out rows). The member joins
+ * no group, and an existing, active account is suspended after a manager approves it. An
+ * account is never created for it, and a suspended account is never reactivated automatically.
+ */
+export const GOOGLE_WORKSPACE_SUSPENDED_ROLE = "SUSPENDED"
+
+// A rule gives a member a plain account, a super admin account or a suspended account. With
+// the first two they join the rule's groups as MEMBER. Making someone super admin is a manual
+// task in Google Admin: the automation never changes admin roles.
 export const GOOGLE_WORKSPACE_ROLES: readonly AdapterRole[] = [
   { id: "MEMBER", label: "Member", privileged: false },
   { id: GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE, label: "Super admin (granted by hand in Google Admin)", privileged: true },
+  { id: GOOGLE_WORKSPACE_SUSPENDED_ROLE, label: "Suspended account (no groups; suspended after approval)", privileged: false },
 ]
 
 const isSuperAdminRole = (role?: string | null) =>
   typeof role === "string" && role.trim().toUpperCase() === GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE
+
+const isSuspendedRole = (role?: string | null) =>
+  typeof role === "string" && role.trim().toUpperCase() === GOOGLE_WORKSPACE_SUSPENDED_ROLE
+
+/** A planned account suspension: its identifier is the account, not "<member>|<group>". */
+const isSuspendItem = (item: AccessDiffItem) =>
+  item.metadata?.accountAction === "suspend" ||
+  (isSuspendedRole(item.desiredRole) && parseGroupMembershipId(item.identifier) === null)
 
 export function normalizeGoogleGroupRole(
   role?: string | null,
@@ -643,6 +662,8 @@ export function createGoogleWorkspaceAdapter(
       protectedIds.has(formatGroupMembershipId(target.memberEmail, target.groupEmail))
     )
   }
+  const isProtectedAccount = (email: string): boolean =>
+    expandProtectedIdentifiers(baseProtectedIdentifiers, []).includes(normalizeIdentifier(email))
   const now = options.now ?? (() => new Date())
 
   const baseFetch: GoogleWorkspaceFetchLike =
@@ -650,12 +671,15 @@ export function createGoogleWorkspaceAdapter(
   const buildClient = (
     credentials: GoogleServiceAccountCredentials,
     signal?: AbortSignal,
+    extraScopes: readonly string[] = [],
   ): GoogleWorkspaceClient =>
     createGoogleWorkspaceClient(credentials, {
       fetchFn: withAbortSignal(baseFetch, signal),
       directoryApiBaseUrl: options.directoryApiBaseUrl,
       tokenUrl: options.tokenUrl,
-      scopes: options.scopes,
+      scopes: extraScopes.length > 0
+        ? [...new Set([...(options.scopes ?? DEFAULT_GOOGLE_WORKSPACE_SCOPES), ...extraScopes])]
+        : options.scopes,
       now: () => now().getTime(),
       jwtTtlSeconds: options.jwtTtlSeconds,
       maxPages: options.maxPages,
@@ -752,6 +776,51 @@ export function createGoogleWorkspaceAdapter(
     return records
   }
 
+  // Re-reads the live account before writing: the plan may be old, and a suspended super
+  // admin or break-glass account is not something the automation may cause.
+  const suspendAccount = async (
+    item: AccessDiffItem,
+    config: ResolvedGoogleWorkspaceConfig,
+    ctx: AdapterContext,
+  ): Promise<ProvisioningResult> => {
+    const email = normalizeIdentifier(
+      typeof item.metadata?.memberEmail === "string" ? item.metadata.memberEmail : item.identifier,
+    )
+    const result = (outcome: ProvisioningResult["outcome"], details: string, code?: ProvisioningResultCode): ProvisioningResult => ({
+      adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+      action: item.action,
+      identifier: item.identifier,
+      outcome,
+      ...(code ? { code } : {}),
+      details,
+    })
+    if (!email || parseGroupMembershipId(email)) {
+      return result("failed", `Invalid Google Workspace account "${item.identifier}" to suspend.`)
+    }
+    if (email === normalizeIdentifier(config.credentials.delegatedAdminEmail) || isProtectedAccount(email)) {
+      return result("skipped", `Refused: ${email} is a protected Google Workspace account and is never suspended.`, "protected")
+    }
+    try {
+      const client = buildClient(config.credentials, ctx.signal, [GOOGLE_WORKSPACE_USER_WRITE_SCOPE])
+      const live = await client.getUser(email)
+      if (!live) return result("skipped", `${email} has no Google Workspace account; none is created.`, "absent")
+      if (live.isAdmin === true || live.isDelegatedAdmin === true) {
+        return result("skipped", `Refused: ${email} is a Google Workspace admin; suspending an admin is manual.`, "protected")
+      }
+      if (live.suspended === true) return result("skipped", `${email} is already suspended.`)
+      await client.suspendUser(email)
+      return result("applied", `Suspended the Google Workspace account ${email}. Its mail, Drive and groups stay; reactivate it in Google Admin if needed.`)
+    } catch (err) {
+      const message = formatErrorDetails(err)
+      ctx.logger?.error("Failed to suspend Google Workspace account", {
+        adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+        identifier: item.identifier,
+        error: message,
+      })
+      return result("failed", message)
+    }
+  }
+
   const adapter: AccessAdapter = {
     id: GOOGLE_WORKSPACE_ADAPTER_ID,
     displayName: GOOGLE_WORKSPACE_DISPLAY_NAME,
@@ -802,8 +871,10 @@ export function createGoogleWorkspaceAdapter(
       ctx: AdapterContext,
     ): Promise<AccessDiff> {
       const config = await resolveGoogleWorkspaceConfig(ctx, options)
+      // A suspended account joins no group, so its memberships are planned for removal.
+      const toSuspend = desired.filter((entry) => isSuspendedRole(entry.targetRole))
       const expandedDesired = expandDesiredEntitlements(
-        desired,
+        desired.filter((entry) => !isSuspendedRole(entry.targetRole)),
         config.allMembersGroupEmail,
         preserveUserAccounts,
       )
@@ -811,6 +882,20 @@ export function createGoogleWorkspaceAdapter(
         .map((entry) => (typeof entry.metadata?.groupEmail === "string" ? entry.metadata.groupEmail : ""))
         .filter(Boolean)
       const actual = await listAccessWithConfig(config, ctx, desiredGroups)
+
+      // A group owner or manager the rules give that group (a department head in their
+      // department's group) has the access they should have. Their higher group role is kept:
+      // it is never demoted automatically, and it is not listed as protected.
+      const liveRoles = new Map<string, GoogleGroupMemberRole>()
+      for (const record of actual) {
+        if (record.email && record.status !== "inactive") liveRoles.set(record.email, normalizeGoogleGroupRole(record.role))
+      }
+      for (const entry of expandedDesired) {
+        const live = entry.email ? liveRoles.get(entry.email) : undefined
+        if (live && ROLE_PRIORITY[live] > ROLE_PRIORITY[normalizeGoogleGroupRole(entry.targetRole)]) {
+          entry.targetRole = live
+        }
+      }
 
       const knownGroups = new Set<string>(config.managedGroups)
       for (const record of actual) {
@@ -839,9 +924,72 @@ export function createGoogleWorkspaceAdapter(
         requiresApproval: options.requiresApproval ?? defaultRequiresApproval,
       })
 
+      // A suspended account cannot use its groups, so adding it again does nothing. When the
+      // rules want it active again, a person reactivates it in Google Admin.
+      const suspendedAccounts = new Set<string>()
+      for (const record of actual) {
+        const parsed = record.status === "inactive" && record.email ? parseGroupMembershipId(record.email) : null
+        if (parsed) suspendedAccounts.add(parsed.memberEmail)
+      }
+      if (suspendedAccounts.size > 0) {
+        const reactivate = new Map<string, AccessDiffItem>()
+        diff.toGrant = diff.toGrant.filter((item) => {
+          const target = resolveItemMembershipTarget(item)
+          if (!target || !suspendedAccounts.has(target.memberEmail)) return true
+          if (!reactivate.has(target.memberEmail)) {
+            reactivate.set(target.memberEmail, {
+              action: "manual_task",
+              memberId: item.memberId,
+              identifier: target.memberEmail,
+              currentRole: GOOGLE_WORKSPACE_SUSPENDED_ROLE,
+              desiredRole: "MEMBER",
+              reason: `Reactivate ${target.memberEmail} in Google Admin (Users → Reactivate): the rules give it access again`,
+              requiresApproval: true,
+              metadata: { originalAction: "update", memberEmail: target.memberEmail, accountAction: "reactivate" },
+            })
+          }
+          return false
+        })
+        diff.manualTasks.push(...reactivate.values())
+      }
+
       // Super admin is an account role, not a group role: ask a person to grant it when the
       // rules want it and the account does not have it. Taking it away is always by hand.
       const client = buildClient(config.credentials, ctx.signal)
+
+      // Suspension is planned for approval, never run automatically. Super admins, the account
+      // the automation acts as and protected accounts are never suspended.
+      for (const entry of toSuspend) {
+        const email = typeof entry.email === "string" ? normalizeIdentifier(entry.email) : ""
+        if (!email || parseGroupMembershipId(email)) continue
+        const markProtected = () => {
+          if (!diff.protectedSkipped.includes(email)) diff.protectedSkipped.push(email)
+        }
+        if (email === normalizeIdentifier(config.credentials.delegatedAdminEmail) || isProtectedAccount(email)) {
+          markProtected()
+          continue
+        }
+        const user = await client.getUser(email)
+        if (!user) continue // No account: nothing to suspend, and none is created.
+        if (user.suspended === true) {
+          diff.unchangedCount += 1
+          continue
+        }
+        if (user.isAdmin === true || user.isDelegatedAdmin === true) {
+          markProtected()
+          continue
+        }
+        diff.toUpdate.push({
+          action: "update",
+          memberId: entry.memberId,
+          identifier: email,
+          currentRole: "MEMBER",
+          desiredRole: GOOGLE_WORKSPACE_SUSPENDED_ROLE,
+          reason: `Suspend the Google Workspace account ${email}`,
+          requiresApproval: true,
+          metadata: { accountAction: "suspend", memberEmail: email },
+        })
+      }
       for (const entry of desired) {
         const email = typeof entry.email === "string" ? normalizeIdentifier(entry.email) : ""
         if (!email || !isSuperAdminRole(entry.targetRole) || parseGroupMembershipId(email)) continue
@@ -887,6 +1035,10 @@ export function createGoogleWorkspaceAdapter(
       const results: ProvisioningResult[] = []
 
       for (const item of items) {
+        if (isSuspendItem(item)) {
+          results.push(await suspendAccount(item, config, ctx))
+          continue
+        }
         const target = resolveItemMembershipTarget(item)
         if (!target) {
           results.push({

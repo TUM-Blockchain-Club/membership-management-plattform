@@ -31,7 +31,7 @@ export type RulebookPlatform = {
   /** When set, only these seats and single members can have a rule on this platform. */
   ruleSeats?: string[]
   /** Access that follows another platform: everyone with a role there gets `role` here. No rules of its own. */
-  derivedFrom?: { platformId: string; role: string }
+  derivedFrom?: { platformId: string; role: string; exceptRoles?: string[] }
 }
 
 /** Whether a row can have its own rule on a platform. Access Management takes only its seats and members. */

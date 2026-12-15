@@ -133,3 +133,11 @@ describe('by member', () => {
     assert.deepEqual(plain(views.filterMemberRows(all, { query: 'love', onlyIssues: true }).map((row) => row.key)), ['member:1'])
   })
 })
+
+test('a person row keeps the department, and is null without one', () => {
+  const rows = plain(views.groupByPerson([
+    entry({ memberKey: 7, name: 'Dee', memberStatus: 'Active', account: 'dee@club.example', department: 'Marketing' }),
+    entry({ account: 'nobody@else.example' }),
+  ]))
+  assert.deepEqual(rows.map((row) => row.department), ['Marketing', null])
+})

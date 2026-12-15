@@ -32,6 +32,8 @@ export type AccessOverviewEntry = {
   memberKey: number | null
   name: string | null
   memberStatus: string | null
+  /** The member's department, or null for an account that matches no member. */
+  department?: string | null
   account: string | null
   group?: string
   currentRole?: string

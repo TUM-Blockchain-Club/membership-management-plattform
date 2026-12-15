@@ -165,7 +165,9 @@ test('admin-level flags, cautionary labels and the manual-platform roles are as 
   for (const [platform, id] of [['ghost', 'contributor'], ['ghost', 'editor'], ['plausible', 'editor']]) {
     assert.equal(role(platform, id).privileged, false, `${platform} ${id} is not admin-level`)
   }
-  assert.deepEqual(defaultAdapterRegistry.require('google-workspace').roles.map((item) => item.id), ['MEMBER', 'SUPER_ADMIN'])
+  // Member or Super admin, plus Suspended account for the Left and Kicked out rows.
+  assert.deepEqual(defaultAdapterRegistry.require('google-workspace').roles.map((item) => item.id), ['MEMBER', 'SUPER_ADMIN', 'SUSPENDED'])
+  assert.equal(role('google-workspace', 'SUSPENDED').privileged, false)
   assert.deepEqual(defaultAdapterRegistry.require('mailgun').roles.map((item) => item.id), ['basic', 'admin'])
   assert.deepEqual(defaultAdapterRegistry.require('tally').roles.map((item) => [item.id, item.disabled === true]), [['member', false], ['owner', true]])
   assert.match(role('tally', 'owner').note, /not owned by the club/)

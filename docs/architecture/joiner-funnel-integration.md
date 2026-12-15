@@ -51,6 +51,12 @@ One edge case needs care with either option. Suppose step 2 fails on the first u
 - **Kill switches off:** those grants wait in a planned run. They succeed when a manager runs them after the account exists. Nothing else to do.
 - **Kill switches on:** they ran and failed. In this case, call `reconcileMembers([memberId], { trigger: 'joiner', startedBy })` at the end of the request that created the account (after the email step). Failed actions are planned again, and waiting ones are not duplicated.
 
+## Google accounts: creation, suspension, deletion
+
+- **Creation** happens in the funnel (step 2), not in the access engine: the engine never creates a Google account.
+- **Suspension** is in the engine: a Google Workspace rule with the role `SUSPENDED` (set on the Left and Kicked out status rows) plans the account's suspension for approval. See [access-rulebook-editor.md](access-rulebook-editor.md).
+- **Deletion** is not built.
+
 ## Kill switches
 
 Today the funnel grants Google groups and Tally directly and ignores `ACCESS_PROVISIONING_WRITES_ENABLED`. After the integration, joiner grants run only when `ACCESS_PROVISIONING_WRITES_ENABLED=true` and `google-workspace,tally` are listed in `ACCESS_PROVISIONING_WRITE_PLATFORMS`. Until then, they wait as a planned run for a manager to press **Run** in the Changes tab. Decide on the switches before deleting step 4, or new joiners lose their automatic grants without anyone noticing.

@@ -80,6 +80,11 @@ export interface GoogleWorkspaceClient {
     role: GoogleGroupMemberRole,
   ): Promise<GoogleDirectoryGroupMember>
   removeGroupMember(groupKey: string, memberKey: string): Promise<void>
+  /**
+   * Suspends the account (users.patch `{ suspended: true }`). Needs the
+   * GOOGLE_WORKSPACE_USER_WRITE_SCOPE, which the default read scopes leave out.
+   */
+  suspendUser(userKey: string): Promise<GoogleDirectoryUser>
 }
 
 export const DEFAULT_GOOGLE_DIRECTORY_API_BASE_URL =
@@ -93,6 +98,11 @@ export const DEFAULT_GOOGLE_WORKSPACE_SCOPES = [
   "https://www.googleapis.com/auth/admin.directory.group.member",
   "https://www.googleapis.com/auth/admin.directory.user.readonly",
 ] as const
+/**
+ * Changes user accounts. Requested only by the client that suspends an account, so every
+ * read keeps the read-only user scope. Must be authorised in domain-wide delegation.
+ */
+export const GOOGLE_WORKSPACE_USER_WRITE_SCOPE = "https://www.googleapis.com/auth/admin.directory.user"
 export const DEFAULT_GOOGLE_JWT_TTL_SECONDS = 3600
 
 const DEFAULT_MAX_PAGES = 100
@@ -568,6 +578,12 @@ export function createGoogleWorkspaceClient(
       const encodedMember = encodeURIComponent(memberKey.trim().toLowerCase())
       const url = `${directoryApiBaseUrl}/groups/${encodedGroup}/members/${encodedMember}`
       await requestWithToken("DELETE", url)
+    },
+
+    async suspendUser(userKey: string): Promise<GoogleDirectoryUser> {
+      const url = `${directoryApiBaseUrl}/users/${encodeURIComponent(userKey.trim().toLowerCase())}`
+      const response = await requestWithToken("PATCH", url, { suspended: true })
+      return (await response.json()) as GoogleDirectoryUser
     },
   }
 }

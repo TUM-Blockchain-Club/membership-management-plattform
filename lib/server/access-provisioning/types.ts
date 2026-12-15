@@ -176,6 +176,8 @@ export interface AdapterMetadata {
 export interface DerivedAccess {
   platformId: AdapterId
   role: string
+  /** Source roles that give no access here (a suspended Google account gives no Pitch). */
+  exceptRoles?: readonly string[]
 }
 
 export interface AccessAdapter {

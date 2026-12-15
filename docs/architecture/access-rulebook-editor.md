@@ -73,7 +73,7 @@ rule and fails when a seeded role is missing from its platform's catalog.
 | Platform | Roles (admin-level in bold) | Lists the editor edits |
 | --- | --- | --- |
 | GitHub | `member`, `outside_collaborator`, **`admin`** ("admin / owner (removal is manual)") | teams (picked from the organization's teams) |
-| Google Workspace | `MEMBER`, **`SUPER_ADMIN`** ("Super admin (granted by hand in Google Admin)") | groups (picked from the domain's groups) |
+| Google Workspace | `MEMBER`, **`SUPER_ADMIN`** ("Super admin (granted by hand in Google Admin)"), `SUSPENDED` ("Suspended account", for the Left and Kicked out rows) | groups (picked from the domain's groups) |
 | Tally | `member`, ~~`owner`~~ (listed disabled: the workspace is not the club's) | |
 | Vaultwarden | `user`, **`manager`**, **`admin`** | collections |
 | Vercel | `vaultwarden_collection_member`, `read_only`, **`manage`** | |
@@ -96,6 +96,20 @@ one today.
 - **Google Workspace `SUPER_ADMIN`.** Group memberships stay `MEMBER` either way. When a rule wants a super
   admin and the account is not one, the diff adds a manual task ("Make … a super admin in Google Admin") that
   needs approval; the automation never changes admin roles, and taking super admin away is always by hand.
+- **Google Workspace `SUSPENDED`.** Meant for the Left and Kicked out status rows. The member joins no group,
+  so their memberships are planned for removal, and an active account is planned for suspension
+  (`users.patch {suspended: true}`) as an update `Member → Suspended` that always needs approval and both
+  kill switches. The write re-reads the account and refuses super admins, delegated admins, the account the
+  automation acts as and protected accounts (`it@`); none of them is planned either, they are listed as
+  protected. No account is ever created for it, and a suspended account whose rules want it active again is a
+  manual task ("Reactivate … in Google Admin"), never reactivated automatically. Only the suspending client
+  asks for the `admin.directory.user` scope; every read keeps `admin.directory.user.readonly`. Account
+  creation belongs to the joiner funnel (see [joiner-funnel-integration.md](joiner-funnel-integration.md));
+  deleting accounts is not built.
+- **Group owners and managers.** A member the rules give a group who is its owner or manager there (a
+  department head in their department's group) has the access they should have: the higher group role is
+  kept, counted as correct and not listed as protected. Owners are still never demoted or removed
+  automatically; an owner the rules do not give the group stays protected.
 - **Tally.** Adding members is automatic; every removal becomes a manual task (the workspace is not the club's,
   and Tally lets only the organization's creator remove users). Tally is therefore a hybrid platform.
 - **Mailgun.** Only `basic` and `admin` can be assigned. Live accounts with other Mailgun roles are still read.

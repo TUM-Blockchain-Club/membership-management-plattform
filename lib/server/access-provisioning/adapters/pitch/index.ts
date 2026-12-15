@@ -29,10 +29,14 @@ export const PITCH_ROLES: readonly AdapterRole[] = [
   { id: PITCH_ADMIN_ROLE, label: "Admin", privileged: true },
 ]
 
-/** Everyone with a Google Workspace role is a Pitch admin. Pitch has no rules of its own. */
+/**
+ * Everyone with a Google Workspace role is a Pitch admin, except a suspended account, which
+ * cannot sign in. Pitch has no rules of its own.
+ */
 export const PITCH_DERIVED_FROM: DerivedAccess = {
   platformId: "google-workspace",
   role: PITCH_ADMIN_ROLE,
+  exceptRoles: ["SUSPENDED"],
 }
 
 export interface PitchAdapterOptions {

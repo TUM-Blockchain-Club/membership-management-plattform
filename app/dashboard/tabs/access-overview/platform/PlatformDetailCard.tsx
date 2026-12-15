@@ -57,8 +57,10 @@ function PersonCell({ row }: { row: PersonRow }) {
         {isNonActive(row.memberStatus) && <Badge variant="outline">{row.memberStatus}</Badge>}
         {row.memberKey === null && <Badge variant="outline" className="text-muted-foreground">No member profile</Badge>}
       </span>
-      {row.name && row.account && (
-        <span className="max-w-xs truncate text-xs text-muted-foreground" title={row.account}>{row.account}</span>
+      {(row.department || (row.name && row.account)) && (
+        <span className="max-w-xs truncate text-xs text-muted-foreground" title={[row.department, row.name && row.account].filter(Boolean).join(' · ')}>
+          {[row.department, row.name && row.account].filter(Boolean).join(' · ')}
+        </span>
       )}
     </div>
   )

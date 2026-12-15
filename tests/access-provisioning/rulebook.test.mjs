@@ -203,6 +203,14 @@ describe('rulebook cells', () => {
     // Lists and sources of other platforms never leak into the mirror.
     assert.deepEqual(Object.keys(cells['department:marketing'].pitch.effective.lists), [])
   })
+
+  test('a suspended Google account gives no Pitch', () => {
+    const derived = { pitch: { platformId: 'google-workspace', role: 'admin', sourceName: 'Google Workspace', exceptRoles: ['SUSPENDED'] } }
+    const rules = [...RULES, rule('google-workspace', 'member', '1', 'SUSPENDED')]
+    const cells = buildRulebookCells(rows, MEMBERS, rules, [], ['google-workspace', 'pitch'], { derived })
+    assert.equal(cells['member:1']['google-workspace'].effective.role, 'SUSPENDED')
+    assert.equal(cells['member:1'].pitch.effective.role, null)
+  })
 })
 
 describe('previewRuleChange', () => {

@@ -169,7 +169,7 @@ describe('Pitch follows Google Workspace', () => {
 
   test('the only role is admin, and the adapter says it follows Google Workspace', () => {
     assert.deepEqual(plain(pitchAdapter.roles), [{ id: 'admin', label: 'Admin', privileged: true }])
-    assert.deepEqual(plain(pitchAdapter.derivedFrom), { platformId: 'google-workspace', role: 'admin' })
+    assert.deepEqual(plain(pitchAdapter.derivedFrom), { platformId: 'google-workspace', role: 'admin', exceptRoles: ['SUSPENDED'] })
     assert.deepEqual(plain(DERIVED_ACCESS[PITCH_ADAPTER_ID]), plain(pitchAdapter.derivedFrom))
   })
 
@@ -192,5 +192,18 @@ describe('Pitch follows Google Workspace', () => {
     }
     const desired = resolveDesiredEntitlements(members, state, pitchAdapter)
     assert.deepEqual(plain(desired.map((entry) => [entry.memberId, entry.targetRole, entry.metadata.derivedFrom])), [[1, 'admin', 'google-workspace']])
+  })
+
+  test('a member whose Google account should be suspended gets no Pitch', () => {
+    const members = [
+      { id: 1, Name: 'Ada', Status: 'Active', Role: 'Core Member', Department: 'Research', 'TBC Email': 'ada@tum-blockchain.com' },
+      { id: 3, Name: 'Cy', Status: 'Left', Role: 'Member', Department: 'Research', 'TBC Email': 'cy@tum-blockchain.com' },
+    ]
+    const rule = (subject_type, subject_value, target_role) => ({
+      id: `${subject_type}-${subject_value}`, platform_id: 'google-workspace', subject_type, subject_value, target_role, metadata: {}, enabled: true, version: 1,
+    })
+    const state = { rules: [rule('default', '*', 'MEMBER'), rule('status', 'Left', 'SUSPENDED')], grants: [] }
+    const desired = resolveDesiredEntitlements(members, state, pitchAdapter)
+    assert.deepEqual(plain(desired.map((entry) => entry.memberId)), [1])
   })
 })

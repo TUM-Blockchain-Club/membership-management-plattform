@@ -83,6 +83,16 @@ describe('access overview summary', () => {
     assert.deepEqual(result.protectedAccounts, [{ memberKey: null, name: null, memberStatus: null, account: 'admin@club.example', group: 'all@club.example' }])
   })
 
+  test('names the department of members who should get or lose access', () => {
+    const members = MEMBERS.map((member) => (member.Name === 'Cy Example' ? { ...member, Department: ' Research ' } : member))
+    const result = plain(summarizeAccessDiff({
+      ...emptyDiff,
+      adapterId: 'google-workspace',
+      toRevoke: [{ action: 'revoke', identifier: 'cy@club.example|all@club.example', currentRole: 'MEMBER', reason: '' }],
+    }, members))
+    assert.equal(result.remove[0].department, 'Research')
+  })
+
   test('recognizes members by GitHub username even when stored as a profile link', () => {
     const result = summarizeAccessDiff({
       ...emptyDiff,
@@ -135,6 +145,20 @@ describe('access overview summary', () => {
     for (const entry of [...result.missing, ...result.remove]) {
       assert.deepEqual(Object.keys(entry).sort(), ['account', 'group', 'memberKey', 'memberStatus', 'name', ...(entry.currentRole ? ['currentRole'] : []), ...(entry.expectedRole ? ['expectedRole'] : [])].sort())
     }
+  })
+
+  test('a Google account suspension and a reactivation show as role changes of the member', () => {
+    const result = plain(summarizeAccessDiff({
+      ...emptyDiff,
+      adapterId: 'google-workspace',
+      toUpdate: [{ action: 'update', memberId: 3, identifier: 'cy@club.example', currentRole: 'MEMBER', desiredRole: 'SUSPENDED', reason: '', requiresApproval: true, metadata: { accountAction: 'suspend' } }],
+      manualTasks: [{ action: 'manual_task', memberId: 2, identifier: 'bob@club.example', currentRole: 'SUSPENDED', desiredRole: 'MEMBER', reason: '', metadata: { originalAction: 'update', accountAction: 'reactivate' } }],
+    }, MEMBERS))
+    assert.deepEqual(result.wrongRole.map((entry) => [entry.memberKey, entry.account, entry.currentRole, entry.expectedRole]), [
+      [2, 'bob@club.example', 'SUSPENDED', 'MEMBER'],
+      [3, 'cy@club.example', 'MEMBER', 'SUSPENDED'],
+    ])
+    assert.deepEqual(result.protectedAccounts, [])
   })
 
   test('passes on neither metadata nor external ids', () => {

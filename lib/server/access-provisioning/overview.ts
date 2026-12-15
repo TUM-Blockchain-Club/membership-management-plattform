@@ -134,6 +134,8 @@ export function summarizeAccessDiff(
       memberKey: typeof member?.id === "number" ? member.id : null,
       name: member?.Name?.trim() || null,
       memberStatus: member?.Status?.trim() || null,
+      // Shown in the lists so access can be adjusted per department (e.g. Notion teamspaces).
+      ...(member?.Department?.trim() ? { department: member.Department.trim() } : {}),
       account: account || null,
       ...(group ? { group } : {}),
     }
