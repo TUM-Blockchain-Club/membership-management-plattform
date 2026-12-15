@@ -257,7 +257,7 @@ export async function checkPlatformAccess({
   }
 }
 
-const AUTOMATIC_ACCESS_PLATFORMS = new Set(["pitch"])
+const AUTOMATIC_ACCESS_PLATFORMS = new Set(["pitch", "access-management"])
 
 /**
  * Live connection status. "connected" means the platform accepted the stored

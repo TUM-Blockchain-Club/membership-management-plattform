@@ -188,6 +188,11 @@ export interface AccessAdapter {
   /** Metadata arrays this adapter reads from rules, e.g. Google groups. */
   readonly ruleMetadataLists?: readonly RuleMetadataListKey[]
   /**
+   * When set, rules on this platform may only name these seats (governance roles) or a
+   * single member. Every other row of the Rules tab is read-only for it.
+   */
+  readonly ruleSeats?: readonly string[]
+  /**
    * Reads the resources rules can list (Google groups, GitHub teams) and, when asked,
    * who is in each. Read-only. The rulebook offers them in its pickers.
    */

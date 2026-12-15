@@ -101,9 +101,10 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const showLinkAnalyticsTab = effectiveCanManageBoardTools
   const showNftApprovalsTab = canManageNftRequests && !forceMemberView
   const showGrantAdminTab = (effectiveIsBoardMember || initialData.canManageGrants === true) && !forceMemberView
-  const showAdminAccess = effectiveIsBoardMember
+  // The Access Management rules decide who opens the page; Admin access inside it also needs the board.
   const showPlatformAccess = initialData.canViewAccessOverview === true && !forceMemberView
-  const showAccessOverviewTab = showPlatformAccess || showAdminAccess
+  const showAdminAccess = showPlatformAccess && effectiveIsBoardMember
+  const showAccessOverviewTab = showPlatformAccess
   const showNewsletterTab = (effectiveIsBoardMember || initialData.canManageNewsletter === true) && !forceMemberView
   const showYearbookAdminTab = (effectiveIsBoardMember || initialData.canManageYearbook === true) && !forceMemberView
   const canManageCoffeeChats = canShowCoffeeChatAdmin({

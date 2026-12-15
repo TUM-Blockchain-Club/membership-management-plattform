@@ -25,7 +25,26 @@ which versions the rule and writes the audit row. `supabase/access_provisioning_
 
 All three routes use the Platform Access permission (`requireAccessOverviewSession()` →
 `can_manage_access_provisioning()`), the same check as the Platform access cards, and the tab follows the
-same `showPlatformAccess` flag. Admin access keeps its own board permission; neither opens the other.
+same `showPlatformAccess` flag. The page opens only with this permission; Admin access inside it also needs
+the board permission.
+
+### Access Management is its own row
+
+Who has the Platform Access permission is decided by the rulebook itself: the platform `access-management`
+(role `manager`, adapter `adapters/access-management`), applied by `supabase/access_management_permission.sql`.
+
+- Its rules may only name the President, Vice President or Head of IT seat, or a single member. Every other
+  cell in its column is read-only (`ruleSubjectAllowed`), and the API and a database trigger refuse them too.
+- The three seats get `manager` by default. A member rule gives it to anyone else, or takes it from a seat
+  holder with No access. Seat rules cover Active members only.
+- `public.access_management_allows(member_id)` is the one evaluation. `can_manage_access_provisioning()`,
+  every RLS policy that uses it, the sidebar and the local bypass all go through it, so the page, its data
+  and its link always agree.
+- Nobody can lock everyone out. Deferred constraint triggers on `access_provisioning_rules` and
+  `members_main` (`Status`, `Role`, `Department`, `TBC Email`) refuse, at commit, any change after which no
+  member with a TBC Email could open the page (SQLSTATE 23514, shown in the editor). Give someone else access
+  first, or hand a seat over in one transaction.
+- Access Management has nothing to provision: it is not a checked platform and its connection is "automatic".
 Responses are `Cache-Control: private, no-store`. Errors are logged with the action, error name, table and
 code only, never member data.
 

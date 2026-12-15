@@ -1,7 +1,6 @@
 import 'server-only'
 import { PLATFORMS, type AccessConnections, type AccessOverviewResult, type CheckedPlatformId } from '@/lib/accessOverview'
 import {
-  canManageAccessProvisioning,
   createInMemorySecretProvider,
   createSupabaseVaultSecretProvider,
   defaultAdapterRegistry,
@@ -25,16 +24,17 @@ export class AccessOverviewError extends Error {
 }
 
 /**
- * Active Head of IT, President or Vice President only. Call before any vault access.
+ * Whoever the Access Management rules allow (by default the President, Vice President and
+ * Head of IT). Call before any vault access.
  * `signedIn` is false for the local bypass, which has no session for RPCs that need `auth.uid()`.
  */
 export async function requireAccessOverviewSession() {
   const { user, member, supabase, dataClient, isDevBypass } = await getRequestMember()
-  const denied = () => new AccessOverviewError('Only the Head of IT, President and Vice President can open this page.', 403)
+  const denied = () => new AccessOverviewError('Only people with Access Management access can open this page.', 403)
 
-  // The local bypass has no session for the database check, so it uses the same rule in code.
+  // The local bypass has no session, so it asks the same database rule for its member.
   if (isDevBypass) {
-    if (!canManageAccessProvisioning(member)) throw denied()
+    if (!member || !(await memberHasAccessManagement(dataClient, member.id))) throw denied()
     return { client: dataClient, signedIn: false }
   }
   if (!user) throw new AccessOverviewError('Sign in to view platform access.', 401)
@@ -44,7 +44,17 @@ export async function requireAccessOverviewSession() {
   return { client: supabase, signedIn: true }
 }
 
-/** Active Head of IT, President or Vice President only. Call before any vault access. */
+/**
+ * public.access_management_allows(): the Access Management rules for one member. Only the
+ * service role can call it, so this is for the local bypass, whose data client is the admin client.
+ */
+export async function memberHasAccessManagement(client: SupabaseRpcClient, memberId: number) {
+  const { data, error } = await client.rpc('access_management_allows', { p_member_id: memberId })
+  if (error) throw new AccessOverviewError('Could not verify your access.', 503)
+  return data === true
+}
+
+/** Whoever the Access Management rules allow. Call before any vault access. */
 export async function requireAccessOverviewManager() {
   return (await requireAccessOverviewSession()).client
 }

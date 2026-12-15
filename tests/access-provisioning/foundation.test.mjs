@@ -867,7 +867,7 @@ describe('createAdapterRegistry & defaultAdapterRegistry', () => {
     )
   })
 
-  test('defaultAdapterRegistry comes pre-populated with manual-task and all 12 platform adapters (13 total)', () => {
+  test('defaultAdapterRegistry comes pre-populated with manual-task and all 13 platform adapters (14 total)', () => {
     const expectedIds = [
       'manual-task',
       'github',
@@ -882,6 +882,7 @@ describe('createAdapterRegistry & defaultAdapterRegistry', () => {
       'whatsapp',
       'ghost',
       'pitch',
+      'access-management',
     ]
     assert.equal(defaultAdapterRegistry.list().length, expectedIds.length)
     for (const id of expectedIds) {

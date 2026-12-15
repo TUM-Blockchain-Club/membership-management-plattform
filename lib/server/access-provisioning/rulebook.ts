@@ -5,6 +5,7 @@ import {
   RULEBOOK_GROUP_LABELS,
   RULE_METADATA_LIST_KEYS,
   STALE_RULE_MESSAGE,
+  ruleSubjectAllowed,
   subjectKeyOf,
   type AccessSummary,
   type RuleChange,
@@ -554,6 +555,9 @@ export function validateRuleChange(
   }
   const row = findRow(rows, change.subjectType, change.subjectValue)
   if (!row) throw new RuleChangeError("This row is not in the rulebook.")
+  if (!ruleSubjectAllowed(platform, change.subjectType, row.subjectValue)) {
+    throw new RuleChangeError(`${platform.name} can only be set for its seats or a single member.`)
+  }
   if (change.metadataPatch.replaceLists !== undefined && change.subjectType !== "member") {
     throw new RuleChangeError("Only a member's rule can replace the lists it inherits.")
   }

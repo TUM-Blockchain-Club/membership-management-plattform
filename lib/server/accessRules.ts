@@ -44,6 +44,7 @@ export function rulebookPlatforms(): RulebookPlatform[] {
       metadataLists: [...(adapter.ruleMetadataLists ?? [])],
       // Platforms that can read their own groups or teams offer them in a picker.
       resourceLists: adapter.listResources ? [...(adapter.ruleMetadataLists ?? [])] : [],
+      ...(adapter.ruleSeats ? { ruleSeats: [...adapter.ruleSeats] } : {}),
     }
   })
 }
@@ -123,8 +124,10 @@ export async function saveAccessRule(body: unknown): Promise<RuleSaveResult> {
     p_enabled: plan.proposed.enabled,
   })
   if (error) {
-    if (error.code === '42501') throw new RuleChangeError('Only the Head of IT, President and Vice President can change rules.', 403)
+    if (error.code === '42501') throw new RuleChangeError('Only people with Access Management access can change rules.', 403)
     if (error.code === '22023') throw new RuleChangeError('The database rejected this rule.')
+    // public.access_management_require_manager(): nobody would be able to open this page.
+    if (error.code === '23514') throw new RuleChangeError(error.message, 409)
     throw new LoadError('upsert_access_provisioning_rule', error.code)
   }
 

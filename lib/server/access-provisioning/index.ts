@@ -190,4 +190,12 @@ export {
   type PitchAdapterOptions,
 } from "./adapters/pitch"
 
+export {
+  ACCESS_MANAGEMENT_ADAPTER_ID,
+  ACCESS_MANAGEMENT_MANAGER_ROLE,
+  ACCESS_MANAGEMENT_SEATS,
+  accessManagementAdapter,
+  createAccessManagementAdapter,
+} from "./adapters/access-management"
+
 export { defaultAdapterRegistry } from "./adapters"

@@ -254,7 +254,7 @@ describe('access overview connection status', () => {
         secrets: createInMemorySecretProvider(),
         timeoutMs: 1000,
       })
-      const expected = id === 'pitch'
+      const expected = id === 'pitch' || id === 'access-management'
         ? 'automatic'
         : ['plausible', 'ghost', 'whatsapp'].includes(id)
           ? 'manual'

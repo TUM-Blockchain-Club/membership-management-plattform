@@ -22,6 +22,7 @@ import {
   NOT_SET_LABEL,
   NO_ACCESS_LABEL,
   SHARED_ORGANIZATION_NOTES,
+  ACCESS_MANAGEMENT_RULE_NOTE,
   type AccessResourceList,
   type AccessSummary,
   type RuleChange,
@@ -547,6 +548,13 @@ function ReviewStep({
         How saving changes who should have access to {platform.name}. The Platform access tab then shows who needs
         changing on {platform.name} itself.
       </p>
+      {platform.ruleSeats && (
+        <Alert>
+          <ShieldIcon aria-hidden="true" />
+          <AlertTitle>Changes who can open this page</AlertTitle>
+          <AlertDescription>{ACCESS_MANAGEMENT_RULE_NOTE}</AlertDescription>
+        </Alert>
+      )}
       {SHARED_ORGANIZATION_NOTES[platform.id] && (
         <Alert>
           <InfoIcon aria-hidden="true" />

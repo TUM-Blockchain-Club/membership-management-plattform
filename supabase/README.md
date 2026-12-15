@@ -87,6 +87,7 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Idempotently disables any enabled `strapi` rules and revokes any active `strapi` grants while recording audit entries.
 
 - `access_provisioning_rule_hierarchy.sql`
+- `access_management_permission.sql` (after the rule hierarchy: Access Management becomes its own rulebook row and `can_manage_access_provisioning()` reads it; at least one person always keeps access)
   - Main membership database migration (apply after `access_provisioning_runs.sql`). Idempotent.
   - Adds `status` and `member` rule subjects to `access_provisioning_rules` and `upsert_access_provisioning_rule`.
   - Replaces "Include advisors": a default rule with `allowAdvisors` becomes an Advisor status rule, a department rule with it becomes a member rule per advisor in that department; the flag is then removed. Every change is versioned and audited.

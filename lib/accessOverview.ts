@@ -17,6 +17,8 @@ export const PLATFORMS = [
   { id: 'ghost', name: 'Ghost' },
   { id: 'whatsapp', name: 'WhatsApp' },
   { id: 'pitch', name: 'Pitch' },
+  // This page. Its rules decide who can open it (supabase/access_management_permission.sql).
+  { id: 'access-management', name: 'Access Management' },
 ] as const
 
 export type PlatformId = (typeof PLATFORMS)[number]['id']

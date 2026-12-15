@@ -6,7 +6,12 @@ const platforms = load('lib/accessOverview.ts')
 let session, vaultTouched, checks, stateError, checkResult
 
 const client = {
-  rpc: async (name) => {
+  rpc: async (name, args) => {
+    // The local bypass asks the Access Management rules for its member.
+    if (name === 'access_management_allows') {
+      assert.equal(args.p_member_id, session.member?.id)
+      return { data: session.member?.leader === true, error: null }
+    }
     assert.equal(name, 'can_manage_access_provisioning')
     return { data: session.allowed, error: session.rpcError ?? null }
   },
@@ -59,7 +64,7 @@ test('rejects signed-out, unauthorized and unverifiable users before touching th
   assert.equal((await get()).status, 403)
   session = { user: { id: 'u' }, allowed: true, rpcError: { message: 'down' } }
   assert.equal((await get()).status, 503)
-  session = { user: null, bypass: true, member: { leader: false } }
+  session = { user: null, bypass: true, member: { id: 7, leader: false } }
   assert.equal((await get()).status, 403)
   assert.equal(vaultTouched, false)
   assert.deepEqual(checks, [])

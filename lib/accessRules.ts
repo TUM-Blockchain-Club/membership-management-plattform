@@ -28,7 +28,23 @@ export type RulebookPlatform = {
   metadataLists: RuleMetadataListKey[]
   /** Lists picked from what the platform has (Google groups, GitHub teams) rather than typed. */
   resourceLists: RuleMetadataListKey[]
+  /** When set, only these seats and single members can have a rule on this platform. */
+  ruleSeats?: string[]
 }
+
+/** Whether a row can have its own rule on a platform. Access Management takes only its seats and members. */
+export function ruleSubjectAllowed(
+  platform: Pick<RulebookPlatform, 'ruleSeats'>,
+  subjectType: RuleSubjectType,
+  subjectValue: string,
+): boolean {
+  if (!platform.ruleSeats) return true
+  if (subjectType === 'member') return true
+  return subjectType === 'governance_role' && platform.ruleSeats.includes(subjectValue)
+}
+
+export const ACCESS_MANAGEMENT_RULE_NOTE =
+  'Access Management is this page. Only the President, Vice President and Head of IT seats, or a single member, can be given it. At least one person must always keep it: a change that would leave nobody able to open this page is refused.'
 
 /** Every `members_main."Status"` value. Active is the `default` rule; the others have `status` rules. */
 export const MEMBER_STATUS_VALUES = ['Active', 'Passive', 'Honorary', 'Alumni', 'Advisor', 'Left', 'Kicked out'] as const

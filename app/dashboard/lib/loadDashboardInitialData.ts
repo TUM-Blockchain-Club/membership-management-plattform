@@ -2,7 +2,6 @@ import 'server-only'
 import { cache } from 'react'
 import type { DashboardInitialData } from './initialDataTypes'
 import { getRequestMember } from '@/lib/server/requestMember'
-import { canManageAccessProvisioning } from '@/lib/server/access-provisioning/policy'
 import { hasLocalDevBypassSpecialAccess } from '@/lib/devBypass'
 import { coffeeChatsDemoEnabled, demoDashboardMember } from '@/lib/coffee-chats'
 
@@ -19,7 +18,7 @@ export const loadDashboardInitialData = cache(async (): Promise<DashboardInitial
     message: { type: 'error', text: error ? 'Could not load your member profile. Please try again.' : 'Sign in with your member account to view the dashboard.' },
   }
   const email = user?.email ?? member['TBC Email'] ?? ''
-  const [special, coffee, newsletter, nft, grants, yearbook] = await Promise.all([
+  const [special, coffee, newsletter, nft, grants, yearbook, accessManagement] = await Promise.all([
     supabase.rpc('has_special_access'),
     supabase.rpc('check_email_can_manage_coffee_chats', { check_email: email }),
     supabase.rpc('check_email_can_manage_newsletter', { check_email: email }),
@@ -28,6 +27,10 @@ export const loadDashboardInitialData = cache(async (): Promise<DashboardInitial
       : supabase.rpc('can_manage_nft_requests'),
     supabase.rpc('can_manage_event_grants'),
     supabase.rpc('check_email_can_manage_yearbook', { check_email: email }),
+    // Same database rule as the page itself. The local bypass has no session, so it asks for its member.
+    isDevBypass
+      ? dataClient.rpc('access_management_allows', { p_member_id: member.id })
+      : supabase.rpc('can_manage_access_provisioning'),
   ])
   const hasSpecialAccess = special.data === true || (isDevBypass && hasLocalDevBypassSpecialAccess())
   return {
@@ -36,7 +39,7 @@ export const loadDashboardInitialData = cache(async (): Promise<DashboardInitial
     canManageCoffeeChats: coffee.data === true || (isDevBypass && hasLocalDevBypassSpecialAccess()),
     canManageGrants: grants.data === true,
     canManageNewsletter: newsletter.data === true,
-    canViewAccessOverview: canManageAccessProvisioning(member),
+    canViewAccessOverview: accessManagement.data === true,
     canManageYearbook: yearbook.data === true,
     // Same rule as requireNftRequestAdmin: board, special access or an explicit NFT assignment.
     canManageNftRequests: hasSpecialAccess || nft.data === true,

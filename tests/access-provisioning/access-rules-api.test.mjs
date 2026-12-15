@@ -42,6 +42,7 @@ const client = {
   rpc: async (name, args) => {
     calls.push(['rpc', name, args])
     if (name === 'can_manage_access_provisioning') return { data: session.allowed, error: null }
+    if (name === 'access_management_allows') return { data: args.p_member_id === 3, error: null }
     if (name !== 'upsert_access_provisioning_rule') throw new Error(`unexpected rpc ${name}`)
     if (session.rpcError) return { data: null, error: session.rpcError }
     const existing = db.access_provisioning_rules.find((rule) =>
@@ -237,5 +238,24 @@ describe('PUT /api/access-rules', () => {
     const owner = await put({ platformId: 'tally', subjectType: 'status', subjectValue: 'Advisor', targetRole: 'owner', enabled: true, expectedVersion: null })
     assert.equal(owner.status, 400)
     assert.match((await owner.json()).error, /not owned by the club/)
+  })
+
+  test('Access Management takes only its three seats or a single member', async () => {
+    const department = await put({ platformId: 'access-management', subjectType: 'department', subjectValue: 'Research', targetRole: 'manager', enabled: true, expectedVersion: null })
+    assert.equal(department.status, 400)
+    assert.match((await department.json()).error, /only be set for its seats or a single member/)
+    const board = await put({ platformId: 'access-management', subjectType: 'governance_role', subjectValue: 'board_member', targetRole: 'manager', enabled: true, expectedVersion: null })
+    assert.equal(board.status, 400)
+    assert.deepEqual(upserts(), [])
+    const member = await put({ platformId: 'access-management', subjectType: 'member', subjectValue: '1', targetRole: 'manager', enabled: true, expectedVersion: null })
+    assert.equal(member.status, 200)
+    assert.equal(upserts().length, 1)
+  })
+
+  test('a change that would leave nobody with Access Management returns the database message', async () => {
+    session.rpcError = { code: '23514', message: 'Nobody would be able to open Access Management. Give someone else access first.' }
+    const response = await put({ platformId: 'access-management', subjectType: 'governance_role', subjectValue: 'head_of_it', targetRole: null, noAccess: true, enabled: true, expectedVersion: null })
+    assert.equal(response.status, 409)
+    assert.match((await response.json()).error, /Give someone else access first/)
   })
 })

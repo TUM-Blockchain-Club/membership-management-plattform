@@ -1,4 +1,5 @@
 import { createAdapterRegistry, type AdapterRegistry } from "../registry"
+import { accessManagementAdapter } from "./access-management"
 import { ghostAdapter } from "./ghost"
 import { githubAdapter } from "./github"
 import { googleWorkspaceAdapter } from "./google-workspace"
@@ -15,7 +16,7 @@ import { whatsappAdapter } from "./whatsapp"
 
 export const defaultAdapterRegistry: AdapterRegistry = createAdapterRegistry()
 
-// Built-in adapters (13 total)
+// Built-in adapters (14 total)
 defaultAdapterRegistry.register(manualTaskAdapter)
 defaultAdapterRegistry.register(githubAdapter)
 defaultAdapterRegistry.register(vercelAdapter)
@@ -29,12 +30,14 @@ defaultAdapterRegistry.register(notionAdapter)
 defaultAdapterRegistry.register(whatsappAdapter)
 defaultAdapterRegistry.register(ghostAdapter)
 defaultAdapterRegistry.register(pitchAdapter)
+defaultAdapterRegistry.register(accessManagementAdapter)
 
 // Add new platform adapters below with a single registration line, e.g.:
 // import { figmaAdapter } from "./figma"
 // defaultAdapterRegistry.register(figmaAdapter)
 
 export {
+  accessManagementAdapter,
   ghostAdapter,
   githubAdapter,
   googleWorkspaceAdapter,
