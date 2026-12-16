@@ -56,7 +56,7 @@ The Platform Access section of `/access-overview` shows the differences per plat
 `orchestrator.ts` is the only caller of `grantAccess` and `revokeAccess`; a test fails if any other source file outside the adapters calls them. See `docs/architecture/access-provisioning-write-path.md`.
 
 - `planRun` calls only `dryRunDiff` and records each change in `access_provisioning_runs` / `access_provisioning_actions` as `auto`, `approval` or `manual`.
-- `executeRun` runs only `auto` and approved changes, one at a time, after a fresh diff, and never retries. It does nothing unless `ACCESS_PROVISIONING_WRITES_ENABLED=true` and the platform is in `ACCESS_PROVISIONING_WRITE_PLATFORMS`, both read before every change.
+- `executeRun` runs only `auto` and approved changes, one at a time, after a fresh diff, and never retries.
 - Writes are bounded by `ctx.signal`, which adapters pass to `fetch`. Revokes of an account that is already gone return `skipped` with code `absent`.
 - `desired.ts` decides the desired state. Vaultwarden counts members of the Vercel collection as desired organization members, so it never removes them.
 

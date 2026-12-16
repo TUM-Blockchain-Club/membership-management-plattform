@@ -35,10 +35,10 @@ import { reconcileMembers } from '@/lib/server/accessProvisioningLifecycle'
 // checked canManageAccessProvisioning, which is the same Platform Access permission.
 const result = await reconcileMembers([memberId], { trigger: 'joiner', startedBy: manager.memberId })
 // result.run: the planned run (trigger 'joiner'), result.execution: what ran,
-// result.notExecuted: 'writes_disabled' | 'nothing_to_run' | an error code
+// result.notExecuted: 'nothing_to_run' | an error code
 ```
 
-It claims the member's pending insert event, so the queue does not plan the joiner a second time. When the kill switches allow, it runs the safe changes straight away. Runs straight away are the problem: the Google account may not have propagated yet (see below). `reconcileMembers` checks no permission itself, so never expose it as its own route.
+It claims the member's pending insert event, so the queue does not plan the joiner a second time, and runs the safe changes straight away. Running straight away is the problem: the Google account may not have propagated yet (see below). `reconcileMembers` checks no permission itself, so never expose it as its own route.
 
 ## Google account propagation
 
@@ -46,10 +46,7 @@ The funnel retries a group add that fails with a transient 404 or 400 "user not 
 
 How the queue covers propagation: a change is planned only once it is 2 minutes old (`LIFECYCLE_SETTLE_MS`), and processing runs every 15 minutes. With the recommended option, the joiner's grants are planned 2 to 17 minutes after the insert, by which time the account exists everywhere. With the alternative, grants run seconds after account creation, which is the situation the funnel's retry was written for.
 
-One edge case needs care with either option. Suppose step 2 fails on the first upload, a later upload creates the account, and a cycle processed the insert in between. That cycle planned Google grants for an address that did not exist yet:
-
-- **Kill switches off:** those grants wait in a planned run. They succeed when a manager runs them after the account exists. Nothing else to do.
-- **Kill switches on:** they ran and failed. In this case, call `reconcileMembers([memberId], { trigger: 'joiner', startedBy })` at the end of the request that created the account (after the email step). Failed actions are planned again, and waiting ones are not duplicated.
+One edge case needs care with either option. Suppose step 2 fails on the first upload, a later upload creates the account, and a cycle processed the insert in between. That cycle planned and attempted Google grants for an address that did not exist yet, so they failed. In this case, call `reconcileMembers([memberId], { trigger: 'joiner', startedBy })` at the end of the request that created the account (after the email step). Failed actions are planned again, and waiting ones are not duplicated.
 
 ## Google accounts: creation, suspension, deletion
 
@@ -57,11 +54,9 @@ One edge case needs care with either option. Suppose step 2 fails on the first u
 - **Suspension** is in the engine: a Google Workspace rule with the role `SUSPENDED` (set on the Left and Kicked out status rows) plans the account's suspension for approval. See [access-rulebook-editor.md](access-rulebook-editor.md).
 - **Deletion** is not built.
 
-## Kill switches
+## Cron setup
 
-Today the funnel grants Google groups and Tally directly and ignores `ACCESS_PROVISIONING_WRITES_ENABLED`. After the integration, joiner grants run only when `ACCESS_PROVISIONING_WRITES_ENABLED=true` and `google-workspace,tally` are listed in `ACCESS_PROVISIONING_WRITE_PLATFORMS`. Until then, they wait as a planned run for a manager to press **Run** in the Changes tab. Decide on the switches before deleting step 4, or new joiners lose their automatic grants without anyone noticing.
-
-The cron also needs `CRON_SECRET` set in Vercel, and a Vercel plan that allows a schedule more frequent than daily (Hobby allows daily crons only). Without the cron, changes wait for Process now.
+The cron needs `CRON_SECRET` set in Vercel, and a Vercel plan that allows a schedule more frequent than daily (Hobby allows daily crons only). Without the cron, changes wait for Process now.
 
 ## What to delete on the funnel side
 
@@ -90,4 +85,3 @@ The cron also needs `CRON_SECRET` set in Vercel, and a Vercel plan that allows a
    - `app/dashboard/lib/loadDashboardInitialData.ts`
    - `app/components/dashboard/DashboardSidebar.tsx`, `EditableProfileForm.tsx` and `types.ts`
 3. On the funnel branch, remove step 4 as above, in the same change as the merge. Until then, `tests/access-provisioning/orchestrator.test.mjs` ("the orchestrator is the only caller of grantAccess and revokeAccess") fails. It scans `app/`, `lib/`, `components/` and `scripts/` for `.grantAccess(` and `.revokeAccess(` outside the orchestrator and the adapters, and `lib/server/joiners/access.ts` still has those calls. Then run `pnpm test`.
-4. Turn on the kill switches for `google-workspace` and `tally` only when the team is ready for automatic joiner grants.

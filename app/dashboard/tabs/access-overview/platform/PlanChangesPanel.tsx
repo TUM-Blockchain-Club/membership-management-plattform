@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ListChecksIcon, PlayIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
-  WRITE_BLOCK_MESSAGES,
   sendRunRequest,
   type ExecuteResponse,
   type PlanResponse,
@@ -44,13 +43,11 @@ function PlanOutcome({ plan, name }: { plan: PlanResponse; name: string }) {
 
 /**
  * Plans changes for one platform: the server reads the platform again and records
- * what it needs. Nothing changes on the platform until someone runs the plan and the
- * server's kill switches allow it.
+ * what it needs. Nothing changes on the platform until someone runs the plan.
  */
 export function PlanChangesPanel({ platformId, name, members }: { platformId: string; name: string; members: MemberNames }) {
   const [plan, setPlan] = useState<PlanResponse | null>(null)
   const [busy, setBusy] = useState<'plan' | 'run' | null>(null)
-  const blockedId = useId()
 
   useEffect(() => subscribeClosedRuns((closedRunIds) => {
     setPlan((prev) => (prev?.run && closedRunIds.has(prev.run.id) ? null : prev))
@@ -68,7 +65,6 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
   }
 
   const run = plan?.run ?? null
-  const block = plan?.writeStatus[platformId] ?? null
   const runSafeChanges = async () => {
     if (!run) return
     setBusy('run')
@@ -130,8 +126,7 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button
               size="sm"
-              disabled={block !== null || busy !== null}
-              aria-describedby={block ? blockedId : undefined}
+              disabled={busy !== null}
               onClick={runSafeChanges}
             >
               {busy === 'run' ? <Spinner data-icon="inline-start" /> : <PlayIcon aria-hidden />}
@@ -139,12 +134,9 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
             </Button>
             <Button variant="outline" size="sm" onClick={() => showTab('changes')}>Open Changes</Button>
           </div>
-          {block && <p id={blockedId} className="text-sm text-muted-foreground">{WRITE_BLOCK_MESSAGES[block]}</p>}
-          {!block && (
-            <p className="text-sm text-muted-foreground">
-              Runs the safe changes and any already approved, one at a time. Changes that need approval wait in the Changes tab.
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            Runs the safe changes and any already approved, one at a time. Changes that need approval wait in the Changes tab.
+          </p>
         </div>
       )}
     </section>

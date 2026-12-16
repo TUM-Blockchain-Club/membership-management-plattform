@@ -3,11 +3,9 @@ import assert from 'node:assert/strict'
 
 import { loadProvisioningModule } from './contract.helper.mjs'
 
-const { WRITES_ENABLED_ENV, WRITE_PLATFORMS_ENV } = loadProvisioningModule('orchestrator.ts')
 const { computeAccessDiff } = loadProvisioningModule('diff.ts')
 
 export const plain = (value) => JSON.parse(JSON.stringify(value))
-export const ON = (...platforms) => ({ [WRITES_ENABLED_ENV]: 'true', [WRITE_PLATFORMS_ENV]: platforms.join(',') })
 
 export const member = (id, extra = {}) => ({
   id,

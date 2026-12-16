@@ -1,7 +1,7 @@
 // The only code that calls an adapter's grantAccess or revokeAccess. Everything
 // else plans (dryRunDiff) or reads. A change runs only when it was planned into the
-// run log, is `auto` or approved by a manager, both kill switches allow its
-// platform, and it is still needed according to a fresh diff.
+// run log, is `auto` or approved by a manager, and is still needed according to a
+// fresh diff.
 
 import { isAbortError } from "./abort"
 import { resolveDesiredEntitlements } from "./desired"
@@ -39,11 +39,6 @@ import type {
   SecretProvider,
 } from "./types"
 
-/** Must be exactly "true" for any write to run. Unset means off. */
-export const WRITES_ENABLED_ENV = "ACCESS_PROVISIONING_WRITES_ENABLED"
-/** Comma-separated platform ids that may be written. Unset or empty means none. */
-export const WRITE_PLATFORMS_ENV = "ACCESS_PROVISIONING_WRITE_PLATFORMS"
-
 /** Changes after the 20th in one run need approval, however safe each one is. */
 export const MAX_ACTIONS_PER_RUN = 20
 export const PLAN_READ_TIMEOUT_MS = 30_000
@@ -54,9 +49,6 @@ export const WRITE_TIMEOUT_MS = 20_000
  * `failed` with `interrupted`: nobody knows whether the platform made it.
  */
 export const STUCK_RUN_AFTER_MS = 15 * 60_000
-
-export type Env = Readonly<Record<string, string | undefined>>
-export type WriteBlock = "writes_disabled" | "platform_not_allowed"
 
 export type ClassificationReason =
   | "manual_platform"
@@ -81,18 +73,6 @@ export class ProvisioningRunError extends Error {
     super(message)
     this.name = "ProvisioningRunError"
   }
-}
-
-/** Why writes to a platform are blocked right now, or null when they may run. Read it every time. */
-export function writeBlockFor(platformId: string, env: Env): WriteBlock | null {
-  if (env[WRITES_ENABLED_ENV]?.trim().toLowerCase() !== "true") return "writes_disabled"
-  const allowed = new Set(
-    (env[WRITE_PLATFORMS_ENV] ?? "")
-      .split(/[\s,]+/)
-      .map((id) => id.trim().toLowerCase())
-      .filter(Boolean),
-  )
-  return allowed.has(platformId) ? null : "platform_not_allowed"
 }
 
 export type IdentifierSource = "github_username" | "university_email" | "club_email"
@@ -227,9 +207,7 @@ export interface ExecuteRunResult {
   failed: number
   skipped: number
   /** Platforms left untouched, and why. Their approved changes stay approved. */
-  blocked: { platformId: string; reason: WriteBlock | "diff_failed" | "manual_platform" }[]
-  /** Set when a kill switch turned off during the run; the remaining changes stay approved. */
-  stoppedBy: WriteBlock | null
+  blocked: { platformId: string; reason: "diff_failed" | "manual_platform" }[]
 }
 
 export interface SupersedeResult {
@@ -253,8 +231,6 @@ export interface OrchestratorDeps {
   loadMembers(): Promise<readonly OverviewMember[]>
   /** Rules and grants that decide who should have the platform (see `loadDesiredAccessState`). */
   loadState(platformId: string): Promise<AccessProvisioningState>
-  /** Read on every check, so turning a switch off stops a run between two changes. */
-  env?: () => Env
   now?: () => Date
   maxActionsPerRun?: number
   readTimeoutMs?: number
@@ -273,7 +249,6 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 
 export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
   const { store, adapters, secrets } = deps
-  const env = deps.env ?? (() => process.env)
   const now = deps.now ?? (() => new Date())
   const maxActions = deps.maxActionsPerRun ?? MAX_ACTIONS_PER_RUN
   const readTimeoutMs = deps.readTimeoutMs ?? PLAN_READ_TIMEOUT_MS
@@ -471,9 +446,6 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
   }
 
   return {
-    writeBlockFor: (platformId: string) => writeBlockFor(platformId, env()),
-    /** The global switch only; each platform also needs the allowlist. */
-    writesEnabled: () => env()[WRITES_ENABLED_ENV]?.trim().toLowerCase() === "true",
     /** True when `decider` would approve privileged access for themselves. */
     isOwnPrivilegedChange,
     isStuck,
@@ -580,9 +552,6 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
      * recorded right after. Nothing is retried.
      */
     async executeRun(runId: string, { executedBy }: { executedBy: number | null }): Promise<ExecuteRunResult> {
-      if (env()[WRITES_ENABLED_ENV]?.trim().toLowerCase() !== "true") {
-        throw new ProvisioningRunError("Changes are switched off on this server.", 423, "writes_disabled")
-      }
       const run = await store.getRun(runId)
       if (!run) throw new ProvisioningRunError("Run not found.", 404, "not_found")
       if (run.status === "executing") throw new ProvisioningRunError("This run is already running.", 409, "run_executing")
@@ -591,7 +560,7 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
       const claimed = await store.updateRun(runId, ["planned"], { status: "executing", started_at: iso() })
       if (!claimed) throw new ProvisioningRunError("The run changed. Reload and try again.", 409, "run_changed")
 
-      const result: ExecuteRunResult = { run: null, succeeded: 0, failed: 0, skipped: 0, blocked: [], stoppedBy: null }
+      const result: ExecuteRunResult = { run: null, succeeded: 0, failed: 0, skipped: 0, blocked: [] }
       try {
         const approved = await store.listActions({ runId, statuses: ["approved"], limit: 1000 })
         const byPlatform = new Map<string, ActionRow[]>()
@@ -600,16 +569,7 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
         }
         let members: readonly OverviewMember[] | null = null
 
-        platforms: for (const [platformId, actions] of byPlatform) {
-          const block = writeBlockFor(platformId, env())
-          if (block) {
-            result.blocked.push({ platformId, reason: block })
-            if (block === "writes_disabled") {
-              result.stoppedBy = block
-              break
-            }
-            continue
-          }
+        for (const [platformId, actions] of byPlatform) {
           const adapter = requireAdapter(platformId)
           if (adapter.mode === "manual") {
             result.blocked.push({ platformId, reason: "manual_platform" })
@@ -629,12 +589,6 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
           }
 
           for (const action of actions) {
-            // Both switches are read again before every single write.
-            const stop = writeBlockFor(platformId, env())
-            if (stop) {
-              result.stoppedBy = stop
-              break platforms
-            }
             // Claim it: only a change that is still approved right now runs.
             const [mine] = await store.updateActions({ id: action.id }, ["approved"], {
               status: "executing",

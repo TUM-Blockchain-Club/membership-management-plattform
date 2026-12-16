@@ -50,7 +50,6 @@ const server = load('lib/server/accessProvisioningRuns.ts', {
   '@/lib/server/access-provisioning/orchestrator': {
     ProvisioningRunError,
     createProvisioningOrchestrator: (deps) => { calls.push(['create', Boolean(deps.store)]); return fakeOrchestrator },
-    writeBlockFor: (id, env) => (env.ACCESS_PROVISIONING_WRITES_ENABLED === 'true' ? null : 'writes_disabled'),
   },
   '@/lib/server/access-provisioning/overview': {},
   '@/lib/server/access-provisioning/runStore': {
@@ -133,8 +132,6 @@ test('writes use the service-role store after the check and record the signed-in
   assert.equal(adminTouched, true)
   const plan = calls.find(([name]) => name === 'plan')[1]
   assert.deepEqual(JSON.parse(JSON.stringify(plan)), { platformIds: ['google-workspace'], trigger: 'manual', startedBy: 145 })
-  const body = await response.json()
-  assert.deepEqual(body.writeStatus, { 'google-workspace': 'writes_disabled' })
 })
 
 test('plans only known platforms and valid member lists', async () => {
@@ -158,10 +155,10 @@ test('executing a run refreshes the overview of its platforms', async () => {
 })
 
 test('known errors keep their status; unknown errors hide their details', async () => {
-  failWith = new ProvisioningRunError('Changes are switched off on this server.', 423, 'writes_disabled')
+  failWith = new ProvisioningRunError('This run is closed.', 409, 'run_closed')
   let response = await execute.POST(post({}), ctx())
-  assert.equal(response.status, 423)
-  assert.deepEqual(await response.json(), { error: 'Changes are switched off on this server.', code: 'writes_disabled' })
+  assert.equal(response.status, 409)
+  assert.deepEqual(await response.json(), { error: 'This run is closed.', code: 'run_closed' })
   failWith = new Error('relation "access_provisioning_runs" secret details')
   response = await runs.POST(post({ platformIds: ['github'] }))
   assert.equal(response.status, 500)

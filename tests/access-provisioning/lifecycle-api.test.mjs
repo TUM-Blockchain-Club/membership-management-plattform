@@ -43,7 +43,6 @@ const runsModule = load('lib/server/accessProvisioningRuns.ts', {
         return { approved: [{ id: 'a' }], refused: [] }
       },
     }),
-    writeBlockFor: () => 'writes_disabled',
   },
   '@/lib/server/access-provisioning/runStore': { ACTION_STATUSES: [], RunStoreError: class extends Error {}, createSupabaseRunStore: (client) => ({ client }) },
   '@/lib/server/accessOverview': {
@@ -189,8 +188,8 @@ test('Process now explains what happened', () => {
   const base = { run: null, actionCount: 0, superseded: 0, events: { processed: 0, requeued: 0 }, execution: null, notExecuted: 'nothing_to_run', waiting: 0 }
   assert.equal(shared.describeProcessResult(base), 'Nothing to process yet.')
   assert.equal(
-    shared.describeProcessResult({ ...base, run: {}, actionCount: 3, superseded: 1, notExecuted: 'writes_disabled', waiting: 2 }),
-    'Planned 3 changes in one run. 1 older change was replaced. Nothing ran: changes are switched off on this server. 2 changes are still settling.',
+    shared.describeProcessResult({ ...base, run: {}, actionCount: 3, superseded: 1, notExecuted: 'nothing_to_run', waiting: 2 }),
+    'Planned 3 changes in one run. 1 older change was replaced. 2 changes are still settling.',
   )
   assert.equal(
     shared.describeProcessResult({ ...base, run: {}, actionCount: 1, execution: { succeeded: 1, failed: 0, skipped: 0 }, events: { processed: 1, requeued: 1 } }),

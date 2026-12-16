@@ -1,6 +1,6 @@
 # Access provisioning write path (Steps 4 and 5)
 
-Platform Access compares who should have access with who has it. Step 4 adds the only way a change reaches a platform: a recorded plan that a manager runs, behind two kill switches.
+Platform Access compares who should have access with who has it. Step 4 adds the only way a change reaches a platform: a recorded plan that a manager or lifecycle run executes.
 
 ## Flow
 
@@ -25,15 +25,6 @@ Every reason is stored in `classification_reasons`.
 TBC Email is treated as trusted. In production, row-level security lets a member update only their own row, and `trg_enforce_member_role_and_department_changes` rejects a TBC Email change by anyone who is not a board member or special-access user. Board members can still change it, which is one reason a revoke always needs approval.
 
 Nobody may approve an action that gives themselves a privileged role or privileged access. The check matches the action's member id and the decider's own accounts (TBC Email, University Email, GitHub). Rejecting such an action, or approving a change that lowers your own access, is allowed.
-
-## Kill switches
-
-Both are read before every single change, not once per run:
-
-- `ACCESS_PROVISIONING_WRITES_ENABLED`: must be exactly `true`. Unset by default.
-- `ACCESS_PROVISIONING_WRITE_PLATFORMS`: comma-separated platform ids. Empty by default.
-
-While either blocks a platform, "Run safe changes" is disabled and says why, and the API answers `423`. Planning still works.
 
 ## Timeouts and idempotency
 
@@ -84,7 +75,7 @@ Member changes plan themselves. `supabase/access_provisioning_lifecycle.sql` add
 | Changed identifiers | When `TBC Email`, `University Email` or `GitHub` changes, the event keeps the value from before the first pending change. Accounts under it are planned for removal (approval) and the new identifier gets the usual grants; an old identifier that now belongs to another member is left alone. Manual platforms get a removal task and an add task. The old values are set to null after processing |
 | Supersede | The member's earlier `pending_approval`, `approved` or `open` actions created before the latest change become `cancelled`, `error_code` `superseded`; the event records the new run in `superseded_by` |
 | Already planned | A change planned since the member's latest change, or already queued, is not planned again |
-| Execute | Only safe (`auto`) actions, only when `ACCESS_PROVISIONING_WRITES_ENABLED=true` and the platform is in `ACCESS_PROVISIONING_WRITE_PLATFORMS`; otherwise the run stays planned in the Changes tab |
+| Execute | Runs safe (`auto`) actions automatically; changes needing approval wait in the Changes tab |
 | Leavers | A member who leaves Active gets removals, which always need approval. "Approve all for this member" approves only that member's removals, one by one through the usual decision, so self-approval of privileged access stays refused |
 | Manual platforms | They cannot read who has access, so their tasks come from the member's change: the old Status, Role and Department against the new ones |
 | Exactly once | An event is marked processed with a compare-and-set on `change_count`; a change merged in during processing keeps it queued. Processing it again plans nothing |

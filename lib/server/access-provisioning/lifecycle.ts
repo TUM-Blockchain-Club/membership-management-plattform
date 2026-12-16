@@ -2,7 +2,7 @@
 // can change a member's platform access (supabase/access_provisioning_lifecycle.sql).
 // `processLifecycleQueue` turns the settled changes into ONE run, and
 // `reconcileMembers` is the single entry point that plans for given members and runs
-// the safe changes when the kill switches allow it. Neither ever calls an adapter's
+// the safe changes. Neither ever calls an adapter's
 // grantAccess or revokeAccess itself: only the orchestrator does.
 
 import type { MemberEventRow, MemberEventStore } from "./lifecycleStore"
@@ -44,7 +44,7 @@ export interface ReconcileResult {
   superseded: number
   events: { processed: number; requeued: number }
   execution: ExecuteRunResult | null
-  /** Why no change ran: nothing was safe to run, the kill switch, or an execution error code. */
+  /** Why no change ran: nothing was safe to run, or an execution error code. */
   notExecuted: string | null
 }
 
@@ -149,8 +149,8 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
   const iso = (offsetMs = 0) => new Date(now().getTime() - offsetMs).toISOString()
 
   /**
-   * Plans every platform for these members only, and runs the safe changes if the
-   * kill switches allow. Their queued changes are claimed and recorded with the run,
+   * Plans every platform for these members only, and runs the safe changes.
+   * Their queued changes are claimed and recorded with the run,
    * so the queue does not plan them again.
    */
   async function reconcileMembers(memberIds: readonly number[], { trigger, startedBy }: ReconcileOptions): Promise<ReconcileResult> {
@@ -218,9 +218,6 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
     let notExecuted: string | null = null
     if (!run || run.auto_count === 0) {
       notExecuted = "nothing_to_run"
-    } else if (!orchestrator.writesEnabled()) {
-      // The run stays planned and visible in the Changes tab.
-      notExecuted = "writes_disabled"
     } else {
       try {
         execution = await orchestrator.executeRun(run.id, { executedBy: startedBy })
