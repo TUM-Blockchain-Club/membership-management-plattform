@@ -392,7 +392,11 @@ describe('approval and execution', () => {
     assert.equal(store.runs[0].status, 'finished')
   })
 
-  test('a write that outlives its timeout is aborted through its signal', async () => {
+  test('a write that outlives its timeout is aborted through its signal', async (t) => {
+    // AbortSignal.timeout() does not keep Node running. A real write holds a socket open, but this
+    // fake one holds nothing, so without a handle Node 22 gives up before the timeout fires.
+    const openSocket = setInterval(() => {}, 1000)
+    t.after(() => clearInterval(openSocket))
     const mock = mockPlatform({
       onWrite: (_item, ctx) => new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(ctx.signal.reason))),
     })
