@@ -45,7 +45,7 @@ export function DashboardFrame({
           canUseMemberViewToggle={dashboard.canUseMemberViewToggle}
           showLinkAnalyticsTab={dashboard.showLinkAnalyticsTab}
           showNewsletterTab={dashboard.showNewsletterTab}
-          showAdminAccessTab={dashboard.showAdminAccessTab}
+          showAccessOverviewTab={dashboard.showAccessOverviewTab}
           forceMemberView={dashboard.forceMemberView}
           onToggleMemberView={dashboard.setForceMemberView}
           pictureUrl={dashboard.getPictureUrl(dashboard.member?.Picture)}

@@ -48,7 +48,8 @@ test('shell loads no collections and reuses own special access instead of queryi
     'server-only': {}, react: { cache: fn => fn },
     '@/lib/server/requestMember': { getRequestMember: async () => ({
       member: { id: 7, 'TBC Email': 'synthetic@example.invalid' }, user: { email: 'synthetic@example.invalid' },
-      supabase: { rpc: async name => { rpcCalls.push(name); return { data: true } } },
+      // Access Management comes from its own database rule, not from the member's Role.
+      supabase: { rpc: async name => { rpcCalls.push(name); return { data: name !== 'can_manage_access_provisioning' } } },
     }) },
     '@/lib/devBypass': { hasLocalDevBypassSpecialAccess: () => false },
     '@/lib/member-permissions': load('lib/member-permissions.ts', {}),
@@ -57,7 +58,9 @@ test('shell loads no collections and reuses own special access instead of queryi
   const data = await initial.loadDashboardInitialData()
   assert.equal(data.allMembers.length, 0); assert.equal(data.events.length, 0)
   assert.equal(data.viewedMemberHasSpecialAccess, true)
-  assert.equal(rpcCalls.length, 4)
+  assert.equal(data.canViewAccessOverview, false)
+  assert.equal(rpcCalls.length, 5)
+  assert.equal(rpcCalls.includes('can_manage_access_provisioning'), true)
   assert.equal(data.canManageNftRequests, false)
   assert.equal(rpcCalls.includes('can_manage_event_grants'), false)
   assert.equal(rpcCalls.includes('check_email_can_manage_yearbook'), true)

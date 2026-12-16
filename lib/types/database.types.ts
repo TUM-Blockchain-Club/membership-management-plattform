@@ -11,8 +11,7 @@ export type Department =
   | 'External Relations'
   | 'Research'
   | 'Marketing'
-  | 'IT & Development'
-  | 'IT&Dev';
+  | 'IT & Development';
 
 export type MerchSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL';
 
@@ -43,6 +42,7 @@ export interface Member {
   'TBC Email': string | null;
   'University Email': string | null;
   Linkedin: string | null;
+  GitHub: string | null;
   Telegram: string | null;
   Discord: string | null;
   Instagram: string | null;

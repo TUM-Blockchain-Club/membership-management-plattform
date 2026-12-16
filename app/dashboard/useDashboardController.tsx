@@ -100,7 +100,10 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const effectiveCanManageBoardTools = canManageBoardTools(member, hasSpecialAccess) && !forceMemberView
   const showLinkAnalyticsTab = effectiveCanManageBoardTools
   const showNftApprovalsTab = canManageNftRequests && !forceMemberView
-  const showAdminAccessTab = effectiveIsBoardMember
+  // The Access Management rules decide who opens the page; Admin access inside it also needs the board.
+  const showPlatformAccess = initialData.canViewAccessOverview === true && !forceMemberView
+  const showAdminAccess = showPlatformAccess && effectiveIsBoardMember
+  const showAccessOverviewTab = showPlatformAccess
   const showNewsletterTab = (effectiveIsBoardMember || initialData.canManageNewsletter === true) && !forceMemberView
   const showYearbookAdminTab = (effectiveIsBoardMember || initialData.canManageYearbook === true) && !forceMemberView
   const canManageCoffeeChats = canShowCoffeeChatAdmin({
@@ -124,8 +127,8 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   }, [])
 
   useEffect(() => {
-    if (activeTab === 'admin-access' && !showAdminAccessTab) router.replace(TAB_ROUTES.home)
-  }, [activeTab, router, showAdminAccessTab])
+    if (activeTab === 'access-overview' && !showAccessOverviewTab) router.replace(TAB_ROUTES.home)
+  }, [activeTab, router, showAccessOverviewTab])
 
   useEffect(() => {
     if (activeTab === 'coffee-chats-admin' && !canManageCoffeeChats) {
@@ -417,7 +420,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
       return
     }
 
-    if (tab === 'admin-access' && !showAdminAccessTab) {
+    if (tab === 'access-overview' && !showAccessOverviewTab) {
       router.push(TAB_ROUTES.home)
       return
     }
@@ -428,7 +431,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     }
 
     router.push(TAB_ROUTES[tab])
-  }, [router, showAdminAccessTab, canManageCoffeeChats, handleProfileTabSelected])
+  }, [router, showAccessOverviewTab, canManageCoffeeChats, handleProfileTabSelected])
 
   const prefetchMembers = membersResource.prefetch
   const prefetchTabData = useCallback((tab: DashboardTab) => {
@@ -462,6 +465,16 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const stats = useDashboardStats(membersVisibleByRole)
 
   const sections = useProfileSections(viewedMember)
+
+  // Pages outside the directory routes (Access Management) load it on demand;
+  // prefetching never shows the route skeleton.
+  const membersDirectory = {
+    members: allMembers,
+    loaded: membersResource.data !== undefined,
+    error: membersResource.error,
+    load: prefetchMembers,
+    retry: membersResource.retry,
+  }
 
   return {
     routeDataLoading: membersResource.loading || eventsLoading,
@@ -512,6 +525,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     hasSpecialAccess,
     member,
     canUseMemberViewToggle: hasSpecialAccess || isDashboardMemberAdmin(member),
+    membersDirectory,
     membersVisibleByRole,
     message,
     interestedMembers,
@@ -538,7 +552,9 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     showInterestedModal,
     showLinkAnalyticsTab,
     showMemberEditorModal,
-    showAdminAccessTab,
+    showAccessOverviewTab,
+    showAdminAccess,
+    showPlatformAccess,
     showNewsletterTab,
     showYearbookAdminTab,
     showNftApprovalsTab,

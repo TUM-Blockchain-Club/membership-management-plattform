@@ -13,7 +13,7 @@ import {
   CoffeeIcon,
   HexagonIcon,
   HouseIcon,
-  ShieldCheckIcon,
+  KeyRoundIcon,
   LinkIcon,
   LogOutIcon,
   MailIcon,
@@ -59,7 +59,7 @@ type DashboardNavigationProps = {
   onTitleClick: () => void
   canUseMemberViewToggle: boolean
   showLinkAnalyticsTab: boolean
-  showAdminAccessTab: boolean
+  showAccessOverviewTab: boolean
   showNewsletterTab: boolean
   forceMemberView: boolean
   onToggleMemberView: (enabled: boolean) => void
@@ -89,7 +89,7 @@ const NAVIGATION_GROUPS: Array<{ label: string; items: NavigationItem[] }> = [
   {
     label: 'Administration',
     items: [
-      { key: 'admin-access', label: 'Admin Access', icon: ShieldCheckIcon },
+      { key: 'access-overview', label: 'Access Management', icon: KeyRoundIcon },
       { key: 'stats', label: 'Statistics', icon: BarChart3Icon },
       { key: 'link-analytics', label: 'Link Analytics', icon: LinkIcon },
       { key: 'newsletter', label: 'Newsletter', icon: MailIcon },
@@ -132,7 +132,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   onTitleClick,
   canUseMemberViewToggle,
   showLinkAnalyticsTab,
-  showAdminAccessTab,
+  showAccessOverviewTab,
   showNewsletterTab,
   forceMemberView,
   onToggleMemberView,
@@ -143,7 +143,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   const memberEmail = member?.['TBC Email'] || 'TBC member account'
   const activeSidebarTab = getSidebarTab(activeTab)
   const isItemVisible = (item: NavigationItem) => {
-    if (item.key === 'admin-access') return showAdminAccessTab
+    if (item.key === 'access-overview') return showAccessOverviewTab
     if (item.key === 'link-analytics') return showLinkAnalyticsTab
     if (item.key === 'newsletter') return showNewsletterTab
     return true
