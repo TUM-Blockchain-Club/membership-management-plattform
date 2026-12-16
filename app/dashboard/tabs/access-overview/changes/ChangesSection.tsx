@@ -45,6 +45,7 @@ import {
   type WriteBlock,
 } from '@/lib/accessProvisioningRuns'
 import { formatCheckTime } from '../loadAccessData'
+import { notifyRunsLoaded } from '../runEvents'
 import { ChangePerson, describeChange, describeReasons, platformName, type MemberNames } from './changeDisplay'
 
 type Loaded = {
@@ -554,6 +555,7 @@ export function ChangesSection() {
           .map((action) => action.id),
       )
       setData({ actions: actions.actions, interrupted: interrupted.actions, runs: runs.runs, queue, writeStatus: actions.writeStatus })
+      notifyRunsLoaded(runs.runs)
       setSelectedIds((prev) => {
         if (prev.size === 0) return prev
         const next = new Set([...prev].filter((id) => validWaitingIds.has(id)))
@@ -696,12 +698,13 @@ export function ChangesSection() {
     }
   }
 
-  const mutateRun = async <T,>(run: ProvisioningRun, url: string, success: (result: T) => string) => {
+  const mutateRun = async <T extends { run?: ProvisioningRun | null }>(run: ProvisioningRun, url: string, success: (result: T) => string) => {
     if (runTokensRef.current.has(run.id)) return
     const token = Symbol()
     addRunToken(run.id, token)
     try {
       const result = await sendRunRequest<T>(url, { method: 'POST', body: {} })
+      if (result.run) notifyRunsLoaded([result.run])
       toast.success(success(result))
       await reload()
     } catch (error) {

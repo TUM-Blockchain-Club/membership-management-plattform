@@ -220,3 +220,20 @@ test('batch decisions validate ids and decisions, deduplicate, and format outcom
     message: 'None of the selected changes could be approved.',
   })
 })
+
+test('runEvents notifies subscribers only for finished or cancelled runs', () => {
+  const runEvents = load('app/dashboard/tabs/access-overview/runEvents.ts')
+  const seen = []
+  const unsubscribe = runEvents.subscribeClosedRuns((ids) => seen.push([...ids]))
+  runEvents.notifyRunsLoaded([{ id: 'r-planned', status: 'planned' }, { id: 'r-exec', status: 'executing' }])
+  assert.deepEqual(seen, [])
+  runEvents.notifyRunsLoaded([
+    { id: 'r-planned', status: 'planned' },
+    { id: 'r-done', status: 'finished' },
+    { id: 'r-cancel', status: 'cancelled' },
+  ])
+  assert.deepEqual(seen, [['r-done', 'r-cancel']])
+  unsubscribe()
+  runEvents.notifyRunsLoaded([{ id: 'r-after', status: 'finished' }])
+  assert.deepEqual(seen, [['r-done', 'r-cancel']])
+})

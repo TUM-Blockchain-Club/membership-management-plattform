@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ListChecksIcon, PlayIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -20,6 +20,7 @@ import {
   describeReasons,
   type MemberNames,
 } from '../changes/changeDisplay'
+import { notifyRunsLoaded, subscribeClosedRuns } from '../runEvents'
 import { showTab } from '../showTab'
 
 function PlanOutcome({ plan, name }: { plan: PlanResponse; name: string }) {
@@ -51,6 +52,10 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
   const [busy, setBusy] = useState<'plan' | 'run' | null>(null)
   const blockedId = useId()
 
+  useEffect(() => subscribeClosedRuns((closedRunIds) => {
+    setPlan((prev) => (prev?.run && closedRunIds.has(prev.run.id) ? null : prev))
+  }), [])
+
   const planChanges = async () => {
     setBusy('plan')
     try {
@@ -69,6 +74,7 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
     setBusy('run')
     try {
       const result = await sendRunRequest<ExecuteResponse>(`/api/access-provisioning/runs/${run.id}/execute`, { method: 'POST' })
+      if (result.run) notifyRunsLoaded([result.run])
       toast.success(`${name}: ${result.succeeded} done, ${result.failed} failed, ${result.skipped} skipped.`)
       setPlan(null)
     } catch (error) {
