@@ -420,6 +420,7 @@ export const demoDashboardMember = {
   'TBC Email': 'yesi.demo@tum-blockchain.com',
   'University Email': null,
   Linkedin: null,
+  GitHub: null,
   Telegram: null,
   Discord: null,
   Instagram: null,

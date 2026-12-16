@@ -31,7 +31,7 @@ export type DashboardStats = {
 }
 
 export type DashboardTab =
-  | 'admin-access'
+  | 'access-overview'
   | 'home'
   | 'profile'
   | 'coffee-chats'

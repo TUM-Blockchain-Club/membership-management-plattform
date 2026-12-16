@@ -1,8 +1,10 @@
 # Scoped administration
 
-`/admin-access` is the role-management page for delegated features. Only current
-Board Members can open it or change assignments. Their rights in Coffee Chats
-and Mail are inherited from `members_main.Role`. Other active
+The Admin Access section inside `/access-overview` (Access Management) is the
+sole place to manage delegated roles. Only current Board Members can see it or
+change assignments. `/admin-access` redirects there. Their rights in Coffee
+Chats and Mail are inherited from `members_main.Role`; they are not editable
+switches. Other active
 members can receive each scope independently. Delegates cannot grant rights.
 Normal Member View hides the entry and redirects away from this workspace.
 

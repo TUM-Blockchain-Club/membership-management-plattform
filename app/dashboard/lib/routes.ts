@@ -1,7 +1,7 @@
 import type { DashboardTab } from '@/app/components/dashboard/types'
 
 export const TAB_ROUTES: Record<DashboardTab, string> = {
-  'admin-access': '/admin-access',
+  'access-overview': '/access-overview',
   home: '/home',
   profile: '/profile',
   'coffee-chats': '/coffee-chats',
@@ -19,7 +19,8 @@ export const TAB_ROUTES: Record<DashboardTab, string> = {
 }
 
 const PATHNAME_TO_TAB: Record<string, DashboardTab> = {
-  '/admin-access': 'admin-access',
+  '/access-overview': 'access-overview',
+  '/admin-access': 'access-overview',
   '/home': 'home',
   '/coffee-chats': 'coffee-chats',
   '/email-signature': 'email-signature',

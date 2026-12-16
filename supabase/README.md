@@ -46,6 +46,13 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Intentionally runs with its owner's rights (`security_invoker = false`) so it can read past RLS on `public.members_main` as the sole public window onto the table. The Supabase advisor's `security_definer_view` finding on `public.public_members` is expected.
   - Covered by `tests/public-members.test.mjs`, which runs the file in an in-memory Postgres (PGlite) as part of `pnpm test`.
 
+- `members_university_email.sql`
+  - Adds the nullable `"University Email"` column to `public.members_main`, used to match Notion accounts.
+
+- `members_github_username.sql`
+  - Adds the nullable `"GitHub"` `text` column to `public.members_main` for member profile links and automated GitHub organization provisioning.
+  - Apply before deploying UI/API changes that select `"GitHub"`.
+
 - The former `Strapi Webhook` on `members_main` (posted every member change to the
   `hello-world` Edge Function, which no longer answered) was removed on
   2026-11-25, together with its function and Vault secret.
@@ -64,6 +71,39 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Adds Coffee Chat profile columns to `members_main`.
   - Creates rounds, signups, pairings, board/special-access policies, and the atomic pairing function.
   - Creates the private `coffee-chat-selfies` bucket used by guarded server-side uploads.
+
+- `access_provisioning_rules.sql`
+  - Main membership database migration (apply after `admin_access.sql` and `members_github_username.sql`).
+  - Creates `public.access_provisioning_rules`, `public.access_provisioning_grants`, and the append-only `public.access_provisioning_rule_audit` table.
+  - Adds `public.can_manage_access_provisioning()` (Active Head of IT, President, or Vice President) and two `SECURITY DEFINER` mutation RPCs (`upsert_access_provisioning_rule`, `set_access_provisioning_grant`) that enforce authority, version rules, and write atomic audit entries.
+  - Idempotently seeds TBC's baseline rules for managed platforms (`github`, `vercel`, `vaultwarden`, `supabase`, `mailgun`, `plausible`, `google-workspace`, `notion`, `tally`, `whatsapp`, `ghost`, and `pitch`).
+
+- `access_provisioning_tally_active_members.sql`
+  - Main membership database migration (apply after `access_provisioning_rules.sql`).
+  - Gives every Active member and advisor Tally access in the live rule and writes an audit entry. Does nothing if the rule was edited before.
+
+- `access_provisioning_notion_active_members.sql`
+  - Same as above for Notion: Active members and advisors get the `teamspace_member` role.
+
+- `access_provisioning_remove_strapi.sql`
+  - Main membership database migration (apply after `access_provisioning_rules.sql` on installations where Strapi rules were previously seeded).
+  - Idempotently disables any enabled `strapi` rules and revokes any active `strapi` grants while recording audit entries.
+
+- `access_provisioning_rule_hierarchy.sql`
+- `access_management_permission.sql` (after the rule hierarchy: Access Management becomes its own rulebook row and `can_manage_access_provisioning()` reads it; at least one person always keeps access)
+- `access_provisioning_remove_it_dev.sql` (after the Access Management permission: deletes the stray `IT&Dev` department rule, audit action `deleted`, and the `IT&Dev` alias of the Head of IT seat)
+- `access_provisioning_pitch_follows_google.sql` (after the IT&Dev removal: deletes every stored Pitch rule, audited, and refuses new ones; Pitch follows Google Workspace and everyone is admin)
+  - Main membership database migration (apply after `access_provisioning_runs.sql`). Idempotent.
+  - Adds `status` and `member` rule subjects to `access_provisioning_rules` and `upsert_access_provisioning_rule`.
+  - Replaces "Include advisors": a default rule with `allowAdvisors` becomes an Advisor status rule, a department rule with it becomes a member rule per advisor in that department; the flag is then removed. Every change is versioned and audited.
+  - Narrows Mailgun rules to `basic`/`admin` and Tally rules to `member`.
+  - Creates the resource catalog tables (`access_provisioning_resources`, `_resource_memberships`, `_resource_settings`) and seeds the offered Google groups.
+
+- `access_provisioning_secrets.sql`
+  - Standalone migration for the dedicated, isolated Access Provisioning Vault Supabase project (separate from the main membership database; no dependency on `admin_access.sql`).
+  - Enables the `supabase_vault` extension (`vault` schema) for central access provisioning credentials.
+  - Creates the append-only `public.access_provisioning_secret_audit` table (RLS enabled, `service_role`-only `SELECT`, zero `anon`/`authenticated` policies or grants, never storing secret values).
+  - Adds four `service_role`-only `SECURITY DEFINER` Vault RPCs (`get_provisioning_secret`, `upsert_provisioning_secret`, `list_provisioning_secret_names`, `delete_provisioning_secret`).
 
 - `yearbook.sql`
   - Adds the `yearbook` admin scope (board members inherit it) and `check_email_can_manage_yearbook`.
@@ -148,3 +188,30 @@ Apply `retire_event_grants.sql` once the Yearbook scope is installed. It
 deletes all Event Grants applications and disables the retired admin scope.
 `event_grants.sql` is a historical migration for databases that previously
 offered Event Grants.
+
+## Access provisioning rules (Main membership DB)
+
+Apply `access_provisioning_rules.sql` to the **main membership Supabase database**
+after `admin_access.sql` and `members_github_username.sql`. It creates
+`public.access_provisioning_rules`, `public.access_provisioning_grants`, and
+`public.access_provisioning_rule_audit`, enforces RLS so only active Head of IT,
+President, or Vice President (`can_manage_access_provisioning()`) can read rules
+and audit history (while members can read their own grants), routes all mutations
+through `upsert_access_provisioning_rule` and `set_access_provisioning_grant`,
+and idempotently seeds TBC's baseline platform rules without overwriting later
+customizations.
+
+## Access provisioning secrets (Isolated Vault project)
+
+Apply `access_provisioning_secrets.sql` to the **dedicated, isolated Access
+Provisioning Vault Supabase project** (`ACCESS_VAULT_SUPABASE_URL` /
+`ACCESS_VAULT_SUPABASE_SERVICE_ROLE_KEY`), **not** the main membership database.
+It is 100% standalone and has no dependency on `admin_access.sql` or
+`members_main`. It enables `supabase_vault`, creates the append-only
+`public.access_provisioning_secret_audit` table (`service_role`-only `SELECT`,
+zero browser-role policies or grants), and installs four `service_role`-only
+`SECURITY DEFINER` RPCs for reading, upserting, listing metadata for, and
+deleting provisioning secrets. Next.js server routes verify Board/IT authorization
+against the main membership DB before calling the isolated Vault project with
+`service_role`. See `docs/architecture/it-infrastructure-access-automation.md`
+for key ownership and rotation procedures.
