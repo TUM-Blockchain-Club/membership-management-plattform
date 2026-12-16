@@ -1,7 +1,7 @@
 import 'server-only'
 import { NextResponse } from 'next/server'
 import { PLATFORMS } from '@/lib/accessOverview'
-import { RUN_ID_PATTERN, type WriteBlock } from '@/lib/accessProvisioningRuns'
+import { RUN_ID_PATTERN } from '@/lib/accessProvisioningRuns'
 import {
   createInMemorySecretProvider,
   defaultAdapterRegistry,
@@ -13,7 +13,6 @@ import { loadDesiredAccessState } from '@/lib/server/access-provisioning/desired
 import {
   ProvisioningRunError,
   createProvisioningOrchestrator,
-  writeBlockFor,
   type Decider,
 } from '@/lib/server/access-provisioning/orchestrator'
 import type { OverviewMember } from '@/lib/server/access-provisioning/overview'
@@ -92,10 +91,6 @@ export function createRunOrchestrator(readClient: ReadClient, storeClient: unkno
   })
 }
 
-function writeStatusFor(platformIds: readonly string[]): Record<string, WriteBlock | null> {
-  return Object.fromEntries(platformIds.map((id) => [id, writeBlockFor(id, process.env)]))
-}
-
 function parseId(id: string) {
   if (!RUN_ID_PATTERN.test(id)) throw new ProvisioningRunError('Not found.', 404, 'not_found')
   return id.toLowerCase()
@@ -117,13 +112,12 @@ export async function planAccessRun(body: unknown) {
     || !memberIds.every((id) => Number.isSafeInteger(id) && (id as number) > 0))) {
     throw new ProvisioningRunError('Invalid member list.', 400, 'invalid_members')
   }
-  const result = await orchestratorFor(client, { write: true }).planRun({
+  return orchestratorFor(client, { write: true }).planRun({
     platformIds: platformIds as string[],
     memberIds: memberIds as number[] | undefined,
     trigger: 'manual',
     startedBy: decider.memberId,
   })
-  return { ...result, writeStatus: writeStatusFor(platformIds as string[]) }
 }
 
 export async function listAccessRuns() {
@@ -133,7 +127,6 @@ export async function listAccessRuns() {
   return {
     // A stuck run may be cancelled; its interrupted change must be checked by hand.
     runs: runs.map((run) => ({ ...run, stuck: orchestrator.isStuck(run) })),
-    writeStatus: writeStatusFor([...PLATFORM_IDS]),
   }
 }
 
@@ -157,7 +150,6 @@ export async function listAccessActions(statusParam: string | null, errorCodePar
         ? 'self_approval' as const
         : null,
     })),
-    writeStatus: writeStatusFor([...PLATFORM_IDS]),
   }
 }
 

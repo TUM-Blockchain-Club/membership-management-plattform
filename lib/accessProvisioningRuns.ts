@@ -13,7 +13,6 @@ export type ActionStatus =
   | 'done'
   | 'cancelled'
 export type RunStatus = 'planned' | 'executing' | 'finished' | 'cancelled'
-export type WriteBlock = 'writes_disabled' | 'platform_not_allowed'
 
 export interface PlannedAction {
   id: string
@@ -70,7 +69,6 @@ export interface PlanResponse {
   run: ProvisioningRun | null
   actions: PlannedAction[]
   platforms: PlatformPlan[]
-  writeStatus: Record<string, WriteBlock | null>
 }
 
 /** Pending member changes (the lifecycle queue). */
@@ -123,8 +121,6 @@ export function describeProcessResult(result: ProcessResponse): string {
     if (result.superseded > 0) parts.push(`${plural(result.superseded, 'older change was', 'older changes were')} replaced.`)
     if (result.execution) {
       parts.push(`${result.execution.succeeded} done, ${result.execution.failed} failed, ${result.execution.skipped} skipped.`)
-    } else if (result.notExecuted === 'writes_disabled') {
-      parts.push('Nothing ran: changes are switched off on this server.')
     }
   }
   if (result.events.requeued > 0) parts.push(`${plural(result.events.requeued, 'member change stays', 'member changes stay')} queued for the next cycle.`)
@@ -165,7 +161,6 @@ export interface ExecuteResponse {
   failed: number
   skipped: number
   blocked: { platformId: string; reason: string }[]
-  stoppedBy: WriteBlock | null
 }
 
 export const CLASSIFICATION_LABELS: Record<ActionClassification, string> = {
@@ -216,13 +211,6 @@ export const REASON_LABELS: Record<string, string> = {
 
 /** A change that was running when its run stopped. Nobody knows whether the platform made it. */
 export const INTERRUPTED_MESSAGE = 'Interrupted while running: check this change on the platform by hand.'
-
-export const WRITE_BLOCK_MESSAGES: Record<WriteBlock, string> = {
-  writes_disabled:
-    'Changes are switched off on this server (ACCESS_PROVISIONING_WRITES_ENABLED is not "true"). Plans are still recorded.',
-  platform_not_allowed:
-    'This platform is not in ACCESS_PROVISIONING_WRITE_PLATFORMS, so its changes cannot run on this server.',
-}
 
 /** Where a person makes a manual change. */
 export const MANUAL_INSTRUCTIONS: Record<string, string> = {

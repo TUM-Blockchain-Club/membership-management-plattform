@@ -53,9 +53,9 @@ function afterRun(result: ReconcileResult) {
 
 /**
  * THE entry point for server code that changes members, such as the joiner funnel:
- * plans every platform for these members, runs the safe changes when the kill
- * switches allow, and takes their queued lifecycle events with it. It checks no
- * permission itself, so call it only after your own; never expose it as a route.
+ * plans every platform for these members, runs the safe changes, and takes their
+ * queued lifecycle events with it. It checks no permission itself, so call it only
+ * after your own; never expose it as a route.
  */
 export async function reconcileMembers(memberIds: readonly number[], options: ReconcileOptions) {
   const admin = requireAdminClient()

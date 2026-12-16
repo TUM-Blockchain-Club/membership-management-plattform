@@ -98,8 +98,8 @@ one today.
   needs approval; the automation never changes admin roles, and taking super admin away is always by hand.
 - **Google Workspace `SUSPENDED`.** Meant for the Left and Kicked out status rows. The member joins no group,
   so their memberships are planned for removal, and an active account is planned for suspension
-  (`users.patch {suspended: true}`) as an update `Member → Suspended` that always needs approval and both
-  kill switches. The write re-reads the account and refuses super admins, delegated admins, the account the
+  (`users.patch {suspended: true}`) as an update `Member → Suspended` that always needs approval.
+  The write re-reads the account and refuses super admins, delegated admins, the account the
   automation acts as and protected accounts (`it@`); none of them is planned either, they are listed as
   protected. No account is ever created for it, and a suspended account whose rules want it active again is a
   manual task ("Reactivate … in Google Admin"), never reactivated automatically. Only the suspending client

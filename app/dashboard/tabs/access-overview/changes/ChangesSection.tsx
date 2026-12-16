@@ -30,7 +30,6 @@ import {
   MANUAL_INSTRUCTIONS,
   RUN_STATUS_LABELS,
   RUN_TRIGGER_LABELS,
-  WRITE_BLOCK_MESSAGES,
   describeBatchDecisionResult,
   describeProcessResult,
   sendRunRequest,
@@ -42,7 +41,6 @@ import {
   type PlannedAction,
   type ProcessResponse,
   type ProvisioningRun,
-  type WriteBlock,
 } from '@/lib/accessProvisioningRuns'
 import { formatCheckTime } from '../loadAccessData'
 import { notifyRunsLoaded } from '../runEvents'
@@ -53,7 +51,6 @@ type Loaded = {
   interrupted: PlannedAction[]
   queue: LifecycleSummary
   runs: ProvisioningRun[]
-  writeStatus: Record<string, WriteBlock | null>
 }
 
 type PendingActionKind = 'approve' | 'reject' | 'done'
@@ -353,11 +350,10 @@ function CancelRunButton({ run, disabled, cancel }: { run: ProvisioningRun; disa
   )
 }
 
-function RecentRuns({ runs, pendingRuns, runsWithPendingActions, writesOff, cancel, execute }: {
+function RecentRuns({ runs, pendingRuns, runsWithPendingActions, cancel, execute }: {
   runs: ProvisioningRun[]
   pendingRuns: ReadonlySet<string>
   runsWithPendingActions: ReadonlySet<string>
-  writesOff: boolean
   cancel: (run: ProvisioningRun) => void
   execute: (run: ProvisioningRun) => void
 }) {
@@ -401,9 +397,9 @@ function RecentRuns({ runs, pendingRuns, runsWithPendingActions, writesOff, canc
                   {run.status === 'planned' && (
                     <Button
                       size="xs"
-                      disabled={isPending || waitingForApprovalSync || writesOff}
+                      disabled={isPending || waitingForApprovalSync}
                       aria-busy={isPending}
-                      title={writesOff ? 'Changes are switched off on this server.' : 'Runs the approved changes in this run.'}
+                      title="Runs the approved changes in this run."
                       onClick={() => execute(run)}
                     >
                       {isPending ? <Spinner data-icon="inline-start" /> : <PlayIcon aria-hidden />}Run<span className="sr-only"> approved changes</span>
@@ -542,7 +538,7 @@ export function ChangesSection() {
     if (!silent) setLoading(true)
     try {
       const [actions, interrupted, runs, queue] = await Promise.all([
-        sendRunRequest<{ actions: PlannedAction[]; writeStatus: Loaded['writeStatus'] }>('/api/access-provisioning/actions?status=pending_approval,open'),
+        sendRunRequest<{ actions: PlannedAction[] }>('/api/access-provisioning/actions?status=pending_approval,open'),
         sendRunRequest<{ actions: PlannedAction[] }>('/api/access-provisioning/actions?status=failed&errorCode=interrupted'),
         sendRunRequest<{ runs: ProvisioningRun[] }>('/api/access-provisioning/runs'),
         sendRunRequest<LifecycleSummary>('/api/access-provisioning/lifecycle'),
@@ -554,7 +550,7 @@ export function ChangesSection() {
           .filter((action) => action.status === 'pending_approval' && action.approvalBlocked !== 'self_approval')
           .map((action) => action.id),
       )
-      setData({ actions: actions.actions, interrupted: interrupted.actions, runs: runs.runs, queue, writeStatus: actions.writeStatus })
+      setData({ actions: actions.actions, interrupted: interrupted.actions, runs: runs.runs, queue })
       notifyRunsLoaded(runs.runs)
       setSelectedIds((prev) => {
         if (prev.size === 0) return prev
@@ -745,7 +741,6 @@ export function ChangesSection() {
     }
     return runIds
   }, [data, pendingActions])
-  const writesOff = data ? Object.values(data.writeStatus).every((block) => block === 'writes_disabled') : false
 
   return (
     <section aria-labelledby="changes-heading" className="flex flex-col gap-6">
@@ -754,7 +749,7 @@ export function ChangesSection() {
           <h3 id="changes-heading" className="text-xl font-semibold tracking-tight">Changes</h3>
           <p className="text-sm text-muted-foreground">
             Planned platform changes. Member changes (joining, leaving, a new role) are planned here automatically. Safe
-            changes run when the server allows it; removals and privileged access wait for a manager.
+            changes run automatically; removals and privileged access wait for a manager.
           </p>
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end">
@@ -782,7 +777,6 @@ export function ChangesSection() {
           )}
         </div>
       </header>
-      {writesOff && <Alert><AlertDescription>{WRITE_BLOCK_MESSAGES.writes_disabled}</AlertDescription></Alert>}
       {failure && <Alert variant="destructive"><AlertDescription>{failure}</AlertDescription></Alert>}
       {!data && loading && <Skeleton className="h-40 w-full" />}
       {data && (
@@ -847,7 +841,6 @@ export function ChangesSection() {
                 runs={data.runs}
                 pendingRuns={pendingRuns}
                 runsWithPendingActions={runsWithPendingActions}
-                writesOff={writesOff}
                 execute={(run) => void mutateRun<ExecuteResponse>(run, `/api/access-provisioning/runs/${run.id}/execute`, (result) =>
                   `${result.succeeded} done, ${result.failed} failed, ${result.skipped} skipped.`)}
                 cancel={(run) => void mutateRun<CancelResponse>(run, `/api/access-provisioning/runs/${run.id}/cancel`, (result) =>

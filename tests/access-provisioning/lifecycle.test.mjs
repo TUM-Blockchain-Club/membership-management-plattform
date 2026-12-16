@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
 
 import { loadProvisioningModule } from './contract.helper.mjs'
-import { ON, member, mockPlatform, plain, rule } from './mock-platform.helper.mjs'
+import { member, mockPlatform, plain, rule } from './mock-platform.helper.mjs'
 
 const { createProvisioningOrchestrator } = loadProvisioningModule('orchestrator.ts')
 const { createMemoryRunStore } = loadProvisioningModule('runStore.ts')
@@ -15,13 +15,12 @@ const MINUTE = 60_000
 const MANAGER = 900
 
 /** members_main, its trigger, the run log and a reconciler, all in memory. */
-function world({ platforms, members = [], rules, grants = [], env = {} }) {
+function world({ platforms, members = [], rules, grants = [] }) {
   const clock = { now: new Date('2026-12-15T10:00:00Z') }
   const now = () => clock.now
   const runs = createMemoryRunStore(now)
   const events = createMemoryMemberEventStore(now)
   const db = { members: members.map((m) => ({ ...m })) }
-  const environment = { current: env }
   const byId = new Map(platforms.map((p) => [p.adapter.id, p.adapter]))
   const hooks = { beforeLoad: null }
   const loadMembers = async () => {
@@ -36,7 +35,6 @@ function world({ platforms, members = [], rules, grants = [], env = {} }) {
     secrets: createInMemorySecretProvider({}),
     loadMembers,
     loadState: async () => ({ rules, grants }),
-    env: () => environment.current,
     now,
   })
   const reconciler = createAccessReconciler({ orchestrator, events, loadMembers, platformIds: [...byId.keys()], now })
@@ -63,7 +61,7 @@ function world({ platforms, members = [], rules, grants = [], env = {} }) {
   const advance = (ms) => { clock.now = new Date(clock.now.getTime() + ms) }
   const reconcileMembersOnly = (ids) => reconciler.reconcileMembers(ids, { trigger: 'manual', startedBy: MANAGER })
   const settle = () => advance(LIFECYCLE_SETTLE_MS)
-  return { clock, advance, settle, runs, events, db, edit, orchestrator, reconciler, reconcileMembersOnly, environment, hooks }
+  return { clock, advance, settle, runs, events, db, edit, orchestrator, reconciler, reconcileMembersOnly, hooks }
 }
 
 const decider = (memberId) => ({ memberId, identifiers: [] })
@@ -71,9 +69,9 @@ const actionsOf = (w, runId) => plain(w.runs.actions.filter((a) => a.run_id === 
 const summary = (actions) => actions.map((a) => [a.platform_id, a.action, a.identifier, a.classification, a.status])
 
 describe('lifecycle queue', () => {
-  test('a new member: grants are planned and the safe ones run when the switches allow', async () => {
+  test('a new member: grants are planned and the safe ones run', async () => {
     const mock = mockPlatform()
-    const w = world({ platforms: [mock], rules: [rule('mock', 'default', '*', 'member')], env: ON('mock') })
+    const w = world({ platforms: [mock], rules: [rule('mock', 'default', '*', 'member')] })
     w.edit.insert(member(1))
     w.settle()
     const result = await w.reconciler.processLifecycleQueue()
@@ -87,29 +85,6 @@ describe('lifecycle queue', () => {
     assert.ok(event.processed_at)
   })
 
-  test('with the kill switch off nothing executes; the run stays planned for the Changes tab', async () => {
-    const mock = mockPlatform()
-    const w = world({ platforms: [mock], rules: [rule('mock', 'default', '*', 'member')], env: {} })
-    w.edit.insert(member(1))
-    w.settle()
-    const result = await w.reconciler.processLifecycleQueue()
-    assert.equal(result.notExecuted, 'writes_disabled')
-    assert.equal(result.execution, null)
-    assert.equal(mock.state.writes.length, 0)
-    assert.equal(w.runs.runs[0].status, 'planned')
-    assert.equal(w.runs.actions[0].status, 'approved')
-  })
-
-  test('only allowlisted platforms run, even when writes are on', async () => {
-    const mock = mockPlatform()
-    const w = world({ platforms: [mock], rules: [rule('mock', 'default', '*', 'member')], env: ON('github') })
-    w.edit.insert(member(1))
-    w.settle()
-    const result = await w.reconciler.processLifecycleQueue()
-    assert.deepEqual(plain(result.execution.blocked), [{ platformId: 'mock', reason: 'platform_not_allowed' }])
-    assert.equal(mock.state.writes.length, 0)
-  })
-
   test('Active → Left: the removals need approval and nothing runs', async () => {
     const mock = mockPlatform({ accounts: [{ account: 'm1@tum-blockchain.com', role: 'member' }] })
     const github = mockPlatform({ id: 'github', identityKey: 'externalHandle', accounts: [{ account: 'm1-gh', role: 'member' }] })
@@ -117,7 +92,6 @@ describe('lifecycle queue', () => {
       platforms: [mock, github],
       members: [member(1)],
       rules: [rule('mock', 'default', '*', 'member'), rule('github', 'default', '*', 'member')],
-      env: ON('mock', 'github'),
     })
     w.edit.update(1, { Status: 'Left' })
     w.settle()
@@ -138,7 +112,6 @@ describe('lifecycle queue', () => {
       platforms: [mock],
       members: [member(1)],
       rules: [rule('mock', 'default', '*', 'member'), rule('mock', 'governance_role', 'board_member', 'admin')],
-      env: ON('mock'),
     })
     w.edit.update(1, { Role: 'Board Member' })
     w.settle()
@@ -203,7 +176,7 @@ describe('lifecycle queue', () => {
 
   test('a changed club email: the old account is removed and the new one added; old values are cleared', async () => {
     const mock = mockPlatform({ accounts: [{ account: 'm1@tum-blockchain.com', role: 'member' }] })
-    const w = world({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')], env: ON('mock') })
+    const w = world({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] })
     w.edit.update(1, { 'TBC Email': 'renamed1@tum-blockchain.com' })
     assert.equal(w.events.events[0].snapshot_tbc_email, 'm1@tum-blockchain.com')
     w.settle()
@@ -220,7 +193,7 @@ describe('lifecycle queue', () => {
 
   test('a changed GitHub handle: removing the old one and adding the new one both need approval', async () => {
     const github = mockPlatform({ id: 'github', identityKey: 'externalHandle', accounts: [{ account: 'm1-gh', role: 'member' }] })
-    const w = world({ platforms: [github], members: [member(1)], rules: [rule('github', 'default', '*', 'member')], env: ON('github') })
+    const w = world({ platforms: [github], members: [member(1)], rules: [rule('github', 'default', '*', 'member')] })
     w.edit.update(1, { GitHub: 'm1-renamed' })
     w.settle()
     const result = await w.reconciler.processLifecycleQueue()
@@ -290,7 +263,7 @@ describe('lifecycle queue', () => {
   test('processing the same changes again does nothing', async () => {
     const mock = mockPlatform()
     const github = mockPlatform({ id: 'github', identityKey: 'externalHandle' })
-    const w = world({ platforms: [mock, github], rules: [rule('mock', 'default', '*', 'member'), rule('github', 'default', '*', 'member')], env: ON('mock') })
+    const w = world({ platforms: [mock, github], rules: [rule('mock', 'default', '*', 'member'), rule('github', 'default', '*', 'member')] })
     w.edit.insert(member(1))
     w.settle()
     await w.reconciler.processLifecycleQueue()
@@ -338,8 +311,8 @@ describe('lifecycle queue', () => {
   })
 
   test('a change that lands after the plan read the members is planned next cycle', async () => {
-    const mock = mockPlatform()
-    const w = world({ platforms: [mock], rules: [rule('mock', 'default', '*', 'member'), rule('mock', 'governance_role', 'board_member', 'admin')] })
+    const github = mockPlatform({ id: 'github', identityKey: 'externalHandle' })
+    const w = world({ platforms: [github], rules: [rule('github', 'default', '*', 'member'), rule('github', 'governance_role', 'board_member', 'admin')] })
     w.edit.insert(member(1))
     w.settle()
     const plan = w.orchestrator.planRun
@@ -375,7 +348,7 @@ describe('lifecycle queue', () => {
     flaky.state.failReads = false
     w.advance(LIFECYCLE_SETTLE_MS)
     const second = await w.reconciler.processLifecycleQueue()
-    assert.deepEqual(summary(actionsOf(w, second.run.id)), [['flaky', 'grant', 'm1@tum-blockchain.com', 'auto', 'approved']])
+    assert.deepEqual(summary(actionsOf(w, second.run.id)), [['flaky', 'grant', 'm1@tum-blockchain.com', 'auto', 'succeeded']])
     assert.equal(second.superseded, 0, 'the first run planned the same change, so nothing is stale')
     assert.equal(w.events.events[0].run_id, second.run.id)
   })
