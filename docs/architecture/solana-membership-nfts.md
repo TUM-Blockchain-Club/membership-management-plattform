@@ -5,6 +5,9 @@
 The membership platform issues one mutable Metaplex Core asset per approved
 member. The implementation is independent from other credential projects.
 
+The [mainnet runbook](../maintenance/solana-mainnet-launch.md) describes
+IT custody, editable metadata, sponsored minting, and signing in the access vault.
+
 - New assets are created on Solana, starting on devnet.
 - During the request, the member chooses direct minting to their Solana wallet
   or initial custody in the club wallet.
@@ -30,10 +33,10 @@ member. The implementation is independent from other credential projects.
 - **Revoked**: The board burns the asset and removes hosted personal media.
 - **Reconciliation**: Comparison of stored owner/URI data with the Solana account.
 
-All members with the `Board Member` role can administer NFT requests.
-Board members can also assign additional active members through the NFT
-board-only Admin Access section of Access Management; those assignments live in `admin_assignments`
-with scope `nfts`. `nft_admins` remains a read-only compatibility view.
+The active President, Vice President, and IT & Development board members can
+approve and publish NFT requests in one action. The IT wallet signs the
+transaction. Active IT & Development board members authorize transfers,
+lifecycle status changes, and revocations.
 
 ## Data and privacy
 
@@ -74,9 +77,13 @@ Both dialogs use the same versioned legal text as the consent evidence. Existing
 
 ## Signing and authority
 
-The Next.js server reads the club signer from Vercel environment variables. The
-private key is never exposed to client code, logs, database rows, or committed
-files. `SOLANA_WALLET_PUBLIC_KEY` is checked against the derived key at runtime.
+The devnet server reads its signer from Vercel environment variables. For
+mainnet, the hosted server authorizes the signed-in approver or IT operator
+and sends a prepared Core transaction to the signer in the isolated access
+vault. The
+signer checks the collection and wallet authority, decrypts the dedicated IT
+key only for signing, and returns the signature. The hosted application
+uses public mainnet settings for chain reads.
 
 Required variables:
 
@@ -131,7 +138,9 @@ action compare the stored owner and metadata URI with Solana.
 
 ## In-app artwork previews
 
-Home and NFT Status share `components/nft-preview.tsx`. Before minting, the
+Home and NFT Status share `components/nft-preview.tsx`. NFT Status puts the
+application or request summary beside a single turnable preview on desktop,
+with the preview above the form on smaller screens. Before minting, the
 club-branded collectible is explicitly labeled as a preview; it does not imply
 approval or ownership. NFT Status replaces it with the minted artwork when
 available and retains a readable fallback if the image fails. The presentation
@@ -185,6 +194,6 @@ this visual change; normal reviewed updates use the new renderer.
 
 ## Private application preview
 
-Selecting a portrait in the NFT application form renders a draft via authenticated `POST /api/nft-requests/draft-preview`. It uses the same `renderMembershipDraft` / `buildNftImage` pipeline as minting. Display name and Member Flex come from the form; Department, Batch and membership status are resolved server-side. Changing the input cancels the previous request and releases its browser object URL. The preview is explicitly a draft, not proof of approval or ownership.
+Selecting a portrait in the NFT application form renders a draft in the same turnable card via authenticated `POST /api/nft-requests/draft-preview`. It uses the same `renderMembershipDraft` / `buildNftImage` pipeline as minting. Display name and Member Flex come from the form. Department, Batch and membership status are resolved server-side. Changing the input cancels the previous request and releases its browser object URL. The card labels the result as a private draft.
 
 The endpoint accepts raster portraits up to 3 MB and 25 megapixels, validates decoded content, and returns a private, non-cacheable PNG. Portraits are processed in memory only: no storage writes, request creation, public metadata or blockchain operations occur. The normal versioned publication-consent requirement remains unchanged. Portrait rotation/cropping is shared with minting for consistent output.

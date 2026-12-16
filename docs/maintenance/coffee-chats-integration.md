@@ -10,12 +10,11 @@ The default route is a state-aware current-round experience. It derives one
 next action from matching-preference completion, signup state, the open round,
 and the latest outstanding match. The old `/coffee-chats/join` and
 `/coffee-chats/my-match` URLs redirect to this default route for compatibility.
-Preferences and gallery remain in the member page navigation. Authorized admin
-tools at `/coffee-chats/admin` have a separate Coffee Chats Admin entry in the
-sidebar Administration group, their own active tab and heading, and no member
-subnavigation. Visibility uses the existing effective Coffee Chat admin permission
-and respects Normal Member View; entering that view returns admins to the member
-route. Route changes use the shared dashboard router and keep its shell mounted.
+The Coffee Chats header links to Current round, Preferences, and Gallery.
+Authorized members also see an Admin tab linking to `/coffee-chats/admin`.
+The Admin tab stays active on round details, and Coffee Chats remains selected
+in the dashboard sidebar. Entering Normal Member View hides the Admin tab
+and returns admins to the current round.
 
 The preferences page contains meeting-place recommendations and a searchable
 checklist of every member except the signed-in member for `cc_already_know`.

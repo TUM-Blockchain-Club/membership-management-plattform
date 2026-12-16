@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test'
 import { extractGitHubUsername, memberSocialLink } from '../lib/memberSocials'
-import { safeGrantUrl } from '../lib/eventGrants'
 test('member social links accept expected hosts and safe handles only', () => {
   expect(memberSocialLink('Telegram', '@tbc_member')).toBe('https://t.me/tbc_member')
   expect(memberSocialLink('Linkedin', 'www.linkedin.com/in/example')).toBe('https://www.linkedin.com/in/example')
@@ -54,9 +53,4 @@ test('GitHub handles and URLs normalize cleanly and reject invalid inputs', () =
     expect(extractGitHubUsername(bad)).toBeNull()
     expect(memberSocialLink('GitHub', bad)).toBeNull()
   }
-})
-test('grant links reject executable protocols and embedded credentials', () => {
-  expect(safeGrantUrl('')).toBeNull()
-  expect(safeGrantUrl(' https://example.invalid/grant ')).toBe('https://example.invalid/grant')
-  for (const bad of ['javascript:alert(1)', 'data:text/html,hi', 'https://user:password@example.invalid', 1]) expect(() => safeGrantUrl(bad)).toThrow()
 })

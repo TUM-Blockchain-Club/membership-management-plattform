@@ -245,10 +245,11 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
     members: [],
     written: [],
     received: [],
+    allMessages: null,
   }
   if (!edition) return base
 
-  const [participantsResult, writtenResult, receivedResult, directory] = await Promise.all([
+  const [participantsResult, writtenResult, receivedResult, directory, allResult, allMembersResult] = await Promise.all([
     admin.from('yb_participants').select('member_id, quote, portrait_path, joined_at').eq('edition_id', edition.id),
     admin.from('yb_entries').select(ENTRY_COLUMNS).eq('edition_id', edition.id).eq('author_id', viewer.memberId),
     admin
@@ -258,8 +259,23 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
       .eq('subject_id', viewer.memberId)
       .order('created_at', { ascending: true }),
     loadDirectory(admin),
+    // Admin-only: every message of the edition, plus names of members who have since left.
+    viewer.canManage
+      ? admin
+          .from('yb_entries')
+          .select(ENTRY_COLUMNS)
+          .eq('edition_id', edition.id)
+          .order('created_at', { ascending: true })
+      : null,
+    viewer.canManage ? admin.from('members_main').select('id, Name, Picture') : null,
   ])
-  if (participantsResult.error || writtenResult.error || receivedResult.error) {
+  if (
+    participantsResult.error ||
+    writtenResult.error ||
+    receivedResult.error ||
+    allResult?.error ||
+    allMembersResult?.error
+  ) {
     throw new YearbookError('Could not load the yearbook.', 503)
   }
 
@@ -269,13 +285,29 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
   const written = (writtenResult.data ?? []) as EntryRow[]
   const received = (receivedResult.data ?? []) as EntryRow[]
   const directoryById = new Map(directory.map((row) => [row.id, row]))
+  const allEntries = allResult ? ((allResult.data ?? []) as EntryRow[]) : null
+  const allMembersById = new Map(
+    ((allMembersResult?.data ?? []) as Array<{ id: number; Name: string | null; Picture: unknown }>).map((row) => [
+      row.id,
+      row,
+    ]),
+  )
 
   const signed = await signPhotoPaths(admin, [
     own?.portrait_path,
     ...written.map((entry) => entry.photo_path),
     ...received.map((entry) => entry.photo_path),
+    ...(allEntries ?? []).map((entry) => entry.photo_path),
   ])
   const signedUrl = (path: string | null) => (path ? signed.get(path) ?? null : null)
+  const memberRef = (id: number) => {
+    const row = allMembersById.get(id)
+    return {
+      id,
+      name: row?.Name?.trim() || `Member #${id}`,
+      pictureUrl: row ? getPictureUrl(row.Picture) : null,
+    }
+  }
 
   return {
     ...base,
@@ -319,6 +351,18 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
         isPrintable: participantIds.has(entry.author_id),
       }
     }),
+    allMessages: allEntries
+      ? allEntries.map((entry) => ({
+          id: entry.id,
+          author: memberRef(entry.author_id),
+          subject: memberRef(entry.subject_id),
+          body: entry.body,
+          photoUrl: signedUrl(entry.photo_path),
+          createdAt: entry.created_at,
+          updatedAt: entry.updated_at,
+          isPrintable: participantIds.has(entry.author_id) && participantIds.has(entry.subject_id),
+        }))
+      : null,
   }
 }
 

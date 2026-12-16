@@ -1,10 +1,11 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { use, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
+import { DashboardContext } from '@/app/dashboard/DashboardContext'
 import {
   ArchiveIcon,
   BookHeartIcon,
@@ -103,6 +104,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
+  const dashboard = use(DashboardContext)
   const router = useRouter()
   const [, startTransition] = useTransition()
   const [busy, setBusy] = useState(false)
@@ -119,6 +121,8 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
       `${entry.authorName} ${entry.subjectName} ${entry.body}`.toLowerCase().includes(needle),
     )
   }, [data.entries, query])
+
+  if (!dashboard?.showYearbookAdminTab) return null
 
   async function updateEdition(patch: Record<string, unknown>, success: string) {
     if (!selected) return

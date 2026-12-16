@@ -31,6 +31,7 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/access_provisioning_remove_strapi.sql` (main membership database; disables previously seeded Strapi rules and revokes active Strapi grants)
   - `supabase/access_provisioning_secrets.sql` (standalone; applied to the dedicated isolated Access Provisioning Vault Supabase project, not the main membership database)
   - `supabase/public_members.sql`
+  - `supabase/cms_external_relations.sql`
 - Import tooling:
   - `scripts/import-external-events-csv.mjs`
 
@@ -92,6 +93,10 @@ Read-only public projection of visible members from `public.members_main` (`supa
 Columns: `id`, `name`, `group` (`board` | `core` | `alumni` | `advisor` | `honorary`), `title` (`President` | `Vice President` | `null`), `department`, `picture_url` (`https://` URLs in `member-pictures` only), `linkedin`, `github`, `twitter`, `instagram`.
 
 Runs with view-owner rights (`security_invoker = false`) intentionally so `anon` can `SELECT` from the view without any access to `public.members_main` (the Supabase advisor's `security_definer_view` finding is expected).
+
+### `public.cms_departments`
+
+Publishes the club website’s department names, short labels, and descriptions. The `name` and `short_name` for **External Relations** both use the full department name, so member cards and department filters use the same label. Apply `supabase/cms_external_relations.sql` before rebuilding the website.
 
 ### `public.events`
 
@@ -213,7 +218,7 @@ conversion drops attendance. See `docs/architecture/attendance.md`.
 
 `admin_assignments` is the canonical delegated-permissions table. Its composite
 primary key is `(member_id, scope)` with scopes `coffee_chats`, `nfts`,
-`newsletter`, `grants`, `yearbook`; it also records `assigned_by` and `created_at`. Board members have
+`newsletter`, and `yearbook`. It also records `assigned_by` and `created_at`. Board members have
 automatic access without assignments. `admin_access_audit` stores immutable
 application-level grant/revoke/import history with target, scope, actor member
 and auth IDs, and timestamp.
@@ -229,9 +234,8 @@ files must not be rerun over these views.
 
 ### `public.nft_admins` (compatibility view)
 
-Projects the `nfts` scope from `admin_assignments`. Every member whose
-`members_main.Role` is `Board Member` receives NFT administration access
-automatically and does not need a row here.
+Projects historical `nfts` assignments. Current NFT approval access derives
+from the active President, Vice President, and IT & Development board roles.
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
@@ -582,7 +586,7 @@ RLS is enabled with no `anon` or `authenticated` policies or grants. All privile
 | `check_email_can_manage_newsletter(check_email text)` | `boolean` | Checks Board Member or delegated `newsletter` access. |
 | `check_email_can_manage_coffee_chats(check_email text)` | `boolean` | Checks Board Member or delegated `coffee_chats` access. |
 | `check_email_can_manage_yearbook(check_email text)` | `boolean` | Checks Board Member or delegated `yearbook` access. |
-| `check_email_can_manage_nft_requests(check_email text)` | `boolean` | Internal helper that checks NFT access for board members and explicitly assigned NFT administrators. |
+| `check_email_can_manage_nft_requests(check_email text)` | `boolean` | Checks NFT approval access for the active President, Vice President, and IT & Development board members. |
 | `commit_coffee_chat_pairing(target_round_id uuid, pair_rows jsonb)` | `integer` | Locks an open round, validates participants, inserts all pairs, and advances the round atomically. Service-role only. |
 | `can_manage_nft_requests()` | `boolean` | Checks current-user NFT admin permissions. |
 | `can_manage_access_provisioning()` | `boolean` | Checks whether the authenticated user's `members_main` row (by `TBC Email`) passes `access_management_allows()`. Before `access_management_permission.sql` it checked Active Head of IT, President or Vice President directly. `SECURITY DEFINER`, `search_path = ''`, executable by `authenticated, service_role`. |
@@ -595,6 +599,8 @@ RLS is enabled with no `anon` or `authenticated` policies or grants. All privile
 | `list_provisioning_secret_names()` | `table(name text, description text, updated_at timestamptz)` | Lists validly named secret metadata from `vault.secrets` ordered by `name asc`; never returns decrypted values. `SECURITY DEFINER`, `search_path = ''`, service-role only. |
 | `delete_provisioning_secret(p_name text)` | `boolean` | Validates `p_name`, deletes matching rows from `vault.secrets`, appends `'deleted'` to `access_provisioning_secret_audit` when removed, and returns whether a row was deleted. `SECURITY DEFINER`, `search_path = ''`, service-role only. |
 | `queue_access_provisioning_member_event()` | `trigger` | Upserts the member's pending `access_provisioning_member_events` row after an insert, a delete, or an update that changed a tracked column (`supabase/access_provisioning_lifecycle.sql`), keeping the old value of a changed `TBC Email`, `University Email` or `GitHub`. The whole body catches every error and raises only a warning. `SECURITY DEFINER`, `search_path = ''`, owned by the table owner (it must bypass RLS), executable by nobody directly. |
+| `start_nft_publication(p_request_id uuid, p_receipt_id uuid, p_metadata_version integer)` | `uuid` | Service-role reservation of the reviewed submission before minting or publishing an update. |
+| `protect_nft_submission_during_publication()` | `trigger` | Protects the reserved submission from changes until publication completes. |
 | `allow_only_test_domain()` | `trigger` | Auth-related domain guard. |
 | `block_guest_core_updates_email()` | `trigger` | Prevents restricted email updates. |
 | `enforce_member_role_and_department_changes()` | `trigger` | Allows one initial self-selected department and keeps later department changes and all role, status and TBC email changes board/admin managed. |
@@ -643,7 +649,7 @@ Special-access emails are currently encoded in DB policies and app-side admin ch
 - Authenticated server routes save member requests and consent atomically; browser roles cannot directly mutate requests.
 - Members can view their own request.
 - NFT admins can view all requests; authorized server routes handle mutations.
-- The platform's guarded NFT administration API accepts board members, special-access users, and explicit `nfts` admin assignments (`nft_admins` view). Dashboard visibility uses the same rule (`lib/member-permissions.ts`, `requireNftRequestAdmin`). These routes use the server-only service-role client; this application authorization does not grant broader direct database access through `can_manage_nft_requests()`.
+- The dashboard, guarded NFT APIs, and `check_email_can_manage_nft_requests` use the active President, Vice President, and IT & Development board roles as approvers. These approvers can publish the reviewed submission in one action. Active IT & Development board members authorize transfers, lifecycle status changes, and revocations. The publication reservation and the partial `nft_chain_operations_active_mint_idx` index protect against concurrent mint attempts.
 
 ### Link Redirect Analytics
 
@@ -896,8 +902,12 @@ pnpm lint
 pnpm build
 ```
 
-### Event grant applications
+### Retired event grant applications
 
-`supabase/event_grants.sql` adds optional `events.grant_url` and `event_grant_applications(event_id, member_id, created_at)`. The composite key prevents duplicate applications. RLS permits members to read/withdraw only their own applications and apply only to non-ended external events without an external grant link. Board members and the central `grants` scope can read all applications. No public applicant counts or lists are exposed. External form clicks are not recorded as completed applications.
-
-The central role assignment and audit scope constraints now include `grants`; only Board Members may assign this scope through `set_admin_access`.
+On databases that ran `supabase/event_grants.sql`,
+`supabase/retire_event_grants.sql` deletes every row in
+`event_grant_applications(event_id, member_id, created_at)`, revokes portal
+access, and removes its RLS policies and `can_manage_event_grants()` RPC.
+The central scope functions treat `grants` as inactive. The legacy table,
+`events.grant_url`, and historical `grants` assignment and audit rows can remain.
+The event editor and dashboard queries omit `grant_url`.

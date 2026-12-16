@@ -100,7 +100,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const effectiveCanManageBoardTools = canManageBoardTools(member, hasSpecialAccess) && !forceMemberView
   const showLinkAnalyticsTab = effectiveCanManageBoardTools
   const showNftApprovalsTab = canManageNftRequests && !forceMemberView
-  const showGrantAdminTab = (effectiveIsBoardMember || initialData.canManageGrants === true) && !forceMemberView
   // The Access Management rules decide who opens the page; Admin access inside it also needs the board.
   const showPlatformAccess = initialData.canViewAccessOverview === true && !forceMemberView
   const showAdminAccess = showPlatformAccess && effectiveIsBoardMember
@@ -136,12 +135,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
       router.replace(TAB_ROUTES['coffee-chats'])
     }
   }, [activeTab, router, canManageCoffeeChats])
-
-  useEffect(() => {
-    if (activeTab === 'nft-approvals' && !showNftApprovalsTab) {
-      router.replace(TAB_ROUTES['nft-status'])
-    }
-  }, [activeTab, router, showNftApprovalsTab])
 
   useEffect(() => {
     if (activeTab === 'link-analytics' && !showLinkAnalyticsTab) {
@@ -437,13 +430,8 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
       return
     }
 
-    if (tab === 'nft-approvals' && !showNftApprovalsTab) {
-      router.push(TAB_ROUTES['nft-status'])
-      return
-    }
-
     router.push(TAB_ROUTES[tab])
-  }, [router, showNftApprovalsTab, showAccessOverviewTab, canManageCoffeeChats, handleProfileTabSelected])
+  }, [router, showAccessOverviewTab, canManageCoffeeChats, handleProfileTabSelected])
 
   const prefetchMembers = membersResource.prefetch
   const prefetchTabData = useCallback((tab: DashboardTab) => {
@@ -567,7 +555,6 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     showAccessOverviewTab,
     showAdminAccess,
     showPlatformAccess,
-    showGrantAdminTab,
     showNewsletterTab,
     showYearbookAdminTab,
     showNftApprovalsTab,

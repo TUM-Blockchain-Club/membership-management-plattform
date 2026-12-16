@@ -95,10 +95,6 @@ create or replace function public.check_email_can_manage_coffee_chats(check_emai
 returns boolean language sql stable security definer set search_path='' as $$
   select public.check_email_has_admin_scope(check_email,'coffee_chats')
 $$;
-create or replace function public.check_email_can_manage_nft_requests(check_email text)
-returns boolean language sql stable security definer set search_path='' as $$
-  select public.check_email_has_admin_scope(check_email,'nfts')
-$$;
 create or replace function public.check_email_can_manage_newsletter(check_email text)
 returns boolean language sql stable security definer set search_path='' as $$
   select public.check_email_has_admin_scope(check_email,'newsletter')

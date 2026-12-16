@@ -15,7 +15,7 @@ import {
   renderAndUploadMembershipAssets,
 } from '@/lib/server/membershipNftAssets'
 import { burnMembershipAsset, updateMembershipAsset } from '@/lib/server/solanaMembership'
-import { assertAssetOnConfiguredNetwork, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
+import { assertAssetOnConfiguredNetwork, assertNftChainWriteAccess, NftChainWriteAccessError, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -29,7 +29,7 @@ export async function POST(request: Request, context: RouteContext) {
     const { requestId } = await context.params
     const payload = (await request.json()) as LifecyclePayload
     const supabase = await createSupabaseServerClient()
-    await requireNftRequestAdmin(supabase, request)
+    const { user, isItBoardMember } = await requireNftRequestAdmin(supabase, request)
     const dataClient = getSupabaseAdminClient() ?? supabase
     const record = await loadMembershipNftRecord(dataClient, requestId, 'approved')
 
@@ -40,6 +40,7 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json({ error: 'This Solana asset is already burned.' }, { status: 409 })
     }
     assertAssetOnConfiguredNetwork(record.request.chain_network)
+    assertNftChainWriteAccess(request, Boolean(user), isItBoardMember)
 
     const action = payload.action === 'revoke'
       ? 'burn'
@@ -141,7 +142,7 @@ export async function POST(request: Request, context: RouteContext) {
       const dataClient = getSupabaseAdminClient()
       if (dataClient) await failNftChainOperation(dataClient, operationId, message)
     }
-    if (error instanceof NftRequestAdminError || error instanceof NftPublicationConsentError || error instanceof SolanaNetworkMismatchError) {
+    if (error instanceof NftRequestAdminError || error instanceof NftPublicationConsentError || error instanceof SolanaNetworkMismatchError || error instanceof NftChainWriteAccessError) {
       return NextResponse.json({ error: message }, { status: error.status })
     }
     return NextResponse.json({ error: message }, { status: 500 })

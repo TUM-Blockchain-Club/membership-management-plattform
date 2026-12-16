@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import ts from 'typescript'
 import type { DashboardController } from '../app/dashboard/DashboardContext'
-import { canManageNftRequests } from '../lib/member-permissions'
+import { canManageNftRequests, isActiveItBoardMember } from '../lib/member-permissions'
 
 require.extensions['.css'] = () => {}
 /* eslint-disable @typescript-eslint/no-require-imports -- Load after the stylesheet handler. */
@@ -52,20 +52,18 @@ for (const [name, Route, control] of [
 }
 
 // Exercise the real API guards; only authenticated Supabase I/O is replaced.
-function guard(path: string, member: { id: number; Role: string }, special = false, error: string | null = null, signedIn = true, nftAdminIds: number[] = []) {
+function guard(path: string, member: { id: number; Role: string; Status?: string; Department?: string }, special = false, error: string | null = null, signedIn = true) {
   const client = {
     auth: { getUser: async () => ({ data: { user: signedIn ? { id: 'test', email: 'board@example.invalid' } : null } }) },
     rpc: async () => ({ data: special, error: error ? { message: error } : null }),
-    from: (table: string) => table === 'nft_admins'
-      ? { select: () => ({ eq: (_column: string, id: number) => ({ maybeSingle: async () => ({ data: nftAdminIds.includes(id) ? { member_id: id } : null, error: null }) }) }) }
-      : { select: () => ({ ilike: () => ({ maybeSingle: async () => ({ data: member, error: null }) }) }) },
+    from: () => ({ select: () => ({ ilike: () => ({ maybeSingle: async () => ({ data: member, error: error ? { message: error } : null }) }) }) }),
   }
   const loadedModule = { exports: {} as Record<string, (client: unknown) => Promise<unknown>> }
   const code = ts.transpileModule(readFileSync(path, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText
   const load = (id: string) => {
-    if (id === '@/lib/server/supabaseAdmin') return { getSupabaseAdminClient: () => null }
+    if (id === '@/lib/server/supabaseAdmin') return { getSupabaseAdminClient: () => client }
     if (id === '@/lib/supabase/server' || id === 'server-only') return {}
     if (id === '@/lib/devBypass') return { isLocalDevBypassEnabled: () => false }
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- Use Playwright's TS loader for application modules.
@@ -77,7 +75,6 @@ function guard(path: string, member: { id: number; Role: string }, special = fal
 
 for (const [path, name] of [
   ['lib/server/eventAdmin.ts', 'requireEventAdmin'],
-  ['lib/server/nftRequestAdmin.ts', 'requireNftRequestAdmin'],
 ]) {
   test(`${name}: board member without special access is allowed`, async () => {
     const f = guard(path, { id: 39, Role: 'Board Member' })
@@ -101,15 +98,30 @@ for (const [path, name] of [
   })
 }
 
-test('explicit non-board NFT administrators retain access', async () => {
-  const f = guard('lib/server/nftRequestAdmin.ts', { id: 107, Role: 'Core Member' }, false, null, true, [107])
-  await expect(f.exports.requireNftRequestAdmin(f.client)).resolves.toBeDefined()
-})
-
-test('NFT navigation and API use the same board, special-access and legacy-admin permission', () => {
-  expect(canManageNftRequests({ id: 39, Role: 'Board Member' }, false, false)).toBe(true)
-  expect(canManageNftRequests({ id: 40, Role: 'Core Member' }, false, false)).toBe(false)
-  expect(canManageNftRequests({ id: 40, Role: 'Core Member' }, true, false)).toBe(true)
-  expect(canManageNftRequests({ id: 107, Role: 'Core Member' }, false, true)).toBe(true)
-  expect(canManageNftRequests(null, false, true)).toBe(false)
+test('NFT navigation and API accept the active President, VP, and IT board members', async () => {
+  const nftGuard = 'lib/server/nftRequestAdmin.ts'
+  const it = { id: 3, Role: 'Board Member', Status: 'Active', Department: 'IT & Development' }
+  const cases = [
+    { member: { ...it, id: 1, Department: 'President' }, allowed: true, canSign: false },
+    { member: { ...it, id: 2, Department: 'Vice President' }, allowed: true, canSign: false },
+    { member: it, allowed: true, canSign: true },
+    { member: { ...it, id: 4 }, allowed: true, canSign: true },
+    { member: { ...it, id: 5, Role: 'Core Member' }, allowed: false, canSign: false },
+    { member: { ...it, id: 6, Department: 'Research' }, allowed: false, canSign: false },
+    { member: { ...it, Status: 'Alumni' }, allowed: false, canSign: false },
+  ]
+  for (const { member, allowed, canSign } of cases) {
+    const f = guard(nftGuard, member, true)
+    expect(canManageNftRequests(member)).toBe(allowed)
+    expect(isActiveItBoardMember(member)).toBe(canSign)
+    if (allowed) {
+      await expect(f.exports.requireNftRequestAdmin(f.client)).resolves.toMatchObject({
+        isItBoardMember: canSign,
+      })
+    } else {
+      await expect(f.exports.requireNftRequestAdmin(f.client)).rejects.toMatchObject({ status: 403 })
+    }
+  }
+  const f = guard(nftGuard, it, false, null, false)
+  await expect(f.exports.requireNftRequestAdmin(f.client)).rejects.toMatchObject({ status: 401 })
 })

@@ -58,8 +58,8 @@ export function AdminAccessSection() {
         <Field><FieldLabel htmlFor="admin-access-search">Find a member</FieldLabel><Input id="admin-access-search" type="search" placeholder="Search name or department…" value={search} onChange={event => setSearch(event.target.value)} /></Field>
         <Field orientation="horizontal"><Switch id="admin-access-show-inactive" checked={showInactive} onCheckedChange={setShowInactive} /><FieldLabel htmlFor="admin-access-show-inactive">Show inactive members</FieldLabel></Field>
         {(error || changeError) && <Alert variant="destructive"><AlertDescription>{changeError || error.message}<Button variant="link" size="sm" onClick={() => void mutate()}>Retry</Button></AlertDescription></Alert>}
-        {isLoading ? <div className="flex flex-col gap-3" aria-label="Loading member permissions">{[0,1,2,3].map(i => <Skeleton key={i} className="h-14 w-full" />)}</div> : data && <div className="max-h-[32rem] overflow-auto"><Table>
-          <TableHeader><TableRow className="border-border"><TableHead>Member</TableHead>{ADMIN_SCOPES.map(scope => <TableHead key={scope.key} className="text-center">{scope.label}</TableHead>)}</TableRow></TableHeader>
+        {isLoading ? <div className="flex flex-col gap-3" aria-label="Loading member permissions">{[0,1,2,3].map(i => <Skeleton key={i} className="h-14 w-full" />)}</div> : data && <div className="*:max-h-[32rem] *:overflow-auto"><Table>
+          <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-card [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0"><TableRow className="hover:bg-transparent"><TableHead>Member</TableHead>{ADMIN_SCOPES.map(scope => <TableHead key={scope.key} className="text-center">{scope.label}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{visibleMembers.map(member => {
             const board = member.Role?.trim() === 'Board Member'
             return <TableRow key={member.id} className="border-border">

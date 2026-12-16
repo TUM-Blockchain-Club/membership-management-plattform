@@ -8,7 +8,7 @@ import {
 import { NftRequestAdminError, requireNftRequestAdmin } from '@/lib/server/nftRequestAdmin'
 import { isSolanaPublicKey } from '@/lib/solanaAddress'
 import { claimMembershipAsset } from '@/lib/server/solanaMembership'
-import { assertAssetOnConfiguredNetwork, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
+import { assertAssetOnConfiguredNetwork, assertNftChainWriteAccess, NftChainWriteAccessError, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -19,7 +19,7 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     const { requestId } = await context.params
     const supabase = await createSupabaseServerClient()
-    await requireNftRequestAdmin(supabase, request)
+    const { user, isItBoardMember } = await requireNftRequestAdmin(supabase, request)
     const dataClient = getSupabaseAdminClient() ?? supabase
     const { data: record, error: lookupError } = await dataClient
       .from('nft_requests')
@@ -37,6 +37,7 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     assertAssetOnConfiguredNetwork(record.chain_network)
+    assertNftChainWriteAccess(request, Boolean(user), isItBoardMember)
     await requireNftPublicationConsent(dataClient, record)
     operationId = await startNftChainOperation(dataClient, requestId, 'claim')
     const result = await claimMembershipAsset({
@@ -74,7 +75,7 @@ export async function POST(request: Request, context: RouteContext) {
       const dataClient = getSupabaseAdminClient()
       if (dataClient) await failNftChainOperation(dataClient, operationId, message)
     }
-    if (error instanceof NftRequestAdminError || error instanceof NftPublicationConsentError || error instanceof SolanaNetworkMismatchError) {
+    if (error instanceof NftRequestAdminError || error instanceof NftPublicationConsentError || error instanceof SolanaNetworkMismatchError || error instanceof NftChainWriteAccessError) {
       return NextResponse.json({ error: message }, { status: error.status })
     }
     return NextResponse.json({ error: message }, { status: 500 })

@@ -35,6 +35,9 @@ For the live schema overview, table columns, relationships, RLS summary, storage
   - Makes every `Passive` member an `Ex-Core Member` through a trigger on `public.members_main`; board members are exempt.
   - Backfills rows that are already `Passive`.
 
+- `cms_external_relations.sql`
+  - Standardizes the website’s CMS department name, short label and description on External Relations.
+
 - `public_members.sql`
   - Creates the read-only `public.public_members` view, which is the public club website's only member source now that Strapi is retired.
   - Exposes only public columns: `id`, `name`, `group`, `title` (`President` or `Vice President` when stored in `"Department"`), `department` (null for board titles), `picture_url` (UTF-8 decoded `"Picture"` only when it is an `https://` URL in the `member-pictures` bucket), `linkedin`, `github`, `twitter`, and `instagram` (trimmed, empty → null). No private member columns are included.
@@ -181,7 +184,10 @@ assignment tables with read-only views. After this migration, do not reapply the
 legacy Coffee Chat/NFT/bootstrap role scripts over those views. See
 `docs/architecture/admin-access.md` for rollout and regression tests.
 
-For event grants, apply `event_grants.sql` after central `admin_access.sql` and before deploying the grant UI. This extends central roles with `grants`, adds `events.grant_url`, and creates the private application table/RLS. Do not reapply the older central bootstrap afterward; it predates the additional scope.
+Apply `retire_event_grants.sql` once the Yearbook scope is installed. It
+deletes all Event Grants applications and disables the retired admin scope.
+`event_grants.sql` is a historical migration for databases that previously
+offered Event Grants.
 
 ## Access provisioning rules (Main membership DB)
 

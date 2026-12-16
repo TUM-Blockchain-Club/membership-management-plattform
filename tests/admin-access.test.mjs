@@ -32,7 +32,7 @@ test('board verification fails closed on database errors',async()=>{
 })
 test('only supported scopes, real booleans and numeric member ids reach the mutation',async()=>{
   board=true
-  for(const body of [null,{}, {memberId:'2',scope:'nfts',enabled:true},{memberId:2,scope:'all',enabled:true},{memberId:2,scope:'nfts',enabled:'true'},{memberId:-1,scope:'nfts',enabled:true}])assert.equal((await route.PATCH(req(body))).status,400)
+  for(const body of [null,{}, {memberId:'2',scope:'newsletter',enabled:true},{memberId:2,scope:'all',enabled:true},{memberId:2,scope:'grants',enabled:true},{memberId:2,scope:'nfts',enabled:true},{memberId:2,scope:'newsletter',enabled:'true'},{memberId:-1,scope:'newsletter',enabled:true}])assert.equal((await route.PATCH(req(body))).status,400)
   calls=[]
   assert.equal((await route.PATCH(req({memberId:2,scope:'newsletter',enabled:true,actorId:'forged',role:'Board Member'}))).status,200)
   const call=calls.find(c=>c.name==='set_admin_access')

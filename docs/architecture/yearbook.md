@@ -25,13 +25,23 @@ each other, add photos, and the board exports everything for print.
    flag problems before print. Messages from non-participants are marked
    "Not printed".
 
+5. **All messages (admins only).** Yearbook admins (board or `yearbook`
+   scope) get a third tab on `/yearbook` listing every message members wrote
+   to each other in the current edition, grouped by recipient, with search and
+   a printed / not printed filter. The data is only loaded server-side when
+   `getYearbookViewer().canManage` is true (`YearbookHomeData.allMessages` is
+   `null` for everyone else), and photos use the same short-lived signed URLs.
+   Moderation (removing messages) stays on `/yearbook/admin`.
+
 After the deadline (`closes_at`) or when an admin closes the edition, everything
 is read-only.
 
 ## Admin flow (`/yearbook/admin`)
 
-Board members and members with the `yearbook` scope (granted on Admin Access)
-can open one edition at a time, set or change the deadline, close and reopen it,
+The Yearbook header shows an Admin tab to Board members and members with the
+`yearbook` scope (granted on Admin Access). Normal Member View hides the tab
+and returns admins to `/yearbook`. Administrators can open one edition at a
+time, set or change the deadline, close and reopen it,
 review participants (portrait, quote, messages received and written) and remove
 messages. Exports:
 
@@ -74,9 +84,8 @@ author is also a participant. Photo links in CSV/JSON are signed for 7 days.
 
 ## Deployment
 
-Apply `supabase/yearbook.sql` before deploying. It extends the central admin
-scope constraints and functions (same pattern as `event_grants.sql`) and is safe
-to re-run.
+Apply `supabase/yearbook.sql` before deploying. It adds the Yearbook scope to
+the central admin functions and is safe to re-run.
 
 Applied to the production Supabase project on 2026-11-26. The server needs
 `SUPABASE_SERVICE_ROLE_KEY` (a `sb_secret_…` key); without it, or without the

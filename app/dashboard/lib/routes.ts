@@ -1,7 +1,6 @@
 import type { DashboardTab } from '@/app/components/dashboard/types'
 
 export const TAB_ROUTES: Record<DashboardTab, string> = {
-  'event-grants': '/event-grants',
   'access-overview': '/access-overview',
   home: '/home',
   profile: '/profile',
@@ -12,7 +11,6 @@ export const TAB_ROUTES: Record<DashboardTab, string> = {
   stats: '/statistics',
   events: '/events',
   'link-analytics': '/link-analytics',
-  'nft-approvals': '/nft-approvals',
   'nft-status': '/nft-status',
   newsletter: '/newsletter',
   attendance: '/attendance',
@@ -21,7 +19,6 @@ export const TAB_ROUTES: Record<DashboardTab, string> = {
 }
 
 const PATHNAME_TO_TAB: Record<string, DashboardTab> = {
-  '/event-grants': 'event-grants',
   '/access-overview': 'access-overview',
   '/admin-access': 'access-overview',
   '/home': 'home',
@@ -31,7 +28,6 @@ const PATHNAME_TO_TAB: Record<string, DashboardTab> = {
   '/link-analytics': 'link-analytics',
   '/members': 'members',
   '/newsletter': 'newsletter',
-  '/nft-approvals': 'nft-approvals',
   '/nft-status': 'nft-status',
   '/profile': 'profile',
   '/statistics': 'stats',

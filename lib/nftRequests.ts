@@ -37,6 +37,9 @@ export type NftRequestRow = {
   update_tx_hash?: string | null
   burn_tx_hash?: string | null
   request_image_bucket?: string
+  approved_display_name?: string | null
+  approved_fun_facts?: string | null
+  approved_image_path?: string | null
   rendered_image_path?: string | null
   metadata_path?: string | null
   metadata_url?: string | null
@@ -239,6 +242,13 @@ export const nftRequestService = {
     return { data: (data ?? []) as NftRequestRow[], error }
   },
 
+  hasPendingApproval: async () => {
+    const response = await fetch('/api/nft-requests/admin-queue?view=pending', { cache: 'no-store' })
+    if (!response.ok) throw new Error('Could not check for pending NFT approvals.')
+    const result = await response.json() as { hasPending: boolean }
+    return result.hasPending === true
+  },
+
   getAdminQueue: async () => {
     const response = await fetch('/api/nft-requests/admin-queue', {
       method: 'GET',
@@ -246,31 +256,35 @@ export const nftRequestService = {
     })
 
     const payload = (await response.json()) as
-      | { requests: AdminQueueRequestRow[]; network: SolanaNetwork }
+      | { requests: AdminQueueRequestRow[]; network: SolanaNetwork; chainWritesEnabled: boolean; publicationEnabled: boolean }
       | { error?: string }
 
     if (!response.ok || !('requests' in payload)) {
       return {
-        data: { requests: [] as AdminQueueRequestRow[], network: null },
+        data: { requests: [] as AdminQueueRequestRow[], network: null, chainWritesEnabled: false, publicationEnabled: false },
         error: ('error' in payload ? payload.error : undefined) || 'Could not load the admin NFT queue.',
       }
     }
 
     return {
-      data: { requests: payload.requests, network: payload.network },
+      data: { requests: payload.requests, network: payload.network, chainWritesEnabled: payload.chainWritesEnabled, publicationEnabled: payload.publicationEnabled },
       error: null,
     }
   },
 
-  reviewRequest: async (requestId: string, status: Exclude<NftRequestStatus, 'pending'>, reviewNote: string | null) => {
+  rejectRequest: async (
+    requestId: string,
+    reviewNote: string,
+    consentReceiptId: string | null,
+  ) => {
     const response = await fetch(`/api/nft-requests/${requestId}/review`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        status,
         reviewNote,
+        consentReceiptId,
       }),
     })
 
@@ -297,9 +311,11 @@ export const nftRequestService = {
     }
   },
 
-  mintRequest: async (requestId: string) => {
+  mintRequest: async (requestId: string, consentReceiptId: string | null) => {
     const response = await fetch(`/api/nft-requests/${requestId}/mint`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ consentReceiptId }),
     })
 
     const payload = (await response.json()) as

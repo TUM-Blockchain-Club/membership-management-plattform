@@ -23,26 +23,26 @@ import { HexagonIcon } from 'lucide-react'
 interface MintPreviewModalProps {
   request: NFTRequest
   network: SolanaNetwork | null
-  isMinting: boolean
+  isSubmitting: boolean
   error: string | null
-  onMint: () => void
+  action: { label: string; description?: string; run: () => void } | null
   onCancel: () => void
 }
 
-export function MintPreviewModal({ request, network, isMinting, error, onMint, onCancel }: MintPreviewModalProps) {
+export function MintPreviewModal({ request, network, isSubmitting, error, action, onCancel }: MintPreviewModalProps) {
   const [imageFailed, setImageFailed] = useState(false)
   const previewUrl = useMemo(
-    () => `${nftRequestService.getRequestCompositePreviewUrl(request.id)}?t=${encodeURIComponent(request.submittedAtValue)}`,
-    [request.id, request.submittedAtValue]
+    () => `${nftRequestService.getRequestCompositePreviewUrl(request.id)}?t=${encodeURIComponent(request.consentReceiptId ?? request.submittedAtValue)}`,
+    [request.id, request.consentReceiptId, request.submittedAtValue]
   )
 
   return (
     <Dialog open onOpenChange={(open) => {
-      if (!open && !isMinting) onCancel()
+      if (!open && !isSubmitting) onCancel()
     }}>
       <DialogContent
         className="flex max-w-5xl flex-col gap-0 overflow-hidden border-white/12 bg-[#090b15] p-0 text-white shadow-2xl shadow-black/50"
-        showCloseButton={!isMinting}
+        showCloseButton={!isSubmitting}
       >
         {/* Only the details scroll, so the mint action stays reachable at every viewport size. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row">
@@ -136,6 +136,7 @@ export function MintPreviewModal({ request, network, isMinting, error, onMint, o
         </div>
 
         <DialogFooter className="m-0 shrink-0 flex-col items-stretch rounded-none border-white/10 bg-[#090b15] p-4 sm:flex-col lg:px-6">
+          {action?.description && <p className="text-sm text-muted-foreground">{action.description}</p>}
           {error && (
             <Alert variant="destructive" className="border-rose-500/30 bg-rose-500/10 text-rose-200">
               <AlertDescription className="text-current">{error}</AlertDescription>
@@ -145,19 +146,19 @@ export function MintPreviewModal({ request, network, isMinting, error, onMint, o
             <Button
               variant="outline"
               onClick={onCancel}
-              disabled={isMinting}
+              disabled={isSubmitting}
               className="border-white/12 text-white/65 sm:flex-1 hover:border-white/20 hover:text-white"
             >
-              Cancel
+              {action ? 'Cancel' : 'Close'}
             </Button>
-            <Button
-              onClick={onMint}
-              disabled={isMinting}
+            {action && <Button
+              onClick={action.run}
+              disabled={isSubmitting}
               className="bg-[#5a038d] text-sm sm:flex-1 font-semibold text-white hover:bg-[#6e0ea5] disabled:bg-[#5a038d]/50"
             >
-              {isMinting && <Spinner data-icon="inline-start" />}
-              {isMinting ? "Submitting..." : request.assetAddress ? "Update NFT" : "Mint NFT"}
-            </Button>
+              {isSubmitting && <Spinner data-icon="inline-start" />}
+              {isSubmitting ? "Submitting..." : action.label}
+            </Button>}
           </div>
         </DialogFooter>
       </DialogContent>

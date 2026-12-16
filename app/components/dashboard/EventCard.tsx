@@ -1,4 +1,3 @@
-import { GrantApplyButton } from '@/app/dashboard/tabs/events/GrantApplyButton'
 import {
   CalendarDaysIcon,
   EyeIcon,
@@ -47,9 +46,6 @@ type InternalEventCardProps = {
 }
 
 type ExternalEventCardProps = {
-  eventId: number
-  grantUrl: string | null
-  grantClosed: boolean
   title: string
   date: string
   location: string
@@ -180,7 +176,6 @@ export function InternalEventCard({
 }
 
 export function ExternalEventCard({
-  eventId, grantUrl, grantClosed,
   title,
   date,
   location,
@@ -312,10 +307,6 @@ export function ExternalEventCard({
                 {isInterested ? 'Interested' : "I'm Interested"}
               </Button>
             )}
-          </div>
-
-          <div className="flex w-full justify-end">
-            <GrantApplyButton eventId={eventId} grantUrl={grantUrl} closed={grantClosed} />
           </div>
 
           {(tallyUrl || whatsappUrl) && (

@@ -45,11 +45,7 @@ export function DashboardFrame({
           canUseMemberViewToggle={dashboard.canUseMemberViewToggle}
           showLinkAnalyticsTab={dashboard.showLinkAnalyticsTab}
           showNewsletterTab={dashboard.showNewsletterTab}
-          showYearbookAdminTab={dashboard.showYearbookAdminTab}
           showAccessOverviewTab={dashboard.showAccessOverviewTab}
-          showGrantAdminTab={dashboard.showGrantAdminTab}
-          showCoffeeChatsAdminTab={dashboard.canManageCoffeeChats}
-          showNftApprovalsTab={dashboard.showNftApprovalsTab}
           forceMemberView={dashboard.forceMemberView}
           onToggleMemberView={dashboard.setForceMemberView}
           pictureUrl={dashboard.getPictureUrl(dashboard.member?.Picture)}

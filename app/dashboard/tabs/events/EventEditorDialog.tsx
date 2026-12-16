@@ -39,7 +39,6 @@ export type EventEditorDraft = {
   formats: string[]
   image_url: string
   event_link_url: string
-  grant_url: string
   tally_url: string
   whatsapp_url: string
 }
@@ -93,7 +92,6 @@ const emptyDraft = (): EventEditorDraft => ({
   formats: [],
   image_url: '',
   event_link_url: '',
-  grant_url: '',
   tally_url: '',
   whatsapp_url: '',
 })
@@ -112,7 +110,6 @@ const toDraft = (event: DashboardEvent | null): EventEditorDraft => {
     formats: splitStoredOptions(event.format, FORMAT_OPTIONS),
     image_url: event.image_url ?? '',
     event_link_url: event.event_link_url ?? '',
-    grant_url: event.grant_url ?? '',
     tally_url: event.tally_url ?? '',
     whatsapp_url: event.whatsapp_url ?? '',
   }
@@ -349,11 +346,6 @@ export function EventEditorDialog({
                 placeholder="https://chat.whatsapp.com/..."
               />
             </Field>
-
-          <Field><FieldLabel htmlFor="grant-url">Grant application link (optional)</FieldLabel>
-            <Input id="grant-url" type="url" value={draft.grant_url} onChange={event => setDraft(current => ({ ...current, grant_url: event.target.value }))} placeholder="https://…" />
-            <FieldDescription>Leave empty for one-click applications inside the platform.</FieldDescription>
-          </Field>
 
           </FieldGroup>
         </div>

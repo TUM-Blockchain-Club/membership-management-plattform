@@ -10,7 +10,7 @@ import {
   mplCore,
   transferV1,
   updatePlugin,
-  updateV1,
+  updateV2,
 } from '@metaplex-foundation/mpl-core'
 import {
   base58,
@@ -35,7 +35,7 @@ const network = required('SOLANA_NETWORK')
 const rpcUrl = required('SOLANA_RPC_URL')
 const expectedGenesis = {
   devnet: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG',
-  'mainnet-beta': '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2',
+  'mainnet-beta': '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d',
 }[network]
 if (!expectedGenesis) throw new Error('SOLANA_NETWORK must be devnet or mainnet-beta.')
 
@@ -119,7 +119,7 @@ try {
   signatures.mint = signatureString(mint)
   assetCreated = true
 
-  const update = await updateV1(umi, {
+  const update = await updateV2(umi, {
     asset: asset.publicKey,
     authority,
     collection: collection.publicKey,

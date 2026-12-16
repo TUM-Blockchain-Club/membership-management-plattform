@@ -124,7 +124,7 @@ export async function POST(request: Request) {
     if (error || !data) {
       return NextResponse.json(
         { error: error?.message || "Could not save the NFT request." },
-        { status: 500 }
+        { status: error?.code === '55P03' ? 409 : 500 }
       )
     }
 
@@ -190,7 +190,7 @@ export async function DELETE(request: Request) {
     if (deleteError) {
       return NextResponse.json(
         { error: deleteError.message || "Could not delete the NFT request." },
-        { status: 500 }
+        { status: deleteError.code === '55P03' ? 409 : 500 }
       )
     }
 

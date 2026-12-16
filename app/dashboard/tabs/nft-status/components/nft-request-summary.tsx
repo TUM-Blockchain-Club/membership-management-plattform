@@ -24,6 +24,7 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
     handleDeleteRequest,
     hasMintedNft,
     mintTxUrl,
+    network,
     setClaimWalletAddress,
     setDeleteConfirmationArmed,
     setSummaryImageFailed,
@@ -34,16 +35,16 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
   if (!existingRequest) return null
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <div className={`self-start overflow-hidden rounded-2xl border bg-black/30 ${hasMintedNft ? 'border-cyan-400/30 shadow-lg shadow-cyan-950/20' : 'border-white/10'}`}>
-        <div className={`relative bg-black ${hasMintedNft ? 'aspect-[1190/1684]' : 'aspect-[4/5]'}`}>
-          {existingRequestImageUrl && !summaryImageFailed ? (
+    <div className="flex flex-col gap-4">
+      {!hasMintedNft && existingRequestImageUrl && (
+        <div className="relative aspect-[4/5] w-32 overflow-hidden rounded-xl border border-white/10 bg-black/30">
+          {!summaryImageFailed ? (
             <Image
               src={existingRequestImageUrl}
-              alt={`${hasMintedNft ? 'Minted NFT' : 'Submitted NFT image'} for ${existingRequest.display_name}`}
+              alt={`Submitted NFT image for ${existingRequest.display_name}`}
               fill
               unoptimized
-              sizes="(max-width: 1024px) 100vw, 240px"
+              sizes="128px"
               className="object-cover"
               onError={() => setSummaryImageFailed(true)}
             />
@@ -53,7 +54,7 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
             </div>
           )}
         </div>
-      </div>
+      )}
 
       <div className="flex flex-col gap-4">
         <Card className="border-white/10 bg-black/20">
@@ -69,7 +70,7 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
             <p className="mt-4 text-sm leading-6 text-white/70">{statusCopy.text}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               {assetUrl && <OnChainButton href={assetUrl} label="View Solana Asset" />}
-              {mintTxUrl && <OnChainButton href={mintTxUrl} label="View Mint Transaction" />}
+              {mintTxUrl && <OnChainButton href={mintTxUrl} label="Mint transaction on Solscan" />}
             </div>
           </CardContent>
         </Card>
@@ -84,11 +85,6 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
           {existingRequest.requested_wallet_address && (
             <SummaryCard label="Requested Wallet" className="sm:col-span-2 text-cyan-100">
               {existingRequest.requested_wallet_address}
-            </SummaryCard>
-          )}
-          {existingRequest.mint_tx_hash && (
-            <SummaryCard label="Mint Transaction" className="sm:col-span-2 text-cyan-100">
-              {existingRequest.mint_tx_hash}
             </SummaryCard>
           )}
         </div>
@@ -117,7 +113,9 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
                   className="border-white/10 bg-black/30 text-white"
                 />
                 <FieldDescription className="text-white/55">
-                  The NFT remains non-transferable. A board member confirms every claim or recovery request.
+                  {network === 'mainnet-beta'
+                    ? 'Only IT can transfer your NFT. IT confirms each claim or wallet recovery.'
+                    : 'A board member confirms each claim or wallet recovery on devnet.'}
                 </FieldDescription>
                 {existingRequest.claim_wallet_address && (
                   <FieldDescription className="text-amber-200/80">
@@ -130,7 +128,7 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
                   disabled={claiming || !claimWalletAddress.trim()}
                 >
                   {claiming && <Spinner data-icon="inline-start" />}
-                  {claiming ? 'Requesting...' : 'Request board approval'}
+                  {claiming ? 'Requesting...' : network === 'mainnet-beta' ? 'Request IT approval' : 'Request board approval'}
                 </Button>
               </Field>
             </CardContent>

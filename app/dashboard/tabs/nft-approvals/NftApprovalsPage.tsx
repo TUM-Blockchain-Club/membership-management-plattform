@@ -13,12 +13,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { SolanaNetworkNotice } from "@/components/solana-network-notice"
 import { useNftApprovals } from "./useNftApprovals"
 
-export function NftApprovalsPage() {
+export function NftApprovalsPage({ onQueueChange }: { onQueueChange: () => void }) {
   const {
     approvedCount,
+    chainWritesEnabled,
     error,
     filtered,
-    handleApprove,
+    handlePreview,
     handleApproveClaim,
     handleMint,
     handleRevoke,
@@ -31,21 +32,34 @@ export function NftApprovalsPage() {
     network,
     pendingCount,
     previewingRequest,
+    publicationEnabled,
     rejectedCount,
     reconciling,
     rejectingRequest,
     search,
     setError,
-    setPreviewingId,
+    setPreviewingRequest,
     setRejectingId,
     setSearch,
     setSortOrder,
     sortOrder,
     updatingId,
-  } = useNftApprovals()
+  } = useNftApprovals(onQueueChange)
+
+  const publishAction = previewingRequest && publicationEnabled && previewingRequest.hasUnpublishedChanges
+    ? {
+      label: previewingRequest.status === 'pending'
+        ? previewingRequest.assetAddress ? 'Approve and update' : 'Approve and mint'
+        : previewingRequest.assetAddress ? 'Update NFT' : 'Mint NFT',
+      run: () => void handleMint(previewingRequest),
+    }
+    : null
+  const previewSubmitting = Boolean(previewingRequest && (
+    updatingId === previewingRequest.id || mintingId === previewingRequest.id
+  ))
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <section aria-label="NFT minting queue">
       <div className="mb-8">
         <div className="mb-1 flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10">
@@ -53,10 +67,12 @@ export function NftApprovalsPage() {
           </div>
           <h2 className="text-2xl font-bold text-white">NFT Minting Queue</h2>
         </div>
-        <p className="ml-12 text-sm text-white/55">
-          Review the submitted member NFT requests, inspect the uploaded image, and decide what gets minted next.
-        </p>
         <SolanaNetworkNotice network={network} className="ml-12 mt-3" />
+        {network && !publicationEnabled && (
+          <p className="ml-12 mt-3 text-sm text-muted-foreground">
+            The signing service is unavailable. You can preview requests and reject submissions.
+          </p>
+        )}
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -141,7 +157,9 @@ export function NftApprovalsPage() {
             <NftRequestCard
               key={request.id}
               request={request}
-              onApprove={handleApprove}
+              chainWritesEnabled={chainWritesEnabled}
+              publicationEnabled={publicationEnabled}
+              onPreview={handlePreview}
               onApproveClaim={handleApproveClaim}
               onReject={setRejectingId}
               onRevoke={handleRevoke}
@@ -169,20 +187,20 @@ export function NftApprovalsPage() {
 
       {previewingRequest && (
         <MintPreviewModal
-          key={previewingRequest.id}
+          key={previewingRequest.consentReceiptId ?? previewingRequest.id}
           request={previewingRequest}
           network={network}
-          isMinting={mintingId === previewingRequest.id}
+          isSubmitting={previewSubmitting}
           error={error}
-          onMint={() => void handleMint(previewingRequest.id)}
+          action={publishAction}
           onCancel={() => {
-            if (mintingId !== previewingRequest.id) {
-              setPreviewingId(null)
+            if (!previewSubmitting) {
+              setPreviewingRequest(null)
               setError(null)
             }
           }}
         />
       )}
-    </main>
+    </section>
   )
 }

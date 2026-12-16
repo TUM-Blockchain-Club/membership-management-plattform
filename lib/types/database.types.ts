@@ -287,6 +287,10 @@ export interface Database {
         Args: { check_email: string }
         Returns: boolean
       }
+      start_nft_publication: {
+        Args: { p_request_id: string; p_receipt_id: string; p_metadata_version: number }
+        Returns: string | null
+      }
       can_manage_nft_requests: {
         Args: never
         Returns: boolean

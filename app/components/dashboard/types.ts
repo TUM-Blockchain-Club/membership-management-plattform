@@ -31,7 +31,6 @@ export type DashboardStats = {
 }
 
 export type DashboardTab =
-  | 'event-grants'
   | 'access-overview'
   | 'home'
   | 'profile'
@@ -42,7 +41,6 @@ export type DashboardTab =
   | 'stats'
   | 'events'
   | 'link-analytics'
-  | 'nft-approvals'
   | 'nft-status'
   | 'newsletter'
   | 'attendance'

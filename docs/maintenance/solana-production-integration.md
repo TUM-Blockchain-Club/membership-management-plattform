@@ -85,15 +85,8 @@ the configured one. The signer functions enforce the same check.
 
 ### Switching to mainnet
 
-1. Fund the separate mainnet signer and choose a mainnet RPC.
-2. Run `pnpm solana:create-collection` with the mainnet values and save the new
-   collection address.
-3. In Vercel Production, set `SOLANA_NETWORK=mainnet-beta`, `SOLANA_RPC_URL`,
-   `SOLANA_WALLET_PRIVATE_KEY`, `SOLANA_WALLET_PUBLIC_KEY` and
-   `SOLANA_COLLECTION_ADDRESS` to the mainnet values, then redeploy. Do not reuse
-   the devnet keypair or collection.
-4. Verify the deployed `CRON_SECRET` and run the board reconcile action; devnet
-   rows must not change.
+The [mainnet runbook](solana-mainnet-launch.md) records the live Core
+collection and describes IT signing, sponsored minting, and activation.
 
 Devnet-minted members keep `chain_network='devnet'` and their devnet asset; there
 is no automatic copy to mainnet. After the switch, board actions on those devnet
