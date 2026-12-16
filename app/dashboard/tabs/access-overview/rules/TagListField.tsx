@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 // The same limits the API applies.
 const MAX_ITEMS = 100
 const MAX_ITEM_LENGTH = 254
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type ListOption = { value: string; label?: string | null; description?: string | null }
 
@@ -44,6 +45,11 @@ export function TagListField({
   const [open, setOpen] = useState(false)
   const has = (value: string) => values.some((existing) => existing.toLowerCase() === value.toLowerCase())
   const isInherited = (value: string) => inherited.some((existing) => existing.toLowerCase() === value.toLowerCase())
+  const optionByValue = new Map((options ?? []).map((option) => [option.value.toLowerCase(), option]))
+  const displayValue = (value: string) => {
+    const label = optionByValue.get(value.toLowerCase())?.label?.trim()
+    return label && UUID_PATTERN.test(value) ? label : value
+  }
 
   function add(raw: string) {
     const value = raw.trim()
@@ -73,31 +79,37 @@ export function TagListField({
       {description && <FieldDescription>{description}</FieldDescription>}
       {values.length > 0 || inherited.length > 0 ? (
         <ul className="flex flex-wrap gap-1.5" aria-label={label}>
-          {inherited.map((value) => (
-            <li key={`inherited-${value}`}>
-              <Badge variant="outline" className="h-auto max-w-full py-0.5 font-normal whitespace-normal text-muted-foreground">
-                <span className="break-all">{value}</span>
-                <span className="sr-only">, inherited</span>
-              </Badge>
-            </li>
-          ))}
-          {values.map((value) => (
-            <li key={value}>
-              <Badge variant="secondary" className="h-auto max-w-full gap-0.5 py-0.5 pr-0.5 whitespace-normal">
-                <span className="break-all">{value}</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="size-5"
-                  onClick={() => onChange(values.filter((existing) => existing !== value))}
-                >
-                  <XIcon aria-hidden="true" />
-                  <span className="sr-only">Remove {value}</span>
-                </Button>
-              </Badge>
-            </li>
-          ))}
+          {inherited.map((value) => {
+            const text = displayValue(value)
+            return (
+              <li key={`inherited-${value}`}>
+                <Badge variant="outline" className="h-auto max-w-full py-0.5 font-normal whitespace-normal text-muted-foreground">
+                  <span className="break-all" title={text !== value ? value : undefined}>{text}</span>
+                  <span className="sr-only">, inherited</span>
+                </Badge>
+              </li>
+            )
+          })}
+          {values.map((value) => {
+            const text = displayValue(value)
+            return (
+              <li key={value}>
+                <Badge variant="secondary" className="h-auto max-w-full gap-0.5 py-0.5 pr-0.5 whitespace-normal">
+                  <span className="break-all" title={text !== value ? value : undefined}>{text}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="size-5"
+                    onClick={() => onChange(values.filter((existing) => existing !== value))}
+                  >
+                    <XIcon aria-hidden="true" />
+                    <span className="sr-only">Remove {text}</span>
+                  </Button>
+                </Badge>
+              </li>
+            )
+          })}
         </ul>
       ) : (
         <p className="text-sm text-muted-foreground">No {label.toLowerCase()}.</p>
@@ -119,6 +131,11 @@ export function TagListField({
                   {options.map((option) => {
                     const selected = has(option.value)
                     const fromAbove = isInherited(option.value)
+                    const preferLabel = Boolean(option.label?.trim()) && UUID_PATTERN.test(option.value)
+                    const primary = preferLabel ? option.label!.trim() : option.value
+                    const secondary = preferLabel
+                      ? [option.value, option.description].filter(Boolean).join(' · ')
+                      : [option.label, option.description].filter(Boolean).join(' · ')
                     return (
                       <CommandItem
                         key={option.value}
@@ -128,10 +145,10 @@ export function TagListField({
                       >
                         <CheckIcon aria-hidden="true" className={cn(!(selected || fromAbove) && 'invisible')} />
                         <div className="flex min-w-0 flex-col">
-                          <span className="truncate">{option.value}</span>
-                          {(option.label || option.description || fromAbove) && (
+                          <span className="truncate">{primary}</span>
+                          {(secondary || fromAbove) && (
                             <span className="truncate text-xs text-muted-foreground">
-                              {fromAbove ? 'Inherited' : [option.label, option.description].filter(Boolean).join(' · ')}
+                              {fromAbove ? 'Inherited' : secondary}
                             </span>
                           )}
                         </div>

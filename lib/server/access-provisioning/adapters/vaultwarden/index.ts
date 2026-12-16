@@ -661,6 +661,13 @@ function resolveCollectionAssignmentForItem(
   }
 }
 
+const BITWARDEN_CIPHER_STRING_PATTERN =
+  /^[0-8]\.[A-Za-z0-9+/=]+\|[A-Za-z0-9+/=]+(?:\|[A-Za-z0-9+/=]+)?$/
+
+function isBitwardenCipherString(value: string): boolean {
+  return BITWARDEN_CIPHER_STRING_PATTERN.test(value.trim())
+}
+
 function normalizeCollectionDesiredRole(role: string): string {
   const normalized = normalizeIdentifier(role)
   if (
@@ -1923,6 +1930,78 @@ export function createVaultwardenAdapter(
     roles: VAULTWARDEN_ROLES,
     ruleMetadataLists: ["collections"],
 
+    async listResources(ctx, resourceOptions = {}) {
+      const [collections, rawMembers, vercelCollectionId] = await Promise.all([
+        listCollectionsWithClient(client, ctx),
+        resourceOptions.includeMembers
+          ? client.listRawMembers(ctx)
+          : Promise.resolve(null),
+        ctx.secrets
+          .getSecret(
+            "vaultwarden.vercel_collection_id",
+            "VAULTWARDEN_VERCEL_COLLECTION_ID",
+          )
+          .catch(() => null),
+      ])
+      const normalizedVercelId =
+        typeof vercelCollectionId === "string" && vercelCollectionId.trim()
+          ? vercelCollectionId.trim().toLowerCase()
+          : null
+
+      const membersByCollection = new Map<
+        string,
+        { identifier: string; role?: string }[]
+      >()
+      if (rawMembers) {
+        for (const member of rawMembers) {
+          if (mapVaultwardenMemberStatus(member.status) === "inactive") continue
+          const email =
+            typeof member.email === "string"
+              ? normalizeIdentifier(member.email)
+              : ""
+          if (!email) continue
+          for (const col of normalizeCollections(member.collections)) {
+            const colKey = col.id.toLowerCase()
+            const list = membersByCollection.get(colKey) ?? []
+            list.push({
+              identifier: email,
+              role: deriveCollectionMemberRole(member, col),
+            })
+            membersByCollection.set(colKey, list)
+          }
+        }
+      }
+
+      const resources = []
+      for (const col of collections) {
+        const key = typeof col.id === "string" ? col.id.trim() : ""
+        if (!key) continue
+        const rawName = typeof col.name === "string" ? col.name.trim() : ""
+        const externalId =
+          typeof col.externalId === "string" ? col.externalId.trim() : ""
+        const plaintextName =
+          rawName && !isBitwardenCipherString(rawName) ? rawName : null
+        const name =
+          plaintextName ??
+          (externalId || null) ??
+          (normalizedVercelId && key.toLowerCase() === normalizedVercelId
+            ? "Vercel"
+            : null)
+        const members = rawMembers
+          ? (membersByCollection.get(key.toLowerCase()) ?? [])
+          : undefined
+        resources.push({
+          key,
+          name,
+          description: null,
+          memberCount: members ? members.length : null,
+          ...(members ? { members } : {}),
+        })
+      }
+
+      return { kind: "collection" as const, resources }
+    },
+
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
       const members = await client.listRawMembers(ctx)
       const records: ActualAccessRecord[] = []
@@ -1947,7 +2026,7 @@ export function createVaultwardenAdapter(
       ctx: AdapterContext,
     ): Promise<AccessDiff> {
       const actual = await adapter.listAccess(ctx)
-      return computeAccessDiff({
+      const diff = computeAccessDiff({
         adapterId: VAULTWARDEN_ADAPTER_ID,
         identityKey: adapter.identityKey,
         desired,
@@ -1978,6 +2057,63 @@ export function createVaultwardenAdapter(
           return false
         },
       })
+
+      // Also detect missing rule-requested collections for existing non-accessAll
+      // members whose org role already matches, so adding a collection to a rule
+      // plans an update rather than appearing unchanged.
+      const actualByEmail = new Map<string, ActualAccessRecord>()
+      for (const record of actual) {
+        if (record.status === "inactive") continue
+        const key = normalizeIdentifier(record.email ?? record.externalId)
+        if (key) actualByEmail.set(key, record)
+      }
+      const alreadyActioned = new Set(
+        [...diff.toGrant, ...diff.toUpdate, ...diff.toRevoke].map((item) =>
+          normalizeIdentifier(item.identifier),
+        ),
+      )
+      const protectedSkipped = new Set(
+        diff.protectedSkipped.map(normalizeIdentifier),
+      )
+      for (const entry of desired) {
+        const email = normalizeIdentifier(entry.email)
+        if (!email || alreadyActioned.has(email) || protectedSkipped.has(email)) {
+          continue
+        }
+        const requested = extractRequestedCollections(entry.metadata)
+        if (requested.length === 0) continue
+        const record = actualByEmail.get(email)
+        if (!record) continue
+        const rawMember = record.raw as VaultwardenPublicMember | undefined
+        if (isProtected(email, record.role, rawMember)) continue
+        if (rawMember && resolveMemberAccessAll(rawMember)) continue
+        const currentIds = new Set(
+          normalizeCollections(rawMember?.collections).map((col) =>
+            col.id.toLowerCase(),
+          ),
+        )
+        const missing = requested.filter(
+          (col) => !currentIds.has(col.id.toLowerCase()),
+        )
+        if (missing.length === 0) continue
+        diff.toUpdate.push({
+          action: "update",
+          memberId: entry.memberId,
+          identifier: email,
+          externalId: record.externalId,
+          currentRole: record.role,
+          desiredRole: entry.targetRole,
+          reason: `Add ${missing.length} Vaultwarden ${missing.length === 1 ? "collection" : "collections"}`,
+          requiresApproval: false,
+          metadata: {
+            ...(entry.metadata ?? {}),
+            collections: requested,
+          },
+        })
+        diff.unchangedCount = Math.max(0, diff.unchangedCount - 1)
+      }
+
+      return diff
     },
 
     async grantAccess(

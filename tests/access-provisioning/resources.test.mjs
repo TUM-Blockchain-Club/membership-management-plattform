@@ -8,6 +8,7 @@ import { loadProvisioningModule } from './contract.helper.mjs'
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
 const { createGoogleWorkspaceAdapter } = loadProvisioningModule('adapters/google-workspace/index.ts')
 const { createGitHubAdapter } = loadProvisioningModule('adapters/github/index.ts')
+const { createVaultwardenAdapter } = loadProvisioningModule('adapters/vaultwarden/index.ts')
 
 const { privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -147,5 +148,83 @@ describe('GitHub', () => {
         { key: 'board-members', name: 'Board members', description: 'Board', memberCount: 0, members: [] },
       ],
     })
+  })
+})
+
+describe('Vaultwarden', () => {
+  const VERCEL_COL = '7fd32f0d-8a34-45a9-800e-03572674a15f'
+  const IT_COL = 'b0972292-3eb2-41f5-9433-bf96d63d9d7f'
+  const PLAIN_COL = '4d410eb4-f072-408e-891a-7164fd63f37b'
+
+  function fakeVaultwarden() {
+    const fetchFn = async (url, init = {}) => {
+      const parsed = new URL(url)
+      const method = (init.method ?? 'GET').toUpperCase()
+      if (method === 'POST' && parsed.pathname === '/identity/connect/token') {
+        return json({ access_token: 'vw-token', expires_in: 3600 })
+      }
+      if (parsed.pathname === '/api/organizations/org-1/collections') {
+        return json({
+          data: [
+            { id: VERCEL_COL, name: '2.iv1111==|ct1111==|mac1111==', externalId: null },
+            { id: IT_COL, name: '2.iv2222==|ct2222==|mac2222==', externalId: null },
+            { id: PLAIN_COL, name: 'Marketing', externalId: null },
+          ],
+        })
+      }
+      if (parsed.pathname === '/api/organizations/org-1/users') {
+        return json({
+          data: [
+            { id: 'u-1', email: 'Ada@tum-blockchain.com', type: 2, status: 2, collections: [{ id: IT_COL, readOnly: true, hidePasswords: false, manage: false }] },
+            { id: 'u-2', email: 'boss@tum-blockchain.com', type: 1, status: 2, collections: [] },
+            { id: 'u-3', email: 'revoked@tum-blockchain.com', type: 2, status: -1, collections: [{ id: IT_COL, readOnly: false, hidePasswords: false, manage: false }] },
+          ],
+        })
+      }
+      throw new Error(`Unexpected request ${method} ${url}`)
+    }
+    return { fetchFn }
+  }
+
+  const ctx = {
+    secrets: createInMemorySecretProvider({
+      'vaultwarden.base_url': 'https://vault.example.test',
+      'vaultwarden.client_id': 'user.00000000-0000-4000-8000-000000000001',
+      'vaultwarden.client_secret': 'secret',
+      'vaultwarden.organization_id': 'org-1',
+      'vaultwarden.vercel_collection_id': VERCEL_COL,
+    }),
+  }
+
+  test('lists collections, avoids leaking ciphertext as names, labels Vercel, and maps members', async () => {
+    const adapter = createVaultwardenAdapter(fakeVaultwarden())
+    const result = await adapter.listResources(ctx, { includeMembers: true })
+    assert.deepEqual(result, {
+      kind: 'collection',
+      resources: [
+        { key: VERCEL_COL, name: 'Vercel', description: null, memberCount: 0, members: [] },
+        { key: IT_COL, name: null, description: null, memberCount: 1, members: [{ identifier: 'ada@tum-blockchain.com', role: 'read_only' }] },
+        { key: PLAIN_COL, name: 'Marketing', description: null, memberCount: 0, members: [] },
+      ],
+    })
+  })
+
+  test('plans an update when an existing Vaultwarden user is missing a rule-assigned collection', async () => {
+    const adapter = createVaultwardenAdapter(fakeVaultwarden())
+    const diff = await adapter.dryRunDiff(
+      [
+        { memberId: 1, email: 'ada@tum-blockchain.com', targetRole: 'user', metadata: { collections: [IT_COL, PLAIN_COL] } },
+        { memberId: 2, email: 'boss@tum-blockchain.com', targetRole: 'admin', metadata: { collections: [PLAIN_COL] } },
+      ],
+      ctx,
+    )
+    // Ada already has role user + IT_COL, so only missing PLAIN_COL triggers an update.
+    // Boss is admin (accessAll), so no collection update is planned.
+    assert.equal(diff.toUpdate.length, 1)
+    assert.equal(diff.toUpdate[0].identifier, 'ada@tum-blockchain.com')
+    assert.equal(diff.toUpdate[0].currentRole, 'user')
+    assert.equal(diff.toUpdate[0].desiredRole, 'user')
+    assert.match(diff.toUpdate[0].reason, /Add 1 Vaultwarden collection/)
+    assert.equal(diff.unchangedCount, 1)
   })
 })

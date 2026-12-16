@@ -129,7 +129,7 @@ export async function refreshAccessResources(platformId: string, signal?: AbortS
       platform_id: platformId,
       kind,
       resource_key: existing?.resource_key ?? key,
-      name: resource.name ?? null,
+      name: resource.name ?? existing?.name ?? null,
       description: resource.description ?? null,
       member_count: resource.members?.length ?? resource.memberCount ?? null,
       hidden: existing ? existing.hidden : firstRead && HIDE_UNLISTED_ON_FIRST_READ.has(platformId),
@@ -195,6 +195,40 @@ export async function refreshAccessResources(platformId: string, signal?: AbortS
   )
 
   return toList(platformId, kind, await readStored(client, platformId, kind))
+}
+
+/** Saves a human-readable label for a stored resource (useful when a platform encrypts names, e.g. Vaultwarden). */
+export async function renameAccessResource(platformId: string, body: unknown): Promise<AccessResourceList> {
+  const session = await requireAccessOverviewSession()
+  if (!session.signedIn) {
+    throw new AccessOverviewError('Naming items needs a signed-in session.', 403)
+  }
+  const { kind } = resourceAdapter(platformId)
+  const input = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
+  const key = typeof input.key === 'string' ? input.key.trim() : ''
+  if (!key) throw new AccessOverviewError('Choose an item to name.', 400)
+  if (input.name !== null && input.name !== undefined && typeof input.name !== 'string') {
+    throw new AccessOverviewError('Name must be text.', 400)
+  }
+  const trimmedName = typeof input.name === 'string' ? input.name.trim() : ''
+  if (trimmedName.length > 120) throw new AccessOverviewError('Name can have at most 120 characters.', 400)
+  const nextName = trimmedName || null
+
+  const before = await readStored(session.client, platformId, kind)
+  const existing = before.resources.find((resource) => resource.resource_key.toLowerCase() === key.toLowerCase())
+  if (!existing) throw new AccessOverviewError('Item not found.', 404)
+
+  const store = getSupabaseAdminClient()
+  if (!store) throw new AccessOverviewError('The server cannot save the name.', 503)
+  const { error } = await store
+    .from('access_provisioning_resources')
+    .update({ name: nextName } as never)
+    .eq('platform_id', platformId)
+    .eq('kind', kind)
+    .eq('resource_key', existing.resource_key)
+  if (error) throw new ResourceStoreError('access_provisioning_resources', error.code)
+
+  return toList(platformId, kind, await readStored(session.client, platformId, kind))
 }
 
 /** Maps an error to a response. Logs only the error type and database code. */

@@ -3,12 +3,13 @@
 import { useRef, useState, type RefObject } from 'react'
 import useSWR from 'swr'
 import { toast } from 'sonner'
-import { ArrowLeftIcon, InfoIcon, RefreshCwIcon, RotateCcwIcon, ShieldIcon, TriangleAlertIcon } from 'lucide-react'
+import { ArrowLeftIcon, InfoIcon, PencilIcon, RefreshCwIcon, RotateCcwIcon, ShieldIcon, TriangleAlertIcon } from 'lucide-react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
@@ -88,10 +89,10 @@ const editableLists = (platform: RulebookPlatform, rule: RulebookRule | undefine
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
 
-function describeSummary(platform: RulebookPlatform, summary: AccessSummary) {
+function describeSummary(platform: RulebookPlatform, summary: AccessSummary, nameOf?: (key: string) => string) {
   const value = summary.role ? roleLabel(platform, summary.role) : NO_ACCESS_LABEL
   if (!summary.source) return summary.role ? value : `${NO_ACCESS_LABEL}, as no rule applies`
-  const lists = Object.values(summary.lists).flat()
+  const lists = Object.values(summary.lists).flat().map((item) => nameOf?.(item) ?? item)
   return `${value}, from ${summary.source}${lists.length ? ` (${lists.join(', ')})` : ''}`
 }
 
@@ -183,15 +184,31 @@ function useResources(platform: RulebookPlatform) {
     }
   }
 
+  async function renameResource(key: string, name: string | null) {
+    if (!url) return
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key, name }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(30_000),
+    })
+    const payload = await response.json().catch(() => null)
+    if (!response.ok || !payload) throw new Error(payload?.error || 'Could not save the name.')
+    await mutate(payload as AccessResourceList, { revalidate: false })
+  }
+
   const options: ListOption[] | undefined =
     data && data.readAt !== null
-      ? data.resources.map((resource) => ({
-          value: resource.key,
-          label: resource.name,
-          description: resource.memberCount !== null ? `${resource.memberCount} in it` : resource.description,
-        }))
+      ? data.resources
+          .map((resource) => ({
+            value: resource.key,
+            label: resource.name,
+            description: resource.memberCount !== null ? `${resource.memberCount} in it` : resource.description,
+          }))
+          .sort((a, b) => (a.label ?? a.value).localeCompare(b.label ?? b.value))
       : undefined
-  return { url, data, error, options, reading, readFromPlatform }
+  return { url, data, error, options, reading, readFromPlatform, renameResource }
 }
 
 function RuleEditorForm({ platform, row, rule, cell, followers = [], onSaved, onReload }: EditorProps) {
@@ -229,6 +246,9 @@ function RuleEditorForm({ platform, row, rule, cell, followers = [], onSaved, on
   const needsChoice = !rule && draft.choice === NOT_SET && !(isMember && addsLists)
   const title = `${platform.name} · ${row.label}`
   const memberships = isMember ? resources.data?.memberships[row.subjectValue] : undefined
+  const resourceNameByKey = new Map(
+    (resources.data?.resources ?? []).map((resource) => [resource.key.toLowerCase(), resource.name?.trim() || resource.key]),
+  )
 
   const change: RuleChange = {
     platformId: platform.id,
@@ -317,10 +337,10 @@ function RuleEditorForm({ platform, row, rule, cell, followers = [], onSaved, on
                   {cell.withoutGrant ? 'Overridden by a personal grant' : cell.differs ? 'Differs from what it inherits' : 'Inherited access'}
                 </AlertTitle>
                 <AlertDescription>
-                  <p>Without this rule: {describeSummary(platform, cell.inherited)}.</p>
-                  {(rule?.enabled || (cell.differs && !cell.withoutGrant)) && <p>With it: {describeSummary(platform, cell.effective)}.</p>}
+                  <p>Without this rule: {describeSummary(platform, cell.inherited, (key) => resourceNameByKey.get(key.toLowerCase()) ?? key)}.</p>
+                  {(rule?.enabled || (cell.differs && !cell.withoutGrant)) && <p>With it: {describeSummary(platform, cell.effective, (key) => resourceNameByKey.get(key.toLowerCase()) ?? key)}.</p>}
                   {cell.withoutGrant && (
-                    <p>By the rules alone: {describeSummary(platform, cell.withoutGrant)}. Personal grants can&apos;t be edited here.</p>
+                    <p>By the rules alone: {describeSummary(platform, cell.withoutGrant, (key) => resourceNameByKey.get(key.toLowerCase()) ?? key)}. Personal grants can&apos;t be edited here.</p>
                   )}
                 </AlertDescription>
                 {isMember && rule && (
@@ -397,7 +417,14 @@ function RuleEditorForm({ platform, row, rule, cell, followers = [], onSaved, on
 
             {listKeys.length > 0 && !noAccess && <FieldSeparator />}
             {listKeys.length > 0 && !noAccess && resources.url && (
-              <ResourceStatus platform={platform} list={resources.data} loading={!resources.data && !resources.error} reading={resources.reading} onRead={resources.readFromPlatform} />
+              <ResourceStatus
+                platform={platform}
+                list={resources.data}
+                loading={!resources.data && !resources.error}
+                reading={resources.reading}
+                onRead={resources.readFromPlatform}
+                onRename={resources.renameResource}
+              />
             )}
             {isMember && listKeys.length > 0 && !noAccess && (
               <Field orientation="horizontal">
@@ -430,7 +457,7 @@ function RuleEditorForm({ platform, row, rule, cell, followers = [], onSaved, on
             ))}
             {memberships && (
               <p className="text-xs text-muted-foreground">
-                On {platform.name} when last read: {memberships.length ? memberships.join(', ') : 'none'}.
+                On {platform.name} when last read: {memberships.length ? memberships.map((key) => resourceNameByKey.get(key.toLowerCase()) ?? key).join(', ') : 'none'}.
               </p>
             )}
 
@@ -505,27 +532,115 @@ function ResourceStatus({
   loading,
   reading,
   onRead,
+  onRename,
 }: {
   platform: RulebookPlatform
   list: AccessResourceList | undefined
   loading: boolean
   reading: boolean
   onRead: () => void
+  onRename: (key: string, name: string | null) => Promise<void>
 }) {
   const kind = list?.kind ?? 'group'
+  const canName = kind === 'collection' && (list?.resources.length ?? 0) > 0
+  const [naming, setNaming] = useState(false)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [savingKey, setSavingKey] = useState<string | null>(null)
+
+  async function saveName(key: string) {
+    const raw = drafts[key] ?? ''
+    setSavingKey(key)
+    try {
+      await onRename(key, raw.trim() || null)
+      toast.success('Collection name saved.')
+    } catch (renameError) {
+      toast.error(renameError instanceof Error ? renameError.message : 'Could not save the name.')
+    } finally {
+      setSavingKey(null)
+    }
+  }
+
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
-      <p className="text-muted-foreground">
-        {loading
-          ? `Loading the ${kind}s…`
-          : list?.readAt
-            ? `${list.resources.length} ${kind}s, read from ${platform.name} ${formatCheckTime(list.readAt)}.`
-            : `The ${kind}s haven't been read from ${platform.name} yet, so they are typed by hand.`}
-      </p>
-      <Button size="sm" variant="outline" onClick={onRead} disabled={reading} aria-busy={reading}>
-        {reading ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />}
-        {list?.readAt ? 'Read again' : `Read from ${platform.name}`}
-      </Button>
+    <div className="flex flex-col gap-3 rounded-md border p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-muted-foreground">
+          {loading
+            ? `Loading the ${kind}s…`
+            : list?.readAt
+              ? `${list.resources.length} ${kind}s, read from ${platform.name} ${formatCheckTime(list.readAt)}.`
+              : `The ${kind}s haven't been read from ${platform.name} yet, so they are typed by hand.`}
+        </p>
+        <div className="flex items-center gap-2">
+          {canName && (
+            <Button
+              size="sm"
+              variant="ghost"
+              type="button"
+              onClick={() => {
+                if (!naming && list) {
+                  setDrafts(Object.fromEntries(list.resources.map((resource) => [resource.key, resource.name ?? ''])))
+                }
+                setNaming((open) => !open)
+              }}
+            >
+              <PencilIcon data-icon="inline-start" aria-hidden="true" />
+              {naming ? 'Hide names' : 'Name collections'}
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={onRead} disabled={reading} aria-busy={reading}>
+            {reading ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />}
+            {list?.readAt ? 'Read again' : `Read from ${platform.name}`}
+          </Button>
+        </div>
+      </div>
+      {naming && list && (
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <p className="text-xs text-muted-foreground">
+            {platform.name} encrypts collection names. Label each collection ID here once so it is easy to pick.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {list.resources.map((resource) => {
+              const current = resource.name ?? ''
+              const draftValue = drafts[resource.key] ?? current
+              const changed = draftValue.trim() !== current.trim()
+              const isSaving = savingKey === resource.key
+              return (
+                <li key={resource.key} className="flex flex-col gap-1">
+                  <span className="truncate font-mono text-xs text-muted-foreground" title={resource.key}>
+                    {resource.key}
+                    {resource.memberCount !== null ? ` · ${resource.memberCount} in it` : ''}
+                  </span>
+                  <div className="flex gap-2">
+                    <Input
+                      value={draftValue}
+                      placeholder="Collection name (e.g. Board, IT, Marketing)"
+                      aria-label={`Name for collection ${resource.key}`}
+                      onChange={(event) => setDrafts((prev) => ({ ...prev, [resource.key]: event.target.value }))}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && changed && !isSaving) {
+                          event.preventDefault()
+                          void saveName(resource.key)
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={!changed || isSaving}
+                      aria-busy={isSaving}
+                      onClick={() => void saveName(resource.key)}
+                    >
+                      {isSaving && <Spinner data-icon="inline-start" />}
+                      Save
+                    </Button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
@@ -550,7 +665,7 @@ function ReviewStep({
     { label: 'Gain access', value: counts.gain },
     { label: 'Lose access', value: counts.lose },
     { label: 'Change role', value: counts.role },
-    { label: 'Change groups or teams', value: counts.details },
+    { label: 'Change groups, teams or collections', value: counts.details },
   ]
 
   return (

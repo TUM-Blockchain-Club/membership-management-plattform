@@ -116,8 +116,14 @@ const route = load('app/api/access-resources/[platform]/route.ts', {
   'next/server': { NextResponse: { json: Response.json } },
   '@/lib/server/accessResources': resources,
 })
-const call = (method, platform = 'google-workspace') =>
-  route[method](new Request(`http://localhost/api/access-resources/${platform}`, { method }), { params: Promise.resolve({ platform }) })
+const call = (method, platform = 'google-workspace', body) =>
+  route[method](
+    new Request(`http://localhost/api/access-resources/${platform}`, {
+      method,
+      ...(body !== undefined ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    }),
+    { params: Promise.resolve({ platform }) },
+  )
 
 test.beforeEach(() => {
   session = { user: { id: 'u' }, allowed: true }
@@ -190,4 +196,27 @@ test('a platform that cannot be read keeps the stored list and says so, without 
   assert.match(body.error, /last one stored/)
   assert.doesNotMatch(JSON.stringify(body), /remote details/)
   assert.deepEqual(writes, [])
+})
+
+test('PATCH renames a stored resource and preserves the label when a later read returns no name', async () => {
+  const renamed = await call('PATCH', 'google-workspace', { key: 'members@tum-blockchain.com', name: 'Club Members' })
+  assert.equal(renamed.status, 200)
+  const afterRename = await renamed.json()
+  assert.equal(afterRename.resources.find((r) => r.key === 'members@tum-blockchain.com').name, 'Club Members')
+
+  // Simulate a platform with encrypted names returning name: null on refresh.
+  const original = google.listResources
+  google.listResources = async () => ({
+    kind: 'group',
+    resources: [{ key: 'members@tum-blockchain.com', name: null, members: [] }],
+  })
+  try {
+    const refreshed = await (await call('POST')).json()
+    assert.equal(refreshed.resources.find((r) => r.key === 'members@tum-blockchain.com').name, 'Club Members')
+  } finally {
+    google.listResources = original
+  }
+
+  assert.equal((await call('PATCH', 'google-workspace', { key: '', name: 'x' })).status, 400)
+  assert.equal((await call('PATCH', 'google-workspace', { key: 'missing@tum-blockchain.com', name: 'x' })).status, 404)
 })

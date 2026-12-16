@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { describeAccessResourcesError, loadAccessResources, refreshAccessResources } from '@/lib/server/accessResources'
+import { describeAccessResourcesError, loadAccessResources, refreshAccessResources, renameAccessResource } from '@/lib/server/accessResources'
 
 export const maxDuration = 60
 
@@ -24,6 +24,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ pla
     return NextResponse.json(await refreshAccessResources(platform, request.signal), { headers })
   } catch (error) {
     const { status, message } = describeAccessResourcesError(error, 'refresh')
+    return NextResponse.json({ error: message }, { status, headers })
+  }
+}
+
+// Saves a human-readable label for a stored resource (e.g. an encrypted Vaultwarden collection).
+export async function PATCH(request: Request, { params }: { params: Promise<{ platform: string }> }) {
+  try {
+    const { platform } = await params
+    const body = await request.json().catch(() => undefined)
+    return NextResponse.json(await renameAccessResource(platform, body), { headers })
+  } catch (error) {
+    const { status, message } = describeAccessResourcesError(error, 'rename')
     return NextResponse.json({ error: message }, { status, headers })
   }
 }
