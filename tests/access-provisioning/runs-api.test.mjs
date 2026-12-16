@@ -24,6 +24,10 @@ const fakeOrchestrator = {
   executeRun: async (id, by) => { calls.push(['execute', id, by]); if (failWith) throw failWith; return { run: { platform_ids: ['github'] } } },
   cancelRun: async (id, by) => { calls.push(['cancel', id, by]); return { run: {}, cancelledActions: 0 } },
   decideAction: async (id, decision, decider) => { calls.push(['decide', id, decision, decider]); return { id } },
+  decideActions: async (ids, decision, decider) => {
+    calls.push(['decide-batch', ids, decision, decider])
+    return { decided: ids.map((id) => ({ id })), refused: [] }
+  },
   completeManualAction: async (id, by) => { calls.push(['done', id, by]); return { id } },
   listActions: async (statuses, options) => { calls.push(['actions', statuses, options]); return [{ id: 'a', status: 'pending_approval' }] },
   listRuns: async () => [{ id: 'r1', status: 'executing' }, { id: 'r2', status: 'planned' }],
@@ -76,9 +80,11 @@ const execute = route('app/api/access-provisioning/runs/[id]/execute/route.ts')
 const cancel = route('app/api/access-provisioning/runs/[id]/cancel/route.ts')
 const actions = route('app/api/access-provisioning/actions/route.ts')
 const decision = route('app/api/access-provisioning/actions/[id]/decision/route.ts')
+const batchDecision = route('app/api/access-provisioning/actions/batch-decision/route.ts')
 const done = route('app/api/access-provisioning/actions/[id]/done/route.ts')
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e'
+const ID2 = '1f8fad5b-d9cb-469f-a165-70867728950e'
 const ctx = (id = ID) => ({ params: Promise.resolve({ id }) })
 const post = (body) => new Request('http://localhost/api/access-provisioning/runs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 const MEMBER = { id: 145, 'TBC Email': 'me@tum-blockchain.com', 'University Email': 'me@tum.de', GitHub: '@me-gh' }
@@ -88,6 +94,7 @@ const everyWrite = () => [
   execute.POST(post({}), ctx()),
   cancel.POST(post({}), ctx()),
   decision.POST(post({ decision: 'approve' }), ctx()),
+  batchDecision.POST(post({ actionIds: [ID], decision: 'approve' })),
   done.POST(post({}), ctx()),
 ]
 const everyRead = () => [runs.GET(), actions.GET(new Request('http://localhost/api/access-provisioning/actions'))]
@@ -186,4 +193,30 @@ test('interrupted changes can be listed, newest first', async () => {
   assert.equal(response.status, 200)
   const [, statuses, options] = calls.find(([name]) => name === 'actions')
   assert.deepEqual(JSON.parse(JSON.stringify([statuses, options])), [['failed'], { errorCode: 'interrupted', newestFirst: true, limit: 50 }])
+})
+
+test('batch decisions validate ids and decisions, deduplicate, and format outcomes', async () => {
+  for (const body of [{}, { actionIds: [], decision: 'approve' }, { actionIds: ['not-a-uuid'], decision: 'approve' }, { actionIds: [ID], decision: 'maybe' }]) {
+    assert.equal((await batchDecision.POST(post(body))).status, 400)
+  }
+  assert.equal(calls.some(([name]) => name === 'decide-batch'), false)
+
+  const response = await batchDecision.POST(post({ actionIds: [ID.toUpperCase(), ID2, ID], decision: 'approve' }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { decidedIds: [ID, ID2], refused: [] })
+  const [, ids, chosen, decider] = calls.find(([name]) => name === 'decide-batch')
+  assert.deepEqual(JSON.parse(JSON.stringify([ids, chosen, decider.memberId])), [[ID, ID2], 'approve', 145])
+
+  assert.deepEqual(JSON.parse(JSON.stringify(shared.describeBatchDecisionResult('approve', 2, { decidedIds: [ID, ID2], refused: [] }))), {
+    ok: true,
+    message: '2 changes approved.',
+  })
+  assert.deepEqual(JSON.parse(JSON.stringify(shared.describeBatchDecisionResult('approve', 3, { decidedIds: [ID, ID2], refused: [{ id: 'x', code: 'self_approval' }] }))), {
+    ok: true,
+    message: '2 of 3 changes approved; 1 other could not be approved.',
+  })
+  assert.deepEqual(JSON.parse(JSON.stringify(shared.describeBatchDecisionResult('approve', 1, { decidedIds: [], refused: [{ id: ID, code: 'not_pending' }] }))), {
+    ok: false,
+    message: 'None of the selected changes could be approved.',
+  })
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { use, useCallback, useEffect, useMemo, useState } from 'react'
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckIcon, CircleCheckIcon, PlayIcon, RefreshCwIcon, UserMinusIcon, WorkflowIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { DashboardContext } from '@/app/dashboard/DashboardContext'
@@ -19,8 +19,10 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   INTERRUPTED_MESSAGE,
@@ -28,10 +30,12 @@ import {
   MANUAL_INSTRUCTIONS,
   RUN_STATUS_LABELS,
   RUN_TRIGGER_LABELS,
-  describeProcessResult,
   WRITE_BLOCK_MESSAGES,
+  describeBatchDecisionResult,
+  describeProcessResult,
   sendRunRequest,
   type ApproveMemberResponse,
+  type BatchDecideResponse,
   type CancelResponse,
   type ExecuteResponse,
   type LifecycleSummary,
@@ -51,6 +55,8 @@ type Loaded = {
   writeStatus: Record<string, WriteBlock | null>
 }
 
+type PendingActionKind = 'approve' | 'reject' | 'done'
+
 function NothingHere({ title, description }: { title: string; description: string }) {
   return (
     <Empty className="border">
@@ -63,63 +69,149 @@ function NothingHere({ title, description }: { title: string; description: strin
   )
 }
 
-function WaitingForApproval({ actions, members, busy, decide }: {
+function personLabelFor(action: PlannedAction, members: MemberNames) {
+  const name = action.member_id === null ? null : members.get(action.member_id)?.Name?.trim() || null
+  return name ?? action.identifier.split('|')[0]
+}
+
+function WaitingForApproval({
+  actions,
+  members,
+  pendingActions,
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
+  onClearSelection,
+  decide,
+  approveSelected,
+}: {
   actions: PlannedAction[]
   members: MemberNames
-  busy: string | null
+  pendingActions: ReadonlyMap<string, PendingActionKind>
+  selectedIds: ReadonlySet<string>
+  onToggleSelect: (actionId: string, checked: boolean) => void
+  onToggleSelectAll: (ids: string[], checked: boolean) => void
+  onClearSelection: () => void
   decide: (action: PlannedAction, decision: 'approve' | 'reject') => void
+  approveSelected: (selected: PlannedAction[]) => void
 }) {
+  const selectableActions = useMemo(
+    () => actions.filter((action) => action.approvalBlocked !== 'self_approval' && !pendingActions.has(action.id)),
+    [actions, pendingActions],
+  )
+  const selectedActions = useMemo(
+    () => selectableActions.filter((action) => selectedIds.has(action.id)),
+    [selectableActions, selectedIds],
+  )
+  const allSelected = selectableActions.length > 0 && selectedActions.length === selectableActions.length
+
   if (actions.length === 0) return <NothingHere title="Nothing is waiting" description="Revokes and privileged changes appear here after a plan." />
   return (
-    <Table className="min-w-[40rem]" containerClassName="max-h-[28rem] rounded-md border">
-      <TableHeader className="sticky top-0 z-10 bg-card">
-        <TableRow>
-          <TableHead scope="col">Person</TableHead>
-          <TableHead scope="col">Platform</TableHead>
-          <TableHead scope="col">Change</TableHead>
-          <TableHead scope="col">Why approval</TableHead>
-          <TableHead scope="col"><span className="sr-only">Decision</span></TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {actions.map((action) => (
-          <TableRow key={action.id}>
-            <TableCell className="whitespace-normal"><ChangePerson action={action} members={members} /></TableCell>
-            <TableCell>{platformName(action.platform_id)}</TableCell>
-            <TableCell className="whitespace-normal text-muted-foreground">{describeChange(action)}</TableCell>
-            <TableCell className="whitespace-normal text-xs text-muted-foreground">{describeReasons(action)}</TableCell>
-            <TableCell className="text-right">
-              <div className="flex flex-col items-end gap-1">
-                <div className="flex gap-1">
-                  <Button
-                    size="xs"
-                    disabled={busy !== null || action.approvalBlocked === 'self_approval'}
-                    onClick={() => decide(action, 'approve')}
-                  >
-                    <CheckIcon aria-hidden />Approve
-                  </Button>
-                  <Button variant="outline" size="xs" disabled={busy !== null} onClick={() => decide(action, 'reject')}>
-                    <XIcon aria-hidden />Reject
-                  </Button>
-                </div>
-                {action.approvalBlocked === 'self_approval' && (
-                  <span className="text-xs text-muted-foreground">Another manager must approve your own access.</span>
-                )}
-              </div>
-            </TableCell>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {selectedActions.length === 0
+            ? 'Select changes to approve in a batch.'
+            : `${selectedActions.length} of ${selectableActions.length} selected`}
+        </span>
+        <div className="flex items-center gap-2">
+          {selectedActions.length > 0 && (
+            <Button variant="ghost" size="xs" onClick={onClearSelection}>
+              Clear
+            </Button>
+          )}
+          <Button
+            size="xs"
+            disabled={selectedActions.length === 0}
+            onClick={() => approveSelected(selectedActions)}
+          >
+            <CheckIcon aria-hidden />
+            Approve selected{selectedActions.length > 0 ? ` (${selectedActions.length})` : ''}
+          </Button>
+        </div>
+      </div>
+      <Table className="min-w-[42rem]" containerClassName="max-h-[28rem] rounded-md border">
+        <TableHeader className="sticky top-0 z-10 bg-card">
+          <TableRow>
+            <TableHead scope="col" className="w-10">
+              <Checkbox
+                checked={allSelected}
+                disabled={selectableActions.length === 0}
+                onCheckedChange={(checked) => onToggleSelectAll(selectableActions.map((action) => action.id), checked === true)}
+                aria-label="Select all approvable changes"
+              />
+            </TableHead>
+            <TableHead scope="col">Person</TableHead>
+            <TableHead scope="col">Platform</TableHead>
+            <TableHead scope="col">Change</TableHead>
+            <TableHead scope="col">Why approval</TableHead>
+            <TableHead scope="col"><span className="sr-only">Decision</span></TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {actions.map((action) => {
+            const rowPending = pendingActions.get(action.id)
+            const isSelfBlocked = action.approvalBlocked === 'self_approval'
+            const isSelected = !rowPending && !isSelfBlocked && selectedIds.has(action.id)
+            return (
+              <TableRow
+                key={action.id}
+                data-state={isSelected ? 'selected' : undefined}
+                className={rowPending ? 'opacity-60' : undefined}
+              >
+                <TableCell className="w-10">
+                  <Checkbox
+                    checked={isSelected}
+                    disabled={Boolean(rowPending) || isSelfBlocked}
+                    onCheckedChange={(checked) => onToggleSelect(action.id, checked === true)}
+                    aria-label={`Select ${platformName(action.platform_id)} change for ${personLabelFor(action, members)}`}
+                  />
+                </TableCell>
+                <TableCell className="whitespace-normal"><ChangePerson action={action} members={members} /></TableCell>
+                <TableCell>{platformName(action.platform_id)}</TableCell>
+                <TableCell className="whitespace-normal text-muted-foreground">{describeChange(action)}</TableCell>
+                <TableCell className="whitespace-normal text-xs text-muted-foreground">{describeReasons(action)}</TableCell>
+                <TableCell className="text-right">
+                  <div className="flex flex-col items-end gap-1">
+                    <div className="flex gap-1">
+                      <Button
+                        size="xs"
+                        disabled={Boolean(rowPending) || isSelfBlocked}
+                        aria-busy={rowPending === 'approve'}
+                        onClick={() => decide(action, 'approve')}
+                      >
+                        {rowPending === 'approve' ? <Spinner data-icon="inline-start" /> : <CheckIcon aria-hidden />}Approve
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        disabled={Boolean(rowPending)}
+                        aria-busy={rowPending === 'reject'}
+                        onClick={() => decide(action, 'reject')}
+                      >
+                        {rowPending === 'reject' ? <Spinner data-icon="inline-start" /> : <XIcon aria-hidden />}Reject
+                      </Button>
+                    </div>
+                    {isSelfBlocked && (
+                      <span className="text-xs text-muted-foreground">Another manager must approve your own access.</span>
+                    )}
+                  </div>
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+    </div>
   )
 }
 
-/** Members with removals waiting, usually because they left. One confirmation approves them all. */
-function LeavingMembers({ actions, members, busy, approveAll }: {
+/** Members with removals waiting, usually because they left. One click approves them all. */
+function LeavingMembers({ actions, members, pendingMembers, approveAll }: {
   actions: PlannedAction[]
   members: MemberNames
-  busy: string | null
-  approveAll: (memberId: number, count: number) => void
+  pendingMembers: ReadonlySet<number>
+  approveAll: (memberId: number, removals: PlannedAction[]) => void
 }) {
   const byMember = useMemo(() => {
     const groups = new Map<number, PlannedAction[]>()
@@ -137,32 +229,23 @@ function LeavingMembers({ actions, members, busy, approveAll }: {
         {byMember.map(([memberId, removals]) => {
           const name = members.get(memberId)?.Name?.trim() || removals[0].identifier.split('|')[0]
           const platforms = [...new Set(removals.map((removal) => platformName(removal.platform_id)))].join(', ')
+          const isPending = pendingMembers.has(memberId)
           return (
             <li key={memberId} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-col">
                 <span className="font-medium break-words">{name}</span>
                 <span className="text-xs text-muted-foreground">{removals.length} {removals.length === 1 ? 'removal' : 'removals'}: {platforms}</span>
               </div>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="outline" size="xs" disabled={busy !== null} className="self-start sm:self-auto">
-                    <UserMinusIcon aria-hidden />Approve all for this member
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Approve {removals.length} {removals.length === 1 ? 'removal' : 'removals'} for {name}?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Removes access on {platforms} once their run is started and changes are switched on. Only removals are
-                      approved; any other change for this member still waits for its own decision.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Not now</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => approveAll(memberId, removals.length)}>Approve removals</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={isPending}
+                aria-busy={isPending}
+                onClick={() => approveAll(memberId, removals)}
+                className="self-start sm:self-auto"
+              >
+                {isPending ? <Spinner data-icon="inline-start" /> : <UserMinusIcon aria-hidden />}Approve all for this member
+              </Button>
             </li>
           )
         })}
@@ -171,10 +254,10 @@ function LeavingMembers({ actions, members, busy, approveAll }: {
   )
 }
 
-function ManualTasks({ actions, members, busy, complete }: {
+function ManualTasks({ actions, members, pendingActions, complete }: {
   actions: PlannedAction[]
   members: MemberNames
-  busy: string | null
+  pendingActions: ReadonlyMap<string, PendingActionKind>
   complete: (action: PlannedAction) => void
 }) {
   const byPlatform = useMemo(() => {
@@ -198,17 +281,20 @@ function ManualTasks({ actions, members, busy, complete }: {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {tasks.map((task) => (
-                <TableRow key={task.id}>
-                  <TableCell className="whitespace-normal"><ChangePerson action={task} members={members} /></TableCell>
-                  <TableCell className="whitespace-normal text-muted-foreground">{describeChange(task)}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="outline" size="xs" disabled={busy !== null} onClick={() => complete(task)}>
-                      <CheckIcon aria-hidden />Mark done
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {tasks.map((task) => {
+                const isPending = pendingActions.has(task.id)
+                return (
+                  <TableRow key={task.id} className={isPending ? 'opacity-60' : undefined}>
+                    <TableCell className="whitespace-normal"><ChangePerson action={task} members={members} /></TableCell>
+                    <TableCell className="whitespace-normal text-muted-foreground">{describeChange(task)}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="outline" size="xs" disabled={isPending} aria-busy={isPending} onClick={() => complete(task)}>
+                        {isPending ? <Spinner data-icon="inline-start" /> : <CheckIcon aria-hidden />}Mark done
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </section>
@@ -242,11 +328,11 @@ function InterruptedChanges({ actions, members }: { actions: PlannedAction[]; me
   )
 }
 
-function CancelRunButton({ run, busy, cancel }: { run: ProvisioningRun; busy: string | null; cancel: (run: ProvisioningRun) => void }) {
+function CancelRunButton({ run, disabled, cancel }: { run: ProvisioningRun; disabled: boolean; cancel: (run: ProvisioningRun) => void }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="xs" disabled={busy !== null}>Cancel<span className="sr-only"> run</span></Button>
+        <Button variant="outline" size="xs" disabled={disabled}>Cancel<span className="sr-only"> run</span></Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -266,9 +352,10 @@ function CancelRunButton({ run, busy, cancel }: { run: ProvisioningRun; busy: st
   )
 }
 
-function RecentRuns({ runs, busy, writesOff, cancel, execute }: {
+function RecentRuns({ runs, pendingRuns, runsWithPendingActions, writesOff, cancel, execute }: {
   runs: ProvisioningRun[]
-  busy: string | null
+  pendingRuns: ReadonlySet<string>
+  runsWithPendingActions: ReadonlySet<string>
   writesOff: boolean
   cancel: (run: ProvisioningRun) => void
   execute: (run: ProvisioningRun) => void
@@ -288,40 +375,45 @@ function RecentRuns({ runs, busy, writesOff, cancel, execute }: {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {runs.map((run) => (
-          <TableRow key={run.id}>
-            <TableCell>{formatCheckTime(run.created_at)}</TableCell>
-            <TableCell className="text-muted-foreground">{RUN_TRIGGER_LABELS[run.trigger]}</TableCell>
-            <TableCell className="whitespace-normal">{run.platform_ids.map(platformName).join(', ')}</TableCell>
-            <TableCell>
-              <div className="flex flex-col items-start gap-1">
-                <Badge variant={run.status === 'planned' ? 'default' : 'secondary'}>{RUN_STATUS_LABELS[run.status]}</Badge>
-                {run.stuck && <span className="text-xs text-muted-foreground">Stopped responding</span>}
-              </div>
-            </TableCell>
-            <TableCell className="text-muted-foreground tabular-nums">
-              {run.action_count} ({run.auto_count} safe, {run.approval_count} approval, {run.manual_count} manual)
-            </TableCell>
-            <TableCell className="text-muted-foreground tabular-nums">
-              {run.succeeded_count} done, {run.failed_count} failed, {run.skipped_count} skipped
-            </TableCell>
-            <TableCell className="text-right">
-              <div className="flex justify-end gap-1">
-                {run.status === 'planned' && (
-                  <Button
-                    size="xs"
-                    disabled={busy !== null || writesOff}
-                    title={writesOff ? 'Changes are switched off on this server.' : 'Runs the approved changes in this run.'}
-                    onClick={() => execute(run)}
-                  >
-                    <PlayIcon aria-hidden />Run<span className="sr-only"> approved changes</span>
-                  </Button>
-                )}
-                {(run.status === 'planned' || run.stuck) && <CancelRunButton run={run} busy={busy} cancel={cancel} />}
-              </div>
-            </TableCell>
-          </TableRow>
-        ))}
+        {runs.map((run) => {
+          const isPending = pendingRuns.has(run.id)
+          const waitingForApprovalSync = runsWithPendingActions.has(run.id)
+          return (
+            <TableRow key={run.id}>
+              <TableCell>{formatCheckTime(run.created_at)}</TableCell>
+              <TableCell className="text-muted-foreground">{RUN_TRIGGER_LABELS[run.trigger]}</TableCell>
+              <TableCell className="whitespace-normal">{run.platform_ids.map(platformName).join(', ')}</TableCell>
+              <TableCell>
+                <div className="flex flex-col items-start gap-1">
+                  <Badge variant={run.status === 'planned' ? 'default' : 'secondary'}>{RUN_STATUS_LABELS[run.status]}</Badge>
+                  {run.stuck && <span className="text-xs text-muted-foreground">Stopped responding</span>}
+                </div>
+              </TableCell>
+              <TableCell className="text-muted-foreground tabular-nums">
+                {run.action_count} ({run.auto_count} safe, {run.approval_count} approval, {run.manual_count} manual)
+              </TableCell>
+              <TableCell className="text-muted-foreground tabular-nums">
+                {run.succeeded_count} done, {run.failed_count} failed, {run.skipped_count} skipped
+              </TableCell>
+              <TableCell className="text-right">
+                <div className="flex justify-end gap-1">
+                  {run.status === 'planned' && (
+                    <Button
+                      size="xs"
+                      disabled={isPending || waitingForApprovalSync || writesOff}
+                      aria-busy={isPending}
+                      title={writesOff ? 'Changes are switched off on this server.' : 'Runs the approved changes in this run.'}
+                      onClick={() => execute(run)}
+                    >
+                      {isPending ? <Spinner data-icon="inline-start" /> : <PlayIcon aria-hidden />}Run<span className="sr-only"> approved changes</span>
+                    </Button>
+                  )}
+                  {(run.status === 'planned' || run.stuck) && <CancelRunButton run={run} disabled={isPending} cancel={cancel} />}
+                </div>
+              </TableCell>
+            </TableRow>
+          )
+        })}
       </TableBody>
     </Table>
   )
@@ -338,10 +430,115 @@ export function ChangesSection() {
   const [data, setData] = useState<Loaded | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState<string | null>(null)
+  const [processingQueue, setProcessingQueue] = useState(false)
+  const [pendingActions, setPendingActions] = useState<ReadonlyMap<string, PendingActionKind>>(() => new Map())
+  const [pendingMembers, setPendingMembers] = useState<ReadonlySet<number>>(() => new Set())
+  const [pendingRuns, setPendingRuns] = useState<ReadonlySet<string>>(() => new Set())
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
 
-  const reload = useCallback(async () => {
-    setLoading(true)
+  const actionTokensRef = useRef<Map<string, Map<symbol, PendingActionKind>>>(new Map())
+  const memberTokensRef = useRef<Map<number, Set<symbol>>>(new Map())
+  const runTokensRef = useRef<Map<string, Set<symbol>>>(new Map())
+  const inFlightCountRef = useRef(0)
+  const mutationEpochRef = useRef(0)
+  const reloadSeqRef = useRef(0)
+
+  const syncPendingActions = useCallback(() => {
+    const next = new Map<string, PendingActionKind>()
+    for (const [id, tokens] of actionTokensRef.current) {
+      let kind: PendingActionKind | undefined
+      for (const value of tokens.values()) kind = value
+      if (kind) next.set(id, kind)
+    }
+    setPendingActions(next)
+  }, [])
+
+  const addActionTokens = useCallback((ids: readonly string[], token: symbol, kind: PendingActionKind) => {
+    for (const id of ids) {
+      let tokens = actionTokensRef.current.get(id)
+      if (!tokens) {
+        tokens = new Map()
+        actionTokensRef.current.set(id, tokens)
+      }
+      tokens.set(token, kind)
+    }
+    syncPendingActions()
+  }, [syncPendingActions])
+
+  const removeActionTokens = useCallback((ids: readonly string[], token: symbol) => {
+    for (const id of ids) {
+      const tokens = actionTokensRef.current.get(id)
+      if (!tokens) continue
+      tokens.delete(token)
+      if (tokens.size === 0) actionTokensRef.current.delete(id)
+    }
+    syncPendingActions()
+  }, [syncPendingActions])
+
+  const addMemberToken = useCallback((memberId: number, token: symbol) => {
+    let tokens = memberTokensRef.current.get(memberId)
+    if (!tokens) {
+      tokens = new Set()
+      memberTokensRef.current.set(memberId, tokens)
+    }
+    tokens.add(token)
+    setPendingMembers(new Set(memberTokensRef.current.keys()))
+  }, [])
+
+  const removeMemberToken = useCallback((memberId: number, token: symbol) => {
+    const tokens = memberTokensRef.current.get(memberId)
+    if (!tokens) return
+    tokens.delete(token)
+    if (tokens.size === 0) memberTokensRef.current.delete(memberId)
+    setPendingMembers(new Set(memberTokensRef.current.keys()))
+  }, [])
+
+  const addRunToken = useCallback((runId: string, token: symbol) => {
+    let tokens = runTokensRef.current.get(runId)
+    if (!tokens) {
+      tokens = new Set()
+      runTokensRef.current.set(runId, tokens)
+    }
+    tokens.add(token)
+    setPendingRuns(new Set(runTokensRef.current.keys()))
+  }, [])
+
+  const removeRunToken = useCallback((runId: string, token: symbol) => {
+    const tokens = runTokensRef.current.get(runId)
+    if (!tokens) return
+    tokens.delete(token)
+    if (tokens.size === 0) runTokensRef.current.delete(runId)
+    setPendingRuns(new Set(runTokensRef.current.keys()))
+  }, [])
+
+  const unselectIds = useCallback((ids: Iterable<string>) => {
+    const toRemove = new Set(ids)
+    if (toRemove.size === 0) return
+    setSelectedIds((prev) => {
+      let changed = false
+      for (const id of toRemove) {
+        if (prev.has(id)) {
+          changed = true
+          break
+        }
+      }
+      if (!changed) return prev
+      const next = new Set(prev)
+      for (const id of toRemove) next.delete(id)
+      return next
+    })
+  }, [])
+
+  const removeActionsLocally = useCallback((ids: ReadonlySet<string>) => {
+    if (ids.size === 0) return
+    setData((prev) => (prev ? { ...prev, actions: prev.actions.filter((action) => !ids.has(action.id)) } : prev))
+    unselectIds(ids)
+  }, [unselectIds])
+
+  const reload = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
+    const seq = ++reloadSeqRef.current
+    const epoch = mutationEpochRef.current
+    if (!silent) setLoading(true)
     try {
       const [actions, interrupted, runs, queue] = await Promise.all([
         sendRunRequest<{ actions: PlannedAction[]; writeStatus: Loaded['writeStatus'] }>('/api/access-provisioning/actions?status=pending_approval,open'),
@@ -349,12 +546,26 @@ export function ChangesSection() {
         sendRunRequest<{ runs: ProvisioningRun[] }>('/api/access-provisioning/runs'),
         sendRunRequest<LifecycleSummary>('/api/access-provisioning/lifecycle'),
       ])
+      if (seq !== reloadSeqRef.current) return
+      if (silent && epoch !== mutationEpochRef.current) return
+      const validWaitingIds = new Set(
+        actions.actions
+          .filter((action) => action.status === 'pending_approval' && action.approvalBlocked !== 'self_approval')
+          .map((action) => action.id),
+      )
       setData({ actions: actions.actions, interrupted: interrupted.actions, runs: runs.runs, queue, writeStatus: actions.writeStatus })
+      setSelectedIds((prev) => {
+        if (prev.size === 0) return prev
+        const next = new Set([...prev].filter((id) => validWaitingIds.has(id)))
+        return next.size === prev.size ? prev : next
+      })
       setFailure(null)
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : 'Could not load changes.')
+      if (!silent && seq === reloadSeqRef.current) {
+        setFailure(error instanceof Error ? error.message : 'Could not load changes.')
+      }
     } finally {
-      setLoading(false)
+      if (!silent && seq === reloadSeqRef.current) setLoading(false)
     }
   }, [])
 
@@ -365,21 +576,172 @@ export function ChangesSection() {
     return () => window.removeEventListener('hashchange', reloadWhenOpened)
   }, [reload])
 
-  const act = async <T,>(key: string, url: string, body: unknown, success: string | ((result: T) => string)) => {
-    setBusy(key)
+  const beginConcurrentMutation = () => {
+    inFlightCountRef.current += 1
+    mutationEpochRef.current += 1
+  }
+
+  const endConcurrentMutation = () => {
+    inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1)
+    if (inFlightCountRef.current === 0) void reload({ silent: true })
+  }
+
+  const decideOne = async (action: PlannedAction, decision: 'approve' | 'reject') => {
+    if (actionTokensRef.current.has(action.id)) return
+    const token = Symbol()
+    addActionTokens([action.id], token, decision)
+    unselectIds([action.id])
+    beginConcurrentMutation()
     try {
-      const result = await sendRunRequest<T>(url, { method: 'POST', body })
-      toast.success(typeof success === 'function' ? success(result) : success)
+      await sendRunRequest(`/api/access-provisioning/actions/${action.id}/decision`, { method: 'POST', body: { decision } })
+      removeActionsLocally(new Set([action.id]))
+      mutationEpochRef.current += 1
+      toast.success(decision === 'approve' ? 'Change approved.' : 'Change rejected.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The request failed.')
+    } finally {
+      removeActionTokens([action.id], token)
+      endConcurrentMutation()
+    }
+  }
+
+  const approveMemberAll = async (memberId: number, removals: PlannedAction[]) => {
+    if (memberTokensRef.current.has(memberId)) return
+    const targetIds = removals.map((removal) => removal.id)
+    const token = Symbol()
+    addMemberToken(memberId, token)
+    addActionTokens(targetIds, token, 'approve')
+    unselectIds(targetIds)
+    beginConcurrentMutation()
+    try {
+      const result = await sendRunRequest<ApproveMemberResponse>(`/api/access-provisioning/members/${memberId}/approve-revokes`, {
+        method: 'POST',
+        body: {},
+      })
+      const refusedIds = new Set(result.refused.map((item) => item.id))
+      if (result.approved > 0) {
+        removeActionsLocally(new Set(targetIds.filter((id) => !refusedIds.has(id))))
+      }
+      mutationEpochRef.current += 1
+      if (result.approved === 0 && result.refused.length > 0) {
+        toast.error('None of the removals could be approved.')
+      } else if (result.approved === removals.length) {
+        toast.success(`${result.approved} ${result.approved === 1 ? 'removal' : 'removals'} approved.`)
+      } else {
+        toast.success(`${result.approved} of ${removals.length} removals approved; the others changed meanwhile.`)
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The request failed.')
+    } finally {
+      removeMemberToken(memberId, token)
+      removeActionTokens(targetIds, token)
+      endConcurrentMutation()
+    }
+  }
+
+  const approveSelected = async (selected: PlannedAction[]) => {
+    const ids = selected.map((action) => action.id).filter((id) => !actionTokensRef.current.has(id))
+    if (ids.length === 0) return
+    const token = Symbol()
+    addActionTokens(ids, token, 'approve')
+    unselectIds(ids)
+    beginConcurrentMutation()
+    try {
+      const result = await sendRunRequest<BatchDecideResponse>('/api/access-provisioning/actions/batch-decision', {
+        method: 'POST',
+        body: { actionIds: ids, decision: 'approve' },
+      })
+      removeActionsLocally(new Set(result.decidedIds))
+      mutationEpochRef.current += 1
+      const outcome = describeBatchDecisionResult('approve', ids.length, result)
+      if (outcome.ok) toast.success(outcome.message)
+      else toast.error(outcome.message)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The request failed.')
+    } finally {
+      removeActionTokens(ids, token)
+      endConcurrentMutation()
+    }
+  }
+
+  const completeManual = async (action: PlannedAction) => {
+    if (actionTokensRef.current.has(action.id)) return
+    const token = Symbol()
+    addActionTokens([action.id], token, 'done')
+    beginConcurrentMutation()
+    try {
+      await sendRunRequest(`/api/access-provisioning/actions/${action.id}/done`, { method: 'POST', body: {} })
+      removeActionsLocally(new Set([action.id]))
+      mutationEpochRef.current += 1
+      toast.success('Task marked done.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The request failed.')
+    } finally {
+      removeActionTokens([action.id], token)
+      endConcurrentMutation()
+    }
+  }
+
+  const processQueueNow = async () => {
+    if (processingQueue) return
+    setProcessingQueue(true)
+    try {
+      const result = await sendRunRequest<ProcessResponse>('/api/access-provisioning/lifecycle/process', { method: 'POST', body: {} })
+      toast.success(describeProcessResult(result))
       await reload()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The request failed.')
     } finally {
-      setBusy(null)
+      setProcessingQueue(false)
     }
   }
 
-  const waiting = data?.actions.filter((action) => action.status === 'pending_approval') ?? []
-  const manual = data?.actions.filter((action) => action.status === 'open') ?? []
+  const mutateRun = async <T,>(run: ProvisioningRun, url: string, success: (result: T) => string) => {
+    if (runTokensRef.current.has(run.id)) return
+    const token = Symbol()
+    addRunToken(run.id, token)
+    try {
+      const result = await sendRunRequest<T>(url, { method: 'POST', body: {} })
+      toast.success(success(result))
+      await reload()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The request failed.')
+    } finally {
+      removeRunToken(run.id, token)
+    }
+  }
+
+  const toggleSelect = useCallback((actionId: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(actionId)
+      else next.delete(actionId)
+      return next
+    })
+  }, [])
+
+  const toggleSelectAll = useCallback((ids: string[], checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      for (const id of ids) {
+        if (checked) next.add(id)
+        else next.delete(id)
+      }
+      return next
+    })
+  }, [])
+
+  const clearSelection = useCallback(() => setSelectedIds(new Set()), [])
+
+  const waiting = useMemo(() => data?.actions.filter((action) => action.status === 'pending_approval') ?? [], [data])
+  const manual = useMemo(() => data?.actions.filter((action) => action.status === 'open') ?? [], [data])
+  const runsWithPendingActions = useMemo(() => {
+    const runIds = new Set<string>()
+    for (const action of data?.actions ?? []) {
+      if (pendingActions.has(action.id)) runIds.add(action.run_id)
+    }
+    return runIds
+  }, [data, pendingActions])
   const writesOff = data ? Object.values(data.writeStatus).every((block) => block === 'writes_disabled') : false
 
   return (
@@ -396,10 +758,11 @@ export function ChangesSection() {
           <div className="flex gap-2">
             <Button
               size="sm"
-              disabled={!data || data.queue.ready === 0 || busy !== null}
-              onClick={() => act<ProcessResponse>('process', '/api/access-provisioning/lifecycle/process', {}, describeProcessResult)}
+              disabled={!data || data.queue.ready === 0 || processingQueue}
+              aria-busy={processingQueue}
+              onClick={() => void processQueueNow()}
             >
-              <WorkflowIcon aria-hidden />
+              {processingQueue ? <Spinner data-icon="inline-start" /> : <WorkflowIcon aria-hidden />}
               Process now{data && data.queue.ready > 0 ? ` (${data.queue.ready})` : ''}
             </Button>
             <Button variant="outline" size="sm" disabled={loading} onClick={() => void reload()}>
@@ -430,17 +793,19 @@ export function ChangesSection() {
               <LeavingMembers
                 actions={waiting}
                 members={members}
-                busy={busy}
-                approveAll={(memberId, count) => act<ApproveMemberResponse>(`member-${memberId}`, `/api/access-provisioning/members/${memberId}/approve-revokes`, {}, (result) =>
-                  result.approved === count
-                    ? `${result.approved} ${result.approved === 1 ? 'removal' : 'removals'} approved.`
-                    : `${result.approved} of ${count} removals approved; the others changed meanwhile.`)}
+                pendingMembers={pendingMembers}
+                approveAll={(memberId, removals) => void approveMemberAll(memberId, removals)}
               />
               <WaitingForApproval
                 actions={waiting}
                 members={members}
-                busy={busy}
-                decide={(action, decision) => act(action.id, `/api/access-provisioning/actions/${action.id}/decision`, { decision }, decision === 'approve' ? 'Change approved.' : 'Change rejected.')}
+                pendingActions={pendingActions}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                onToggleSelectAll={toggleSelectAll}
+                onClearSelection={clearSelection}
+                decide={(action, decision) => void decideOne(action, decision)}
+                approveSelected={(selected) => void approveSelected(selected)}
               />
             </CardContent>
           </Card>
@@ -453,8 +818,8 @@ export function ChangesSection() {
               <ManualTasks
                 actions={manual}
                 members={members}
-                busy={busy}
-                complete={(action) => act(action.id, `/api/access-provisioning/actions/${action.id}/done`, {}, 'Task marked done.')}
+                pendingActions={pendingActions}
+                complete={(action) => void completeManual(action)}
               />
             </CardContent>
           </Card>
@@ -477,11 +842,12 @@ export function ChangesSection() {
             <CardContent>
               <RecentRuns
                 runs={data.runs}
-                busy={busy}
+                pendingRuns={pendingRuns}
+                runsWithPendingActions={runsWithPendingActions}
                 writesOff={writesOff}
-                execute={(run) => act<ExecuteResponse>(run.id, `/api/access-provisioning/runs/${run.id}/execute`, {}, (result) =>
+                execute={(run) => void mutateRun<ExecuteResponse>(run, `/api/access-provisioning/runs/${run.id}/execute`, (result) =>
                   `${result.succeeded} done, ${result.failed} failed, ${result.skipped} skipped.`)}
-                cancel={(run) => act<CancelResponse>(run.id, `/api/access-provisioning/runs/${run.id}/cancel`, {}, (result) =>
+                cancel={(run) => void mutateRun<CancelResponse>(run, `/api/access-provisioning/runs/${run.id}/cancel`, (result) =>
                   result.interruptedActions > 0
                     ? `Run cancelled. ${result.interruptedActions} interrupted ${result.interruptedActions === 1 ? 'change' : 'changes'}: check on the platform by hand.`
                     : 'Run cancelled.')}

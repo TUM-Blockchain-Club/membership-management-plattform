@@ -352,6 +352,49 @@ describe('approval and execution', () => {
     assert.equal((await orchestrator.decideAction(promotion.id, 'reject', decider(7))).status, 'rejected')
   })
 
+  test('batch decisions approve valid changes, refuse blocked or missing ones, and settle runs once', async () => {
+    const mock = mockPlatform({ accounts: [{ account: 'gone@tum-blockchain.com', role: 'member' }] })
+    const self = member(7, { Department: 'IT & Development' })
+    const other = member(8, { Department: 'IT & Development' })
+    const { orchestrator, store } = setup({
+      platforms: [mock],
+      members: [self, other],
+      rules: [rule('mock', 'department', 'IT & Development', 'admin')],
+    })
+    const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: 7 })
+    const revoke = actions.find((a) => a.action === 'revoke')
+    const ownGrant = actions.find((a) => a.member_id === 7)
+    const otherGrant = actions.find((a) => a.member_id === 8)
+
+    const result = await orchestrator.decideActions(
+      [revoke.id, otherGrant.id, otherGrant.id, ownGrant.id, '00000000-0000-4000-8000-999999999999'],
+      'approve',
+      decider(7),
+    )
+    assert.deepEqual(plain(result.decided.map((a) => a.id)), [revoke.id, otherGrant.id])
+    assert.deepEqual(plain(result.refused), [
+      { id: ownGrant.id, code: 'self_approval' },
+      { id: '00000000-0000-4000-8000-999999999999', code: 'not_found' },
+    ])
+    assert.equal(store.actions.find((a) => a.id === revoke.id).status, 'approved')
+    assert.equal(store.actions.find((a) => a.id === otherGrant.id).status, 'approved')
+    assert.equal(store.actions.find((a) => a.id === ownGrant.id).status, 'pending_approval')
+    assert.equal(store.runs.find((r) => r.id === run.id).status, 'planned')
+
+    // Rejecting the remaining pending action does not close the run while approved actions exist,
+    // but rejecting every action in a fresh run settles it to finished.
+    const second = setup({
+      platforms: [mockPlatform({ accounts: [{ account: 'a@tum-blockchain.com', role: 'member' }, { account: 'b@tum-blockchain.com', role: 'member' }] })],
+      members: [],
+      rules: [],
+    })
+    const planned = await second.orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    const rejected = await second.orchestrator.decideActions(planned.actions.map((a) => a.id), 'reject', decider(MANAGER))
+    assert.equal(rejected.decided.length, 2)
+    assert.deepEqual(rejected.refused, [])
+    assert.equal(second.store.runs[0].status, 'finished')
+  })
+
   test('re-executing is idempotent: nothing runs twice, and a stale change is skipped without a write', async () => {
     const { orchestrator, mock, store } = twoKinds()
     const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })

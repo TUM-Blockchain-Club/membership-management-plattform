@@ -63,6 +63,7 @@ All routes require the Platform Access permission and answer `Cache-Control: pri
 | `POST /api/access-provisioning/runs/[id]/cancel` | Cancel a planned run |
 | `GET /api/access-provisioning/actions?status=` | Actions by status (default: waiting and open) |
 | `POST /api/access-provisioning/actions/[id]/decision` | `{ decision: "approve" \| "reject" }` |
+| `POST /api/access-provisioning/actions/batch-decision` | `{ actionIds: string[], decision: "approve" \| "reject" }` |
 | `POST /api/access-provisioning/actions/[id]/done` | Mark a manual task done |
 | `GET /api/access-provisioning/lifecycle` | Pending member changes (`pending`, `ready`, `waiting`) |
 | `POST /api/access-provisioning/lifecycle/process` | "Process now"; with `Authorization: Bearer <CRON_SECRET>` instead, the cron |

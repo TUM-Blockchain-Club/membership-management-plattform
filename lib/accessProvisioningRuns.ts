@@ -97,6 +97,11 @@ export interface ApproveMemberResponse {
   refused: { id: string; code: string }[]
 }
 
+export interface BatchDecideResponse {
+  decidedIds: string[]
+  refused: { id: string; code: string }[]
+}
+
 /** Keep equal to LIFECYCLE_SETTLE_MS in lib/server/access-provisioning/lifecycle.ts (a test checks). */
 export const LIFECYCLE_SETTLE_MINUTES = 2
 
@@ -125,6 +130,27 @@ export function describeProcessResult(result: ProcessResponse): string {
   if (result.events.requeued > 0) parts.push(`${plural(result.events.requeued, 'member change stays', 'member changes stay')} queued for the next cycle.`)
   if (result.waiting > 0) parts.push(`${plural(result.waiting, 'change is', 'changes are')} still settling.`)
   return parts.join(' ')
+}
+
+/** One sentence about what a batch approval or rejection did. */
+export function describeBatchDecisionResult(
+  decision: 'approve' | 'reject',
+  requested: number,
+  result: BatchDecideResponse,
+): { ok: boolean; message: string } {
+  const decided = result.decidedIds.length
+  const verb = decision === 'approve' ? 'approved' : 'rejected'
+  if (decided === 0) {
+    return { ok: false, message: `None of the selected changes could be ${verb}.` }
+  }
+  if (result.refused.length === 0 && decided === requested) {
+    return { ok: true, message: `${plural(decided, 'change', 'changes')} ${verb}.` }
+  }
+  const otherCount = Math.max(result.refused.length, requested - decided)
+  return {
+    ok: true,
+    message: `${decided} of ${requested} ${requested === 1 ? 'change' : 'changes'} ${verb}; ${plural(otherCount, 'other could', 'others could')} not be ${verb}.`,
+  }
 }
 
 export interface CancelResponse {

@@ -392,7 +392,12 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
     })
   }
 
-  const decideAction = async (actionId: string, decision: "approve" | "reject", decider: Decider) => {
+  const decideOne = async (
+    actionId: string,
+    decision: "approve" | "reject",
+    decider: Decider,
+    { settle }: { settle: boolean },
+  ): Promise<{ action: ActionRow; plannedRunId: string | null }> => {
     const action = await loadAction(actionId)
     if (action.status !== "pending_approval") throw new ProvisioningRunError("This change is not waiting for approval.", 409, "not_pending")
     const run = await store.getRun(action.run_id)
@@ -408,8 +413,32 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
       decided_at: iso(),
     })
     if (!updated) throw new ProvisioningRunError("This change is not waiting for approval.", 409, "not_pending")
-    if (run.status === "planned") await settleRun(run.id, ["planned"])
-    return updated
+    const plannedRunId = run.status === "planned" ? run.id : null
+    if (settle && plannedRunId) await settleRun(plannedRunId, ["planned"])
+    return { action: updated, plannedRunId }
+  }
+
+  const decideAction = async (actionId: string, decision: "approve" | "reject", decider: Decider) => {
+    const { action } = await decideOne(actionId, decision, decider, { settle: true })
+    return action
+  }
+
+  const decideActions = async (actionIds: readonly string[], decision: "approve" | "reject", decider: Decider) => {
+    const decided: ActionRow[] = []
+    const refused: { id: string; code: string }[] = []
+    const plannedRunIds = new Set<string>()
+    for (const actionId of new Set(actionIds)) {
+      try {
+        const result = await decideOne(actionId, decision, decider, { settle: false })
+        decided.push(result.action)
+        if (result.plannedRunId) plannedRunIds.add(result.plannedRunId)
+      } catch (error) {
+        if (!(error instanceof ProvisioningRunError)) throw error
+        refused.push({ id: actionId, code: error.code })
+      }
+    }
+    for (const runId of plannedRunIds) await settleRun(runId, ["planned"])
+    return { decided, refused }
   }
 
   const writeOne = async (
@@ -666,6 +695,7 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
     },
 
     decideAction,
+    decideActions,
 
     /**
      * The member changed after these actions were planned, so they no longer describe
@@ -692,21 +722,16 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
 
     /**
      * "Approve all for this member": approves only the member's removals that wait for
-     * approval, one by one through decideAction, so every check still applies.
+     * approval, one by one through decideOne, so every check still applies.
      */
     async approveMemberRevokes(memberId: number, decider: Decider) {
       const waiting = await store.listActions({ memberIds: [memberId], statuses: ["pending_approval"], limit: 200 })
-      const approved: ActionRow[] = []
-      const refused: { id: string; code: string }[] = []
-      for (const action of waiting.filter((row) => row.action === "revoke")) {
-        try {
-          approved.push(await decideAction(action.id, "approve", decider))
-        } catch (error) {
-          if (!(error instanceof ProvisioningRunError)) throw error
-          refused.push({ id: action.id, code: error.code })
-        }
-      }
-      return { approved, refused }
+      const { decided, refused } = await decideActions(
+        waiting.filter((row) => row.action === "revoke").map((row) => row.id),
+        "approve",
+        decider,
+      )
+      return { approved: decided, refused }
     },
 
     /** A person made a manual change on the platform. */

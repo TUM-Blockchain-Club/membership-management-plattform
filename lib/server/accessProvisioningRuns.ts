@@ -187,6 +187,29 @@ export async function decideAccessAction(id: string, body: unknown) {
   return { action }
 }
 
+const MAX_BATCH_DECISIONS = 500
+
+export async function decideAccessActions(body: unknown) {
+  const { client, decider } = await requireManager({ write: true })
+  const input = asObject(body)
+  const decision = input.decision
+  if (decision !== 'approve' && decision !== 'reject') {
+    throw new ProvisioningRunError('Choose approve or reject.', 400, 'invalid_decision')
+  }
+  const rawIds = input.actionIds
+  if (
+    !Array.isArray(rawIds)
+    || rawIds.length === 0
+    || rawIds.length > MAX_BATCH_DECISIONS
+    || !rawIds.every((id) => typeof id === 'string' && RUN_ID_PATTERN.test(id))
+  ) {
+    throw new ProvisioningRunError('Choose changes from the list.', 400, 'invalid_action_ids')
+  }
+  const actionIds = [...new Set(rawIds.map((id) => id.toLowerCase()))]
+  const result = await orchestratorFor(client, { write: true }).decideActions(actionIds, decision, decider)
+  return { decidedIds: result.decided.map((action) => action.id), refused: result.refused }
+}
+
 export async function completeAccessAction(id: string) {
   const actionId = parseId(id)
   const { client, decider } = await requireManager({ write: true })
