@@ -196,13 +196,13 @@ describe('Vaultwarden', () => {
     }),
   }
 
-  test('lists collections, avoids leaking ciphertext as names, labels Vercel, and maps members', async () => {
+  test('lists collections, avoids leaking ciphertext as names, uses externalId when set, and maps members', async () => {
     const adapter = createVaultwardenAdapter(fakeVaultwarden())
     const result = await adapter.listResources(ctx, { includeMembers: true })
     assert.deepEqual(result, {
       kind: 'collection',
       resources: [
-        { key: VERCEL_COL, name: 'Vercel', description: null, memberCount: 0, members: [] },
+        { key: VERCEL_COL, name: null, description: null, memberCount: 0, members: [] },
         { key: IT_COL, name: null, description: null, memberCount: 1, members: [{ identifier: 'ada@tum-blockchain.com', role: 'read_only' }] },
         { key: PLAIN_COL, name: 'Marketing', description: null, memberCount: 0, members: [] },
       ],

@@ -1931,22 +1931,12 @@ export function createVaultwardenAdapter(
     ruleMetadataLists: ["collections"],
 
     async listResources(ctx, resourceOptions = {}) {
-      const [collections, rawMembers, vercelCollectionId] = await Promise.all([
+      const [collections, rawMembers] = await Promise.all([
         listCollectionsWithClient(client, ctx),
         resourceOptions.includeMembers
           ? client.listRawMembers(ctx)
           : Promise.resolve(null),
-        ctx.secrets
-          .getSecret(
-            "vaultwarden.vercel_collection_id",
-            "VAULTWARDEN_VERCEL_COLLECTION_ID",
-          )
-          .catch(() => null),
       ])
-      const normalizedVercelId =
-        typeof vercelCollectionId === "string" && vercelCollectionId.trim()
-          ? vercelCollectionId.trim().toLowerCase()
-          : null
 
       const membersByCollection = new Map<
         string,
@@ -1981,12 +1971,7 @@ export function createVaultwardenAdapter(
           typeof col.externalId === "string" ? col.externalId.trim() : ""
         const plaintextName =
           rawName && !isBitwardenCipherString(rawName) ? rawName : null
-        const name =
-          plaintextName ??
-          (externalId || null) ??
-          (normalizedVercelId && key.toLowerCase() === normalizedVercelId
-            ? "Vercel"
-            : null)
+        const name = plaintextName ?? (externalId || null)
         const members = rawMembers
           ? (membersByCollection.get(key.toLowerCase()) ?? [])
           : undefined
