@@ -345,6 +345,9 @@ const sameLists = (a: AccessSummary["lists"], b: AccessSummary["lists"]) =>
     return left.length === right.length && left.every((item, index) => item === right[index])
   })
 
+const sameAccess = (a: AccessSummary, b: AccessSummary) =>
+  normalize(a.role) === normalize(b.role) && sameLists(a.lists, b.lists)
+
 /** Which row a row inherits from, for the rows that are not members. */
 function parentSubjectKey(row: RulebookRow): string | null {
   if (row.subjectType === "governance_role") {
@@ -356,7 +359,8 @@ function parentSubjectKey(row: RulebookRow): string | null {
 /**
  * What every row gives on every platform, with and without its own rule. Member rows
  * run the real evaluator; the other rows follow the row they inherit from, so a
- * department or seat whose rule differs from the row above it is highlighted.
+ * department or seat whose rule differs from the row above it is highlighted, and so
+ * is a member whose personal grant changes what the rules give.
  */
 export function buildRulebookCells(
   rows: readonly RulebookRow[],
@@ -379,6 +383,7 @@ export function buildRulebookCells(
   for (const platformId of platformIds) {
     if (derived[platformId]) continue
     const index = indexStoredRules(rules, grants, platformId, options.now)
+    const rulesOnly = indexStoredRules(rules, [], platformId, options.now)
     const groupCells = new Map<string, RulebookCell>()
 
     const groupCell = (row: RulebookRow): RulebookCell => {
@@ -419,12 +424,13 @@ export function buildRulebookCells(
       const effective = summarize(resolveMemberAccess(member, index), rowLabel)
       const inherited = summarize(resolveMemberAccess(member, index, { skipMember: true }), rowLabel)
       const hasRule = index.byKey.has(`member|${normalize(row.subjectValue)}`)
+      const withoutGrant = summarize(resolveMemberAccess(member, rulesOnly), rowLabel)
+      const granted = !sameAccess(effective, withoutGrant)
       target[platformId] = {
         effective,
         inherited,
-        differs:
-          hasRule &&
-          (normalize(effective.role) !== normalize(inherited.role) || !sameLists(effective.lists, inherited.lists)),
+        differs: granted || (hasRule && !sameAccess(effective, inherited)),
+        ...(granted ? { withoutGrant } : {}),
       }
     }
   }
@@ -443,7 +449,14 @@ export function buildRulebookCells(
       if (!target || !sourceCell) continue
       const effective = mirror(sourceCell.effective)
       const inherited = mirror(sourceCell.inherited)
-      target[platformId] = { effective, inherited, differs: sourceCell.differs && effective.role !== inherited.role }
+      const withoutGrant = sourceCell.withoutGrant && mirror(sourceCell.withoutGrant)
+      const granted = withoutGrant !== undefined && effective.role !== withoutGrant.role
+      target[platformId] = {
+        effective,
+        inherited,
+        differs: granted || (sourceCell.differs && effective.role !== inherited.role),
+        ...(granted ? { withoutGrant } : {}),
+      }
     }
   }
   return cells

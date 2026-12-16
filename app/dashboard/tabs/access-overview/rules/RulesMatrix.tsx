@@ -273,6 +273,7 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
                       const key = { platformId: platform.id, subjectType: row.subjectType, subjectValue: row.subjectValue }
                       const cell = rulebook.cells[row.subjectKey]?.[platform.id]
                       const differs = cell?.differs === true
+                      const baseline = cell?.withoutGrant ?? cell?.inherited
                       // Access Management takes only its seats and single members; other rows show what they get.
                       // Pitch follows Google Workspace; Access Management takes only its seats and single members.
                       // Neither cell opens the editor; both show what the row gets.
@@ -306,7 +307,8 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
                             <CellValue platform={platform} rule={ruleFor(key)} cell={cell} />
                             {differs && (
                               <span className="sr-only">
-                                . Differs from the inherited {cell.inherited.role ? roleLabel(platform, cell.inherited.role) : NO_ACCESS_LABEL.toLowerCase()}
+                                {cell.withoutGrant ? '. A personal grant differs from the rules, which give ' : '. Differs from the inherited '}
+                                {baseline?.role ? roleLabel(platform, baseline.role) : NO_ACCESS_LABEL.toLowerCase()}
                               </span>
                             )}
                           </button>

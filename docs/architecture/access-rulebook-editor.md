@@ -168,7 +168,9 @@ role. Each cell can be:
 A cell shows its own rule solid and an inherited value muted. **A highlighted (amber) cell differs from what it
 would inherit:** for a member, the role or the lists differ from what every other rule gives; for a seat, Board
 or department, its role differs from the row above it (Board for a seat, Active members otherwise). Statuses
-have nothing above them. The editor states what the row gets without and with its rule, and a member rule can be
+have nothing above them. A member is also highlighted when a personal grant changes what the rules alone give
+(`withoutGrant` on the cell); the editor shows that value. A grant that only repeats the rules is not highlighted.
+The editor states what the row gets without and with its rule, and a member rule can be
 reset to inherit. Personal-grant rules (`explicit_grant`) are not edited in the matrix. Rules of platforms that
 are no longer registered (Strapi) are not shown.
 

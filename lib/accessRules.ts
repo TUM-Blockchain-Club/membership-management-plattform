@@ -93,8 +93,10 @@ export type RulebookCell = {
   effective: AccessSummary
   /** Without it: what the row above (or, for a member, every other rule) gives. */
   inherited: AccessSummary
-  /** The row's own rule gives something other than it would inherit. */
+  /** The row's own rule, or a member's personal grant, gives something other than the rules would. */
   differs: boolean
+  /** Member rows only: what the rules alone give, set when a personal grant changes it. */
+  withoutGrant?: AccessSummary
 }
 
 export type RulebookRule = {

@@ -313,10 +313,15 @@ function RuleEditorForm({ platform, row, rule, cell, followers = [], onSaved, on
             {cell && (
               <Alert className={cell.differs ? 'border-amber-500/60' : undefined}>
                 <InfoIcon aria-hidden="true" />
-                <AlertTitle>{cell.differs ? 'Differs from what it inherits' : 'Inherited access'}</AlertTitle>
+                <AlertTitle>
+                  {cell.withoutGrant ? 'Overridden by a personal grant' : cell.differs ? 'Differs from what it inherits' : 'Inherited access'}
+                </AlertTitle>
                 <AlertDescription>
                   <p>Without this rule: {describeSummary(platform, cell.inherited)}.</p>
-                  {(rule?.enabled || cell.differs) && <p>With it: {describeSummary(platform, cell.effective)}.</p>}
+                  {(rule?.enabled || (cell.differs && !cell.withoutGrant)) && <p>With it: {describeSummary(platform, cell.effective)}.</p>}
+                  {cell.withoutGrant && (
+                    <p>By the rules alone: {describeSummary(platform, cell.withoutGrant)}. Personal grants can&apos;t be edited here.</p>
+                  )}
                 </AlertDescription>
                 {isMember && rule && (
                   <AlertAction>

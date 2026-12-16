@@ -175,6 +175,32 @@ describe('rulebook cells', () => {
     assert.equal(same['member:1']['google-workspace'].differs, false)
   })
 
+  const grant = (member_id, platform_id, role, metadata = {}) =>
+    ({ id: `${platform_id}:${member_id}`, member_id, platform_id, role, metadata, active: true, expires_at: null })
+
+  test('a personal grant that changes what the rules give is highlighted; one that repeats them is not', () => {
+    const rules = [...RULES, rule('github', 'department', 'Marketing', 'member', { teams: ['members'] })]
+    const grants = [grant(1, 'github', 'member', { teams: ['members'] }), grant(2, 'github', 'member', { teams: ['members'] })]
+    const cells = buildRulebookCells(rows, MEMBERS, rules, grants, ['github'])
+    // Ada has no GitHub rule, so only the grant gives access.
+    const ada = cells['member:1'].github
+    assert.equal(ada.differs, true)
+    assert.equal(ada.withoutGrant.role, null)
+    // The editor's "without this rule" still includes the grant.
+    assert.equal(ada.inherited.role, 'member')
+    assert.equal(ada.inherited.source, 'a personal grant')
+    // Ben's department already gives the same.
+    assert.equal(cells['member:2'].github.differs, false)
+    assert.equal(cells['member:2'].github.withoutGrant, undefined)
+  })
+
+  test('a personal grant that changes a derived platform is highlighted there too', () => {
+    const derived = { pitch: { platformId: 'github', role: 'admin', sourceName: 'GitHub' } }
+    const cells = buildRulebookCells(rows, MEMBERS, RULES, [grant(1, 'github', 'member')], ['github', 'pitch'], { derived })
+    assert.equal(cells['member:1'].pitch.differs, true)
+    assert.equal(cells['member:1'].pitch.withoutGrant.role, null)
+  })
+
   test('a row whose role differs from the row above it is highlighted; one that only adds groups is not', () => {
     const cells = cellsFor([...RULES, rule('github', 'department', 'Marketing', null, {}, {}), rule('github', 'governance_role', 'board_member', 'member')])
     assert.equal(cells['department:marketing']['google-workspace'].differs, false)
