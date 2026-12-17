@@ -1,14 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import {
-  ArrowLeftIcon,
-  Building2Icon,
-  SaveIcon,
-  ShieldCheckIcon,
-  StarIcon,
-  UserRoundIcon,
-} from 'lucide-react'
+import { ArrowLeftIcon, Building2Icon, SaveIcon, ShieldCheckIcon, StarIcon, UserRoundIcon } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,33 +17,33 @@ import type { DashboardMember, EditableMember, ProfileSection } from '@/componen
 
 function avatarRingClass(role: string, status: string) {
   if (role === 'Board Member') return 'ring-yellow-500/50'
-  if (role === 'Core Member')  return 'ring-blue-500/50'
-  if (status === 'Honorary')   return 'ring-amber-500/50'
-  if (status === 'Alumni')     return 'ring-emerald-500/50'
-  if (status === 'Advisor')    return 'ring-indigo-500/50'
+  if (role === 'Core Member') return 'ring-blue-500/50'
+  if (status === 'Honorary') return 'ring-amber-500/50'
+  if (status === 'Alumni') return 'ring-emerald-500/50'
+  if (status === 'Advisor') return 'ring-indigo-500/50'
   return 'ring-border'
 }
 
 function avatarGradientClass(role: string, status: string) {
   if (role === 'Board Member') return 'from-yellow-500 to-orange-600'
-  if (role === 'Core Member')  return 'from-blue-500 to-purple-600'
-  if (status === 'Honorary')   return 'from-amber-500 to-yellow-600'
-  if (status === 'Alumni')     return 'from-emerald-500 to-teal-600'
-  if (status === 'Advisor')    return 'from-indigo-500 to-violet-600'
+  if (role === 'Core Member') return 'from-blue-500 to-purple-600'
+  if (status === 'Honorary') return 'from-amber-500 to-yellow-600'
+  if (status === 'Alumni') return 'from-emerald-500 to-teal-600'
+  if (status === 'Advisor') return 'from-indigo-500 to-violet-600'
   return 'from-blue-500 to-purple-600'
 }
 
 function roleBadgeClass(role: string) {
   if (role === 'Board Member') return 'bg-yellow-500/10 border-yellow-500/30 text-yellow-400'
-  if (role === 'Core Member')  return 'bg-blue-500/10 border-blue-500/30 text-blue-400'
+  if (role === 'Core Member') return 'bg-blue-500/10 border-blue-500/30 text-blue-400'
   return 'bg-secondary border-border text-muted-foreground'
 }
 
 function statusBadgeClass(status: string) {
-  if (status === 'Active')   return 'bg-green-500/10 border-green-500/25 text-green-400'
+  if (status === 'Active') return 'bg-green-500/10 border-green-500/25 text-green-400'
   if (status === 'Honorary') return 'bg-amber-500/10 border-amber-500/25 text-amber-300'
-  if (status === 'Alumni')   return 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-  if (status === 'Advisor')  return 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
+  if (status === 'Alumni') return 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+  if (status === 'Advisor') return 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
   return 'bg-secondary border-border text-muted-foreground'
 }
 
@@ -107,19 +100,19 @@ export function ProfilePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reseed only after a save clears the draft.
   }, [editedMember])
 
-  const roleLabel       = viewedMember?.Role?.trim()       || 'Member'
-  const statusLabel     = viewedMember?.Status?.trim()     || ''
+  const roleLabel = viewedMember?.Role?.trim() || 'Member'
+  const statusLabel = viewedMember?.Status?.trim() || ''
   const departmentLabel = viewedMember?.Department?.trim() || ''
-  const isOwnProfile    = viewedMember?.id === member?.id
-  const isViewingOther  = viewedMember && member && !isOwnProfile
+  const isOwnProfile = viewedMember?.id === member?.id
+  const isViewingOther = viewedMember && member && !isOwnProfile
 
   // Use editedMember picture if available (shows preview on image select)
   const pictureUrl = getPictureUrl(editedMember?.Picture ?? viewedMember?.Picture)
-  const initials = viewedMember?.Name
-    ?.split(' ')
-    .map((n: string) => n[0])
-    .join('')
-    .slice(0, 2) || '?'
+  const initials =
+    viewedMember?.Name?.split(' ')
+      .map((n: string) => n[0])
+      .join('')
+      .slice(0, 2) || '?'
 
   const identityCard = (
     <Card className="h-full">
@@ -129,9 +122,25 @@ export function ProfilePage({
       </CardHeader>
       <CardContent className="flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6">
         <div className="flex shrink-0 flex-col items-center gap-2">
-          <Avatar className={cn('size-24 ring-2 ring-offset-2 ring-offset-background', avatarRingClass(roleLabel, statusLabel))}>
-            <AvatarLazyImage src={pictureUrl} displaySize={96} alt={viewedMember?.Name || 'Member'} loading="eager" fetchPriority="high" />
-            <AvatarFallback className={cn('bg-gradient-to-br text-2xl font-bold text-white', avatarGradientClass(roleLabel, statusLabel))}>
+          <Avatar
+            className={cn(
+              'size-24 ring-2 ring-offset-2 ring-offset-background',
+              avatarRingClass(roleLabel, statusLabel),
+            )}
+          >
+            <AvatarLazyImage
+              src={pictureUrl}
+              displaySize={96}
+              alt={viewedMember?.Name || 'Member'}
+              loading="eager"
+              fetchPriority="high"
+            />
+            <AvatarFallback
+              className={cn(
+                'bg-gradient-to-br text-2xl font-bold text-white',
+                avatarGradientClass(roleLabel, statusLabel),
+              )}
+            >
               {initials}
             </AvatarFallback>
           </Avatar>
@@ -148,9 +157,7 @@ export function ProfilePage({
 
         <div className="flex min-w-0 flex-col items-center pt-1 text-center">
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <p className="text-base font-medium text-foreground">
-              {viewedMember?.Name || 'Member'}
-            </p>
+            <p className="text-base font-medium text-foreground">{viewedMember?.Name || 'Member'}</p>
             {hasSpecialAccess && isOwnProfile && (
               <Badge variant="outline" className="bg-secondary px-1.5 py-px text-[10px] text-muted-foreground">
                 <ShieldCheckIcon data-icon="inline-start" />
@@ -189,7 +196,6 @@ export function ProfilePage({
 
   return (
     <div className="flex flex-col gap-4">
-
       {/* ── Back button ─────────────────────────────────────────────── */}
       {isViewingOther && (
         <div className="mb-5">
@@ -220,10 +226,7 @@ export function ProfilePage({
 
           <div className="flex justify-end pt-1">
             <Button onClick={handleSave} disabled={saving}>
-              {saving
-                ? <Spinner data-icon="inline-start" />
-                : <SaveIcon data-icon="inline-start" />
-              }
+              {saving ? <Spinner data-icon="inline-start" /> : <SaveIcon data-icon="inline-start" />}
               {saving ? 'Saving…' : 'Save changes'}
             </Button>
           </div>
@@ -233,7 +236,6 @@ export function ProfilePage({
           <Spinner className="text-muted-foreground" />
         </div>
       )}
-
     </div>
   )
 }

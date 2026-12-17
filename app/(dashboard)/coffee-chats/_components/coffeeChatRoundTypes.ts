@@ -1,5 +1,3 @@
-
-
 export interface MemberInfo {
   id: number
   name: string

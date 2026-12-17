@@ -11,10 +11,5 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const [coffeeChatData, upcomingEvents] = await Promise.all([loadCoffeeChatHome(), loadHomeEvents()])
 
-  return (
-    <MemberHomePage
-      coffeeChatData={coffeeChatData}
-      upcomingEvents={upcomingEvents}
-    />
-  )
+  return <MemberHomePage coffeeChatData={coffeeChatData} upcomingEvents={upcomingEvents} />
 }

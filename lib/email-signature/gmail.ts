@@ -1,11 +1,6 @@
 import 'server-only'
 
-import {
-  findMatchingSendAsAlias,
-  renderEmailSignature,
-  type GmailSendAsAlias,
-  type SignatureInput,
-} from './signature'
+import { findMatchingSendAsAlias, renderEmailSignature, type GmailSendAsAlias, type SignatureInput } from './signature'
 import { classifyGmailFailure, GMAIL_FAILURE_RESPONSES } from './gmailErrors'
 import { classifyTokenInfo, type GmailScopeCheck } from './scopes'
 
@@ -75,13 +70,10 @@ export const updateGmailSignature = async ({
     throw await gmailError(aliasesResponse, 'list send-as')
   }
 
-  const payload = await aliasesResponse.json() as { sendAs?: GmailSendAsAlias[] }
+  const payload = (await aliasesResponse.json()) as { sendAs?: GmailSendAsAlias[] }
   const alias = findMatchingSendAsAlias(payload.sendAs ?? [], userEmail)
   if (!alias?.sendAsEmail) {
-    throw new GmailSettingsError(
-      'The authorized Google account does not match your platform email address.',
-      403,
-    )
+    throw new GmailSettingsError('The authorized Google account does not match your platform email address.', 403)
   }
 
   const signature = renderEmailSignature(input, alias.sendAsEmail)

@@ -1,20 +1,10 @@
 'use client'
 
-import {
-  Building2Icon,
-  SaveIcon,
-  StarIcon,
-} from 'lucide-react'
+import { Building2Icon, SaveIcon, StarIcon } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { EditableProfileForm } from '@/components/dashboard/EditableProfileForm'
 import { ProfilePhotoPicker } from '@/components/dashboard/ProfilePhotoPicker'
@@ -26,33 +16,33 @@ import type { DashboardMember, EditableMember } from './types'
 
 function avatarRingClass(role: string, status: string) {
   if (role === 'Board Member') return 'ring-yellow-500/50'
-  if (role === 'Core Member')  return 'ring-blue-500/50'
-  if (status === 'Honorary')   return 'ring-amber-500/50'
-  if (status === 'Alumni')     return 'ring-emerald-500/50'
-  if (status === 'Advisor')    return 'ring-indigo-500/50'
+  if (role === 'Core Member') return 'ring-blue-500/50'
+  if (status === 'Honorary') return 'ring-amber-500/50'
+  if (status === 'Alumni') return 'ring-emerald-500/50'
+  if (status === 'Advisor') return 'ring-indigo-500/50'
   return 'ring-border'
 }
 
 function avatarGradientClass(role: string, status: string) {
   if (role === 'Board Member') return 'from-yellow-500 to-orange-600'
-  if (role === 'Core Member')  return 'from-blue-500 to-purple-600'
-  if (status === 'Honorary')   return 'from-amber-500 to-yellow-600'
-  if (status === 'Alumni')     return 'from-emerald-500 to-teal-600'
-  if (status === 'Advisor')    return 'from-indigo-500 to-violet-600'
+  if (role === 'Core Member') return 'from-blue-500 to-purple-600'
+  if (status === 'Honorary') return 'from-amber-500 to-yellow-600'
+  if (status === 'Alumni') return 'from-emerald-500 to-teal-600'
+  if (status === 'Advisor') return 'from-indigo-500 to-violet-600'
   return 'from-blue-500 to-purple-600'
 }
 
 function roleBadgeClass(role: string) {
   if (role === 'Board Member') return 'bg-yellow-500/10 border-yellow-500/30 text-yellow-400'
-  if (role === 'Core Member')  return 'bg-blue-500/10 border-blue-500/30 text-blue-400'
+  if (role === 'Core Member') return 'bg-blue-500/10 border-blue-500/30 text-blue-400'
   return 'bg-secondary border-border text-muted-foreground'
 }
 
 function statusBadgeClass(status: string) {
-  if (status === 'Active')   return 'bg-green-500/10 border-green-500/25 text-green-400'
+  if (status === 'Active') return 'bg-green-500/10 border-green-500/25 text-green-400'
   if (status === 'Honorary') return 'bg-amber-500/10 border-amber-500/25 text-amber-300'
-  if (status === 'Alumni')   return 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-  if (status === 'Advisor')  return 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
+  if (status === 'Alumni') return 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+  if (status === 'Advisor') return 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
   return 'bg-secondary border-border text-muted-foreground'
 }
 
@@ -93,42 +83,47 @@ export function MemberEditorModal({
   setEditedMember,
   setSelectedImageFile,
 }: MemberEditorModalProps) {
-  const roleLabel       = (editedMember?.Role   ?? viewedMember?.Role   ?? '').trim()
-  const statusLabel     = (editedMember?.Status ?? viewedMember?.Status ?? '').trim()
+  const roleLabel = (editedMember?.Role ?? viewedMember?.Role ?? '').trim()
+  const statusLabel = (editedMember?.Status ?? viewedMember?.Status ?? '').trim()
   const departmentLabel = (editedMember?.Department ?? viewedMember?.Department ?? '').trim()
-  const displayName     = editedMember?.Name ?? viewedMember?.Name ?? (creatingMember ? 'New Member' : 'Member')
-  const isOwnProfile    = !creatingMember && viewedMember?.id === member?.id
+  const displayName = editedMember?.Name ?? viewedMember?.Name ?? (creatingMember ? 'New Member' : 'Member')
+  const isOwnProfile = !creatingMember && viewedMember?.id === member?.id
 
   // Show editedMember picture for immediate preview
   const pictureUrl = getPictureUrl(editedMember?.Picture ?? viewedMember?.Picture)
-  const initials   = displayName
-    .split(' ')
-    .map((n: string) => n[0])
-    .join('')
-    .slice(0, 2) || '?'
+  const initials =
+    displayName
+      .split(' ')
+      .map((n: string) => n[0])
+      .join('')
+      .slice(0, 2) || '?'
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) handleCancel() }}>
-      <DialogContent
-        className="flex h-[90dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0"
-        showCloseButton={!saving}
-      >
-
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) handleCancel()
+      }}
+    >
+      <DialogContent className="flex h-[90dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0" showCloseButton={!saving}>
         {/* ── Identity header ───────────────────────────────────────── */}
         <div className="shrink-0 px-6 pt-6 pb-5 border-b border-border">
           <div className="flex items-start gap-4">
-
             {/* Avatar + change photo button */}
             <div className="flex flex-col items-start gap-2 shrink-0">
-              <Avatar className={cn(
-                'size-20 ring-2 ring-offset-2 ring-offset-background',
-                avatarRingClass(roleLabel, statusLabel),
-              )}>
+              <Avatar
+                className={cn(
+                  'size-20 ring-2 ring-offset-2 ring-offset-background',
+                  avatarRingClass(roleLabel, statusLabel),
+                )}
+              >
                 <AvatarLazyImage src={pictureUrl} displaySize={80} alt={displayName} loading="eager" />
-                <AvatarFallback className={cn(
-                  'bg-gradient-to-br text-white font-bold text-2xl',
-                  avatarGradientClass(roleLabel, statusLabel),
-                )}>
+                <AvatarFallback
+                  className={cn(
+                    'bg-gradient-to-br text-white font-bold text-2xl',
+                    avatarGradientClass(roleLabel, statusLabel),
+                  )}
+                >
                   {initials}
                 </AvatarFallback>
               </Avatar>
@@ -144,14 +139,11 @@ export function MemberEditorModal({
 
             {/* Name + meta */}
             <div className="flex-1 min-w-0 pt-1">
-              <DialogTitle className="text-base leading-snug mb-0.5">
-                {title}
-              </DialogTitle>
+              <DialogTitle className="text-base leading-snug mb-0.5">{title}</DialogTitle>
               <DialogDescription className="text-sm">
                 {creatingMember
                   ? 'Fill in the details for the new member.'
-                  : `Editing ${viewedMember?.Name ?? 'member profile'}`
-                }
+                  : `Editing ${viewedMember?.Name ?? 'member profile'}`}
               </DialogDescription>
 
               {!creatingMember && (
@@ -197,14 +189,10 @@ export function MemberEditorModal({
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={saving}>
-            {saving
-              ? <Spinner data-icon="inline-start" />
-              : <SaveIcon data-icon="inline-start" />
-            }
+            {saving ? <Spinner data-icon="inline-start" /> : <SaveIcon data-icon="inline-start" />}
             {saving ? 'Saving…' : creatingMember ? 'Create Member' : 'Save Changes'}
           </Button>
         </DialogFooter>
-
       </DialogContent>
     </Dialog>
   )

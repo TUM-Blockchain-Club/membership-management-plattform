@@ -56,9 +56,7 @@ export function LectureEditor({ open, initial, onCancel, onSubmit, working, erro
 
       <div className="relative w-full max-w-md rounded-2xl border border-white/20 bg-black/90 shadow-2xl">
         <div className="border-b border-white/10 px-5 py-4 flex items-center justify-between">
-          <h3 className="text-white text-lg font-semibold">
-            {initial ? 'Edit lecture' : 'New lecture'}
-          </h3>
+          <h3 className="text-white text-lg font-semibold">{initial ? 'Edit lecture' : 'New lecture'}</h3>
           <button
             onClick={onCancel}
             className="rounded-lg border border-white/20 px-2.5 py-1 text-xs text-white/70 hover:text-white hover:border-white/40"
@@ -69,9 +67,7 @@ export function LectureEditor({ open, initial, onCancel, onSubmit, working, erro
 
         <form className="p-5 space-y-4" onSubmit={handleSubmit}>
           <div>
-            <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">
-              Title
-            </label>
+            <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">Title</label>
             <input
               type="text"
               value={title}
@@ -83,9 +79,7 @@ export function LectureEditor({ open, initial, onCancel, onSubmit, working, erro
           </div>
 
           <div>
-            <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">
-              Type
-            </label>
+            <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">Type</label>
             <select
               value={kind}
               onChange={(e) => setKind(e.target.value as LectureKind)}
@@ -97,15 +91,17 @@ export function LectureEditor({ open, initial, onCancel, onSubmit, working, erro
                 backgroundSize: '1rem',
               }}
             >
-              <option value="core" className="bg-gray-900">Core lecture (bi-weekly)</option>
-              <option value="side" className="bg-gray-900">Side meeting (weekly)</option>
+              <option value="core" className="bg-gray-900">
+                Core lecture (bi-weekly)
+              </option>
+              <option value="side" className="bg-gray-900">
+                Side meeting (weekly)
+              </option>
             </select>
           </div>
 
           <div>
-            <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">
-              Scheduled at
-            </label>
+            <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">Scheduled at</label>
             <DateTimePicker
               id="lecture-scheduled-at"
               value={scheduledAt}
@@ -128,9 +124,7 @@ export function LectureEditor({ open, initial, onCancel, onSubmit, working, erro
           </div>
 
           {error && (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-xs p-2">
-              {error}
-            </div>
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-xs p-2">{error}</div>
           )}
 
           <div className="flex gap-2 pt-2">

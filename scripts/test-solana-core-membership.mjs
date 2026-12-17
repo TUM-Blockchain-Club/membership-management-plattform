@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import {
-  burnV1, create, createCollection, fetchAssetV1, fetchCollectionV1, mplCore, transferV1, updatePlugin, updateV2,
+  burnV1,
+  create,
+  createCollection,
+  fetchAssetV1,
+  fetchCollectionV1,
+  mplCore,
+  transferV1,
+  updatePlugin,
+  updateV2,
 } from '@metaplex-foundation/mpl-core'
 import { generateSigner, keypairIdentity, sol } from '@metaplex-foundation/umi'
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults'
@@ -21,7 +29,10 @@ umi.use(keypairIdentity(it))
 await umi.rpc.airdrop(it.publicKey, sol(1), { commitment })
 
 async function send(builder) {
-  const { result } = await builder.sendAndConfirm(umi, { send: { preflightCommitment: commitment }, confirm: { commitment } })
+  const { result } = await builder.sendAndConfirm(umi, {
+    send: { preflightCommitment: commitment },
+    confirm: { commitment },
+  })
   if (result.value.err) throw new Error(JSON.stringify(result.value.err))
 }
 
@@ -30,14 +41,23 @@ const uri = 'https://example.invalid/nft.json'
 await send(createCollection(umi, { collection, name, uri, payer: it, updateAuthority: it.publicKey }))
 const collectionData = await fetchCollectionV1(umi, collection.publicKey, { commitment })
 
-const mint = (asset, owner) => send(create(umi, {
-  asset, collection: collectionData, name, uri, authority: it, payer: it, owner,
-  plugins: [
-    { type: 'PermanentFreezeDelegate', authority, frozen: true },
-    { type: 'PermanentTransferDelegate', authority },
-    { type: 'PermanentBurnDelegate', authority },
-  ],
-}))
+const mint = (asset, owner) =>
+  send(
+    create(umi, {
+      asset,
+      collection: collectionData,
+      name,
+      uri,
+      authority: it,
+      payer: it,
+      owner,
+      plugins: [
+        { type: 'PermanentFreezeDelegate', authority, frozen: true },
+        { type: 'PermanentTransferDelegate', authority },
+        { type: 'PermanentBurnDelegate', authority },
+      ],
+    }),
+  )
 
 const sponsorBefore = await umi.rpc.getBalance(it.publicKey, { commitment })
 await mint(asset, member.publicKey)
@@ -56,9 +76,15 @@ assert.deepEqual(original.permanentTransferDelegate.authority, authority)
 assert.deepEqual(original.permanentBurnDelegate.authority, authority)
 
 await assert.rejects(send(transferV1(umi, { ...assetArgs, authority: member, newOwner: it.publicKey })))
-await assert.rejects(send(updatePlugin(umi, {
-  ...assetArgs, authority: member, plugin: { type: 'PermanentFreezeDelegate', frozen: false },
-})))
+await assert.rejects(
+  send(
+    updatePlugin(umi, {
+      ...assetArgs,
+      authority: member,
+      plugin: { type: 'PermanentFreezeDelegate', frozen: false },
+    }),
+  ),
+)
 await assert.rejects(send(updateV2(umi, { ...assetArgs, authority: member, newName: 'Unauthorized change' })))
 
 const updatedUri = 'https://example.invalid/nft-v2.json'
@@ -71,4 +97,6 @@ assert.equal(transferred.permanentFreezeDelegate.frozen, true)
 await send(burnV1(umi, { ...assetArgs, authority: it }))
 await assert.rejects(read())
 
-console.log('Verified club-sponsored mints, both destinations, frozen IT-only transfers, metadata updates, and revocation.')
+console.log(
+  'Verified club-sponsored mints, both destinations, frozen IT-only transfers, metadata updates, and revocation.',
+)

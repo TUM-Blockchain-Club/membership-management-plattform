@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server'
-import {
-  AttendanceAuthError,
-  requireBoardMember,
-} from '@/lib/server/attendanceAuth'
+import { AttendanceAuthError, requireBoardMember } from '@/lib/server/attendanceAuth'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 const LECTURE_COLUMNS =
@@ -16,10 +13,7 @@ type PatchPayload = {
   lecturer_member_id?: number | null
 }
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params
     if (!id) {
@@ -74,10 +68,7 @@ export async function PATCH(
       .single()
 
     if (error || !data) {
-      return NextResponse.json(
-        { error: error?.message || 'Could not update lecture.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error?.message || 'Could not update lecture.' }, { status: 500 })
     }
 
     return NextResponse.json({ lecture: data })
@@ -90,10 +81,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
-  _request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params
     if (!id) {
@@ -105,10 +93,7 @@ export async function DELETE(
 
     const { error } = await supabase.from('lectures').delete().eq('id', id)
     if (error) {
-      return NextResponse.json(
-        { error: error.message || 'Could not delete lecture.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error.message || 'Could not delete lecture.' }, { status: 500 })
     }
 
     return NextResponse.json({ ok: true })

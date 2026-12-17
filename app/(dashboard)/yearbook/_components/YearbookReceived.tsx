@@ -13,7 +13,9 @@ export function YearbookReceived({ entries }: { entries: YearbookReceivedEntry[]
     return (
       <Empty className="border border-dashed border-border bg-card/40">
         <EmptyHeader>
-          <EmptyMedia variant="icon"><MessageSquareHeartIcon /></EmptyMedia>
+          <EmptyMedia variant="icon">
+            <MessageSquareHeartIcon />
+          </EmptyMedia>
           <EmptyTitle>No messages yet</EmptyTitle>
           <EmptyDescription>
             When other members write about you, their messages show up here. Writing for others is a good way to start.
@@ -37,7 +39,11 @@ export function YearbookReceived({ entries }: { entries: YearbookReceivedEntry[]
                 </time>
               </div>
               {!entry.isPrintable && (
-                <Badge variant="outline" className="text-muted-foreground" title="The author has not joined the yearbook">
+                <Badge
+                  variant="outline"
+                  className="text-muted-foreground"
+                  title="The author has not joined the yearbook"
+                >
                   Not printed
                 </Badge>
               )}

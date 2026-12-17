@@ -4,7 +4,13 @@ import type { SolanaNetwork } from '@/lib/nftLifecycle'
 import { cn } from '@/lib/utils'
 
 // Server-provided network; renders nothing on mainnet.
-export function SolanaNetworkNotice({ network, className }: { network: SolanaNetwork | null | undefined; className?: string }) {
+export function SolanaNetworkNotice({
+  network,
+  className,
+}: {
+  network: SolanaNetwork | null | undefined
+  className?: string
+}) {
   if (network !== 'devnet') return null
 
   return (

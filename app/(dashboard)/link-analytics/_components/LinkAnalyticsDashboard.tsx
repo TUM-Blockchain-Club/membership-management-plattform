@@ -3,52 +3,30 @@
 import { SearchableSelect } from '@/components/shared/SearchableSelect'
 
 import Link from 'next/link'
-import { useEffect,useMemo,useState,useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import {
-ArrowLeftIcon,
-CalendarDaysIcon,
-CopyIcon,ExternalLinkIcon,
-Globe2Icon,MapPinIcon,QrCodeIcon,SearchIcon,XIcon
+  ArrowLeftIcon,
+  CalendarDaysIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  Globe2Icon,
+  MapPinIcon,
+  QrCodeIcon,
+  SearchIcon,
+  XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-Card,
-CardContent,
-CardDescription,
-CardHeader,
-CardTitle,
-} from '@/components/ui/card'
-import {
-Empty,
-EmptyContent,
-EmptyDescription,
-EmptyHeader,
-EmptyMedia,
-EmptyTitle,
-} from '@/components/ui/empty'
-import { InputGroup,InputGroupAddon,InputGroupInput } from '@/components/ui/input-group'
-import {
-Select,
-SelectContent,
-SelectGroup,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from '@/components/ui/select'
-import {
-Table,
-TableBody,
-TableCell,
-TableHead,
-TableHeader,
-TableRow,
-} from '@/components/ui/table'
-import type { LinkAnalyticsData,LinkAnalyticsSummary } from '@/lib/server/linkAnalytics'
-import { LinkSortMode,getLinkDisplayName,isTargetMismatch } from './linkAnalyticsUtils'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import type { LinkAnalyticsData, LinkAnalyticsSummary } from '@/lib/server/linkAnalytics'
+import { LinkSortMode, getLinkDisplayName, isTargetMismatch } from './linkAnalyticsUtils'
 import { QrGenerator } from './QrGenerator'
-import { LinkStatusBadge,StatTile,AnalyticsHeader,BarList,HourHeatmap } from './LinkAnalyticsCharts'
+import { LinkStatusBadge, StatTile, AnalyticsHeader, BarList, HourHeatmap } from './LinkAnalyticsCharts'
 import { LinkImageManager } from './LinkImageManager'
 import { MetadataEditor } from './MetadataEditor'
 import { SoftLinkCreator } from './SoftLinkCreator'
@@ -70,12 +48,12 @@ export function LinkAnalyticsOverview({ initialData }: { initialData: LinkAnalyt
   const updateTypeFilter = (value: string) => startTransition(() => setTypeFilter(value))
   const updateSortMode = (value: string) => startTransition(() => setSortMode(value as LinkSortMode))
 
-  const uniqueTypes = useMemo(
-    () => [...new Set(links.map((link) => link.definition.origin))].sort(),
-    [links]
-  )
+  const uniqueTypes = useMemo(() => [...new Set(links.map((link) => link.definition.origin))].sort(), [links])
 
-  const uniqueCampaigns = useMemo(() => [...new Set(links.map(link => link.definition.campaign).filter(Boolean))].sort(), [links])
+  const uniqueCampaigns = useMemo(
+    () => [...new Set(links.map((link) => link.definition.campaign).filter(Boolean))].sort(),
+    [links],
+  )
 
   const visibleLinks = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -145,7 +123,9 @@ export function LinkAnalyticsOverview({ initialData }: { initialData: LinkAnalyt
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <SoftLinkCreator types={uniqueTypes} campaigns={uniqueCampaigns}
+            <SoftLinkCreator
+              types={uniqueTypes}
+              campaigns={uniqueCampaigns}
               windowDays={initialData.windowDays}
               onCreated={(createdLink) => {
                 setLinks((current) => [...current, createdLink])
@@ -163,7 +143,9 @@ export function LinkAnalyticsOverview({ initialData }: { initialData: LinkAnalyt
                   {visibleLinks.length} of {links.length} links. Engagement sort puts the most clicked link at the top.
                 </CardDescription>
               </div>
-              <SoftLinkCreator types={uniqueTypes} campaigns={uniqueCampaigns}
+              <SoftLinkCreator
+                types={uniqueTypes}
+                campaigns={uniqueCampaigns}
                 windowDays={initialData.windowDays}
                 onCreated={(createdLink) => {
                   setLinks((current) => [...current, createdLink])
@@ -186,8 +168,23 @@ export function LinkAnalyticsOverview({ initialData }: { initialData: LinkAnalyt
                 />
               </InputGroup>
 
-              <SearchableSelect label="Type" value={typeFilter} onChange={updateTypeFilter} className="h-8 w-40" options={[{value:'',label:'All Types'}, ...uniqueTypes.map(value => ({value,label:value}))]} />
-              <SearchableSelect label="Campaign" value={campaignFilter} onChange={setCampaignFilter} className="h-8 w-44" options={[{value:'',label:'All Campaigns'}, ...uniqueCampaigns.map(value => ({value,label:value}))]} />
+              <SearchableSelect
+                label="Type"
+                value={typeFilter}
+                onChange={updateTypeFilter}
+                className="h-8 w-40"
+                options={[{ value: '', label: 'All Types' }, ...uniqueTypes.map((value) => ({ value, label: value }))]}
+              />
+              <SearchableSelect
+                label="Campaign"
+                value={campaignFilter}
+                onChange={setCampaignFilter}
+                className="h-8 w-44"
+                options={[
+                  { value: '', label: 'All Campaigns' },
+                  ...uniqueCampaigns.map((value) => ({ value, label: value })),
+                ]}
+              />
 
               <Select value={sortMode} onValueChange={updateSortMode}>
                 <SelectTrigger size="sm" className="h-8 w-44">
@@ -243,10 +240,7 @@ export function LinkAnalyticsOverview({ initialData }: { initialData: LinkAnalyt
                 </TableHeader>
                 <TableBody>
                   {visibleLinks.map((link) => (
-                    <TableRow
-                      key={link.key}
-                      className="border-white/10 hover:bg-white/[0.04]"
-                    >
+                    <TableRow key={link.key} className="border-white/10 hover:bg-white/[0.04]">
                       <TableCell>
                         <Link
                           href={`/link-analytics/${link.definition.year}/${link.definition.slug}`}
@@ -264,9 +258,7 @@ export function LinkAnalyticsOverview({ initialData }: { initialData: LinkAnalyt
                       <TableCell className="text-right font-mono text-white">{link.totalClicks}</TableCell>
                       <TableCell className="text-right font-mono text-white">{link.clicksLast7Days}</TableCell>
                       <TableCell className="text-right font-mono text-white">{link.averageClicksPerDay}</TableCell>
-                      <TableCell className="text-right font-mono text-white">
-                        {link.bestHour?.label ?? 'n/a'}
-                      </TableCell>
+                      <TableCell className="text-right font-mono text-white">{link.bestHour?.label ?? 'n/a'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -337,8 +329,8 @@ export function LinkAnalyticsDetail({
             {isTargetMismatch(link) && (
               <p className="mt-2 text-xs text-destructive">
                 Hardcoded destination still points to{' '}
-                <span className="font-mono">{link.definition.hardcoded_target_url}</span>. Run
-                `pnpm promote:links` in the redirect repo to make the hardcoded path match Supabase.
+                <span className="font-mono">{link.definition.hardcoded_target_url}</span>. Run `pnpm promote:links` in
+                the redirect repo to make the hardcoded path match Supabase.
               </p>
             )}
           </div>
@@ -470,7 +462,6 @@ export function LinkAnalyticsDetail({
           </CardContent>
         </Card>
       </div>
-
     </main>
   )
 }

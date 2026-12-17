@@ -25,11 +25,7 @@ const FIELD_LIMITS = {
   mobileNumber: 40,
 } as const
 
-const requireString = (
-  record: Record<string, unknown>,
-  field: keyof SignatureInput,
-  label: string,
-) => {
+const requireString = (record: Record<string, unknown>, field: keyof SignatureInput, label: string) => {
   const value = record[field]
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new SignatureValidationError(`${label} is required.`)
@@ -43,11 +39,7 @@ const requireString = (
   return trimmed
 }
 
-const optionalString = (
-  record: Record<string, unknown>,
-  field: 'linkedinUrl' | 'mobileNumber',
-  label: string,
-) => {
+const optionalString = (record: Record<string, unknown>, field: 'linkedinUrl' | 'mobileNumber', label: string) => {
   const value = record[field]
   if (value === undefined || value === null || value === '') return ''
   if (typeof value !== 'string') {

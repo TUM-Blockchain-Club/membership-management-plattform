@@ -7,14 +7,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-  FieldTitle,
-} from '@/components/ui/field'
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
@@ -118,16 +111,12 @@ export function CoffeeChatsPreferencesView() {
 
       if (data) {
         const currentMemberId = data.id as number
-        const directory = ((members ?? []) as MemberDirectoryRow[]).filter(
-          (member) => member.id !== currentMemberId,
-        )
+        const directory = ((members ?? []) as MemberDirectoryRow[]).filter((member) => member.id !== currentMemberId)
         const selectableMemberIds = new Set(directory.map((member) => member.id))
         setInterests((data.cc_interests as string[] | null) ?? [])
         setStudyProgramme((data.cc_study_programme as string | null) ?? '')
         setFavouriteCoffee((data.cc_favourite_coffee as string | null) ?? '')
-        setAlreadyKnow(
-          ((data.cc_already_know as number[] | null) ?? []).filter((id) => selectableMemberIds.has(id)),
-        )
+        setAlreadyKnow(((data.cc_already_know as number[] | null) ?? []).filter((id) => selectableMemberIds.has(id)))
         setFavouriteSpots(((data.cc_favourite_spots as string[] | null) ?? []).join(', '))
         setFunFact((data.cc_fun_fact as string | null) ?? '')
         setKnownMembers(
@@ -241,9 +230,7 @@ export function CoffeeChatsPreferencesView() {
               ))}
             </ToggleGroup>
             <FieldDescription>
-              {showInterestError
-                ? 'Select at least one interest before saving.'
-                : `${interests.length} selected`}
+              {showInterestError ? 'Select at least one interest before saving.' : `${interests.length} selected`}
             </FieldDescription>
           </Field>
         </CardContent>
@@ -255,9 +242,7 @@ export function CoffeeChatsPreferencesView() {
             <MapPinIcon className="size-5 text-primary" />
             <CardTitle>About you</CardTitle>
           </div>
-          <CardDescription>
-            Optional details give your match useful conversation starters.
-          </CardDescription>
+          <CardDescription>Optional details give your match useful conversation starters.</CardDescription>
         </CardHeader>
         <CardContent>
           <FieldGroup>
@@ -308,9 +293,7 @@ export function CoffeeChatsPreferencesView() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <UsersIcon className="size-5 text-primary" />
-            <CardTitle>
-              People to avoid {alreadyKnow.length > 0 ? `(${alreadyKnow.length} selected)` : ''}
-            </CardTitle>
+            <CardTitle>People to avoid {alreadyKnow.length > 0 ? `(${alreadyKnow.length} selected)` : ''}</CardTitle>
           </div>
           <CardDescription>
             Select members you would prefer not to be paired with (for example, teammates or friends you already see

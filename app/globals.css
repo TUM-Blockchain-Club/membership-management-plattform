@@ -1,10 +1,10 @@
-@import "tailwindcss";
-@import "tw-animate-css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 /* shadcn's radix-nova components use Base UI-style state variants
    (data-open, data-checked, data-horizontal, ...). This stylesheet maps them
    onto Radix's data-state / data-orientation attributes. Do not remove it.
    See docs/migration/shadcn-state-variants.md. */
-@import "shadcn/tailwind.css";
+@import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -106,14 +106,20 @@ html {
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family:
+    var(--font-sans),
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
   overflow-x: hidden;
 }
 
 /* Keyboard focus is always visible. Components that draw their own ring
    (focus-visible:ring-*) set outline-none in the utilities layer, which wins. */
 @layer base {
-  :where(a, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  :where(a, summary, [role='button'], [tabindex]:not([tabindex='-1'])):focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
@@ -124,7 +130,7 @@ body {
 }
 
 .grid-pattern {
-  background-image: 
+  background-image:
     linear-gradient(rgba(99, 102, 241, 0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px);
   background-size: 50px 50px;

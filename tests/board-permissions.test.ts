@@ -16,14 +16,29 @@ const { default: EventsRoute } = require('../app/(dashboard)/events/page')
 
 function dashboard(role: string, forceMemberView = false): DashboardController {
   return {
-    member: { id: 39, Role: role }, forceMemberView,
+    member: { id: 39, Role: role },
+    forceMemberView,
     effectiveHasSpecialAccess: false,
     effectiveCanManageBoardTools: role === 'Board Member' && !forceMemberView,
-    membersVisibleByRole: [], filteredMembers: [], boardMembers: [], coreMembers: [],
-    exCoreHonorary: [], exCoreAlumni: [], exCoreAdvisors: [], exCoreOthers: [], otherMembers: [],
-    uniqueStatuses: [], uniqueDepartments: [], uniqueRoles: [], events: [],
-    interestedMembers: [], participants: [], searchQuery: '', statusFilter: 'all',
-    departmentFilter: 'all', roleFilter: 'all',
+    membersVisibleByRole: [],
+    filteredMembers: [],
+    boardMembers: [],
+    coreMembers: [],
+    exCoreHonorary: [],
+    exCoreAlumni: [],
+    exCoreAdvisors: [],
+    exCoreOthers: [],
+    otherMembers: [],
+    uniqueStatuses: [],
+    uniqueDepartments: [],
+    uniqueRoles: [],
+    events: [],
+    interestedMembers: [],
+    participants: [],
+    searchQuery: '',
+    statusFilter: 'all',
+    departmentFilter: 'all',
+    roleFilter: 'all',
   } as unknown as DashboardController
 }
 
@@ -52,11 +67,23 @@ for (const [name, Route, control] of [
 }
 
 // Exercise the real API guards; only authenticated Supabase I/O is replaced.
-function guard(path: string, member: { id: number; Role: string; Status?: string; Department?: string }, special = false, error: string | null = null, signedIn = true) {
+function guard(
+  path: string,
+  member: { id: number; Role: string; Status?: string; Department?: string },
+  special = false,
+  error: string | null = null,
+  signedIn = true,
+) {
   const client = {
-    auth: { getUser: async () => ({ data: { user: signedIn ? { id: 'test', email: 'board@example.invalid' } : null } }) },
+    auth: {
+      getUser: async () => ({ data: { user: signedIn ? { id: 'test', email: 'board@example.invalid' } : null } }),
+    },
     rpc: async () => ({ data: special, error: error ? { message: error } : null }),
-    from: () => ({ select: () => ({ ilike: () => ({ maybeSingle: async () => ({ data: member, error: error ? { message: error } : null }) }) }) }),
+    from: () => ({
+      select: () => ({
+        ilike: () => ({ maybeSingle: async () => ({ data: member, error: error ? { message: error } : null }) }),
+      }),
+    }),
   }
   const loadedModule = { exports: {} as Record<string, (client: unknown) => Promise<unknown>> }
   const code = ts.transpileModule(readFileSync(path, 'utf8'), {
@@ -73,9 +100,7 @@ function guard(path: string, member: { id: number; Role: string; Status?: string
   return { client, exports: loadedModule.exports }
 }
 
-for (const [path, name] of [
-  ['lib/server/eventAdmin.ts', 'requireEventAdmin'],
-]) {
+for (const [path, name] of [['lib/server/eventAdmin.ts', 'requireEventAdmin']]) {
   test(`${name}: board member without special access is allowed`, async () => {
     const f = guard(path, { id: 39, Role: 'Board Member' })
     await expect(f.exports[name](f.client)).resolves.toBeDefined()

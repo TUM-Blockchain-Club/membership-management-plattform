@@ -7,14 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { DashboardMember } from '@/components/dashboard/types'
 
@@ -98,9 +91,12 @@ export function MembersPage({
     return () => clearTimeout(id)
   }, [inputValue, setSearchQuery])
 
-  const updateStatus     = useCallback((v: string) => startTransition(() => setStatusFilter(v)),     [setStatusFilter])
-  const updateDepartment = useCallback((v: string) => startTransition(() => setDepartmentFilter(v)), [setDepartmentFilter])
-  const updateRole       = useCallback((v: string) => startTransition(() => setRoleFilter(v)),       [setRoleFilter])
+  const updateStatus = useCallback((v: string) => startTransition(() => setStatusFilter(v)), [setStatusFilter])
+  const updateDepartment = useCallback(
+    (v: string) => startTransition(() => setDepartmentFilter(v)),
+    [setDepartmentFilter],
+  )
+  const updateRole = useCallback((v: string) => startTransition(() => setRoleFilter(v)), [setRoleFilter])
 
   const hasActiveFilters = statusFilter !== 'all' || departmentFilter !== 'all' || roleFilter !== 'all' || searchQuery
 
@@ -118,26 +114,28 @@ export function MembersPage({
   const filteredIds = useMemo(() => new Set(filteredMembers.map((m) => m.id)), [filteredMembers])
 
   // All sections; we'll hide empty ones after applying filters
-  const sections: SectionConfig[] = useMemo(() => [
-    { id: 'board',    label: 'Board',    dot: 'bg-yellow-500', members: boardMembers },
-    { id: 'core',     label: 'Core',     dot: 'bg-blue-500',   members: coreMembers },
-    { id: 'honorary', label: 'Honorary', dot: 'bg-amber-500',  members: exCoreHonorary, isHonorary: true },
-    { id: 'alumni',   label: 'Alumni',   dot: 'bg-emerald-500',members: exCoreAlumni,   isAlumni:   true },
-    { id: 'advisors', label: 'Advisors', dot: 'bg-indigo-400', members: exCoreAdvisors, isAdvisor:  true },
-    { id: 'others',   label: 'Others',   dot: 'bg-white/30',   members: [...exCoreOthers, ...otherMembers] },
-  ], [boardMembers, coreMembers, exCoreHonorary, exCoreAlumni, exCoreAdvisors, exCoreOthers, otherMembers])
+  const sections: SectionConfig[] = useMemo(
+    () => [
+      { id: 'board', label: 'Board', dot: 'bg-yellow-500', members: boardMembers },
+      { id: 'core', label: 'Core', dot: 'bg-blue-500', members: coreMembers },
+      { id: 'honorary', label: 'Honorary', dot: 'bg-amber-500', members: exCoreHonorary, isHonorary: true },
+      { id: 'alumni', label: 'Alumni', dot: 'bg-emerald-500', members: exCoreAlumni, isAlumni: true },
+      { id: 'advisors', label: 'Advisors', dot: 'bg-indigo-400', members: exCoreAdvisors, isAdvisor: true },
+      { id: 'others', label: 'Others', dot: 'bg-white/30', members: [...exCoreOthers, ...otherMembers] },
+    ],
+    [boardMembers, coreMembers, exCoreHonorary, exCoreAlumni, exCoreAdvisors, exCoreOthers, otherMembers],
+  )
 
   const visibleSections = useMemo(
-    () => sections
-      .map((s) => ({ ...s, visible: s.members.filter((m) => filteredIds.has(m.id)) }))
-      .filter((s) => s.visible.length > 0),
+    () =>
+      sections
+        .map((s) => ({ ...s, visible: s.members.filter((m) => filteredIds.has(m.id)) }))
+        .filter((s) => s.visible.length > 0),
     [sections, filteredIds],
   )
 
-
   return (
     <div>
-
       {/* ── Page header ──────────────────────────────────────── */}
       <div className="flex items-start justify-between mb-6 gap-4">
         <div>
@@ -159,7 +157,6 @@ export function MembersPage({
 
       {/* ── Filter toolbar ───────────────────────────────────── */}
       <div className="flex flex-wrap gap-2 mb-8">
-
         {/* Search — uses InputGroup per shadcn rules */}
         <InputGroup className="h-8 w-48">
           <InputGroupAddon align="inline-start">
@@ -182,7 +179,11 @@ export function MembersPage({
           <SelectContent>
             <SelectGroup>
               <SelectItem value="all">All Statuses</SelectItem>
-              {uniqueStatuses.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              {uniqueStatuses.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
             </SelectGroup>
           </SelectContent>
         </Select>
@@ -195,7 +196,11 @@ export function MembersPage({
           <SelectContent>
             <SelectGroup>
               <SelectItem value="all">All Departments</SelectItem>
-              {uniqueDepartments.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+              {uniqueDepartments.map((d) => (
+                <SelectItem key={d} value={d}>
+                  {d}
+                </SelectItem>
+              ))}
             </SelectGroup>
           </SelectContent>
         </Select>
@@ -208,14 +213,23 @@ export function MembersPage({
           <SelectContent>
             <SelectGroup>
               <SelectItem value="all">All Roles</SelectItem>
-              {uniqueRoles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+              {uniqueRoles.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r}
+                </SelectItem>
+              ))}
             </SelectGroup>
           </SelectContent>
         </Select>
 
         {/* Clear */}
         {hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 text-muted-foreground hover:text-foreground">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={clearFilters}
+            className="h-8 text-muted-foreground hover:text-foreground"
+          >
             <XIcon data-icon="inline-start" />
             Clear
           </Button>
@@ -233,14 +247,15 @@ export function MembersPage({
             <EmptyDescription>Try adjusting your search or filters.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              Clear filters
+            </Button>
           </EmptyContent>
         </Empty>
       ) : (
         <div className="flex flex-col gap-10">
           {visibleSections.map(({ id, label, dot, visible, isHonorary, isAlumni, isAdvisor }) => (
             <div key={id} id={id}>
-
               {/* Section heading */}
               <div className="flex items-center gap-3 mb-4">
                 <span className={cn('size-2 rounded-full shrink-0', dot)} />
@@ -268,7 +283,6 @@ export function MembersPage({
                   />
                 ))}
               </div>
-
             </div>
           ))}
         </div>

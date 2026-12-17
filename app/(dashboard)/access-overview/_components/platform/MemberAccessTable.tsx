@@ -14,7 +14,14 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CHECKED_PLATFORMS } from '@/lib/accessOverview'
 import { cn } from '@/lib/utils'
-import { buildMemberRows, filterMemberRows, type DirectoryMember, type MemberCell, type MemberCellStatus, type MemberRow } from './accessViews'
+import {
+  buildMemberRows,
+  filterMemberRows,
+  type DirectoryMember,
+  type MemberCell,
+  type MemberCellStatus,
+  type MemberRow,
+} from './accessViews'
 import type { ProfileEditor } from './PlatformDetailCard'
 import { CELL_DISPLAY, isNonActive } from './StatusDisplay'
 import type { PlatformAccess } from './usePlatformAccess'
@@ -26,7 +33,16 @@ type MemberDirectory = {
   retry: () => void
 }
 
-const LEGEND: readonly MemberCellStatus[] = ['correct', 'missing', 'remove', 'wrongRole', 'unmatched', 'protectedAccounts', 'none', 'unknown']
+const LEGEND: readonly MemberCellStatus[] = [
+  'correct',
+  'missing',
+  'remove',
+  'wrongRole',
+  'unmatched',
+  'protectedAccounts',
+  'none',
+  'unknown',
+]
 
 // See PlatformSummaryCard: the name column stays put while platforms scroll sideways.
 const STICKY = 'sticky left-0 z-10 bg-card'
@@ -38,7 +54,10 @@ function StatusCell({ cell, platform }: { cell: MemberCell; platform: string }) 
   return (
     <TableCell className="text-center" title={`${platform}: ${label}${groups}`}>
       <Icon aria-hidden className={cn('mx-auto size-4', className)} />
-      <span className="sr-only">{label}{groups}</span>
+      <span className="sr-only">
+        {label}
+        {groups}
+      </span>
     </TableCell>
   )
 }
@@ -50,7 +69,11 @@ function MemberCellContent({ row, profiles }: { row: MemberRow; profiles?: Profi
       <span className="flex flex-wrap items-center gap-2 font-medium break-words">
         {row.name}
         {isNonActive(row.memberStatus) && <Badge variant="outline">{row.memberStatus}</Badge>}
-        {!row.isMember && <Badge variant="outline" className="text-muted-foreground">No member profile</Badge>}
+        {!row.isMember && (
+          <Badge variant="outline" className="text-muted-foreground">
+            No member profile
+          </Badge>
+        )}
       </span>
       {unmatched && profiles && row.memberKey !== null && (
         <Button
@@ -94,7 +117,9 @@ export function MemberAccessTable({
   return (
     <Card aria-busy={waiting || anyLoading}>
       <CardHeader>
-        <CardTitle><h4>By member</h4></CardTitle>
+        <CardTitle>
+          <h4>By member</h4>
+        </CardTitle>
         <CardDescription>
           One row per person, one column per platform. Platforms that could not be checked show as not checked.
         </CardDescription>
@@ -102,13 +127,21 @@ export function MemberAccessTable({
       <CardContent className="flex flex-col gap-4">
         {directory.error && (
           <Alert variant="destructive">
-            <AlertDescription>The member list could not be loaded, so some names and statuses are missing.</AlertDescription>
-            <AlertAction><Button variant="outline" size="sm" onClick={directory.retry}>Try again</Button></AlertAction>
+            <AlertDescription>
+              The member list could not be loaded, so some names and statuses are missing.
+            </AlertDescription>
+            <AlertAction>
+              <Button variant="outline" size="sm" onClick={directory.retry}>
+                Try again
+              </Button>
+            </AlertAction>
           </Alert>
         )}
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <InputGroup className="h-8 sm:w-64">
-            <InputGroupAddon align="inline-start"><SearchIcon aria-hidden /></InputGroupAddon>
+            <InputGroupAddon align="inline-start">
+              <SearchIcon aria-hidden />
+            </InputGroupAddon>
             <InputGroupInput
               type="search"
               placeholder="Search by name"
@@ -137,63 +170,78 @@ export function MemberAccessTable({
             )
           })}
         </ul>
-        {waiting
-          ? <Skeleton className="h-48 w-full" />
-          : nothingChecked
-            ? (
-              <Empty className="border">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><PlugZapIcon /></EmptyMedia>
-                  <EmptyTitle>No platform could be checked</EmptyTitle>
-                  <EmptyDescription>None of the platforms returned results, so there is nothing to compare yet. The summary above shows why.</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            )
-            : visible.length === 0
-              ? (
-                <Empty className="border">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">{query.trim() ? <SearchXIcon /> : <UsersIcon />}</EmptyMedia>
-                    <EmptyTitle>{query.trim() ? 'No matches' : onlyIssues ? 'No one has an issue' : 'No one to show'}</EmptyTitle>
-                    <EmptyDescription>
-                      {query.trim()
-                        ? `No one matches “${query.trim()}”.`
-                        : onlyIssues
-                          ? 'Everyone on the checked platforms has the access the rules give them.'
-                          : 'No one has or should have access on the checked platforms.'}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  {(query.trim() || onlyIssues) && (
-                    <EmptyContent>
-                      <Button variant="outline" size="sm" onClick={() => (query.trim() ? setQuery('') : setOnlyIssues(false))}>
-                        {query.trim() ? 'Clear search' : 'Show everyone'}
-                      </Button>
-                    </EmptyContent>
-                  )}
-                </Empty>
-              )
-              : (
-                <Table className="min-w-[40rem]" containerClassName="max-h-[70vh] rounded-md border">
-                  <TableHeader className="sticky top-0 z-20 bg-card">
-                    <TableRow>
-                      <TableHead scope="col" className={cn(STICKY, 'z-30')}>Member</TableHead>
-                      {CHECKED_PLATFORMS.map(({ id, name }) => (
-                        <TableHead key={id} scope="col" className="w-24 text-center whitespace-normal">{name}</TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visible.map((row) => (
-                      <TableRow key={row.key} className="group">
-                        <TableHead scope="row" className={cn(STICKY, STICKY_HOVER, 'h-auto min-w-44 py-2 font-normal whitespace-normal')}>
-                          <MemberCellContent row={row} profiles={profiles} />
-                        </TableHead>
-                        {CHECKED_PLATFORMS.map(({ id, name }) => <StatusCell key={id} cell={row.cells[id]} platform={name} />)}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+        {waiting ? (
+          <Skeleton className="h-48 w-full" />
+        ) : nothingChecked ? (
+          <Empty className="border">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <PlugZapIcon />
+              </EmptyMedia>
+              <EmptyTitle>No platform could be checked</EmptyTitle>
+              <EmptyDescription>
+                None of the platforms returned results, so there is nothing to compare yet. The summary above shows why.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : visible.length === 0 ? (
+          <Empty className="border">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">{query.trim() ? <SearchXIcon /> : <UsersIcon />}</EmptyMedia>
+              <EmptyTitle>
+                {query.trim() ? 'No matches' : onlyIssues ? 'No one has an issue' : 'No one to show'}
+              </EmptyTitle>
+              <EmptyDescription>
+                {query.trim()
+                  ? `No one matches “${query.trim()}”.`
+                  : onlyIssues
+                    ? 'Everyone on the checked platforms has the access the rules give them.'
+                    : 'No one has or should have access on the checked platforms.'}
+              </EmptyDescription>
+            </EmptyHeader>
+            {(query.trim() || onlyIssues) && (
+              <EmptyContent>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => (query.trim() ? setQuery('') : setOnlyIssues(false))}
+                >
+                  {query.trim() ? 'Clear search' : 'Show everyone'}
+                </Button>
+              </EmptyContent>
+            )}
+          </Empty>
+        ) : (
+          <Table className="min-w-[40rem]" containerClassName="max-h-[70vh] rounded-md border">
+            <TableHeader className="sticky top-0 z-20 bg-card">
+              <TableRow>
+                <TableHead scope="col" className={cn(STICKY, 'z-30')}>
+                  Member
+                </TableHead>
+                {CHECKED_PLATFORMS.map(({ id, name }) => (
+                  <TableHead key={id} scope="col" className="w-24 text-center whitespace-normal">
+                    {name}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {visible.map((row) => (
+                <TableRow key={row.key} className="group">
+                  <TableHead
+                    scope="row"
+                    className={cn(STICKY, STICKY_HOVER, 'h-auto min-w-44 py-2 font-normal whitespace-normal')}
+                  >
+                    <MemberCellContent row={row} profiles={profiles} />
+                  </TableHead>
+                  {CHECKED_PLATFORMS.map(({ id, name }) => (
+                    <StatusCell key={id} cell={row.cells[id]} platform={name} />
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
     </Card>
   )

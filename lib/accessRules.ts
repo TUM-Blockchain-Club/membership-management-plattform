@@ -49,7 +49,15 @@ export const ACCESS_MANAGEMENT_RULE_NOTE =
   'Access Management is this page. Only the President, Vice President and Head of IT seats, or a single member, can be given it. At least one person must always keep it: a change that would leave nobody able to open this page is refused.'
 
 /** Every `members_main."Status"` value. Active is the `default` rule; the others have `status` rules. */
-export const MEMBER_STATUS_VALUES = ['Active', 'Passive', 'Honorary', 'Alumni', 'Advisor', 'Left', 'Kicked out'] as const
+export const MEMBER_STATUS_VALUES = [
+  'Active',
+  'Passive',
+  'Honorary',
+  'Alumni',
+  'Advisor',
+  'Left',
+  'Kicked out',
+] as const
 export type MemberStatusValue = (typeof MEMBER_STATUS_VALUES)[number]
 export const NON_ACTIVE_STATUSES = MEMBER_STATUS_VALUES.filter((status) => status !== 'Active')
 
@@ -244,6 +252,7 @@ export const NOT_SET_HELP =
 export const NO_ACCESS_LABEL = 'No access'
 
 /** Shown for a seat or department rule, which only covers Active members. */
-export const ACTIVE_ONLY_NOTE = 'Seats, Board and department rules only apply to Active members. Other statuses have their own rows.'
+export const ACTIVE_ONLY_NOTE =
+  'Seats, Board and department rules only apply to Active members. Other statuses have their own rows.'
 
 export const STALE_RULE_MESSAGE = 'Someone else changed this rule. Reload to see the latest version.'

@@ -1,33 +1,60 @@
 'use client'
 
-import { useRef,useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ArrowLeftIcon,InfoIcon,PencilIcon,RefreshCwIcon,RotateCcwIcon,ShieldIcon,TriangleAlertIcon } from 'lucide-react'
-import { Alert,AlertAction,AlertDescription,AlertTitle } from '@/components/ui/alert'
+import {
+  ArrowLeftIcon,
+  InfoIcon,
+  PencilIcon,
+  RefreshCwIcon,
+  RotateCcwIcon,
+  ShieldIcon,
+  TriangleAlertIcon,
+} from 'lucide-react'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Field,FieldContent,FieldDescription,FieldGroup,FieldLabel,FieldSeparator } from '@/components/ui/field'
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Select,SelectContent,SelectGroup,SelectItem,SelectTrigger,SelectValue } from '@/components/ui/select'
-import { SheetDescription,SheetFooter,SheetHeader,SheetTitle } from '@/components/ui/sheet'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import {
-ACTIVE_ONLY_NOTE,
-PLATFORM_MODE_LABELS,RULE_METADATA_LIST_LABELS,
-NOT_SET_HELP,
-NOT_SET_LABEL,
-NO_ACCESS_LABEL,type AccessResourceList,type RuleChange,
-type RuleMetadataListKey,
-type RulePreview,type RuleSaveResult,type RulebookPlatform
+  ACTIVE_ONLY_NOTE,
+  PLATFORM_MODE_LABELS,
+  RULE_METADATA_LIST_LABELS,
+  NOT_SET_HELP,
+  NOT_SET_LABEL,
+  NO_ACCESS_LABEL,
+  type AccessResourceList,
+  type RuleChange,
+  type RuleMetadataListKey,
+  type RulePreview,
+  type RuleSaveResult,
+  type RulebookPlatform,
 } from '@/lib/accessRules'
 import { formatCheckTime } from '../loadAccessData'
-import { findRole,roleLabel } from './rulebookCells'
+import { findRole, roleLabel } from './rulebookCells'
 import { TagListField } from './TagListField'
-import { NOT_SET,NO_ACCESS,MANAGED_KEYS,Lists,Draft,RequestError,EditorProps,stringList,without,union,editableLists,formatDate,describeSummary,sendRuleChange } from './ruleEditorUtils'
+import {
+  NOT_SET,
+  NO_ACCESS,
+  MANAGED_KEYS,
+  Lists,
+  Draft,
+  RequestError,
+  EditorProps,
+  stringList,
+  without,
+  union,
+  editableLists,
+  formatDate,
+  describeSummary,
+  sendRuleChange,
+} from './ruleEditorUtils'
 import { useResources } from './useResources'
 import { ReviewStep } from './ReviewStep'
-
 
 export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSaved, onReload }: EditorProps) {
   const listKeys = editableLists(platform, rule)
@@ -65,7 +92,10 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
   const title = `${platform.name} · ${row.label}`
   const memberships = isMember ? resources.data?.memberships[row.subjectValue] : undefined
   const resourceNameByKey = new Map(
-    (resources.data?.resources ?? []).map((resource) => [resource.key.toLowerCase(), resource.name?.trim() || resource.key]),
+    (resources.data?.resources ?? []).map((resource) => [
+      resource.key.toLowerCase(),
+      resource.name?.trim() || resource.key,
+    ]),
   )
 
   const change: RuleChange = {
@@ -96,7 +126,12 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
   }
 
   function resetToInherited() {
-    edit({ choice: NOT_SET, enabled: false, replaceLists: false, lists: Object.fromEntries(listKeys.map((key) => [key, []])) })
+    edit({
+      choice: NOT_SET,
+      enabled: false,
+      replaceLists: false,
+      lists: Object.fromEntries(listKeys.map((key) => [key, []])),
+    })
   }
 
   async function review() {
@@ -132,7 +167,11 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
       <SheetHeader className="border-b pr-12">
         <SheetTitle>{title}</SheetTitle>
         <SheetDescription>
-          {[row.description, !isMember && `${row.memberCount} ${row.memberCount === 1 ? 'member' : 'members'}`, PLATFORM_MODE_LABELS[platform.mode]]
+          {[
+            row.description,
+            !isMember && `${row.memberCount} ${row.memberCount === 1 ? 'member' : 'members'}`,
+            PLATFORM_MODE_LABELS[platform.mode],
+          ]
             .filter(Boolean)
             .join(' · ')}
         </SheetDescription>
@@ -145,20 +184,56 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
 
       <div className="flex-1 overflow-y-auto p-4">
         {preview ? (
-          <ReviewStep focusRef={reviewRef} platform={platform} followers={followers} preview={preview} privilegedRole={grantsPrivilegedRole ? selectedRole?.label : undefined} />
+          <ReviewStep
+            focusRef={reviewRef}
+            platform={platform}
+            followers={followers}
+            preview={preview}
+            privilegedRole={grantsPrivilegedRole ? selectedRole?.label : undefined}
+          />
         ) : (
           <FieldGroup>
             {cell && (
               <Alert className={cell.differs ? 'border-amber-500/60' : undefined}>
                 <InfoIcon aria-hidden="true" />
                 <AlertTitle>
-                  {cell.withoutGrant ? 'Overridden by a personal grant' : cell.differs ? 'Differs from what it inherits' : 'Inherited access'}
+                  {cell.withoutGrant
+                    ? 'Overridden by a personal grant'
+                    : cell.differs
+                      ? 'Differs from what it inherits'
+                      : 'Inherited access'}
                 </AlertTitle>
                 <AlertDescription>
-                  <p>Without this rule: {describeSummary(platform, cell.inherited, (key) => resourceNameByKey.get(key.toLowerCase()) ?? key)}.</p>
-                  {(rule?.enabled || (cell.differs && !cell.withoutGrant)) && <p>With it: {describeSummary(platform, cell.effective, (key) => resourceNameByKey.get(key.toLowerCase()) ?? key)}.</p>}
+                  <p>
+                    Without this rule:{' '}
+                    {describeSummary(
+                      platform,
+                      cell.inherited,
+                      (key) => resourceNameByKey.get(key.toLowerCase()) ?? key,
+                    )}
+                    .
+                  </p>
+                  {(rule?.enabled || (cell.differs && !cell.withoutGrant)) && (
+                    <p>
+                      With it:{' '}
+                      {describeSummary(
+                        platform,
+                        cell.effective,
+                        (key) => resourceNameByKey.get(key.toLowerCase()) ?? key,
+                      )}
+                      .
+                    </p>
+                  )}
                   {cell.withoutGrant && (
-                    <p>By the rules alone: {describeSummary(platform, cell.withoutGrant, (key) => resourceNameByKey.get(key.toLowerCase()) ?? key)}. Personal grants can&apos;t be edited here.</p>
+                    <p>
+                      By the rules alone:{' '}
+                      {describeSummary(
+                        platform,
+                        cell.withoutGrant,
+                        (key) => resourceNameByKey.get(key.toLowerCase()) ?? key,
+                      )}
+                      . Personal grants can&apos;t be edited here.
+                    </p>
                   )}
                 </AlertDescription>
                 {isMember && rule && (
@@ -183,7 +258,11 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
                     <SelectItem value={NOT_SET}>{NOT_SET_LABEL} (inherit)</SelectItem>
                     <SelectItem value={NO_ACCESS}>{NO_ACCESS_LABEL}</SelectItem>
                     {platform.roles.map((option) => (
-                      <SelectItem key={option.id} value={option.id} disabled={option.disabled && option.id !== rule?.targetRole}>
+                      <SelectItem
+                        key={option.id}
+                        value={option.id}
+                        disabled={option.disabled && option.id !== rule?.targetRole}
+                      >
                         {option.label}
                         {option.privileged && !option.disabled && (
                           <Badge className="ml-1">
@@ -217,9 +296,13 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
                         ? `The stored role is not in the ${platform.name} list. Choose a role to save.`
                         : `${isMember ? 'This member gets' : 'Members in this row get'} ${roleLabel(platform, role)}${isMember ? '' : ' unless a more specific row sets something else'}.`}
               </FieldDescription>
-              {platform.roles.filter((option) => option.disabled && option.note).map((option) => (
-                <FieldDescription key={option.id}>{option.label}: {option.note}</FieldDescription>
-              ))}
+              {platform.roles
+                .filter((option) => option.disabled && option.note)
+                .map((option) => (
+                  <FieldDescription key={option.id}>
+                    {option.label}: {option.note}
+                  </FieldDescription>
+                ))}
               {(row.subjectType === 'governance_role' || row.subjectType === 'department') && (
                 <FieldDescription>{ACTIVE_ONLY_NOTE}</FieldDescription>
               )}
@@ -247,35 +330,43 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
             {isMember && listKeys.length > 0 && !noAccess && (
               <Field orientation="horizontal">
                 <FieldContent>
-                  <FieldLabel htmlFor="rule-replace">Choose every {RULE_METADATA_LIST_LABELS[listKeys[0]].item} for this member</FieldLabel>
+                  <FieldLabel htmlFor="rule-replace">
+                    Choose every {RULE_METADATA_LIST_LABELS[listKeys[0]].item} for this member
+                  </FieldLabel>
                   <FieldDescription>
-                    Off: this member gets the inherited ones plus any you add. On: only the ones listed, so inherited ones can be removed.
+                    Off: this member gets the inherited ones plus any you add. On: only the ones listed, so inherited
+                    ones can be removed.
                   </FieldDescription>
                 </FieldContent>
                 <Switch id="rule-replace" checked={draft.replaceLists} onCheckedChange={setReplaceLists} />
               </Field>
             )}
-            {!noAccess && listKeys.map((key) => (
-              <TagListField
-                key={key}
-                label={RULE_METADATA_LIST_LABELS[key].label}
-                item={RULE_METADATA_LIST_LABELS[key].item}
-                description={
-                  draft.replaceLists
-                    ? undefined
-                    : (inheritedLists[key]?.length ?? 0) > 0
-                      ? 'Greyed entries are inherited. Entries you add here come on top.'
-                      : undefined
-                }
-                values={draft.lists[key] ?? []}
-                inherited={draft.replaceLists ? [] : inheritedLists[key] ?? []}
-                options={platform.resourceLists.includes(key) ? resources.options : undefined}
-                onChange={(values) => edit({ lists: { ...draft.lists, [key]: values } })}
-              />
-            ))}
+            {!noAccess &&
+              listKeys.map((key) => (
+                <TagListField
+                  key={key}
+                  label={RULE_METADATA_LIST_LABELS[key].label}
+                  item={RULE_METADATA_LIST_LABELS[key].item}
+                  description={
+                    draft.replaceLists
+                      ? undefined
+                      : (inheritedLists[key]?.length ?? 0) > 0
+                        ? 'Greyed entries are inherited. Entries you add here come on top.'
+                        : undefined
+                  }
+                  values={draft.lists[key] ?? []}
+                  inherited={draft.replaceLists ? [] : (inheritedLists[key] ?? [])}
+                  options={platform.resourceLists.includes(key) ? resources.options : undefined}
+                  onChange={(values) => edit({ lists: { ...draft.lists, [key]: values } })}
+                />
+              ))}
             {memberships && (
               <p className="text-xs text-muted-foreground">
-                On {platform.name} when last read: {memberships.length ? memberships.map((key) => resourceNameByKey.get(key.toLowerCase()) ?? key).join(', ') : 'none'}.
+                On {platform.name} when last read:{' '}
+                {memberships.length
+                  ? memberships.map((key) => resourceNameByKey.get(key.toLowerCase()) ?? key).join(', ')
+                  : 'none'}
+                .
               </p>
             )}
 
@@ -283,8 +374,12 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
               <>
                 <FieldSeparator />
                 <section aria-labelledby="rule-other-settings" className="flex flex-col gap-2">
-                  <h4 id="rule-other-settings" className="text-sm font-medium">Other settings</h4>
-                  <p className="text-sm text-muted-foreground">Kept as they are when you save. They can only be changed in the database.</p>
+                  <h4 id="rule-other-settings" className="text-sm font-medium">
+                    Other settings
+                  </h4>
+                  <p className="text-sm text-muted-foreground">
+                    Kept as they are when you save. They can only be changed in the database.
+                  </p>
                   <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md bg-muted p-3 font-mono text-xs">
                     {readOnlyMetadata.map(([key, value]) => (
                       <div key={key} className="contents">
@@ -321,14 +416,20 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
               <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
               Back
             </Button>
-            <Button onClick={() => void save()} disabled={busy !== null || error?.stale === true} aria-busy={busy === 'save'}>
+            <Button
+              onClick={() => void save()}
+              disabled={busy !== null || error?.stale === true}
+              aria-busy={busy === 'save'}
+            >
               {busy === 'save' && <Spinner data-icon="inline-start" />}
               Confirm and save
             </Button>
           </div>
         ) : (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-            {needsChoice && <p className="text-sm text-muted-foreground sm:mr-auto">Choose a role or No access to add a rule.</p>}
+            {needsChoice && (
+              <p className="text-sm text-muted-foreground sm:mr-auto">Choose a role or No access to add a rule.</p>
+            )}
             <Button
               onClick={() => void review()}
               disabled={!dirty || needsChoice || unknownRole || busy !== null || error?.stale === true}
@@ -406,7 +507,11 @@ function ResourceStatus({
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={onRead} disabled={reading} aria-busy={reading}>
-            {reading ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />}
+            {reading ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
+            )}
             {list?.readAt ? 'Read again' : `Read from ${platform.name}`}
           </Button>
         </div>

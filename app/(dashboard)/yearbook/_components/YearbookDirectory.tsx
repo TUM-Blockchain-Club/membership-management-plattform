@@ -8,11 +8,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
-import {
-  sortYearbookDirectoryMembers,
-  type YearbookMemberSummary,
-  type YearbookWrittenEntry,
-} from '@/lib/yearbook'
+import { sortYearbookDirectoryMembers, type YearbookMemberSummary, type YearbookWrittenEntry } from '@/lib/yearbook'
 import { YearbookMemberPhoto } from './YearbookMemberPhoto'
 
 type Filter = 'all' | 'joined' | 'written' | 'todo'
@@ -39,7 +35,10 @@ export function YearbookDirectory({
   const visible = useMemo(() => {
     const needle = deferredQuery.trim().toLowerCase()
     const matches = members.filter((member) => {
-      if (needle && !`${member.name} ${member.department ?? ''} ${member.status ?? ''}`.toLowerCase().includes(needle)) {
+      if (
+        needle &&
+        !`${member.name} ${member.department ?? ''} ${member.status ?? ''}`.toLowerCase().includes(needle)
+      ) {
         return false
       }
       if (filter === 'joined') return member.isParticipant
@@ -109,17 +108,27 @@ export function YearbookDirectory({
           aria-label="Filter members"
           className="flex-wrap"
         >
-          <ToggleGroupItem value="all" className={FILTER_ITEM_CLASS}>All</ToggleGroupItem>
-          <ToggleGroupItem value="joined" className={FILTER_ITEM_CLASS}>Joined</ToggleGroupItem>
-          <ToggleGroupItem value="todo" className={FILTER_ITEM_CLASS}>Not written yet</ToggleGroupItem>
-          <ToggleGroupItem value="written" className={FILTER_ITEM_CLASS}>Written ({written.length})</ToggleGroupItem>
+          <ToggleGroupItem value="all" className={FILTER_ITEM_CLASS}>
+            All
+          </ToggleGroupItem>
+          <ToggleGroupItem value="joined" className={FILTER_ITEM_CLASS}>
+            Joined
+          </ToggleGroupItem>
+          <ToggleGroupItem value="todo" className={FILTER_ITEM_CLASS}>
+            Not written yet
+          </ToggleGroupItem>
+          <ToggleGroupItem value="written" className={FILTER_ITEM_CLASS}>
+            Written ({written.length})
+          </ToggleGroupItem>
         </ToggleGroup>
       </div>
 
       {visible.length === 0 ? (
         <Empty className="border border-dashed border-border bg-card/40">
           <EmptyHeader>
-            <EmptyMedia variant="icon"><UsersIcon /></EmptyMedia>
+            <EmptyMedia variant="icon">
+              <UsersIcon />
+            </EmptyMedia>
             <EmptyTitle>No members found</EmptyTitle>
             <EmptyDescription>
               {filter === 'written' ? "You haven't written any messages yet." : 'Try another name or filter.'}
@@ -127,7 +136,9 @@ export function YearbookDirectory({
           </EmptyHeader>
           {hasActiveFilters && (
             <EmptyContent>
-              <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                Clear filters
+              </Button>
             </EmptyContent>
           )}
         </Empty>
@@ -188,9 +199,7 @@ export function YearbookDirectory({
                         <p className="line-clamp-2 text-[15px] font-semibold leading-tight text-foreground">
                           {member.name}
                         </p>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {departmentLabel}
-                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{departmentLabel}</p>
                       </div>
 
                       <div className="flex items-center justify-between gap-1 pt-0.5">

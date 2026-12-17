@@ -36,7 +36,9 @@ export function LectureQrDisplay({ lectureId, onRotate, onStop, stopping }: Prop
         const url = new URL('/attendance/check-in', window.location.origin)
         url.searchParams.set('token', result.token)
         const dataUrl = await QRCode.toDataURL(url.toString(), {
-          errorCorrectionLevel: 'M', margin: 2, width: 512,
+          errorCorrectionLevel: 'M',
+          margin: 2,
+          width: 512,
           color: { dark: '#000000', light: '#FFFFFF' },
         })
         if (cancelled || current !== generation) return
@@ -78,12 +80,18 @@ export function LectureQrDisplay({ lectureId, onRotate, onStop, stopping }: Prop
         {qr && secondsLeft > 0 ? (
           // eslint-disable-next-line @next/next/no-img-element -- QR is generated locally as a data URL.
           <img src={qr.url} alt="Check-in QR code" className="size-full object-contain" />
-        ) : <p className="text-sm text-neutral-700">Waiting for a fresh code…</p>}
+        ) : (
+          <p className="text-sm text-neutral-700">Waiting for a fresh code…</p>
+        )}
       </div>
       <p className="text-sm text-muted-foreground" aria-live="off">
         {secondsLeft > 0 ? `Code valid for ${secondsLeft}s · refreshes automatically` : 'Reconnecting…'}
       </p>
-      {error && <Alert><AlertDescription>{error}</AlertDescription></Alert>}
+      {error && (
+        <Alert>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
       <Button variant="destructive" className="w-full" onClick={onStop} disabled={stopping}>
         {stopping ? 'Stopping…' : 'Stop Lecture'}
       </Button>

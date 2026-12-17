@@ -64,30 +64,25 @@ function MyCalendarSection() {
             className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm text-white transition-colors hover:bg-blue-700"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10"
+              />
             </svg>
             Scan QR
           </button>
         </div>
       </div>
 
-      {scannerOpen && (
-        <CheckInScannerModal
-          open
-          onClose={() => setScannerOpen(false)}
-          onCheckedIn={refresh}
-        />
-      )}
+      {scannerOpen && <CheckInScannerModal open onClose={() => setScannerOpen(false)} onCheckedIn={refresh} />}
 
       {loading && (
-        <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-white/50 text-sm">
-          Loading...
-        </div>
+        <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-white/50 text-sm">Loading...</div>
       )}
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm p-3">
-          {error}
-        </div>
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm p-3">{error}</div>
       )}
       {!loading && !error && (
         <AttendanceCalendar
@@ -102,21 +97,9 @@ function MyCalendarSection() {
 function BoardSection({ allMembers }: { allMembers: DashboardMember[] }) {
   const { data: lecturesData, refresh: refreshLectures } = useLectures(true)
   const lectures = useMemo(() => lecturesData?.lectures ?? [], [lecturesData])
-  const activeLecture = useMemo(
-    () => lectures.find((l) => l.is_active) ?? null,
-    [lectures]
-  )
+  const activeLecture = useMemo(() => lectures.find((l) => l.is_active) ?? null, [lectures])
 
-  const {
-    create,
-    update,
-    remove,
-    start,
-    stop,
-    rotate,
-    working,
-    mutationError,
-  } = useLectureMutations()
+  const { create, update, remove, start, stop, rotate, working, mutationError } = useLectureMutations()
 
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<LectureRow | null>(null)
@@ -133,16 +116,14 @@ function BoardSection({ allMembers }: { allMembers: DashboardMember[] }) {
 
   const handleSubmitEditor = useCallback(
     async (payload: LectureUpsertPayload): Promise<boolean> => {
-      const result = editing
-        ? await update(editing.id, payload)
-        : await create(payload)
+      const result = editing ? await update(editing.id, payload) : await create(payload)
       if (result) {
         await refreshLectures()
         return true
       }
       return false
     },
-    [create, editing, refreshLectures, update]
+    [create, editing, refreshLectures, update],
   )
 
   const handleDelete = async (lecture: LectureRow) => {
@@ -175,27 +156,20 @@ function BoardSection({ allMembers }: { allMembers: DashboardMember[] }) {
       const result = await rotate(id)
       return result ?? null
     },
-    [rotate]
+    [rotate],
   )
 
   return (
     <section className="space-y-6">
       {activeLecture && (
-        <ActiveLectureBlock
-          lecture={activeLecture}
-          onRotate={handleRotate}
-          onStop={handleStop}
-          stopping={working}
-        />
+        <ActiveLectureBlock lecture={activeLecture} onRotate={handleRotate} onStop={handleStop} stopping={working} />
       )}
 
       <div className="bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl overflow-hidden">
         <div className="border-b border-white/10 px-4 sm:px-6 py-4 flex items-center justify-between flex-wrap gap-2">
           <div>
             <h3 className="text-lg font-semibold text-white">Lecture schedule</h3>
-            <p className="text-white/50 text-xs sm:text-sm">
-              Core lectures bi-weekly, side meetings weekly.
-            </p>
+            <p className="text-white/50 text-xs sm:text-sm">Core lectures bi-weekly, side meetings weekly.</p>
           </div>
           <button
             onClick={handleCreate}
@@ -259,11 +233,7 @@ function ActiveLectureBlock({
   onStop: () => void
   stopping?: boolean
 }) {
-  const {
-    data: overview,
-    loading: overviewLoading,
-    refresh: refreshOverview,
-  } = useEventAttendance(lecture.id)
+  const { data: overview, loading: overviewLoading, refresh: refreshOverview } = useEventAttendance(lecture.id)
 
   return (
     <div className="bg-gradient-to-br from-blue-500/10 via-purple-500/5 to-blue-500/10 border border-blue-400/30 rounded-xl sm:rounded-2xl overflow-hidden">
@@ -273,13 +243,9 @@ function ActiveLectureBlock({
             Live · {lecture.kind === 'core' ? 'Core lecture' : 'Side meeting'}
           </div>
           <h3 className="text-white text-lg font-semibold mt-1">{lecture.title}</h3>
-          {lecture.location && (
-            <p className="text-white/50 text-xs">{lecture.location}</p>
-          )}
+          {lecture.location && <p className="text-white/50 text-xs">{lecture.location}</p>}
         </div>
-        <div className="text-white/40 text-xs">
-          Started {formatDateTime(lecture.started_at)}
-        </div>
+        <div className="text-white/40 text-xs">Started {formatDateTime(lecture.started_at)}</div>
       </div>
 
       <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-4">
@@ -293,20 +259,13 @@ function ActiveLectureBlock({
 
         <div className="bg-white/5 border border-white/10 rounded-xl p-4">
           <div className="flex items-center justify-between mb-3">
-            <h4 className="text-white text-sm font-semibold">
-              Attendees ({overview?.attendance.length ?? 0})
-            </h4>
-            <button
-              onClick={() => refreshOverview()}
-              className="text-xs text-blue-300 hover:text-blue-200"
-            >
+            <h4 className="text-white text-sm font-semibold">Attendees ({overview?.attendance.length ?? 0})</h4>
+            <button onClick={() => refreshOverview()} className="text-xs text-blue-300 hover:text-blue-200">
               Refresh
             </button>
           </div>
 
-          {overviewLoading && (
-            <div className="text-white/50 text-sm">Loading...</div>
-          )}
+          {overviewLoading && <div className="text-white/50 text-sm">Loading...</div>}
 
           {!overviewLoading && (!overview || overview.attendance.length === 0) && (
             <div className="text-white/50 text-sm">
@@ -317,21 +276,12 @@ function ActiveLectureBlock({
           {!overviewLoading && overview && overview.attendance.length > 0 && (
             <div className="divide-y divide-white/10 max-h-96 overflow-y-auto">
               {overview.attendance.map((row) => (
-                <div
-                  key={row.id}
-                  className="py-2 flex items-center justify-between gap-2"
-                >
+                <div key={row.id} className="py-2 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-white text-sm truncate">
-                      {row.member?.name ?? 'Unknown member'}
-                    </div>
-                    <div className="text-white/40 text-xs truncate">
-                      {row.member?.department ?? ''}
-                    </div>
+                    <div className="text-white text-sm truncate">{row.member?.name ?? 'Unknown member'}</div>
+                    <div className="text-white/40 text-xs truncate">{row.member?.department ?? ''}</div>
                   </div>
-                  <div className="text-xs text-emerald-300 whitespace-nowrap">
-                    {formatDateTime(row.checked_in_at)}
-                  </div>
+                  <div className="text-xs text-emerald-300 whitespace-nowrap">{formatDateTime(row.checked_in_at)}</div>
                 </div>
               ))}
             </div>
@@ -418,11 +368,8 @@ function MemberCalendarPicker({ allMembers }: { allMembers: DashboardMember[] })
   const { data, loading, error } = useMemberAttendance(memberId)
 
   const sortedMembers = useMemo(
-    () =>
-      [...allMembers].sort((a, b) =>
-        (a.Name ?? '').localeCompare(b.Name ?? '')
-      ),
-    [allMembers]
+    () => [...allMembers].sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '')),
+    [allMembers],
   )
 
   return (
@@ -430,15 +377,11 @@ function MemberCalendarPicker({ allMembers }: { allMembers: DashboardMember[] })
       <div className="border-b border-white/10 px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-white">View a member&apos;s calendar</h3>
-          <p className="text-white/50 text-xs sm:text-sm">
-            Pick a member to see their attendance week-by-week.
-          </p>
+          <p className="text-white/50 text-xs sm:text-sm">Pick a member to see their attendance week-by-week.</p>
         </div>
         <select
           value={memberId ?? ''}
-          onChange={(e) =>
-            setMemberId(e.target.value ? Number(e.target.value) : null)
-          }
+          onChange={(e) => setMemberId(e.target.value ? Number(e.target.value) : null)}
           className="w-full sm:w-72 appearance-none cursor-pointer pl-3 pr-10 py-2.5 bg-white/5 hover:bg-white/10 border border-white/20 hover:border-white/30 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-transparent transition-colors bg-no-repeat"
           style={{
             backgroundImage:
@@ -447,7 +390,9 @@ function MemberCalendarPicker({ allMembers }: { allMembers: DashboardMember[] })
             backgroundSize: '1rem',
           }}
         >
-          <option value="" className="bg-gray-900">— Choose a member —</option>
+          <option value="" className="bg-gray-900">
+            — Choose a member —
+          </option>
           {sortedMembers.map((m) => (
             <option key={m.id} value={m.id} className="bg-gray-900">
               {m.Name ?? `Member #${m.id}`}
@@ -458,17 +403,11 @@ function MemberCalendarPicker({ allMembers }: { allMembers: DashboardMember[] })
 
       <div className="p-4 sm:p-6 space-y-3">
         {!memberId && (
-          <div className="text-white/50 text-sm text-center py-6">
-            Select a member above to load their calendar.
-          </div>
+          <div className="text-white/50 text-sm text-center py-6">Select a member above to load their calendar.</div>
         )}
-        {memberId && loading && (
-          <div className="text-white/50 text-sm">Loading...</div>
-        )}
+        {memberId && loading && <div className="text-white/50 text-sm">Loading...</div>}
         {memberId && error && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm p-3">
-            {error}
-          </div>
+          <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm p-3">{error}</div>
         )}
         {memberId && !loading && data && (
           <>
@@ -479,10 +418,7 @@ function MemberCalendarPicker({ allMembers }: { allMembers: DashboardMember[] })
               {data.attendance.length} lecture
               {data.attendance.length === 1 ? '' : 's'} attended
             </div>
-            <AttendanceCalendar
-              attendance={data.attendance}
-              emptyMessage="This member has no check-ins yet."
-            />
+            <AttendanceCalendar attendance={data.attendance} emptyMessage="This member has no check-ins yet." />
           </>
         )}
       </div>

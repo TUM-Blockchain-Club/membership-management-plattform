@@ -9,8 +9,6 @@
       "schedule": "*/15 * * * *"
     }
   ],
-  "regions": [
-    "dub1"
-  ],
+  "regions": ["dub1"],
   "installCommand": "pnpm install --frozen-lockfile --ignore-scripts"
 }

@@ -57,7 +57,7 @@ type ByMemberResponse = {
   attendance: MyAttendanceRow[]
 }
 
-const fetcher = async <T,>(url: string): Promise<T> => {
+const fetcher = async <T>(url: string): Promise<T> => {
   const response = await fetch(url)
   const body = await response.json().catch(() => ({}))
   if (!response.ok) {
@@ -66,7 +66,7 @@ const fetcher = async <T,>(url: string): Promise<T> => {
   return body as T
 }
 
-const fetchJson = async <T,>(url: string, init?: RequestInit): Promise<T> => {
+const fetchJson = async <T>(url: string, init?: RequestInit): Promise<T> => {
   const response = await fetch(url, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
@@ -79,11 +79,9 @@ const fetchJson = async <T,>(url: string, init?: RequestInit): Promise<T> => {
 }
 
 export function useMyAttendance() {
-  const { data, error, isLoading, mutate } = useSWR<MyAttendanceResponse>(
-    '/api/attendance/my',
-    fetcher,
-    { revalidateOnFocus: true }
-  )
+  const { data, error, isLoading, mutate } = useSWR<MyAttendanceResponse>('/api/attendance/my', fetcher, {
+    revalidateOnFocus: true,
+  })
   return {
     data,
     error: error instanceof Error ? error.message : null,
@@ -93,11 +91,10 @@ export function useMyAttendance() {
 }
 
 export function useLectures(enabled = true) {
-  const { data, error, isLoading, mutate } = useSWR<LecturesResponse>(
-    enabled ? '/api/lectures' : null,
-    fetcher,
-    { revalidateOnFocus: true, refreshInterval: 10_000 }
-  )
+  const { data, error, isLoading, mutate } = useSWR<LecturesResponse>(enabled ? '/api/lectures' : null, fetcher, {
+    revalidateOnFocus: true,
+    refreshInterval: 10_000,
+  })
   return {
     data,
     error: error instanceof Error ? error.message : null,
@@ -145,7 +142,7 @@ export function useLectureMutations() {
   const [working, setWorking] = useState(false)
   const [mutationError, setMutationError] = useState<string | null>(null)
 
-  const run = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
+  const run = async <T>(fn: () => Promise<T>): Promise<T | null> => {
     setWorking(true)
     setMutationError(null)
     try {
@@ -164,9 +161,9 @@ export function useLectureMutations() {
         fetchJson<{ lecture: LectureRow }>('/api/lectures', {
           method: 'POST',
           body: JSON.stringify(payload),
-        })
+        }),
       ),
-    []
+    [],
   )
 
   const update = useCallback(
@@ -175,43 +172,35 @@ export function useLectureMutations() {
         fetchJson<{ lecture: LectureRow }>(`/api/lectures/${id}`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
-        })
+        }),
       ),
-    []
+    [],
   )
 
   const remove = useCallback(
-    (id: string) =>
-      run(() => fetchJson<{ ok: boolean }>(`/api/lectures/${id}`, { method: 'DELETE' })),
-    []
+    (id: string) => run(() => fetchJson<{ ok: boolean }>(`/api/lectures/${id}`, { method: 'DELETE' })),
+    [],
   )
 
   const start = useCallback(
-    (id: string) =>
-      run(() =>
-        fetchJson<LectureCode>(
-          `/api/lectures/${id}/start`,
-          { method: 'POST' }
-        )
-      ),
-    []
+    (id: string) => run(() => fetchJson<LectureCode>(`/api/lectures/${id}/start`, { method: 'POST' })),
+    [],
   )
 
   const stop = useCallback(
-    (id: string) =>
-      run(() => fetchJson<{ ok: boolean }>(`/api/lectures/${id}/stop`, { method: 'POST' })),
-    []
+    (id: string) => run(() => fetchJson<{ ok: boolean }>(`/api/lectures/${id}/stop`, { method: 'POST' })),
+    [],
   )
 
   const rotate = useCallback(
     (id: string) =>
       run(() =>
-        fetchJson<LectureCode>(
-          `/api/lectures/${id}/rotate-code`,
-          { method: 'POST', signal: AbortSignal.timeout(8000) }
-        )
+        fetchJson<LectureCode>(`/api/lectures/${id}/rotate-code`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(8000),
+        }),
       ),
-    []
+    [],
   )
 
   return { create, update, remove, start, stop, rotate, working, mutationError }

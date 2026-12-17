@@ -2,10 +2,7 @@ import { safeAuthRedirect } from '@/lib/authRedirect'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-import {
-  GMAIL_PROVIDER_TOKEN_COOKIE,
-  GMAIL_PROVIDER_TOKEN_COOKIE_PATH,
-} from '@/lib/email-signature/constants'
+import { GMAIL_PROVIDER_TOKEN_COOKIE, GMAIL_PROVIDER_TOKEN_COOKIE_PATH } from '@/lib/email-signature/constants'
 import { checkGmailSettingsScope } from '@/lib/email-signature/gmail'
 
 async function createAuthCallbackClient(response: NextResponse) {
@@ -45,14 +42,12 @@ export async function GET(request: Request) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
 
     if (error) {
-      console.error("[auth-callback] Supabase auth error:", error.message, error.name)
+      console.error('[auth-callback] Supabase auth error:', error.message, error.name)
     }
 
     if (!error) {
       const providerToken = data.session.provider_token
-      const scopeCheck = isGmailAuthorization && providerToken
-        ? await checkGmailSettingsScope(providerToken)
-        : null
+      const scopeCheck = isGmailAuthorization && providerToken ? await checkGmailSettingsScope(providerToken) : null
 
       if (isGmailAuthorization && (!providerToken || scopeCheck === 'missing')) {
         // Keep the new Supabase session cookies, but do not store a token that

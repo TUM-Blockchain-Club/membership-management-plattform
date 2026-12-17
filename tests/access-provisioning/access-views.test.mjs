@@ -3,14 +3,24 @@ import test, { describe } from 'node:test'
 import { load } from '../helpers/load-ts-module.mjs'
 
 const platforms = load('lib/accessOverview.ts')
-const views = load('app/(dashboard)/access-overview/_components/platform/accessViews.ts', { '@/lib/accessOverview': platforms })
+const views = load('app/(dashboard)/access-overview/_components/platform/accessViews.ts', {
+  '@/lib/accessOverview': platforms,
+})
 const plain = (value) => JSON.parse(JSON.stringify(value))
 
 const entry = (fields) => ({ memberKey: null, name: null, memberStatus: null, account: null, ...fields })
 
 const summary = (fields = {}) => ({
-  status: 'checked', checkedAt: '2026-12-14T09:30:00.000Z', correct: 0, correctMemberKeys: [],
-  missing: [], remove: [], wrongRole: [], unmatched: [], protectedAccounts: [], ...fields,
+  status: 'checked',
+  checkedAt: '2026-12-14T09:30:00.000Z',
+  correct: 0,
+  correctMemberKeys: [],
+  missing: [],
+  remove: [],
+  wrongRole: [],
+  unmatched: [],
+  protectedAccounts: [],
+  ...fields,
 })
 
 // Google lists one membership per group; Ada misses two groups, Bob one.
@@ -18,10 +28,38 @@ const google = summary({
   correct: 5,
   correctMemberKeys: [3],
   missing: [
-    entry({ memberKey: 1, name: 'Ada', memberStatus: 'Active', account: 'ada@club.example', group: 'all@club.example', expectedRole: 'MEMBER' }),
-    entry({ memberKey: 1, name: 'Ada', memberStatus: 'Active', account: 'ada@club.example', group: 'it@club.example', expectedRole: 'MEMBER' }),
-    entry({ memberKey: 1, name: 'Ada', memberStatus: 'Active', account: 'ada@club.example', group: 'it@club.example', expectedRole: 'MEMBER' }),
-    entry({ memberKey: 2, name: 'Bob', memberStatus: 'Active', account: 'bob@club.example', group: 'all@club.example', expectedRole: 'MEMBER' }),
+    entry({
+      memberKey: 1,
+      name: 'Ada',
+      memberStatus: 'Active',
+      account: 'ada@club.example',
+      group: 'all@club.example',
+      expectedRole: 'MEMBER',
+    }),
+    entry({
+      memberKey: 1,
+      name: 'Ada',
+      memberStatus: 'Active',
+      account: 'ada@club.example',
+      group: 'it@club.example',
+      expectedRole: 'MEMBER',
+    }),
+    entry({
+      memberKey: 1,
+      name: 'Ada',
+      memberStatus: 'Active',
+      account: 'ada@club.example',
+      group: 'it@club.example',
+      expectedRole: 'MEMBER',
+    }),
+    entry({
+      memberKey: 2,
+      name: 'Bob',
+      memberStatus: 'Active',
+      account: 'bob@club.example',
+      group: 'all@club.example',
+      expectedRole: 'MEMBER',
+    }),
   ],
   remove: [
     entry({ account: 'Stranger@Else.example', group: 'all@club.example', currentRole: 'MEMBER' }),
@@ -33,10 +71,13 @@ const google = summary({
 describe('Google Workspace per person', () => {
   test('merges group memberships into one row per person with group chips', () => {
     const rows = plain(views.groupByPerson(google.missing))
-    assert.deepEqual(rows.map((row) => [row.key, row.name, row.groups]), [
-      ['member:1', 'Ada', ['all@club.example', 'it@club.example']],
-      ['member:2', 'Bob', ['all@club.example']],
-    ])
+    assert.deepEqual(
+      rows.map((row) => [row.key, row.name, row.groups]),
+      [
+        ['member:1', 'Ada', ['all@club.example', 'it@club.example']],
+        ['member:2', 'Bob', ['all@club.example']],
+      ],
+    )
     assert.equal(rows[0].expectedRole, 'MEMBER')
   })
 
@@ -49,7 +90,12 @@ describe('Google Workspace per person', () => {
 
   test('summary counts are people, not memberships', () => {
     assert.deepEqual(plain(views.countPeople(google)), {
-      correct: 1, missing: 2, remove: 1, wrongRole: 0, unmatched: 0, protectedAccounts: 1,
+      correct: 1,
+      missing: 2,
+      remove: 1,
+      wrongRole: 0,
+      unmatched: 0,
+      protectedAccounts: 1,
     })
   })
 
@@ -72,15 +118,32 @@ describe('by member', () => {
   const github = summary({
     correctMemberKeys: [1],
     unmatched: [entry({ memberKey: 2, name: 'Bob', memberStatus: 'Active', missingField: 'GitHub username' })],
-    wrongRole: [entry({ memberKey: 3, name: 'Cy', memberStatus: 'Alumni', account: 'cy', currentRole: 'admin', expectedRole: 'member' })],
+    wrongRole: [
+      entry({
+        memberKey: 3,
+        name: 'Cy',
+        memberStatus: 'Alumni',
+        account: 'cy',
+        currentRole: 'admin',
+        expectedRole: 'member',
+      }),
+    ],
     remove: [entry({ memberKey: 3, name: 'Cy', memberStatus: 'Alumni', account: 'cy-old', currentRole: 'member' })],
   })
-  const results = { 'google-workspace': google, github, supabase: { status: 'failed', reason: 'timeout' }, notion: { status: 'not_connected' } }
+  const results = {
+    'google-workspace': google,
+    github,
+    supabase: { status: 'failed', reason: 'timeout' },
+    notion: { status: 'not_connected' },
+  }
   const rows = plain(views.buildMemberRows(results, directory))
   const byKey = Object.fromEntries(rows.map((row) => [row.key, row]))
 
   test('has one row per person seen on any checked platform, sorted by name', () => {
-    assert.deepEqual(rows.map((row) => row.name), ['Ada Lovelace', 'Bob', 'Cy', 'owner@club.example', 'Stranger@Else.example'])
+    assert.deepEqual(
+      rows.map((row) => row.name),
+      ['Ada Lovelace', 'Bob', 'Cy', 'owner@club.example', 'Stranger@Else.example'],
+    )
     // Dee appears nowhere: no access expected and none held, so no row.
     assert.equal(byKey['member:4'], undefined)
   })
@@ -127,17 +190,34 @@ describe('by member', () => {
 
   test('filters by issue and by name', () => {
     const all = views.buildMemberRows(results, directory)
-    assert.deepEqual(plain(views.filterMemberRows(all, { query: '', onlyIssues: true }).map((row) => row.key)),
-      ['member:1', 'member:2', 'member:3', 'account:stranger@else.example'])
+    assert.deepEqual(plain(views.filterMemberRows(all, { query: '', onlyIssues: true }).map((row) => row.key)), [
+      'member:1',
+      'member:2',
+      'member:3',
+      'account:stranger@else.example',
+    ])
     assert.equal(views.filterMemberRows(all, { query: '', onlyIssues: false }).length, 5)
-    assert.deepEqual(plain(views.filterMemberRows(all, { query: 'love', onlyIssues: true }).map((row) => row.key)), ['member:1'])
+    assert.deepEqual(plain(views.filterMemberRows(all, { query: 'love', onlyIssues: true }).map((row) => row.key)), [
+      'member:1',
+    ])
   })
 })
 
 test('a person row keeps the department, and is null without one', () => {
-  const rows = plain(views.groupByPerson([
-    entry({ memberKey: 7, name: 'Dee', memberStatus: 'Active', account: 'dee@club.example', department: 'Marketing' }),
-    entry({ account: 'nobody@else.example' }),
-  ]))
-  assert.deepEqual(rows.map((row) => row.department), ['Marketing', null])
+  const rows = plain(
+    views.groupByPerson([
+      entry({
+        memberKey: 7,
+        name: 'Dee',
+        memberStatus: 'Active',
+        account: 'dee@club.example',
+        department: 'Marketing',
+      }),
+      entry({ account: 'nobody@else.example' }),
+    ]),
+  )
+  assert.deepEqual(
+    rows.map((row) => row.department),
+    ['Marketing', null],
+  )
 })

@@ -22,9 +22,7 @@ export const PICTURE_WALL_LIMITS = {
   maxSourceBytes: 15 * 1024 * 1024,
 } as const
 
-type ClaimResult =
-  | { jobId: string }
-  | { blocked: 'disabled' | 'busy' | 'member-limit' | 'daily-limit' | 'cooldown' }
+type ClaimResult = { jobId: string } | { blocked: 'disabled' | 'busy' | 'member-limit' | 'daily-limit' | 'cooldown' }
 
 type PictureWallOutcome = {
   status: 'done' | 'skipped' | 'rejected' | 'failed'
@@ -89,18 +87,27 @@ export async function claimPictureWallJob(admin: PictureWallAdmin, memberId: num
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 const roundMetrics = (metrics: object) =>
-  Object.fromEntries(Object.entries(metrics).map(([key, value]) => [key, Math.round((value as number) * 10_000) / 10_000]))
+  Object.fromEntries(
+    Object.entries(metrics).map(([key, value]) => [key, Math.round((value as number) * 10_000) / 10_000]),
+  )
 
 /**
  * Process the member's current picture and, if it is still the same picture afterwards, replace it.
  * Never throws: every outcome is written to the job row and the member keeps a picture whatever happens.
  */
-export async function runPictureWallJob(admin: PictureWallAdmin, jobId: string, memberId: number): Promise<PictureWallOutcome> {
+export async function runPictureWallJob(
+  admin: PictureWallAdmin,
+  jobId: string,
+  memberId: number,
+): Promise<PictureWallOutcome> {
   let spent = 0
   let sourceUrl: string | null = null
   let sourceSha: string | null = null
 
-  const finish = async (outcome: PictureWallOutcome, extra: Record<string, unknown> = {}): Promise<PictureWallOutcome> => {
+  const finish = async (
+    outcome: PictureWallOutcome,
+    extra: Record<string, unknown> = {},
+  ): Promise<PictureWallOutcome> => {
     const { error } = await admin
       .from('member_picture_jobs')
       .update({
@@ -119,17 +126,24 @@ export async function runPictureWallJob(admin: PictureWallAdmin, jobId: string, 
   }
 
   try {
-    const { data: row, error: readError } = await admin.from('members_main').select('Picture').eq('id', memberId).maybeSingle()
+    const { data: row, error: readError } = await admin
+      .from('members_main')
+      .select('Picture')
+      .eq('id', memberId)
+      .maybeSingle()
     if (readError) throw new Error(`Could not read the member: ${readError.message}`)
     const rawPicture = (row as { Picture?: unknown } | null)?.Picture ?? null
     sourceUrl = getPictureUrl(rawPicture)
     const objectName = memberPictureObjectName(sourceUrl, process.env.NEXT_PUBLIC_SUPABASE_URL)
-    if (!sourceUrl || !objectName || typeof rawPicture !== 'string') return await finish({ status: 'skipped', reason: 'no-stored-picture' })
+    if (!sourceUrl || !objectName || typeof rawPicture !== 'string')
+      return await finish({ status: 'skipped', reason: 'no-stored-picture' })
 
     const download = await admin.storage.from(MEMBER_PICTURES_BUCKET).download(objectName)
-    if (download.error || !download.data) throw new Error(`Could not download the picture: ${download.error?.message ?? 'empty'}`)
+    if (download.error || !download.data)
+      throw new Error(`Could not download the picture: ${download.error?.message ?? 'empty'}`)
     const bytes = new Uint8Array(await download.data.arrayBuffer())
-    if (bytes.length > PICTURE_WALL_LIMITS.maxSourceBytes) return await finish({ status: 'skipped', reason: 'file-too-large' })
+    if (bytes.length > PICTURE_WALL_LIMITS.maxSourceBytes)
+      return await finish({ status: 'skipped', reason: 'file-too-large' })
     sourceSha = sha256(bytes)
 
     // The same bytes were already rejected: another run would cost money and fail the same checks.
@@ -159,7 +173,12 @@ export async function runPictureWallJob(admin: PictureWallAdmin, jobId: string, 
     const resultUrl = admin.storage.from(MEMBER_PICTURES_BUCKET).getPublicUrl(resultName).data.publicUrl
 
     // Replace the picture only if it is still the one we processed: the member may have uploaded another meanwhile.
-    const swap = await admin.from('members_main').update({ Picture: resultUrl }).eq('id', memberId).eq('Picture', rawPicture).select('id')
+    const swap = await admin
+      .from('members_main')
+      .update({ Picture: resultUrl })
+      .eq('id', memberId)
+      .eq('Picture', rawPicture)
+      .select('id')
     if (swap.error) {
       await admin.storage.from(MEMBER_PICTURES_BUCKET).remove([resultName])
       throw new Error(`Could not save the new picture: ${swap.error.message}`)
@@ -176,7 +195,10 @@ export async function runPictureWallJob(admin: PictureWallAdmin, jobId: string, 
     if (error instanceof PictureSkippedError) return finish({ status: 'skipped', reason: error.reason })
     if (error instanceof PictureRejectedError) {
       spent = Math.max(spent, error.costUsd)
-      return finish({ status: 'rejected', reason: error.reason }, error.metrics ? { metrics: roundMetrics(error.metrics) } : {})
+      return finish(
+        { status: 'rejected', reason: error.reason },
+        error.metrics ? { metrics: roundMetrics(error.metrics) } : {},
+      )
     }
     if (error instanceof PictureWallInputError) return finish({ status: 'skipped', reason: 'unreadable-image' })
     if (error instanceof OpenAiSpendLimitError) {

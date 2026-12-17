@@ -1,17 +1,17 @@
-"use client"
+'use client'
 
-import { NftRequestCard } from "./NftRequestCard"
-import { MintPreviewModal } from "./MintPreviewModal"
-import { RejectModal } from "./RejectModal"
+import { NftRequestCard } from './NftRequestCard'
+import { MintPreviewModal } from './MintPreviewModal'
+import { RejectModal } from './RejectModal'
 import { ArrowUpDownIcon, HexagonIcon, RefreshCwIcon, SearchIcon } from 'lucide-react'
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
-import { SolanaNetworkNotice } from "@/components/shared/SolanaNetworkNotice"
-import { useNftApprovals } from "./useNftApprovals"
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SolanaNetworkNotice } from '@/components/shared/SolanaNetworkNotice'
+import { useNftApprovals } from './useNftApprovals'
 
 export function NftApprovalsPage({ onQueueChange }: { onQueueChange: () => void }) {
   const {
@@ -46,17 +46,23 @@ export function NftApprovalsPage({ onQueueChange }: { onQueueChange: () => void 
     updatingId,
   } = useNftApprovals(onQueueChange)
 
-  const publishAction = previewingRequest && publicationEnabled && previewingRequest.hasUnpublishedChanges
-    ? {
-      label: previewingRequest.status === 'pending'
-        ? previewingRequest.assetAddress ? 'Approve and update' : 'Approve and mint'
-        : previewingRequest.assetAddress ? 'Update NFT' : 'Mint NFT',
-      run: () => void handleMint(previewingRequest),
-    }
-    : null
-  const previewSubmitting = Boolean(previewingRequest && (
-    updatingId === previewingRequest.id || mintingId === previewingRequest.id
-  ))
+  const publishAction =
+    previewingRequest && publicationEnabled && previewingRequest.hasUnpublishedChanges
+      ? {
+          label:
+            previewingRequest.status === 'pending'
+              ? previewingRequest.assetAddress
+                ? 'Approve and update'
+                : 'Approve and mint'
+              : previewingRequest.assetAddress
+                ? 'Update NFT'
+                : 'Mint NFT',
+          run: () => void handleMint(previewingRequest),
+        }
+      : null
+  const previewSubmitting = Boolean(
+    previewingRequest && (updatingId === previewingRequest.id || mintingId === previewingRequest.id),
+  )
 
   return (
     <section aria-label="NFT minting queue">
@@ -77,14 +83,14 @@ export function NftApprovalsPage({ onQueueChange }: { onQueueChange: () => void 
 
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
-          { label: "Pending Review", value: pendingCount, color: "text-white" },
-          { label: "Approved", value: approvedCount, color: "text-emerald-300" },
-          { label: "Rejected", value: rejectedCount, color: "text-rose-300" },
+          { label: 'Pending Review', value: pendingCount, color: 'text-white' },
+          { label: 'Approved', value: approvedCount, color: 'text-emerald-300' },
+          { label: 'Rejected', value: rejectedCount, color: 'text-rose-300' },
         ].map((stat) => (
           <Card key={stat.label} className="border-white/10 bg-white/[0.03] py-0">
             <CardContent className="px-5 py-4">
-            <p className="mb-1 text-xs uppercase tracking-[0.18em] text-white/45">{stat.label}</p>
-            <p className={`text-3xl font-bold ${stat.color}`}>{stat.value}</p>
+              <p className="mb-1 text-xs uppercase tracking-[0.18em] text-white/45">{stat.label}</p>
+              <p className={`text-3xl font-bold ${stat.color}`}>{stat.value}</p>
             </CardContent>
           </Card>
         ))}
@@ -108,12 +114,12 @@ export function NftApprovalsPage({ onQueueChange }: { onQueueChange: () => void 
 
         <Button
           variant="outline"
-          onClick={() => setSortOrder((prev) => (prev === "newest" ? "oldest" : "newest"))}
+          onClick={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
           className="rounded-xl border-white/10 bg-white/[0.03] text-sm text-white/70 hover:border-white/20 hover:text-white"
           aria-label={`Currently sorted by ${sortOrder}. Click to toggle sort order.`}
         >
           <ArrowUpDownIcon data-icon="inline-start" aria-hidden="true" />
-          Sort: {sortOrder === "newest" ? "Newest First" : "Oldest First"}
+          Sort: {sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}
         </Button>
         <Button
           variant="outline"
@@ -142,11 +148,11 @@ export function NftApprovalsPage({ onQueueChange }: { onQueueChange: () => void 
         <Empty className="rounded-2xl border border-white/10 bg-white/[0.03] py-24">
           <EmptyHeader>
             <EmptyMedia>
-            <HexagonIcon className="h-6 w-6 text-white/35" aria-hidden="true" />
+              <HexagonIcon className="h-6 w-6 text-white/35" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle className="text-white">No requests found</EmptyTitle>
             <EmptyDescription className="text-white/50">
-            {search ? "Try adjusting your search." : "No NFT requests have been submitted yet."}
+              {search ? 'Try adjusting your search.' : 'No NFT requests have been submitted yet.'}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent />
@@ -171,7 +177,6 @@ export function NftApprovalsPage({ onQueueChange }: { onQueueChange: () => void 
           ))}
         </div>
       )}
-
 
       {rejectingRequest && (
         <RejectModal

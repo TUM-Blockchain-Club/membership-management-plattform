@@ -13,7 +13,7 @@ import 'server-only'
  * Do NOT register this template adapter in `adapters/index.ts`.
  */
 
-import { computeAccessDiff } from "../../diff"
+import { computeAccessDiff } from '../../diff'
 import type {
   AccessAdapter,
   AccessDiff,
@@ -23,32 +23,32 @@ import type {
   AdapterHealthCheckResult,
   DesiredEntitlement,
   ProvisioningResult,
-} from "../../types"
+} from '../../types'
 
-const TEMPLATE_ADAPTER_ID = "example-tool"
-const API_TOKEN_SECRET_NAME = "example-tool.api.token"
-const API_TOKEN_ENV_VAR = "EXAMPLE_TOOL_API_TOKEN"
+const TEMPLATE_ADAPTER_ID = 'example-tool'
+const API_TOKEN_SECRET_NAME = 'example-tool.api.token'
+const API_TOKEN_ENV_VAR = 'EXAMPLE_TOOL_API_TOKEN'
 
-const PROTECTED_IDENTIFIERS = ["it@tum-blockchain.com"] as const
-const PROTECTED_ROLES = ["owner"] as const
+const PROTECTED_IDENTIFIERS = ['it@tum-blockchain.com'] as const
+const PROTECTED_ROLES = ['owner'] as const
 
 export const templateAdapter: AccessAdapter = {
   id: TEMPLATE_ADAPTER_ID,
-  displayName: "Example Tool (Template)",
-  mode: "automated",
-  identityKey: "email",
+  displayName: 'Example Tool (Template)',
+  mode: 'automated',
+  identityKey: 'email',
   requiredSecrets: [
     {
       name: API_TOKEN_SECRET_NAME,
-      description: "Club role-account API token for Example Tool",
+      description: 'Club role-account API token for Example Tool',
       envVar: API_TOKEN_ENV_VAR,
       required: true,
     },
   ],
   // Every role a rule may assign; `id` is the exact stored `target_role`.
   roles: [
-    { id: "member", label: "Member", privileged: false },
-    { id: "admin", label: "Admin", privileged: true },
+    { id: 'member', label: 'Member', privileged: false },
+    { id: 'admin', label: 'Admin', privileged: true },
   ],
   capabilities: {
     canList: true,
@@ -59,11 +59,8 @@ export const templateAdapter: AccessAdapter = {
   },
 
   async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
-    const token = await ctx.secrets.requireSecret(
-      API_TOKEN_SECRET_NAME,
-      API_TOKEN_ENV_VAR,
-    )
-    ctx.logger?.info("Listing Example Tool access", {
+    const token = await ctx.secrets.requireSecret(API_TOKEN_SECRET_NAME, API_TOKEN_ENV_VAR)
+    ctx.logger?.info('Listing Example Tool access', {
       adapterId: TEMPLATE_ADAPTER_ID,
       tokenPresent: Boolean(token),
     })
@@ -72,10 +69,7 @@ export const templateAdapter: AccessAdapter = {
     return []
   },
 
-  async dryRunDiff(
-    desired: DesiredEntitlement[],
-    ctx: AdapterContext,
-  ): Promise<AccessDiff> {
+  async dryRunDiff(desired: DesiredEntitlement[], ctx: AdapterContext): Promise<AccessDiff> {
     const actual = await this.listAccess(ctx)
     return computeAccessDiff({
       adapterId: this.id,
@@ -87,10 +81,7 @@ export const templateAdapter: AccessAdapter = {
     })
   },
 
-  async grantAccess(
-    items: AccessDiffItem[],
-    ctx: AdapterContext,
-  ): Promise<ProvisioningResult[]> {
+  async grantAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
     if (items.length === 0) {
       return []
     }
@@ -103,8 +94,8 @@ export const templateAdapter: AccessAdapter = {
           adapterId: this.id,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details: "Dry-run mode enabled; no external grant performed.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no external grant performed.',
         }
       }
 
@@ -113,16 +104,13 @@ export const templateAdapter: AccessAdapter = {
         adapterId: this.id,
         action: item.action,
         identifier: item.identifier,
-        outcome: "applied",
-        details: `Granted ${item.desiredRole ?? "default"} role.`,
+        outcome: 'applied',
+        details: `Granted ${item.desiredRole ?? 'default'} role.`,
       }
     })
   },
 
-  async revokeAccess(
-    items: AccessDiffItem[],
-    ctx: AdapterContext,
-  ): Promise<ProvisioningResult[]> {
+  async revokeAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
     if (items.length === 0) {
       return []
     }
@@ -135,8 +123,8 @@ export const templateAdapter: AccessAdapter = {
           adapterId: this.id,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details: "Dry-run mode enabled; no external revocation performed.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no external revocation performed.',
         }
       }
 
@@ -145,22 +133,17 @@ export const templateAdapter: AccessAdapter = {
         adapterId: this.id,
         action: item.action,
         identifier: item.identifier,
-        outcome: "applied",
-        details: `Revoked ${item.currentRole ?? "existing"} access.`,
+        outcome: 'applied',
+        details: `Revoked ${item.currentRole ?? 'existing'} access.`,
       }
     })
   },
 
   async healthCheck(ctx: AdapterContext): Promise<AdapterHealthCheckResult> {
-    const hasToken = await ctx.secrets.hasSecret(
-      API_TOKEN_SECRET_NAME,
-      API_TOKEN_ENV_VAR,
-    )
+    const hasToken = await ctx.secrets.hasSecret(API_TOKEN_SECRET_NAME, API_TOKEN_ENV_VAR)
     return {
       ok: hasToken,
-      details: hasToken
-        ? "API token is configured."
-        : `Missing required secret "${API_TOKEN_SECRET_NAME}".`,
+      details: hasToken ? 'API token is configured.' : `Missing required secret "${API_TOKEN_SECRET_NAME}".`,
     }
   },
 }

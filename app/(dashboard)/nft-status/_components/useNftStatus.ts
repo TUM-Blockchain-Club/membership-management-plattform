@@ -1,64 +1,64 @@
-"use client"
+'use client'
 
 import { NFT_LEGAL_VERSION } from '@/lib/nftLegal'
-import { useMemo, useState, type FormEvent } from "react"
-import useSWR from "swr"
-import type { DashboardMember } from "@/components/dashboard/types"
-import { getSolanaExplorerUrl, getSolscanTransactionUrl, type NftMintDestination } from "@/lib/nftLifecycle"
-import { getInitialNftDisplayName, getSuggestedNftDisplayName } from "@/lib/nftDisplayName"
-import { nftRequestService, type CurrentNftRequestResponse, type NftRequestRow } from "@/lib/nftRequests"
-import { isSolanaPublicKey } from "@/lib/solanaAddress"
+import { useMemo, useState, type FormEvent } from 'react'
+import useSWR from 'swr'
+import type { DashboardMember } from '@/components/dashboard/types'
+import { getSolanaExplorerUrl, getSolscanTransactionUrl, type NftMintDestination } from '@/lib/nftLifecycle'
+import { getInitialNftDisplayName, getSuggestedNftDisplayName } from '@/lib/nftDisplayName'
+import { nftRequestService, type CurrentNftRequestResponse, type NftRequestRow } from '@/lib/nftRequests'
+import { isSolanaPublicKey } from '@/lib/solanaAddress'
 
 export const formatSubmittedAt = (value: string) =>
-  new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+  new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   }).format(new Date(value))
 
 const getRequestStatusCopy = (request: NftRequestRow | null, loadingExistingRequest: boolean) => {
   if (loadingExistingRequest) {
     return {
-      label: "Checking status",
-      text: "Looking up whether you already have an NFT request on file.",
-      badgeClass: "border-white/10 bg-white/5 text-white/80",
+      label: 'Checking status',
+      text: 'Looking up whether you already have an NFT request on file.',
+      badgeClass: 'border-white/10 bg-white/5 text-white/80',
     }
   }
 
   if (request?.asset_address && request.asset_state !== 'burned') {
     return {
-      label: request.asset_state === 'alumni' ? "TBC Alumni" : "Active member",
-      text: "Your Solana membership NFT is live. Profile updates remain subject to board approval.",
-      badgeClass: "border-cyan-400/30 bg-cyan-500/10 text-cyan-100",
+      label: request.asset_state === 'alumni' ? 'TBC Alumni' : 'Active member',
+      text: 'Your Solana membership NFT is live. Profile updates remain subject to board approval.',
+      badgeClass: 'border-cyan-400/30 bg-cyan-500/10 text-cyan-100',
     }
   }
 
   switch (request?.status) {
-    case "pending":
+    case 'pending':
       return {
-        label: "Pending review",
-        text: "Your request is in the admin queue. You can review the details below while the team processes it.",
-        badgeClass: "border-amber-400/30 bg-amber-500/10 text-amber-200",
+        label: 'Pending review',
+        text: 'Your request is in the admin queue. You can review the details below while the team processes it.',
+        badgeClass: 'border-amber-400/30 bg-amber-500/10 text-amber-200',
       }
-    case "approved":
+    case 'approved':
       return {
-        label: "Approved",
-        text: "Your NFT request has been approved. The saved request details are shown below.",
-        badgeClass: "border-emerald-400/30 bg-emerald-500/10 text-emerald-200",
+        label: 'Approved',
+        text: 'Your NFT request has been approved. The saved request details are shown below.',
+        badgeClass: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200',
       }
-    case "rejected":
+    case 'rejected':
       return {
-        label: "Changes requested",
-        text: "Your NFT request was reviewed and needs changes. The last submitted details are shown below.",
-        badgeClass: "border-rose-400/30 bg-rose-500/10 text-rose-200",
+        label: 'Changes requested',
+        text: 'Your NFT request was reviewed and needs changes. The last submitted details are shown below.',
+        badgeClass: 'border-rose-400/30 bg-rose-500/10 text-rose-200',
       }
     default:
       return {
-        label: "Not minted",
-        text: "Fill out the form below to apply for your NFT!",
-        badgeClass: "border-white/10 bg-white/5 text-white/80",
+        label: 'Not minted',
+        text: 'Fill out the form below to apply for your NFT!',
+        badgeClass: 'border-white/10 bg-white/5 text-white/80',
       }
   }
 }
@@ -67,7 +67,7 @@ const loadCurrentNftRequest = async (): Promise<CurrentNftRequestResponse> => {
   const { data, error } = await nftRequestService.getCurrentRequest()
 
   if (error || !data) {
-    throw new Error(error || "Could not load your NFT request status.")
+    throw new Error(error || 'Could not load your NFT request status.')
   }
 
   return data
@@ -75,19 +75,19 @@ const loadCurrentNftRequest = async (): Promise<CurrentNftRequestResponse> => {
 
 export function useNftStatus(member: DashboardMember | null) {
   const [copiedPrompt, setCopiedPrompt] = useState(false)
-  const [displayName, setDisplayName] = useState("")
+  const [displayName, setDisplayName] = useState('')
   const [hasConsented, setHasConsented] = useState(false)
   const [displayNameManuallyEdited, setDisplayNameManuallyEdited] = useState(false)
-  const [funFacts, setFunFacts] = useState("")
-  const [claimWalletAddress, setClaimWalletAddress] = useState("")
+  const [funFacts, setFunFacts] = useState('')
+  const [claimWalletAddress, setClaimWalletAddress] = useState('')
   const [mintDestination, setMintDestination] = useState<NftMintDestination>('club')
-  const [requestedWalletAddress, setRequestedWalletAddress] = useState("")
+  const [requestedWalletAddress, setRequestedWalletAddress] = useState('')
   const [claiming, setClaiming] = useState(false)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteConfirmationRequestId, setDeleteConfirmationRequestId] = useState<string | null>(null)
-  const [submissionMessage, setSubmissionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [submissionMessage, setSubmissionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [requestLookupError, setRequestLookupError] = useState<string | null>(null)
   const [existingRequest, setExistingRequest] = useState<NftRequestRow | null>(null)
   const [currentMemberProfile, setCurrentMemberProfile] = useState<{
@@ -99,53 +99,56 @@ export function useNftStatus(member: DashboardMember | null) {
   } | null>(null)
   const [resolvedMemberId, setResolvedMemberId] = useState<number | null>(null)
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null)
-  const { data: currentRequestData, isLoading, mutate: revalidateExistingRequest } = useSWR(
-    "nft-current-request",
-    loadCurrentNftRequest,
-    {
-      refreshInterval: 15000,
-      revalidateOnFocus: true,
-      onSuccess(data) {
-        setRequestLookupError(null)
-        setCurrentMemberProfile(data.member)
-        setResolvedMemberId(data.memberId)
-        setExistingRequest(data.request)
-        if (!displayNameManuallyEdited) {
-          setDisplayName(getInitialNftDisplayName(data.member.name, data.request))
-        }
-      },
-      onError(error: unknown) {
-        setCurrentMemberProfile(null)
-        setResolvedMemberId(null)
-        setExistingRequest(null)
-        setRequestLookupError(error instanceof Error ? error.message : "Could not load your NFT request status.")
-      },
-    }
-  )
+  const {
+    data: currentRequestData,
+    isLoading,
+    mutate: revalidateExistingRequest,
+  } = useSWR('nft-current-request', loadCurrentNftRequest, {
+    refreshInterval: 15000,
+    revalidateOnFocus: true,
+    onSuccess(data) {
+      setRequestLookupError(null)
+      setCurrentMemberProfile(data.member)
+      setResolvedMemberId(data.memberId)
+      setExistingRequest(data.request)
+      if (!displayNameManuallyEdited) {
+        setDisplayName(getInitialNftDisplayName(data.member.name, data.request))
+      }
+    },
+    onError(error: unknown) {
+      setCurrentMemberProfile(null)
+      setResolvedMemberId(null)
+      setExistingRequest(null)
+      setRequestLookupError(error instanceof Error ? error.message : 'Could not load your NFT request status.')
+    },
+  })
 
   const selectedFileName = selectedFile?.name ?? null
-  const batch = currentMemberProfile?.batch?.trim() || "Not set"
+  const batch = currentMemberProfile?.batch?.trim() || 'Not set'
   const currentMemberName = currentMemberProfile?.name?.trim() || member?.Name?.trim() || null
   const suggestedDisplayName = getSuggestedNftDisplayName(currentMemberName)
   const loadingExistingRequest = isLoading && !existingRequest && !requestLookupError
   const statusCopy = getRequestStatusCopy(existingRequest, loadingExistingRequest)
   const hasMintedNft = Boolean(existingRequest?.asset_address && existingRequest.asset_state !== 'burned')
-  const canDeleteExistingRequest =
-    Boolean(existingRequest) && !existingRequest?.asset_address
-  const mintTxUrl = existingRequest?.mint_tx_hash && existingRequest.chain_network
-    ? getSolscanTransactionUrl(existingRequest.mint_tx_hash, existingRequest.chain_network)
-    : null
-  const assetUrl = existingRequest?.asset_address && existingRequest.chain_network
-    ? getSolanaExplorerUrl(existingRequest.asset_address, existingRequest.chain_network, 'address')
-    : null
+  const canDeleteExistingRequest = Boolean(existingRequest) && !existingRequest?.asset_address
+  const mintTxUrl =
+    existingRequest?.mint_tx_hash && existingRequest.chain_network
+      ? getSolscanTransactionUrl(existingRequest.mint_tx_hash, existingRequest.chain_network)
+      : null
+  const assetUrl =
+    existingRequest?.asset_address && existingRequest.chain_network
+      ? getSolanaExplorerUrl(existingRequest.asset_address, existingRequest.chain_network, 'address')
+      : null
   const existingRequestImageUrl = useMemo(() => {
-    if (!existingRequest) return ""
+    if (!existingRequest) return ''
     if (existingRequest.asset_address && existingRequest.image_url.startsWith('http')) {
       return existingRequest.image_url
     }
     return (
-      nftRequestService.getRequestImageProxyUrl(existingRequest.id, `${existingRequest.id}:${existingRequest.created_at}`) ||
-      existingRequest.image_url
+      nftRequestService.getRequestImageProxyUrl(
+        existingRequest.id,
+        `${existingRequest.id}:${existingRequest.created_at}`,
+      ) || existingRequest.image_url
     )
   }, [existingRequest])
   const deleteConfirmationArmed = deleteConfirmationRequestId === existingRequest?.id
@@ -159,7 +162,7 @@ export function useNftStatus(member: DashboardMember | null) {
       setCopiedPrompt(true)
       window.setTimeout(() => setCopiedPrompt(false), 2000)
     } catch {
-      console.error("Failed to copy text to clipboard")
+      console.error('Failed to copy text to clipboard')
       setCopiedPrompt(false)
     }
   }
@@ -167,12 +170,12 @@ export function useNftStatus(member: DashboardMember | null) {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!hasConsented || saving) {
-      setSubmissionMessage({ type: "error", text: "Please confirm the NFT publication consent first." })
+      setSubmissionMessage({ type: 'error', text: 'Please confirm the NFT publication consent first.' })
       return
     }
 
     if (resolvedMemberId === null) {
-      setSubmissionMessage({ type: "error", text: "Could not determine your member id. Please contact support." })
+      setSubmissionMessage({ type: 'error', text: 'Could not determine your member id. Please contact support.' })
       return
     }
 
@@ -181,28 +184,28 @@ export function useNftStatus(member: DashboardMember | null) {
     const trimmedRequestedWalletAddress = requestedWalletAddress.trim()
 
     if (!trimmedDisplayName) {
-      setSubmissionMessage({ type: "error", text: "Please enter the display name you want on the NFT." })
+      setSubmissionMessage({ type: 'error', text: 'Please enter the display name you want on the NFT.' })
       return
     }
 
     if (!selectedFile) {
-      setSubmissionMessage({ type: "error", text: "Please choose an image before applying." })
+      setSubmissionMessage({ type: 'error', text: 'Please choose an image before applying.' })
       return
     }
 
-    if (!selectedFile.type.startsWith("image/")) {
-      setSubmissionMessage({ type: "error", text: "The selected file must be an image." })
+    if (!selectedFile.type.startsWith('image/')) {
+      setSubmissionMessage({ type: 'error', text: 'The selected file must be an image.' })
       return
     }
 
     if (trimmedFunFacts.length > 50) {
-      setSubmissionMessage({ type: "error", text: "Fun facts must be 50 characters or fewer." })
+      setSubmissionMessage({ type: 'error', text: 'Fun facts must be 50 characters or fewer.' })
       return
     }
 
     // Wallet ownership of a minted NFT changes only through claim/recovery.
     if (!hasMintedNft && mintDestination === 'member' && !isSolanaPublicKey(trimmedRequestedWalletAddress)) {
-      setSubmissionMessage({ type: "error", text: "Please enter a valid Solana wallet address." })
+      setSubmissionMessage({ type: 'error', text: 'Please enter a valid Solana wallet address.' })
       return
     }
 
@@ -210,9 +213,12 @@ export function useNftStatus(member: DashboardMember | null) {
     setSubmissionMessage(null)
 
     try {
-      const { data: imageData, error: imageError } = await nftRequestService.uploadRequestImage(resolvedMemberId, selectedFile)
+      const { data: imageData, error: imageError } = await nftRequestService.uploadRequestImage(
+        resolvedMemberId,
+        selectedFile,
+      )
       if (imageError || !imageData) {
-        throw new Error(imageError?.message || "Could not upload the NFT image.")
+        throw new Error(imageError?.message || 'Could not upload the NFT image.')
       }
 
       const { data: requestData, error: requestError } = await nftRequestService.saveCurrentRequest({
@@ -222,25 +228,27 @@ export function useNftStatus(member: DashboardMember | null) {
         fun_facts: trimmedFunFacts || null,
         image_path: imageData.imagePath,
         image_url: imageData.imageUrl,
-        ...(hasMintedNft ? {} : {
-          mint_destination: mintDestination,
-          requested_wallet_address: mintDestination === 'member' ? trimmedRequestedWalletAddress : null,
-        }),
+        ...(hasMintedNft
+          ? {}
+          : {
+              mint_destination: mintDestination,
+              requested_wallet_address: mintDestination === 'member' ? trimmedRequestedWalletAddress : null,
+            }),
       })
 
       if (requestError || !requestData?.request) {
-        throw new Error(requestError?.message || "Could not save the NFT request.")
+        throw new Error(requestError?.message || 'Could not save the NFT request.')
       }
 
       setResolvedMemberId(requestData.memberId)
       setExistingRequest(requestData.request)
       setSelectedFile(null)
       setHasConsented(false)
-      setSubmissionMessage({ type: "success", text: "NFT request and publication consent saved successfully." })
+      setSubmissionMessage({ type: 'success', text: 'NFT request and publication consent saved successfully.' })
       void revalidateExistingRequest()
     } catch (error) {
-      const text = error instanceof Error ? error.message : "Something went wrong while saving your request."
-      setSubmissionMessage({ type: "error", text })
+      const text = error instanceof Error ? error.message : 'Something went wrong while saving your request.'
+      setSubmissionMessage({ type: 'error', text })
     } finally {
       setSaving(false)
     }
@@ -268,22 +276,24 @@ export function useNftStatus(member: DashboardMember | null) {
       setExistingRequest(null)
       setDisplayName(suggestedDisplayName)
       setDisplayNameManuallyEdited(false)
-      setFunFacts("")
-      setClaimWalletAddress("")
+      setFunFacts('')
+      setClaimWalletAddress('')
       setMintDestination('club')
-      setRequestedWalletAddress("")
+      setRequestedWalletAddress('')
       setSelectedFile(null)
       setFailedImageUrl(null)
       setDeleteConfirmationRequestId(null)
       setRequestLookupError(null)
       setSubmissionMessage({
-        type: "success",
-        text: data?.storageWarning ? `NFT request deleted. ${data.storageWarning}` : "NFT request deleted successfully.",
+        type: 'success',
+        text: data?.storageWarning
+          ? `NFT request deleted. ${data.storageWarning}`
+          : 'NFT request deleted successfully.',
       })
       void revalidateExistingRequest()
     } catch (error) {
-      const text = error instanceof Error ? error.message : "Could not delete the NFT request."
-      setSubmissionMessage({ type: "error", text })
+      const text = error instanceof Error ? error.message : 'Could not delete the NFT request.'
+      setSubmissionMessage({ type: 'error', text })
     } finally {
       setDeleting(false)
     }
@@ -301,7 +311,10 @@ export function useNftStatus(member: DashboardMember | null) {
       setClaimWalletAddress('')
       setSubmissionMessage({ type: 'success', text: 'Wallet transfer requested. A board member must confirm it.' })
     } catch (error) {
-      setSubmissionMessage({ type: 'error', text: error instanceof Error ? error.message : 'Could not request the NFT transfer.' })
+      setSubmissionMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Could not request the NFT transfer.',
+      })
     } finally {
       setClaiming(false)
     }
@@ -338,7 +351,7 @@ export function useNftStatus(member: DashboardMember | null) {
     selectedFile,
     selectedFileName,
     setDeleteConfirmationArmed: (armed: boolean) => {
-      setDeleteConfirmationRequestId(armed ? existingRequest?.id ?? null : null)
+      setDeleteConfirmationRequestId(armed ? (existingRequest?.id ?? null) : null)
     },
     setDisplayName,
     setDisplayNameManuallyEdited,

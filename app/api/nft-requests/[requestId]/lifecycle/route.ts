@@ -1,11 +1,7 @@
 import { NftPublicationConsentError } from '@/lib/server/nftPublicationConsent'
 import { NextResponse } from 'next/server'
 import { getMembershipAssetAction } from '@/lib/nftLifecycle'
-import {
-  confirmNftChainOperation,
-  failNftChainOperation,
-  startNftChainOperation,
-} from '@/lib/server/nftChainOperation'
+import { confirmNftChainOperation, failNftChainOperation, startNftChainOperation } from '@/lib/server/nftChainOperation'
 import { NftRequestAdminError, requireNftRequestAdmin } from '@/lib/server/nftRequestAdmin'
 import {
   deleteMembershipPublicAssets,
@@ -15,7 +11,12 @@ import {
   renderAndUploadMembershipAssets,
 } from '@/lib/server/membershipNftAssets'
 import { burnMembershipAsset, updateMembershipAsset } from '@/lib/server/solanaMembership'
-import { assertAssetOnConfiguredNetwork, assertNftChainWriteAccess, NftChainWriteAccessError, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
+import {
+  assertAssetOnConfiguredNetwork,
+  assertNftChainWriteAccess,
+  NftChainWriteAccessError,
+  SolanaNetworkMismatchError,
+} from '@/lib/server/solanaNetwork'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -42,9 +43,8 @@ export async function POST(request: Request, context: RouteContext) {
     assertAssetOnConfiguredNetwork(record.request.chain_network)
     assertNftChainWriteAccess(request, Boolean(user), isItBoardMember)
 
-    const action = payload.action === 'revoke'
-      ? 'burn'
-      : getMembershipAssetAction(record.member.status, record.request.asset_state)
+    const action =
+      payload.action === 'revoke' ? 'burn' : getMembershipAssetAction(record.member.status, record.request.asset_state)
 
     if (action === 'none') {
       return NextResponse.json({ request: record.request, action: 'none' })
@@ -83,10 +83,7 @@ export async function POST(request: Request, context: RouteContext) {
         .select('*')
         .single()
       if (error || !data) throw new Error(error?.message || 'Could not save the alumni update.')
-      await deleteSupersededMembershipPublicAssets(dataClient, record, [
-        rendered.imagePath,
-        rendered.metadataPath,
-      ])
+      await deleteSupersededMembershipPublicAssets(dataClient, record, [rendered.imagePath, rendered.metadataPath])
       return NextResponse.json({ request: data, action, transactionSignature: result.signature })
     }
 
@@ -142,7 +139,12 @@ export async function POST(request: Request, context: RouteContext) {
       const dataClient = getSupabaseAdminClient()
       if (dataClient) await failNftChainOperation(dataClient, operationId, message)
     }
-    if (error instanceof NftRequestAdminError || error instanceof NftPublicationConsentError || error instanceof SolanaNetworkMismatchError || error instanceof NftChainWriteAccessError) {
+    if (
+      error instanceof NftRequestAdminError ||
+      error instanceof NftPublicationConsentError ||
+      error instanceof SolanaNetworkMismatchError ||
+      error instanceof NftChainWriteAccessError
+    ) {
       return NextResponse.json({ error: message }, { status: error.status })
     }
     return NextResponse.json({ error: message }, { status: 500 })

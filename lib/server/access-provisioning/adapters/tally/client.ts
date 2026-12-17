@@ -1,18 +1,12 @@
 import 'server-only'
-import type {
-AccessDiffItem,AdapterContext
-} from "../../types"
-import { TALLY_SECRET_NAMES,TALLY_ENV_VARS } from './constants'
-import { dedupeStrings,parseTallyWorkspaceIds } from './mapping'
-
+import type { AccessDiffItem, AdapterContext } from '../../types'
+import { TALLY_SECRET_NAMES, TALLY_ENV_VARS } from './constants'
+import { dedupeStrings, parseTallyWorkspaceIds } from './mapping'
 
 export const DEFAULT_MAX_WORKSPACE_PAGES = 50
-export const USER_AGENT = "tbc-membership-access-provisioning"
+export const USER_AGENT = 'tbc-membership-access-provisioning'
 
-export type TallyFetchLike = (
-  input: string,
-  init?: RequestInit,
-) => Promise<Response>
+export type TallyFetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 export interface TallyUser {
   id?: string
@@ -67,12 +61,9 @@ export class TallyApiError extends Error {
   readonly status: number
   readonly responseBody?: string
 
-  constructor(
-    message: string,
-    details: { status: number; responseBody?: string },
-  ) {
+  constructor(message: string, details: { status: number; responseBody?: string }) {
     super(message)
-    this.name = "TallyApiError"
+    this.name = 'TallyApiError'
     this.status = details.status
     this.responseBody = details.responseBody
     Object.setPrototypeOf(this, new.target.prototype)
@@ -83,7 +74,7 @@ export async function readResponseTextSafe(response: Response): Promise<string> 
   try {
     return await response.text()
   } catch {
-    return ""
+    return ''
   }
 }
 
@@ -97,18 +88,16 @@ export function extractTallyErrorMessage(bodyText: string, fallback: string): st
       message?: unknown
       error?: unknown
     }
-    if (typeof parsed.message === "string" && parsed.message.trim()) {
+    if (typeof parsed.message === 'string' && parsed.message.trim()) {
       return parsed.message.trim()
     }
     if (Array.isArray(parsed.message)) {
-      const joined = parsed.message
-        .filter((part): part is string => typeof part === "string")
-        .join("; ")
+      const joined = parsed.message.filter((part): part is string => typeof part === 'string').join('; ')
       if (joined) {
         return joined
       }
     }
-    if (typeof parsed.error === "string" && parsed.error.trim()) {
+    if (typeof parsed.error === 'string' && parsed.error.trim()) {
       return parsed.error.trim()
     }
   } catch {
@@ -131,11 +120,7 @@ export function extractArrayPayload<T>(payload: unknown): T[] {
   if (Array.isArray(payload)) {
     return payload as T[]
   }
-  if (
-    payload &&
-    typeof payload === "object" &&
-    Array.isArray((payload as { items?: unknown }).items)
-  ) {
+  if (payload && typeof payload === 'object' && Array.isArray((payload as { items?: unknown }).items)) {
     return (payload as { items: T[] }).items
   }
   return []
@@ -152,22 +137,12 @@ export async function resolveTallyConfig(
   options: TallyAdapterOptions,
 ): Promise<ResolvedTallyConfig> {
   const [apiKey, secretOrgId, secretWorkspaceId] = await Promise.all([
-    ctx.secrets.requireSecret(
-      TALLY_SECRET_NAMES.apiKey,
-      TALLY_ENV_VARS.apiKey,
-    ),
-    ctx.secrets.getSecret(
-      TALLY_SECRET_NAMES.organizationId,
-      TALLY_ENV_VARS.organizationId,
-    ),
-    ctx.secrets.getSecret(
-      TALLY_SECRET_NAMES.workspaceId,
-      TALLY_ENV_VARS.workspaceId,
-    ),
+    ctx.secrets.requireSecret(TALLY_SECRET_NAMES.apiKey, TALLY_ENV_VARS.apiKey),
+    ctx.secrets.getSecret(TALLY_SECRET_NAMES.organizationId, TALLY_ENV_VARS.organizationId),
+    ctx.secrets.getSecret(TALLY_SECRET_NAMES.workspaceId, TALLY_ENV_VARS.workspaceId),
   ])
 
-  const organizationId =
-    (options.organizationId ?? secretOrgId ?? "").trim() || undefined
+  const organizationId = (options.organizationId ?? secretOrgId ?? '').trim() || undefined
 
   let workspaceIds: string[] = []
   if (options.workspaceIds && options.workspaceIds.length > 0) {

@@ -9,7 +9,10 @@ export async function POST(request: Request) {
     const supabase = await createSupabaseServerClient()
 
     // Only special-access users can run pairings
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
     if (authError || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -21,7 +24,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const { roundId, customPairs, preview } = await request.json() as {
+    const { roundId, customPairs, preview } = (await request.json()) as {
       roundId?: string
       preview?: boolean
       customPairs?: Array<{
@@ -115,10 +118,7 @@ export async function POST(request: Request) {
         const m3 = pair.person3Id ? memberMap.get(pair.person3Id) : null
         const [icebreakerQ1, icebreakerQ2, icebreakerQ3] = getQuestionsForPair(
           (m1?.cc_interests as string[] | null) ?? [],
-          [
-            ...((m2?.cc_interests as string[] | null) ?? []),
-            ...((m3?.cc_interests as string[] | null) ?? []),
-          ],
+          [...((m2?.cc_interests as string[] | null) ?? []), ...((m3?.cc_interests as string[] | null) ?? [])],
         )
 
         return {
@@ -136,18 +136,14 @@ export async function POST(request: Request) {
         .from('cc_pairs')
         .select('person1_id, person2_id, person3_id, round_id')
         .neq('round_id', roundId)
-        .or(
-          memberIds
-            .flatMap((id) => [`person1_id.eq.${id}`, `person2_id.eq.${id}`, `person3_id.eq.${id}`])
-            .join(','),
-        )
+        .or(memberIds.flatMap((id) => [`person1_id.eq.${id}`, `person2_id.eq.${id}`, `person3_id.eq.${id}`]).join(','))
 
       if (priorPairsError) {
         return NextResponse.json({ error: 'Could not load previous pairings.' }, { status: 500 })
       }
 
       const priorPartnerMap = new Map<number, number[]>()
-      for (const pair of (priorPairs ?? [])) {
+      for (const pair of priorPairs ?? []) {
         const p1 = pair.person1_id as number
         const p2 = pair.person2_id as number
         const p3 = pair.person3_id as number | null
@@ -156,8 +152,14 @@ export async function POST(request: Request) {
           if (!priorPartnerMap.has(a)) priorPartnerMap.set(a, [])
           priorPartnerMap.get(a)!.push(b)
         }
-        add(p1, p2); add(p2, p1)
-        if (p3) { add(p1, p3); add(p3, p1); add(p2, p3); add(p3, p2) }
+        add(p1, p2)
+        add(p2, p1)
+        if (p3) {
+          add(p1, p3)
+          add(p3, p1)
+          add(p2, p3)
+          add(p3, p2)
+        }
       }
 
       const pairingMembers = members.map((m) => ({
@@ -175,16 +177,13 @@ export async function POST(request: Request) {
         const m3 = pair.person3Id ? memberMap.get(pair.person3Id) : null
         const [icebreakerQ1, icebreakerQ2, icebreakerQ3] = getQuestionsForPair(
           (m1?.cc_interests as string[] | null) ?? [],
-          [
-            ...((m2?.cc_interests as string[] | null) ?? []),
-            ...((m3?.cc_interests as string[] | null) ?? []),
-          ],
+          [...((m2?.cc_interests as string[] | null) ?? []), ...((m3?.cc_interests as string[] | null) ?? [])],
         )
 
         return {
           person1_id: pair.person1Id,
           person2_id: pair.person2Id,
-          person3_id: m3 ? pair.person3Id ?? null : null,
+          person3_id: m3 ? (pair.person3Id ?? null) : null,
           icebreaker_q1: icebreakerQ1,
           icebreaker_q2: icebreakerQ2,
           icebreaker_q3: icebreakerQ3,
@@ -245,8 +244,8 @@ export async function POST(request: Request) {
           toName: (member.Name as string | null) ?? 'Member',
           partnerName: (partner?.Name as string | null) ?? 'your match',
           partnerEmail: (partner?.['TBC Email'] as string | null) ?? '',
-          thirdPersonName: third ? (third.Name as string | null) ?? undefined : undefined,
-          thirdPersonEmail: third ? (third['TBC Email'] as string | null) ?? undefined : undefined,
+          thirdPersonName: third ? ((third.Name as string | null) ?? undefined) : undefined,
+          thirdPersonEmail: third ? ((third['TBC Email'] as string | null) ?? undefined) : undefined,
           month,
           meetDeadline,
         }),

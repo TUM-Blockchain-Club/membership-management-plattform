@@ -1,12 +1,9 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import { toast } from 'sonner'
-import {
-type AccessResourceList,type RulebookPlatform
-} from '@/lib/accessRules'
-import { loadAccessData,LOAD_ON_REQUEST } from '../loadAccessData'
+import { type AccessResourceList, type RulebookPlatform } from '@/lib/accessRules'
+import { loadAccessData, LOAD_ON_REQUEST } from '../loadAccessData'
 import { type ListOption } from './TagListField'
-
 
 /** Groups or teams read from the platform, for the picker. Never calls the platform unless asked. */
 export function useResources(platform: RulebookPlatform) {

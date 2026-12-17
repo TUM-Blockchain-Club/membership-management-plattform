@@ -1,40 +1,14 @@
 'use client'
 
-import { useEffect,useRef,useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
-import {
-EyeIcon,
-FilePlus2Icon,LayoutTemplateIcon,
-MailIcon,
-RefreshCwIcon,
-SaveIcon,
-SendIcon
-} from 'lucide-react'
+import { EyeIcon, FilePlus2Icon, LayoutTemplateIcon, MailIcon, RefreshCwIcon, SaveIcon, SendIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-Card,
-CardAction,
-CardContent,
-CardDescription,
-CardHeader,
-CardTitle,
-} from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-Dialog,
-DialogContent,
-DialogDescription,
-DialogHeader,
-DialogTitle,
-} from '@/components/ui/dialog'
-import {
-Empty,
-EmptyDescription,
-EmptyHeader,
-EmptyMedia,
-EmptyTitle,
-} from '@/components/ui/empty'
-import { Field,FieldContent,FieldDescription,FieldGroup,FieldLabel } from '@/components/ui/field'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -49,17 +23,14 @@ import { ProjectList } from './ProjectList'
 import { AssetLibrary } from './AssetLibrary'
 import { DeliveryHistory } from './DeliveryHistory'
 
-const GrapesEditor = dynamic(
-  () => import('./GrapesEditor').then((module) => module.GrapesEditor),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-full items-center justify-center bg-muted/30">
-        <Spinner />
-      </div>
-    ),
-  }
-)
+const GrapesEditor = dynamic(() => import('./GrapesEditor').then((module) => module.GrapesEditor), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full items-center justify-center bg-muted/30">
+      <Spinner />
+    </div>
+  ),
+})
 
 type Props = {
   canManageNewsletter: boolean
@@ -88,7 +59,9 @@ export function NewsletterPage({ canManageNewsletter }: Props) {
             <MailIcon />
           </EmptyMedia>
           <EmptyTitle>Newsletter access required</EmptyTitle>
-          <EmptyDescription>This workspace tool is available to board members and assigned Mail administrators.</EmptyDescription>
+          <EmptyDescription>
+            This workspace tool is available to board members and assigned Mail administrators.
+          </EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -118,7 +91,11 @@ export function NewsletterPage({ canManageNewsletter }: Props) {
             Preview
           </Button>
           <Button type="button" onClick={() => void newsletter.saveProject()}>
-            {newsletter.saveStatus === 'saving' ? <Spinner data-icon="inline-start" /> : <SaveIcon data-icon="inline-start" />}
+            {newsletter.saveStatus === 'saving' ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <SaveIcon data-icon="inline-start" />
+            )}
             Save
           </Button>
         </div>
@@ -257,10 +234,7 @@ export function NewsletterPage({ canManageNewsletter }: Props) {
           <CardDescription>Use email-safe blocks and HTTPS image URLs for reliable delivery.</CardDescription>
         </CardHeader>
         <CardContent className="h-[clamp(480px,56vh,620px)] p-0">
-          <GrapesEditor
-            ref={editorRef}
-            onChange={newsletter.markDirty}
-          />
+          <GrapesEditor ref={editorRef} onChange={newsletter.markDirty} />
         </CardContent>
       </Card>
 
@@ -282,8 +256,17 @@ export function NewsletterPage({ canManageNewsletter }: Props) {
                       onChange={(event) => newsletter.setTestEmail(event.target.value)}
                       placeholder="name@example.com"
                     />
-                    <Button type="button" variant="outline" disabled={newsletter.sendingTest} onClick={() => void newsletter.sendTest()}>
-                      {newsletter.sendingTest ? <Spinner data-icon="inline-start" /> : <SendIcon data-icon="inline-start" />}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={newsletter.sendingTest}
+                      onClick={() => void newsletter.sendTest()}
+                    >
+                      {newsletter.sendingTest ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <SendIcon data-icon="inline-start" />
+                      )}
                       Test
                     </Button>
                   </div>
@@ -325,8 +308,17 @@ export function NewsletterPage({ canManageNewsletter }: Props) {
               )}
 
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <Button type="button" variant="outline" disabled={newsletter.loadingLists} onClick={() => void newsletter.fetchMailingLists()}>
-                  {newsletter.loadingLists ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={newsletter.loadingLists}
+                  onClick={() => void newsletter.fetchMailingLists()}
+                >
+                  {newsletter.loadingLists ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <RefreshCwIcon data-icon="inline-start" />
+                  )}
                   Load lists
                 </Button>
 
@@ -346,7 +338,11 @@ export function NewsletterPage({ canManageNewsletter }: Props) {
               <Separator />
 
               <Button type="button" disabled={!canSendCampaign} onClick={() => void newsletter.sendCampaign()}>
-                {newsletter.sendingCampaign ? <Spinner data-icon="inline-start" /> : <SendIcon data-icon="inline-start" />}
+                {newsletter.sendingCampaign ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <SendIcon data-icon="inline-start" />
+                )}
                 Send campaign
               </Button>
             </FieldGroup>

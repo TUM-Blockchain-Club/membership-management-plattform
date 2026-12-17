@@ -240,12 +240,7 @@ function mailgunBase(): string {
   return region === 'eu' ? 'https://api.eu.mailgun.net' : 'https://api.mailgun.net'
 }
 
-async function sendMail(
-  to: string,
-  subject: string,
-  html: string,
-  text?: string,
-): Promise<void> {
+async function sendMail(to: string, subject: string, html: string, text?: string): Promise<void> {
   const apiKey = process.env.MAILGUN_API_KEY
   const domain = process.env.MAILGUN_DOMAIN || 'mg.tum-blockchain.com'
 
@@ -277,27 +272,20 @@ async function sendMail(
 }
 
 export async function sendMatchEmail(opts: MatchEmailOptions): Promise<void> {
-  const {
-    toEmail,
-    toName,
-    partnerName,
-    partnerEmail,
-    thirdPersonName,
-    thirdPersonEmail,
-    month,
-    meetDeadline,
-  } = opts
+  const { toEmail, toName, partnerName, partnerEmail, thirdPersonName, thirdPersonEmail, month, meetDeadline } = opts
 
   const displayMonth = formatCoffeeChatMonth(month)
   const formattedDeadline = formatCoffeeChatDate(meetDeadline)
 
-  const partnersHtml = thirdPersonName && thirdPersonEmail
-    ? `<a href="mailto:${escapeEmailHtml(partnerEmail)}" style="color: #2563eb; text-decoration: underline; font-weight: 600;">${escapeEmailHtml(partnerName)}</a> (${escapeEmailHtml(partnerEmail)}) &amp; <a href="mailto:${escapeEmailHtml(thirdPersonEmail)}" style="color: #2563eb; text-decoration: underline; font-weight: 600;">${escapeEmailHtml(thirdPersonName)}</a> (${escapeEmailHtml(thirdPersonEmail)})`
-    : `<a href="mailto:${escapeEmailHtml(partnerEmail)}" style="color: #2563eb; text-decoration: underline; font-weight: 600;">${escapeEmailHtml(partnerName)}</a> (${escapeEmailHtml(partnerEmail)})`
+  const partnersHtml =
+    thirdPersonName && thirdPersonEmail
+      ? `<a href="mailto:${escapeEmailHtml(partnerEmail)}" style="color: #2563eb; text-decoration: underline; font-weight: 600;">${escapeEmailHtml(partnerName)}</a> (${escapeEmailHtml(partnerEmail)}) &amp; <a href="mailto:${escapeEmailHtml(thirdPersonEmail)}" style="color: #2563eb; text-decoration: underline; font-weight: 600;">${escapeEmailHtml(thirdPersonName)}</a> (${escapeEmailHtml(thirdPersonEmail)})`
+      : `<a href="mailto:${escapeEmailHtml(partnerEmail)}" style="color: #2563eb; text-decoration: underline; font-weight: 600;">${escapeEmailHtml(partnerName)}</a> (${escapeEmailHtml(partnerEmail)})`
 
-  const partnersPlainText = thirdPersonName && thirdPersonEmail
-    ? `${partnerName} (${partnerEmail}) and ${thirdPersonName} (${thirdPersonEmail})`
-    : `${partnerName} (${partnerEmail})`
+  const partnersPlainText =
+    thirdPersonName && thirdPersonEmail
+      ? `${partnerName} (${partnerEmail}) and ${thirdPersonName} (${thirdPersonEmail})`
+      : `${partnerName} (${partnerEmail})`
 
   const deadlineHtml = formattedDeadline
     ? `<tr>

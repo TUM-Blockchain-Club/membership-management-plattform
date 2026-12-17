@@ -1,22 +1,18 @@
 import 'server-only'
 
-import { createClient } from "@supabase/supabase-js"
-import type {
-  AccessAdapter,
-  SecretProvider,
-  SecretRequirement,
-} from "./types"
+import { createClient } from '@supabase/supabase-js'
+import type { AccessAdapter, SecretProvider, SecretRequirement } from './types'
 
 export const SECRET_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]{1,127}$/
 
 export function isValidSecretName(name: string): boolean {
-  return typeof name === "string" && SECRET_NAME_PATTERN.test(name)
+  return typeof name === 'string' && SECRET_NAME_PATTERN.test(name)
 }
 
 export function secretNameToEnvVar(name: string): string {
   return `ACCESS_PROVISIONING_SECRET_${name
-    .replace(/[^a-zA-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
     .toUpperCase()}`
 }
 
@@ -25,12 +21,9 @@ export class MissingSecretError extends Error {
   readonly envVar?: string
 
   constructor(secretName: string, envVar?: string, message?: string) {
-    const fallbackHint = envVar ? ` (env: ${envVar})` : ""
-    super(
-      message ??
-        `Missing required provisioning secret "${secretName}"${fallbackHint}`,
-    )
-    this.name = "MissingSecretError"
+    const fallbackHint = envVar ? ` (env: ${envVar})` : ''
+    super(message ?? `Missing required provisioning secret "${secretName}"${fallbackHint}`)
+    this.name = 'MissingSecretError'
     this.secretName = secretName
     this.envVar = envVar
     Object.setPrototypeOf(this, new.target.prototype)
@@ -43,10 +36,7 @@ export interface SupabaseRpcResult {
 }
 
 export interface SupabaseRpcClient {
-  rpc(
-    fn: string,
-    params?: Record<string, unknown>,
-  ): PromiseLike<SupabaseRpcResult>
+  rpc(fn: string, params?: Record<string, unknown>): PromiseLike<SupabaseRpcResult>
 }
 
 export interface SupabaseVaultSecretProviderOptions {
@@ -64,17 +54,11 @@ export interface SecretValidationResult {
 
 function assertValidSecretName(name: string): void {
   if (!isValidSecretName(name)) {
-    throw new Error(
-      `Invalid provisioning secret name "${name}": must match ${SECRET_NAME_PATTERN.source}`,
-    )
+    throw new Error(`Invalid provisioning secret name "${name}": must match ${SECRET_NAME_PATTERN.source}`)
   }
 }
 
-function readEnvFallback(
-  env: Record<string, string | undefined>,
-  name: string,
-  envVar?: string,
-): string | null {
+function readEnvFallback(env: Record<string, string | undefined>, name: string, envVar?: string): string | null {
   if (envVar) {
     const explicit = env[envVar]?.trim()
     if (explicit) {
@@ -86,14 +70,12 @@ function readEnvFallback(
   return derived ? derived : null
 }
 
-export function createInMemorySecretProvider(
-  initial: Record<string, string> = {},
-): SecretProvider {
+export function createInMemorySecretProvider(initial: Record<string, string> = {}): SecretProvider {
   const store = new Map<string, string>()
 
   for (const [name, value] of Object.entries(initial)) {
     assertValidSecretName(name)
-    if (typeof value === "string" && value.trim().length > 0) {
+    if (typeof value === 'string' && value.trim().length > 0) {
       store.set(name, value)
     }
   }
@@ -101,13 +83,10 @@ export function createInMemorySecretProvider(
   const getSecret = async (name: string): Promise<string | null> => {
     assertValidSecretName(name)
     const value = store.get(name)
-    return typeof value === "string" && value.trim().length > 0 ? value : null
+    return typeof value === 'string' && value.trim().length > 0 ? value : null
   }
 
-  const requireSecret = async (
-    name: string,
-    envVar?: string,
-  ): Promise<string> => {
+  const requireSecret = async (name: string, envVar?: string): Promise<string> => {
     const value = await getSecret(name)
     if (value === null) {
       throw new MissingSecretError(name, envVar)
@@ -168,12 +147,9 @@ export function getAccessVaultAdminClient(
   return client
 }
 
-export function createSupabaseVaultSecretProvider(
-  options: SupabaseVaultSecretProviderOptions = {},
-): SecretProvider {
-  const hasInjectedClient = "rpcClient" in options
-  const allowEnvFallback =
-    options.allowEnvFallback ?? process.env.NODE_ENV !== "production"
+export function createSupabaseVaultSecretProvider(options: SupabaseVaultSecretProviderOptions = {}): SecretProvider {
+  const hasInjectedClient = 'rpcClient' in options
+  const allowEnvFallback = options.allowEnvFallback ?? process.env.NODE_ENV !== 'production'
   const env = options.env ?? process.env
   const cacheTtlMs = options.cacheTtlMs ?? 0
   const now = options.now ?? (() => Date.now())
@@ -187,13 +163,10 @@ export function createSupabaseVaultSecretProvider(
     return getAccessVaultAdminClient(env)
   }
 
-  const getSecret = async (
-    name: string,
-    envVar?: string,
-  ): Promise<string | null> => {
+  const getSecret = async (name: string, envVar?: string): Promise<string | null> => {
     assertValidSecretName(name)
 
-    const cacheKey = `${name}::${envVar ?? ""}`
+    const cacheKey = `${name}::${envVar ?? ''}`
     if (cacheTtlMs > 0) {
       const cached = cache.get(cacheKey)
       if (cached && cached.expiresAt > now()) {
@@ -208,27 +181,23 @@ export function createSupabaseVaultSecretProvider(
     let resolved: string | null = null
 
     if (client) {
-      const { data, error } = await client.rpc("get_provisioning_secret", {
+      const { data, error } = await client.rpc('get_provisioning_secret', {
         p_name: name,
       })
 
       if (error) {
         if (!allowEnvFallback) {
-          throw new Error(
-            `Failed to fetch provisioning secret "${name}" from Supabase Vault: ${error.message}`,
-          )
+          throw new Error(`Failed to fetch provisioning secret "${name}" from Supabase Vault: ${error.message}`)
         }
         resolved = readEnvFallback(env, name, envVar)
-      } else if (typeof data === "string" && data.trim().length > 0) {
+      } else if (typeof data === 'string' && data.trim().length > 0) {
         resolved = data
       } else if (allowEnvFallback) {
         resolved = readEnvFallback(env, name, envVar)
       }
     } else {
       if (!allowEnvFallback) {
-        throw new Error(
-          `Supabase Vault client is unavailable while fetching provisioning secret "${name}"`,
-        )
+        throw new Error(`Supabase Vault client is unavailable while fetching provisioning secret "${name}"`)
       }
       resolved = readEnvFallback(env, name, envVar)
     }
@@ -243,10 +212,7 @@ export function createSupabaseVaultSecretProvider(
     return resolved
   }
 
-  const requireSecret = async (
-    name: string,
-    envVar?: string,
-  ): Promise<string> => {
+  const requireSecret = async (name: string, envVar?: string): Promise<string> => {
     const value = await getSecret(name, envVar)
     if (value === null) {
       throw new MissingSecretError(name, envVar)
@@ -266,7 +232,7 @@ export function createSupabaseVaultSecretProvider(
 }
 
 export async function validateAdapterSecrets(
-  adapter: Pick<AccessAdapter, "requiredSecrets">,
+  adapter: Pick<AccessAdapter, 'requiredSecrets'>,
   secrets: SecretProvider,
 ): Promise<SecretValidationResult> {
   const missing: SecretRequirement[] = []
@@ -275,10 +241,7 @@ export async function validateAdapterSecrets(
     if (requirement.required === false) {
       continue
     }
-    const present = await secrets.hasSecret(
-      requirement.name,
-      requirement.envVar,
-    )
+    const present = await secrets.hasSecret(requirement.name, requirement.envVar)
     if (!present) {
       missing.push(requirement)
     }

@@ -1,91 +1,86 @@
 import 'server-only'
-import { normalizeIdentifier } from "../../diff"
-import type {
-AccessDiffItem,
-ActualAccessRecord,
-ActualAccessStatus
-} from "../../types"
-import { VaultwardenMemberRole,VaultwardenCollectionRole,VaultwardenCollectionAssignment,VaultwardenPublicMember } from './types'
-
+import { normalizeIdentifier } from '../../diff'
+import type { AccessDiffItem, ActualAccessRecord, ActualAccessStatus } from '../../types'
+import {
+  VaultwardenMemberRole,
+  VaultwardenCollectionRole,
+  VaultwardenCollectionAssignment,
+  VaultwardenPublicMember,
+} from './types'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /**
  * Maps Bitwarden/Vaultwarden OrganizationUserType integer to canonical role string.
  * Bitwarden spec: 0 = Owner, 1 = Admin, 2 = User, 3 = Manager, 4 = Custom.
  */
-export function mapVaultwardenMemberTypeToRole(
-  type: unknown,
-): VaultwardenMemberRole {
-  if (typeof type === "number") {
+export function mapVaultwardenMemberTypeToRole(type: unknown): VaultwardenMemberRole {
+  if (typeof type === 'number') {
     switch (type) {
       case 0:
-        return "owner"
+        return 'owner'
       case 1:
-        return "admin"
+        return 'admin'
       case 2:
-        return "user"
+        return 'user'
       case 3:
-        return "manager"
+        return 'manager'
       case 4:
-        return "custom"
+        return 'custom'
       default:
-        return "user"
+        return 'user'
     }
   }
 
-  if (typeof type === "string") {
+  if (typeof type === 'string') {
     const normalized = normalizeIdentifier(type)
-    if (normalized === "0" || normalized === "owner") {
-      return "owner"
+    if (normalized === '0' || normalized === 'owner') {
+      return 'owner'
     }
-    if (normalized === "1" || normalized === "admin") {
-      return "admin"
+    if (normalized === '1' || normalized === 'admin') {
+      return 'admin'
     }
-    if (normalized === "3" || normalized === "manager") {
-      return "manager"
+    if (normalized === '3' || normalized === 'manager') {
+      return 'manager'
     }
-    if (normalized === "4" || normalized === "custom") {
-      return "custom"
+    if (normalized === '4' || normalized === 'custom') {
+      return 'custom'
     }
   }
 
-  return "user"
+  return 'user'
 }
 
 /**
  * Maps canonical role string to Bitwarden/Vaultwarden OrganizationUserType integer.
  */
-export function mapVaultwardenRoleToMemberType(
-  role?: string,
-  fallback: number = 2,
-): number {
+export function mapVaultwardenRoleToMemberType(role?: string, fallback: number = 2): number {
   if (!role) {
     return fallback
   }
   const normalized = normalizeIdentifier(role)
   switch (normalized) {
-    case "owner":
-    case "0":
+    case 'owner':
+    case '0':
       return 0
-    case "admin":
-    case "administrator":
-    case "1":
+    case 'admin':
+    case 'administrator':
+    case '1':
       return 1
-    case "user":
-    case "member":
-    case "read_only":
-    case "readonly":
-    case "2":
+    case 'user':
+    case 'member':
+    case 'read_only':
+    case 'readonly':
+    case '2':
       return 2
-    case "manager":
-    case "manage":
-    case "3":
+    case 'manager':
+    case 'manage':
+    case '3':
       return 3
-    case "custom":
-    case "4":
+    case 'custom':
+    case '4':
       return 4
     default:
       return fallback
@@ -96,47 +91,39 @@ export function mapVaultwardenRoleToMemberType(
  * Maps Bitwarden/Vaultwarden OrganizationUserStatusType integer to ActualAccessStatus.
  * Bitwarden spec: -1 = Revoked, 0 = Invited, 1 = Accepted (pending confirmation), 2 = Confirmed.
  */
-export function mapVaultwardenMemberStatus(
-  status: unknown,
-): ActualAccessStatus {
-  if (typeof status === "number") {
+export function mapVaultwardenMemberStatus(status: unknown): ActualAccessStatus {
+  if (typeof status === 'number') {
     if (status < 0) {
-      return "inactive"
+      return 'inactive'
     }
     if (status === 0 || status === 1) {
-      return "pending_invite"
+      return 'pending_invite'
     }
-    return "active"
+    return 'active'
   }
 
-  if (typeof status === "string") {
+  if (typeof status === 'string') {
     const normalized = normalizeIdentifier(status)
-    if (
-      normalized === "-1" ||
-      normalized === "revoked" ||
-      normalized === "inactive"
-    ) {
-      return "inactive"
+    if (normalized === '-1' || normalized === 'revoked' || normalized === 'inactive') {
+      return 'inactive'
     }
     if (
-      normalized === "0" ||
-      normalized === "1" ||
-      normalized === "invited" ||
-      normalized === "accepted" ||
-      normalized === "pending" ||
-      normalized === "pending_invite"
+      normalized === '0' ||
+      normalized === '1' ||
+      normalized === 'invited' ||
+      normalized === 'accepted' ||
+      normalized === 'pending' ||
+      normalized === 'pending_invite'
     ) {
-      return "pending_invite"
+      return 'pending_invite'
     }
   }
 
-  return "active"
+  return 'active'
 }
 
-function normalizeCollectionAssignment(
-  entry: unknown,
-): VaultwardenCollectionAssignment | null {
-  if (typeof entry === "string") {
+function normalizeCollectionAssignment(entry: unknown): VaultwardenCollectionAssignment | null {
+  if (typeof entry === 'string') {
     const id = entry.trim()
     if (!id) {
       return null
@@ -149,7 +136,7 @@ function normalizeCollectionAssignment(
     }
   }
 
-  if (!isRecord(entry) || typeof entry.id !== "string") {
+  if (!isRecord(entry) || typeof entry.id !== 'string') {
     return null
   }
 
@@ -166,9 +153,7 @@ function normalizeCollectionAssignment(
   }
 }
 
-export function normalizeCollections(
-  rawCollections: unknown,
-): VaultwardenCollectionAssignment[] {
+export function normalizeCollections(rawCollections: unknown): VaultwardenCollectionAssignment[] {
   if (!Array.isArray(rawCollections)) {
     return []
   }
@@ -183,9 +168,7 @@ export function normalizeCollections(
   return Array.from(byId.values())
 }
 
-export function extractRequestedCollections(
-  metadata?: Record<string, unknown>,
-): VaultwardenCollectionAssignment[] {
+export function extractRequestedCollections(metadata?: Record<string, unknown>): VaultwardenCollectionAssignment[] {
   if (!metadata) {
     return []
   }
@@ -224,41 +207,31 @@ export function resolveCollectionAssignmentForItem(
     manage?: boolean
   },
 ): VaultwardenCollectionAssignment {
-  const desiredNorm = item.desiredRole
-    ? normalizeIdentifier(item.desiredRole)
-    : ""
+  const desiredNorm = item.desiredRole ? normalizeIdentifier(item.desiredRole) : ''
 
   let readOnly = defaults.readOnly ?? false
   let hidePasswords = defaults.hidePasswords ?? false
   let manage = defaults.manage ?? false
 
-  if (
-    desiredNorm === "read_only" ||
-    desiredNorm === "readonly" ||
-    desiredNorm === "viewer"
-  ) {
+  if (desiredNorm === 'read_only' || desiredNorm === 'readonly' || desiredNorm === 'viewer') {
     readOnly = true
     manage = false
-  } else if (desiredNorm === "manage" || desiredNorm === "manager") {
+  } else if (desiredNorm === 'manage' || desiredNorm === 'manager') {
     readOnly = false
     manage = true
-  } else if (
-    desiredNorm === "member" ||
-    desiredNorm === "user" ||
-    desiredNorm === "vaultwarden_collection_member"
-  ) {
+  } else if (desiredNorm === 'member' || desiredNorm === 'user' || desiredNorm === 'vaultwarden_collection_member') {
     readOnly = defaults.readOnly ?? false
     manage = defaults.manage ?? false
   }
 
   if (item.metadata) {
-    if (typeof item.metadata.readOnly === "boolean") {
+    if (typeof item.metadata.readOnly === 'boolean') {
       readOnly = item.metadata.readOnly
     }
-    if (typeof item.metadata.hidePasswords === "boolean") {
+    if (typeof item.metadata.hidePasswords === 'boolean') {
       hidePasswords = item.metadata.hidePasswords
     }
-    if (typeof item.metadata.manage === "boolean") {
+    if (typeof item.metadata.manage === 'boolean') {
       manage = item.metadata.manage
     }
   }
@@ -271,8 +244,7 @@ export function resolveCollectionAssignmentForItem(
   }
 }
 
-const BITWARDEN_CIPHER_STRING_PATTERN =
-  /^[0-8]\.[A-Za-z0-9+/=]+\|[A-Za-z0-9+/=]+(?:\|[A-Za-z0-9+/=]+)?$/
+const BITWARDEN_CIPHER_STRING_PATTERN = /^[0-8]\.[A-Za-z0-9+/=]+\|[A-Za-z0-9+/=]+(?:\|[A-Za-z0-9+/=]+)?$/
 
 export function isBitwardenCipherString(value: string): boolean {
   return BITWARDEN_CIPHER_STRING_PATTERN.test(value.trim())
@@ -280,22 +252,14 @@ export function isBitwardenCipherString(value: string): boolean {
 
 export function normalizeCollectionDesiredRole(role: string): string {
   const normalized = normalizeIdentifier(role)
-  if (
-    normalized === "vaultwarden_collection_member" ||
-    normalized === "user" ||
-    normalized === "member"
-  ) {
-    return "member"
+  if (normalized === 'vaultwarden_collection_member' || normalized === 'user' || normalized === 'member') {
+    return 'member'
   }
-  if (
-    normalized === "readonly" ||
-    normalized === "read_only" ||
-    normalized === "viewer"
-  ) {
-    return "read_only"
+  if (normalized === 'readonly' || normalized === 'read_only' || normalized === 'viewer') {
+    return 'read_only'
   }
-  if (normalized === "manager" || normalized === "manage") {
-    return "manage"
+  if (normalized === 'manager' || normalized === 'manage') {
+    return 'manage'
   }
   return role
 }
@@ -306,29 +270,29 @@ export function deriveCollectionMemberRole(
 ): VaultwardenCollectionRole {
   if (explicitEntry) {
     if (explicitEntry.manage) {
-      return "manage"
+      return 'manage'
     }
     if (explicitEntry.readOnly) {
-      return "read_only"
+      return 'read_only'
     }
-    return "member"
+    return 'member'
   }
 
-  if (mapVaultwardenMemberTypeToRole(member.type) === "owner") {
-    return "owner"
+  if (mapVaultwardenMemberTypeToRole(member.type) === 'owner') {
+    return 'owner'
   }
-  return "member"
+  return 'member'
 }
 
 export function resolveMemberAccessAll(member: VaultwardenPublicMember): boolean {
-  if (typeof member.accessAll === "boolean") {
+  if (typeof member.accessAll === 'boolean') {
     return member.accessAll
   }
   const role = mapVaultwardenMemberTypeToRole(member.type)
-  if (role === "owner" || role === "admin") {
+  if (role === 'owner' || role === 'admin') {
     return true
   }
-  if (role === "custom" && isRecord(member.permissions)) {
+  if (role === 'custom' && isRecord(member.permissions)) {
     return (
       member.permissions.editAnyCollection === true &&
       member.permissions.deleteAnyCollection === true &&
@@ -338,10 +302,7 @@ export function resolveMemberAccessAll(member: VaultwardenPublicMember): boolean
   return false
 }
 
-export function buildNativeCustomPermissions(
-  type: number,
-  accessAll: boolean,
-): Record<string, boolean> {
+export function buildNativeCustomPermissions(type: number, accessAll: boolean): Record<string, boolean> {
   if (type === 4 && accessAll) {
     return {
       editAnyCollection: true,
@@ -352,15 +313,10 @@ export function buildNativeCustomPermissions(
   return {}
 }
 
-export function mapRawMemberToActualRecord(
-  member: VaultwardenPublicMember,
-): ActualAccessRecord | null {
-  const id = typeof member.id === "string" ? member.id.trim() : ""
-  const email =
-    typeof member.email === "string" && member.email.trim()
-      ? member.email.trim()
-      : undefined
-  const externalId = id || email || ""
+export function mapRawMemberToActualRecord(member: VaultwardenPublicMember): ActualAccessRecord | null {
+  const id = typeof member.id === 'string' ? member.id.trim() : ''
+  const email = typeof member.email === 'string' && member.email.trim() ? member.email.trim() : undefined
+  const externalId = id || email || ''
   if (!externalId) {
     return null
   }
@@ -386,10 +342,10 @@ export function buildMemberLookupIndex(members: readonly VaultwardenPublicMember
   const byId = new Map<string, VaultwardenPublicMember>()
   const byEmail = new Map<string, VaultwardenPublicMember>()
   for (const member of members) {
-    if (typeof member.id === "string" && member.id.trim()) {
+    if (typeof member.id === 'string' && member.id.trim()) {
       byId.set(member.id.trim(), member)
     }
-    if (typeof member.email === "string" && member.email.trim()) {
+    if (typeof member.email === 'string' && member.email.trim()) {
       byEmail.set(normalizeIdentifier(member.email), member)
     }
   }
@@ -419,17 +375,9 @@ export function resolveMemberFromIndex(
 export function createProtectionChecker(
   protectedIdentifiers: readonly string[],
   protectedRoles: readonly string[],
-): (
-  identifier: string,
-  role?: string,
-  member?: VaultwardenPublicMember,
-) => boolean {
-  const idSet = new Set(
-    protectedIdentifiers.map(normalizeIdentifier).filter(Boolean),
-  )
-  const roleSet = new Set(
-    protectedRoles.map(normalizeIdentifier).filter(Boolean),
-  )
+): (identifier: string, role?: string, member?: VaultwardenPublicMember) => boolean {
+  const idSet = new Set(protectedIdentifiers.map(normalizeIdentifier).filter(Boolean))
+  const roleSet = new Set(protectedRoles.map(normalizeIdentifier).filter(Boolean))
 
   return (identifier, role, member) => {
     if (idSet.has(normalizeIdentifier(identifier))) {
@@ -439,10 +387,7 @@ export function createProtectionChecker(
       return true
     }
     if (member) {
-      if (
-        typeof member.email === "string" &&
-        idSet.has(normalizeIdentifier(member.email))
-      ) {
+      if (typeof member.email === 'string' && idSet.has(normalizeIdentifier(member.email))) {
         return true
       }
       const orgRole = mapVaultwardenMemberTypeToRole(member.type)

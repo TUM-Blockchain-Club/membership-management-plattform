@@ -20,15 +20,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { CoffeeChatPartnerSummary } from '@/app/(dashboard)/coffee-chats/_components/CoffeeChatPartnerSummary'
 import { CoffeeChatNextRoundNotice } from '@/app/(dashboard)/coffee-chats/_components/CoffeeChatNextRoundNotice'
 import { NftPreview } from '@/components/shared/NftPreview'
@@ -51,13 +43,15 @@ function firstName(name: string | null | undefined) {
 }
 
 function initials(name: string | null | undefined) {
-  return name
-    ?.trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase() || 'TBC'
+  return (
+    name
+      ?.trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase() || 'TBC'
+  )
 }
 
 function formatMonth(value: string | null | undefined) {
@@ -82,11 +76,11 @@ function getCoffeeChatOverview(data: CoffeeChatHomeData | null) {
     }
   }
 
-  const activeMatch = data.match && (
-    data.match.pair.status !== 'met' ||
-    !data.openRound ||
-    data.match.round.month >= data.openRound.month
-  ) ? data.match : null
+  const activeMatch =
+    data.match &&
+    (data.match.pair.status !== 'met' || !data.openRound || data.match.round.month >= data.openRound.month)
+      ? data.match
+      : null
   const nextStep = getCoffeeChatNextStep({
     hasMatch: Boolean(activeMatch),
     isProfileComplete: data.isProfileComplete,
@@ -106,15 +100,17 @@ function getCoffeeChatOverview(data: CoffeeChatHomeData | null) {
   }
 
   return {
-    action: nextStep.kind === 'match'
-      ? 'View your match'
-      : nextStep.kind === 'preferences'
-        ? 'Set preferences'
-        : 'Open Coffee Chats',
+    action:
+      nextStep.kind === 'match'
+        ? 'View your match'
+        : nextStep.kind === 'preferences'
+          ? 'Set preferences'
+          : 'Open Coffee Chats',
     description: descriptions[nextStep.kind],
-    href: nextStep.kind === 'match' || nextStep.kind === 'completed'
-      ? '/coffee-chats/my-match'
-      : nextStep.href ?? '/coffee-chats',
+    href:
+      nextStep.kind === 'match' || nextStep.kind === 'completed'
+        ? '/coffee-chats/my-match'
+        : (nextStep.href ?? '/coffee-chats'),
     label: nextStep.label,
   }
 }
@@ -139,9 +135,15 @@ export function MemberHomePage({
   const nextRound = coffeeChatData ? getAdditionalCoffeeChatRound(coffeeChatData) : null
   const pictureUrl = dashboard.getPictureUrl(member?.Picture)
   const profileReminder = !hasValue(member?.Department)
-    ? { message: "You haven't selected a department yet. Choose your department in your profile.", action: 'Choose department' }
+    ? {
+        message: "You haven't selected a department yet. Choose your department in your profile.",
+        action: 'Choose department',
+      }
     : !pictureUrl
-      ? { message: "You haven't added a profile photo yet. Upload a photo so other members can recognise you.", action: 'Add profile photo' }
+      ? {
+          message: "You haven't added a profile photo yet. Upload a photo so other members can recognise you.",
+          action: 'Add profile photo',
+        }
       : null
 
   return (
@@ -169,8 +171,21 @@ export function MemberHomePage({
             </CardAction>
           </CardHeader>
           <CardContent className="flex-1 space-y-4">
-            {pendingMatch ? <CoffeeChatPartnerSummary partners={pendingMatch.partners} meetDeadline={pendingMatch.round.meetDeadline} /> : <p className="max-w-2xl text-base leading-relaxed text-foreground">{coffeeChat.description}</p>}
-            {nextRound && coffeeChatData && <CoffeeChatNextRoundNotice round={nextRound} isSignedUp={coffeeChatData.isSignedUp} profileIsComplete={coffeeChatData.isProfileComplete} />}
+            {pendingMatch ? (
+              <CoffeeChatPartnerSummary
+                partners={pendingMatch.partners}
+                meetDeadline={pendingMatch.round.meetDeadline}
+              />
+            ) : (
+              <p className="max-w-2xl text-base leading-relaxed text-foreground">{coffeeChat.description}</p>
+            )}
+            {nextRound && coffeeChatData && (
+              <CoffeeChatNextRoundNotice
+                round={nextRound}
+                isSignedUp={coffeeChatData.isSignedUp}
+                profileIsComplete={coffeeChatData.isProfileComplete}
+              />
+            )}
           </CardContent>
           <CardFooter className="mt-auto justify-end border-border bg-muted/30">
             <Button asChild>
@@ -190,10 +205,10 @@ export function MemberHomePage({
                 <AvatarFallback>{initials(member?.Name)}</AvatarFallback>
               </Avatar>
               <div className="min-w-0">
-                <CardTitle className="flex items-center gap-2">
-                  Your profile
-                </CardTitle>
-                <CardDescription>{completedProfileItems} of {checklist.length} key details completed</CardDescription>
+                <CardTitle className="flex items-center gap-2">Your profile</CardTitle>
+                <CardDescription>
+                  {completedProfileItems} of {checklist.length} key details completed
+                </CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -208,12 +223,12 @@ export function MemberHomePage({
             <ul className="flex flex-col gap-2">
               {checklist.map((item) => (
                 <li key={item.key} className="flex items-center gap-2 text-sm">
-                  {item.complete
-                    ? <CheckCircle2Icon className="size-4 text-foreground" aria-hidden="true" />
-                    : <CircleIcon className="size-4 text-muted-foreground" aria-hidden="true" />}
-                  <span className={item.complete ? 'text-foreground' : 'text-muted-foreground'}>
-                    {item.label}
-                  </span>
+                  {item.complete ? (
+                    <CheckCircle2Icon className="size-4 text-foreground" aria-hidden="true" />
+                  ) : (
+                    <CircleIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                  )}
+                  <span className={item.complete ? 'text-foreground' : 'text-muted-foreground'}>{item.label}</span>
                 </li>
               ))}
             </ul>

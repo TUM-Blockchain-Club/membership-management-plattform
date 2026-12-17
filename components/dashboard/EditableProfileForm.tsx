@@ -1,24 +1,10 @@
-import {
-  BookOpenIcon,
-  BuildingIcon,
-  GlobeIcon,
-  LockIcon,
-  MailIcon,
-  UserIcon,
-} from 'lucide-react'
+import { BookOpenIcon, BuildingIcon, GlobeIcon, LockIcon, MailIcon, UserIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import UniversityAutocomplete from '@/components/shared/UniversityAutocomplete'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { EditableMember } from './types'
 
@@ -61,55 +47,92 @@ const FIELD_SECTIONS: Section[] = [
     title: 'Personal',
     icon: <UserIcon />,
     fields: [
-      { key: 'Name',            label: 'Full Name',      type: 'text',   placeholder: 'Enter your full name' },
-      { key: 'Degree',          label: 'Degree',         type: 'select', placeholder: 'Select degree',
-        options: ['Bachelor', 'Master', 'PhD', 'Associate', 'Diploma', 'Other'] },
-      { key: 'Uni',             label: 'University',     type: 'uni',    placeholder: 'Enter your university' },
+      { key: 'Name', label: 'Full Name', type: 'text', placeholder: 'Enter your full name' },
+      {
+        key: 'Degree',
+        label: 'Degree',
+        type: 'select',
+        placeholder: 'Select degree',
+        options: ['Bachelor', 'Master', 'PhD', 'Associate', 'Diploma', 'Other'],
+      },
+      { key: 'Uni', label: 'University', type: 'uni', placeholder: 'Enter your university' },
     ],
   },
   {
     title: 'Organization',
     icon: <BuildingIcon />,
     fields: [
-      { key: 'Department',      label: 'Department',     type: 'select', placeholder: 'Select department',
-        options: [...BOARD_ASSIGNED_DEPARTMENTS, ...SELF_SELECTABLE_DEPARTMENTS] },
-      { key: 'Role',            label: 'Role',           type: 'select', placeholder: 'Select role',
-        options: ['Core Member', 'Board Member', 'Ex-Core Member', 'Guest'] },
-      { key: 'Status',          label: 'Status',         type: 'select', placeholder: 'Select status',
-        options: ['Active', 'Alumni', 'Honorary', 'Advisor', 'Passive', 'Kicked out', 'Left'] },
-      { key: 'Semester Joined', label: 'Semester Joined',type: 'text',   placeholder: 'e.g. WS2024' },
+      {
+        key: 'Department',
+        label: 'Department',
+        type: 'select',
+        placeholder: 'Select department',
+        options: [...BOARD_ASSIGNED_DEPARTMENTS, ...SELF_SELECTABLE_DEPARTMENTS],
+      },
+      {
+        key: 'Role',
+        label: 'Role',
+        type: 'select',
+        placeholder: 'Select role',
+        options: ['Core Member', 'Board Member', 'Ex-Core Member', 'Guest'],
+      },
+      {
+        key: 'Status',
+        label: 'Status',
+        type: 'select',
+        placeholder: 'Select status',
+        options: ['Active', 'Alumni', 'Honorary', 'Advisor', 'Passive', 'Kicked out', 'Left'],
+      },
+      { key: 'Semester Joined', label: 'Semester Joined', type: 'text', placeholder: 'e.g. WS2024' },
     ],
   },
   {
     title: 'Contact',
     icon: <MailIcon />,
     fields: [
-      { key: 'TBC Email',       label: 'TBC Email',      type: 'email',  placeholder: 'member@tbc.email' },
-      { key: 'University Email',label: 'University Email',type: 'email', placeholder: 'you@tum.de' },
-      { key: 'Private Email',   label: 'Private Email',  type: 'email',  placeholder: 'Your personal email' },
-      { key: 'Phone',           label: 'Phone',          type: 'tel',    placeholder: '+49 123 456789' },
+      { key: 'TBC Email', label: 'TBC Email', type: 'email', placeholder: 'member@tbc.email' },
+      { key: 'University Email', label: 'University Email', type: 'email', placeholder: 'you@tum.de' },
+      { key: 'Private Email', label: 'Private Email', type: 'email', placeholder: 'Your personal email' },
+      { key: 'Phone', label: 'Phone', type: 'tel', placeholder: '+49 123 456789' },
     ],
   },
   {
     title: 'Social',
     icon: <GlobeIcon />,
     fields: [
-      { key: 'Linkedin',        label: 'LinkedIn',       type: 'url',    placeholder: 'https://linkedin.com/in/…' },
-      { key: 'GitHub',          label: 'GitHub',         type: 'text',   placeholder: 'github-username' },
-      { key: 'Telegram',        label: 'Telegram',       type: 'text',   placeholder: '@username' },
-      { key: 'Discord',         label: 'Discord',        type: 'text',   placeholder: 'username#1234' },
-      { key: 'Instagram',       label: 'Instagram',      type: 'text',   placeholder: '@username' },
-      { key: 'Twitter',         label: 'Twitter / X',    type: 'text',   placeholder: '@username' },
+      { key: 'Linkedin', label: 'LinkedIn', type: 'url', placeholder: 'https://linkedin.com/in/…' },
+      { key: 'GitHub', label: 'GitHub', type: 'text', placeholder: 'github-username' },
+      { key: 'Telegram', label: 'Telegram', type: 'text', placeholder: '@username' },
+      { key: 'Discord', label: 'Discord', type: 'text', placeholder: 'username#1234' },
+      { key: 'Instagram', label: 'Instagram', type: 'text', placeholder: '@username' },
+      { key: 'Twitter', label: 'Twitter / X', type: 'text', placeholder: '@username' },
     ],
   },
   {
     title: 'Additional',
     icon: <BookOpenIcon />,
     fields: [
-      { key: 'Project/Task',       label: 'Current Project / Task', type: 'text', placeholder: 'What are you working on?', wide: true },
-      { key: 'Area of Expertise',  label: 'Area of Expertise',      type: 'text', placeholder: 'Your expertise areas',      wide: true },
-      { key: 'Size Merch',         label: 'Merch Size',             type: 'select', placeholder: 'Select size',
-        options: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
+      {
+        key: 'Project/Task',
+        label: 'Current Project / Task',
+        type: 'text',
+        placeholder: 'What are you working on?',
+        wide: true,
+      },
+      {
+        key: 'Area of Expertise',
+        label: 'Area of Expertise',
+        type: 'text',
+        placeholder: 'Your expertise areas',
+        wide: true,
+      },
+      {
+        key: 'Size Merch',
+        label: 'Merch Size',
+        type: 'select',
+        placeholder: 'Select size',
+        options: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+      },
     ],
   },
 ]
@@ -138,18 +161,17 @@ export function EditableProfileForm({
 
   return (
     <form
-      onSubmit={(e) => { e.preventDefault(); onSave() }}
-      className={cn(
-        layout === 'grid'
-          ? 'grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2'
-          : 'flex flex-col gap-5',
-      )}
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSave()
+      }}
+      className={cn(layout === 'grid' ? 'grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2' : 'flex flex-col gap-5')}
     >
       {leadingContent}
       {FIELD_SECTIONS.map((section) => {
         // Skip sections where every field is empty AND read-only — keep visible if any field has content or is editable
         const hasContent = section.fields.some(
-          (f) => rec[f.key] != null && rec[f.key] !== '' || canEditField(f.key, isOwnProfile),
+          (f) => (rec[f.key] != null && rec[f.key] !== '') || canEditField(f.key, isOwnProfile),
         )
         if (!hasContent) return null
 
@@ -165,7 +187,7 @@ export function EditableProfileForm({
               <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {section.fields.map((field) => {
                   const isLocked = !canEditField(field.key, isOwnProfile)
-                  const value    = String(rec[field.key] ?? '')
+                  const value = String(rec[field.key] ?? '')
                   const isInitialDepartmentChoice =
                     field.key === 'Department' && isOwnProfile && !isLocked && value.trim() === ''
                   const options = isInitialDepartmentChoice ? SELF_SELECTABLE_DEPARTMENTS : field.options
@@ -177,10 +199,12 @@ export function EditableProfileForm({
                       className={cn(field.wide ? 'sm:col-span-2' : '')}
                     >
                       {/* Label — show lock icon for read-only fields */}
-                      <FieldLabel className={cn(
-                        'text-xs uppercase tracking-wider font-medium flex items-center gap-1',
-                        isLocked ? 'text-muted-foreground/60' : 'text-muted-foreground',
-                      )}>
+                      <FieldLabel
+                        className={cn(
+                          'text-xs uppercase tracking-wider font-medium flex items-center gap-1',
+                          isLocked ? 'text-muted-foreground/60' : 'text-muted-foreground',
+                        )}
+                      >
                         {field.label}
                         {isLocked && <LockIcon className="size-3 opacity-50" />}
                       </FieldLabel>
@@ -204,7 +228,9 @@ export function EditableProfileForm({
                           <SelectContent>
                             <SelectGroup>
                               {options?.map((opt) => (
-                                <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                                <SelectItem key={opt} value={opt}>
+                                  {opt}
+                                </SelectItem>
                               ))}
                             </SelectGroup>
                           </SelectContent>

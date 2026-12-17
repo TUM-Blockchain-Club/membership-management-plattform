@@ -90,7 +90,10 @@ export function createWallEditRequest(apiKey: string, options: Options = {}): Wa
           await sleep(5_000 * (attempt + 1))
           continue
         }
-        throw new OpenAiError(redactSecrets(`Request failed: ${error instanceof Error ? error.message : String(error)}`), null)
+        throw new OpenAiError(
+          redactSecrets(`Request failed: ${error instanceof Error ? error.message : String(error)}`),
+          null,
+        )
       }
 
       const body = (await response.json().catch(() => null)) as {

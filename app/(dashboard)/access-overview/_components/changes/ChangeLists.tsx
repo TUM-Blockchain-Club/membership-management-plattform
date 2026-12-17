@@ -1,18 +1,15 @@
 'use client'
 
 import { useMemo } from 'react'
-import { CheckIcon,CircleCheckIcon,UserMinusIcon,XIcon } from 'lucide-react'
+import { CheckIcon, CircleCheckIcon, UserMinusIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Empty,EmptyDescription,EmptyHeader,EmptyMedia,EmptyTitle } from '@/components/ui/empty'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Spinner } from '@/components/ui/spinner'
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from '@/components/ui/table'
-import {
-MANUAL_INSTRUCTIONS,type PlannedAction
-} from '@/lib/accessProvisioningRuns'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { MANUAL_INSTRUCTIONS, type PlannedAction } from '@/lib/accessProvisioningRuns'
 import { formatCheckTime } from '../loadAccessData'
-import { ChangePerson,describeChange,describeReasons,platformName,type MemberNames } from './ChangeDisplay'
-
+import { ChangePerson, describeChange, describeReasons, platformName, type MemberNames } from './ChangeDisplay'
 
 export type PendingActionKind = 'approve' | 'reject' | 'done'
 
@@ -20,7 +17,9 @@ export function NothingHere({ title, description }: { title: string; description
   return (
     <Empty className="border">
       <EmptyHeader>
-        <EmptyMedia variant="icon"><CircleCheckIcon className="text-success" /></EmptyMedia>
+        <EmptyMedia variant="icon">
+          <CircleCheckIcon className="text-success" />
+        </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
@@ -64,7 +63,10 @@ export function WaitingForApproval({
   )
   const allSelected = selectableActions.length > 0 && selectedActions.length === selectableActions.length
 
-  if (actions.length === 0) return <NothingHere title="Nothing is waiting" description="Revokes and privileged changes appear here after a plan." />
+  if (actions.length === 0)
+    return (
+      <NothingHere title="Nothing is waiting" description="Revokes and privileged changes appear here after a plan." />
+    )
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -79,11 +81,7 @@ export function WaitingForApproval({
               Clear
             </Button>
           )}
-          <Button
-            size="xs"
-            disabled={selectedActions.length === 0}
-            onClick={() => approveSelected(selectedActions)}
-          >
+          <Button size="xs" disabled={selectedActions.length === 0} onClick={() => approveSelected(selectedActions)}>
             <CheckIcon aria-hidden />
             Approve selected{selectedActions.length > 0 ? ` (${selectedActions.length})` : ''}
           </Button>
@@ -96,7 +94,12 @@ export function WaitingForApproval({
               <Checkbox
                 checked={allSelected}
                 disabled={selectableActions.length === 0}
-                onCheckedChange={(checked) => onToggleSelectAll(selectableActions.map((action) => action.id), checked === true)}
+                onCheckedChange={(checked) =>
+                  onToggleSelectAll(
+                    selectableActions.map((action) => action.id),
+                    checked === true,
+                  )
+                }
                 aria-label="Select all approvable changes"
               />
             </TableHead>
@@ -104,7 +107,9 @@ export function WaitingForApproval({
             <TableHead scope="col">Platform</TableHead>
             <TableHead scope="col">Change</TableHead>
             <TableHead scope="col">Why approval</TableHead>
-            <TableHead scope="col"><span className="sr-only">Decision</span></TableHead>
+            <TableHead scope="col">
+              <span className="sr-only">Decision</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -126,10 +131,14 @@ export function WaitingForApproval({
                     aria-label={`Select ${platformName(action.platform_id)} change for ${personLabelFor(action, members)}`}
                   />
                 </TableCell>
-                <TableCell className="whitespace-normal"><ChangePerson action={action} members={members} /></TableCell>
+                <TableCell className="whitespace-normal">
+                  <ChangePerson action={action} members={members} />
+                </TableCell>
                 <TableCell>{platformName(action.platform_id)}</TableCell>
                 <TableCell className="whitespace-normal text-muted-foreground">{describeChange(action)}</TableCell>
-                <TableCell className="whitespace-normal text-xs text-muted-foreground">{describeReasons(action)}</TableCell>
+                <TableCell className="whitespace-normal text-xs text-muted-foreground">
+                  {describeReasons(action)}
+                </TableCell>
                 <TableCell className="text-right">
                   <div className="flex flex-col items-end gap-1">
                     <div className="flex gap-1">
@@ -139,7 +148,8 @@ export function WaitingForApproval({
                         aria-busy={rowPending === 'approve'}
                         onClick={() => decide(action, 'approve')}
                       >
-                        {rowPending === 'approve' ? <Spinner data-icon="inline-start" /> : <CheckIcon aria-hidden />}Approve
+                        {rowPending === 'approve' ? <Spinner data-icon="inline-start" /> : <CheckIcon aria-hidden />}
+                        Approve
                       </Button>
                       <Button
                         variant="outline"
@@ -152,7 +162,9 @@ export function WaitingForApproval({
                       </Button>
                     </div>
                     {isSelfBlocked && (
-                      <span className="text-xs text-muted-foreground">Another manager must approve your own access.</span>
+                      <span className="text-xs text-muted-foreground">
+                        Another manager must approve your own access.
+                      </span>
                     )}
                   </div>
                 </TableCell>
@@ -166,7 +178,12 @@ export function WaitingForApproval({
 }
 
 /** Members with removals waiting, usually because they left. One click approves them all. */
-export function LeavingMembers({ actions, members, pendingMembers, approveAll }: {
+export function LeavingMembers({
+  actions,
+  members,
+  pendingMembers,
+  approveAll,
+}: {
   actions: PlannedAction[]
   members: MemberNames
   pendingMembers: ReadonlySet<number>
@@ -193,7 +210,9 @@ export function LeavingMembers({ actions, members, pendingMembers, approveAll }:
             <li key={memberId} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-col">
                 <span className="font-medium break-words">{name}</span>
-                <span className="text-xs text-muted-foreground">{removals.length} {removals.length === 1 ? 'removal' : 'removals'}: {platforms}</span>
+                <span className="text-xs text-muted-foreground">
+                  {removals.length} {removals.length === 1 ? 'removal' : 'removals'}: {platforms}
+                </span>
               </div>
               <Button
                 variant="outline"
@@ -203,7 +222,8 @@ export function LeavingMembers({ actions, members, pendingMembers, approveAll }:
                 onClick={() => approveAll(memberId, removals)}
                 className="self-start sm:self-auto"
               >
-                {isPending ? <Spinner data-icon="inline-start" /> : <UserMinusIcon aria-hidden />}Approve all for this member
+                {isPending ? <Spinner data-icon="inline-start" /> : <UserMinusIcon aria-hidden />}Approve all for this
+                member
               </Button>
             </li>
           )
@@ -213,7 +233,12 @@ export function LeavingMembers({ actions, members, pendingMembers, approveAll }:
   )
 }
 
-export function ManualTasks({ actions, members, pendingActions, complete }: {
+export function ManualTasks({
+  actions,
+  members,
+  pendingActions,
+  complete,
+}: {
   actions: PlannedAction[]
   members: MemberNames
   pendingActions: ReadonlyMap<string, PendingActionKind>
@@ -224,19 +249,28 @@ export function ManualTasks({ actions, members, pendingActions, complete }: {
     for (const action of actions) groups.set(action.platform_id, [...(groups.get(action.platform_id) ?? []), action])
     return [...groups]
   }, [actions])
-  if (actions.length === 0) return <NothingHere title="No manual tasks" description="Changes a person must make by hand appear here." />
+  if (actions.length === 0)
+    return <NothingHere title="No manual tasks" description="Changes a person must make by hand appear here." />
   return (
     <div className="flex flex-col gap-4">
       {byPlatform.map(([platformId, tasks]) => (
-        <section key={platformId} aria-label={`${platformName(platformId)} manual tasks`} className="flex flex-col gap-2">
+        <section
+          key={platformId}
+          aria-label={`${platformName(platformId)} manual tasks`}
+          className="flex flex-col gap-2"
+        >
           <h5 className="font-medium">{platformName(platformId)}</h5>
-          {MANUAL_INSTRUCTIONS[platformId] && <p className="text-sm text-muted-foreground">{MANUAL_INSTRUCTIONS[platformId]}</p>}
+          {MANUAL_INSTRUCTIONS[platformId] && (
+            <p className="text-sm text-muted-foreground">{MANUAL_INSTRUCTIONS[platformId]}</p>
+          )}
           <Table className="min-w-[32rem]" containerClassName="rounded-md border">
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Person</TableHead>
                 <TableHead scope="col">Change</TableHead>
-                <TableHead scope="col"><span className="sr-only">Done</span></TableHead>
+                <TableHead scope="col">
+                  <span className="sr-only">Done</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -244,10 +278,18 @@ export function ManualTasks({ actions, members, pendingActions, complete }: {
                 const isPending = pendingActions.has(task.id)
                 return (
                   <TableRow key={task.id} className={isPending ? 'opacity-60' : undefined}>
-                    <TableCell className="whitespace-normal"><ChangePerson action={task} members={members} /></TableCell>
+                    <TableCell className="whitespace-normal">
+                      <ChangePerson action={task} members={members} />
+                    </TableCell>
                     <TableCell className="whitespace-normal text-muted-foreground">{describeChange(task)}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="outline" size="xs" disabled={isPending} aria-busy={isPending} onClick={() => complete(task)}>
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        disabled={isPending}
+                        aria-busy={isPending}
+                        onClick={() => complete(task)}
+                      >
                         {isPending ? <Spinner data-icon="inline-start" /> : <CheckIcon aria-hidden />}Mark done
                       </Button>
                     </TableCell>
@@ -276,10 +318,14 @@ export function InterruptedChanges({ actions, members }: { actions: PlannedActio
       <TableBody>
         {actions.map((action) => (
           <TableRow key={action.id}>
-            <TableCell className="whitespace-normal"><ChangePerson action={action} members={members} /></TableCell>
+            <TableCell className="whitespace-normal">
+              <ChangePerson action={action} members={members} />
+            </TableCell>
             <TableCell>{platformName(action.platform_id)}</TableCell>
             <TableCell className="whitespace-normal text-muted-foreground">{describeChange(action)}</TableCell>
-            <TableCell className="text-muted-foreground">{action.executed_at ? formatCheckTime(action.executed_at) : '—'}</TableCell>
+            <TableCell className="text-muted-foreground">
+              {action.executed_at ? formatCheckTime(action.executed_at) : '—'}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>

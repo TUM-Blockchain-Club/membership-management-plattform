@@ -128,7 +128,10 @@ test('csv export escapes cells, neutralises formulas and keeps empty pages', () 
 
   const pages = buildYearbookPages([participant(1, 'Alex'), participant(2, 'Bea')], [entry('m1', 2, 1)])
   const csv = toYearbookCsv(pages)
-  const lines = csv.replace(/^\uFEFF/, '').trim().split('\r\n')
+  const lines = csv
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .split('\r\n')
   expect(lines).toHaveLength(3)
   expect(lines[1]).toContain('Message m1')
   expect(lines[2].startsWith('2,Bea,IT,,,,,,,')).toBe(true)
@@ -155,7 +158,9 @@ test('csv export escapes cells, neutralises formulas and keeps empty pages', () 
 })
 
 test('export file names are safe slugs across csv, json, zip and photos formats', () => {
-  expect(yearbookExportFileName({ title: 'TBC Jahrbuch 2026 – Über uns!' }, 'csv')).toBe('tbc-jahrbuch-2026-uber-uns.csv')
+  expect(yearbookExportFileName({ title: 'TBC Jahrbuch 2026 – Über uns!' }, 'csv')).toBe(
+    'tbc-jahrbuch-2026-uber-uns.csv',
+  )
   expect(yearbookExportFileName({ title: '???' }, 'json')).toBe('yearbook.json')
   expect(yearbookExportFileName({ title: 'TBC Yearbook 2026' }, 'zip')).toBe('tbc-yearbook-2026-export.zip')
   expect(yearbookExportFileName({ title: 'TBC Yearbook 2026' }, 'photos')).toBe('tbc-yearbook-2026-photos.zip')
@@ -239,7 +244,9 @@ test('groups all messages by recipient for the admin tab and filters by search',
   expect(groups.map((group) => group.subject.name)).toEqual(['Anna', 'Ben'])
   expect(groups[1].messages.map((entry) => entry.id)).toEqual(['m1', 'm3'])
 
-  expect(groupYearbookMessagesBySubject(messages, 'cleo').map((group) => group.messages.map((entry) => entry.id))).toEqual([['m3']])
+  expect(
+    groupYearbookMessagesBySubject(messages, 'cleo').map((group) => group.messages.map((entry) => entry.id)),
+  ).toEqual([['m3']])
   expect(groupYearbookMessagesBySubject(messages, '  HELLO ')).toHaveLength(1)
   expect(groupYearbookMessagesBySubject(messages, 'nobody')).toEqual([])
 })

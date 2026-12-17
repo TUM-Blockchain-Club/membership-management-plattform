@@ -107,9 +107,7 @@ export const nftRequestService = {
       cache: 'no-store',
     })
 
-    const payload = (await response.json()) as
-      | { canManage: boolean }
-      | { error?: string }
+    const payload = (await response.json()) as { canManage: boolean } | { error?: string }
 
     if (!response.ok) {
       return {
@@ -162,8 +160,17 @@ export const nftRequestService = {
   },
 
   saveCurrentRequest: async (
-    request: Omit<NftRequestUpsert, 'member_id' | 'status' | 'reviewed_at' | 'reviewed_by' | 'review_note' | 'mint_destination' | 'requested_wallet_address'>
-      & Partial<Pick<NftRequestUpsert, 'mint_destination' | 'requested_wallet_address'>>
+    request: Omit<
+      NftRequestUpsert,
+      | 'member_id'
+      | 'status'
+      | 'reviewed_at'
+      | 'reviewed_by'
+      | 'review_note'
+      | 'mint_destination'
+      | 'requested_wallet_address'
+    > &
+      Partial<Pick<NftRequestUpsert, 'mint_destination' | 'requested_wallet_address'>>,
   ) => {
     const response = await fetch('/api/nft-requests/current', {
       method: 'POST',
@@ -186,9 +193,7 @@ export const nftRequestService = {
       return {
         data: null,
         error: {
-          message:
-            ('error' in payload ? payload.error : undefined) ||
-            'Could not save the NFT request.',
+          message: ('error' in payload ? payload.error : undefined) || 'Could not save the NFT request.',
         },
       }
     }
@@ -213,9 +218,7 @@ export const nftRequestService = {
     if (!response.ok || ('error' in payload && payload.error)) {
       return {
         data: null,
-        error:
-          ('error' in payload ? payload.error : undefined) ||
-          'Could not delete the NFT request.',
+        error: ('error' in payload ? payload.error : undefined) || 'Could not delete the NFT request.',
       }
     }
 
@@ -226,10 +229,7 @@ export const nftRequestService = {
   },
 
   getRequests: async () => {
-    const { data, error } = await supabase
-      .from('nft_requests')
-      .select('*')
-      .order('created_at', { ascending: false })
+    const { data, error } = await supabase.from('nft_requests').select('*').order('created_at', { ascending: false })
 
     return { data: (data ?? []) as NftRequestRow[], error }
   },
@@ -237,7 +237,7 @@ export const nftRequestService = {
   hasPendingApproval: async () => {
     const response = await fetch('/api/nft-requests/admin-queue?view=pending', { cache: 'no-store' })
     if (!response.ok) throw new Error('Could not check for pending NFT approvals.')
-    const result = await response.json() as { hasPending: boolean }
+    const result = (await response.json()) as { hasPending: boolean }
     return result.hasPending === true
   },
 
@@ -248,27 +248,38 @@ export const nftRequestService = {
     })
 
     const payload = (await response.json()) as
-      | { requests: AdminQueueRequestRow[]; network: SolanaNetwork; chainWritesEnabled: boolean; publicationEnabled: boolean }
+      | {
+          requests: AdminQueueRequestRow[]
+          network: SolanaNetwork
+          chainWritesEnabled: boolean
+          publicationEnabled: boolean
+        }
       | { error?: string }
 
     if (!response.ok || !('requests' in payload)) {
       return {
-        data: { requests: [] as AdminQueueRequestRow[], network: null, chainWritesEnabled: false, publicationEnabled: false },
+        data: {
+          requests: [] as AdminQueueRequestRow[],
+          network: null,
+          chainWritesEnabled: false,
+          publicationEnabled: false,
+        },
         error: ('error' in payload ? payload.error : undefined) || 'Could not load the admin NFT queue.',
       }
     }
 
     return {
-      data: { requests: payload.requests, network: payload.network, chainWritesEnabled: payload.chainWritesEnabled, publicationEnabled: payload.publicationEnabled },
+      data: {
+        requests: payload.requests,
+        network: payload.network,
+        chainWritesEnabled: payload.chainWritesEnabled,
+        publicationEnabled: payload.publicationEnabled,
+      },
       error: null,
     }
   },
 
-  rejectRequest: async (
-    requestId: string,
-    reviewNote: string,
-    consentReceiptId: string | null,
-  ) => {
+  rejectRequest: async (requestId: string, reviewNote: string, consentReceiptId: string | null) => {
     const response = await fetch(`/api/nft-requests/${requestId}/review`, {
       method: 'POST',
       headers: {
@@ -290,9 +301,7 @@ export const nftRequestService = {
       return {
         data: null,
         error: {
-          message:
-            ('error' in payload ? payload.error : undefined) ||
-            'Could not update the NFT request.',
+          message: ('error' in payload ? payload.error : undefined) || 'Could not update the NFT request.',
         },
       }
     }
@@ -321,7 +330,7 @@ export const nftRequestService = {
       return {
         data: null,
         error: ('error' in payload ? payload.error : undefined) || 'Minting failed.',
-        transactionSignature: 'transactionSignature' in payload ? payload.transactionSignature ?? null : null,
+        transactionSignature: 'transactionSignature' in payload ? (payload.transactionSignature ?? null) : null,
       }
     }
 

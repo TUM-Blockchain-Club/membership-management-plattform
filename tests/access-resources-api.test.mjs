@@ -9,18 +9,35 @@ const accessRules = load('lib/accessRules.ts')
 let session, db, writes, adapterCalls, adapterError
 
 const SEEDED = ['members', 'board'].map((name) => ({
-  platform_id: 'google-workspace', kind: 'group', resource_key: `${name}@tum-blockchain.com`,
-  name: null, description: null, member_count: null, hidden: false, missing_since: null,
+  platform_id: 'google-workspace',
+  kind: 'group',
+  resource_key: `${name}@tum-blockchain.com`,
+  name: null,
+  description: null,
+  member_count: null,
+  hidden: false,
+  missing_since: null,
 }))
 
 function table(name) {
   const filters = []
   const builder = {
-    select() { return builder },
-    eq(column, value) { filters.push((row) => row[column] === value); return builder },
-    not(column) { filters.push((row) => row[column] !== null && row[column] !== undefined); return builder },
+    select() {
+      return builder
+    },
+    eq(column, value) {
+      filters.push((row) => row[column] === value)
+      return builder
+    },
+    not(column) {
+      filters.push((row) => row[column] !== null && row[column] !== undefined)
+      return builder
+    },
     then(resolve, reject) {
-      return Promise.resolve({ data: (db[name] ?? []).filter((row) => filters.every((f) => f(row))).map((row) => ({ ...row })), error: null }).then(resolve, reject)
+      return Promise.resolve({
+        data: (db[name] ?? []).filter((row) => filters.every((f) => f(row))).map((row) => ({ ...row })),
+        error: null,
+      }).then(resolve, reject)
     },
   }
   return builder
@@ -45,8 +62,13 @@ const store = {
     }
     const scoped = (op, apply) => {
       const chain = {
-        eq(column, value) { filters.push([column, value]); return chain },
-        then(resolve, reject) { return run(op, apply).then(resolve, reject) },
+        eq(column, value) {
+          filters.push([column, value])
+          return chain
+        },
+        then(resolve, reject) {
+          return run(op, apply).then(resolve, reject)
+        },
       }
       return chain
     }
@@ -64,9 +86,22 @@ const store = {
           }
         })
       },
-      insert(rows) { return run('insert', () => { db[name] ??= []; db[name].push(...rows) }) },
-      update(values) { return scoped('update', () => { db[name] = db[name].map((row) => (matches(row) ? { ...row, ...values } : row)) }) },
-      delete() { return scoped('delete', () => { db[name] = (db[name] ?? []).filter((row) => !matches(row)) }) },
+      insert(rows) {
+        return run('insert', () => {
+          db[name] ??= []
+          db[name].push(...rows)
+        })
+      },
+      update(values) {
+        return scoped('update', () => {
+          db[name] = db[name].map((row) => (matches(row) ? { ...row, ...values } : row))
+        })
+      },
+      delete() {
+        return scoped('delete', () => {
+          db[name] = (db[name] ?? []).filter((row) => !matches(row))
+        })
+      },
     }
   },
 }
@@ -81,7 +116,14 @@ const google = {
     return {
       kind: 'group',
       resources: [
-        { key: 'members@tum-blockchain.com', name: 'Members', members: [{ identifier: 'ada@tum-blockchain.com', role: 'MEMBER' }, { identifier: 'guest@example.org', role: 'MEMBER' }] },
+        {
+          key: 'members@tum-blockchain.com',
+          name: 'Members',
+          members: [
+            { identifier: 'ada@tum-blockchain.com', role: 'MEMBER' },
+            { identifier: 'guest@example.org', role: 'MEMBER' },
+          ],
+        },
         { key: 'old-project@tum-blockchain.com', name: 'Old project', members: [] },
       ],
     }
@@ -97,9 +139,20 @@ const provisioning = {
 }
 const guard = load('lib/server/accessOverview.ts', {
   'server-only': {},
-  '@/lib/server/requestMember': { getRequestMember: async () => ({ user: session.user, member: null, isDevBypass: false, supabase: sessionClient, dataClient: sessionClient }) },
+  '@/lib/server/requestMember': {
+    getRequestMember: async () => ({
+      user: session.user,
+      member: null,
+      isDevBypass: false,
+      supabase: sessionClient,
+      dataClient: sessionClient,
+    }),
+  },
   '@/lib/server/access-provisioning': provisioning,
-  '@/lib/server/access-provisioning/desired': { loadDesiredAccessState: async () => ({}), platformsAffectedByRules: (id) => [id] },
+  '@/lib/server/access-provisioning/desired': {
+    loadDesiredAccessState: async () => ({}),
+    platformsAffectedByRules: (id) => [id],
+  },
   '@/lib/server/access-provisioning/overview': {},
   '@/lib/accessOverview': platforms,
 })
@@ -160,7 +213,10 @@ test('GET returns the stored list and never calls the platform', async () => {
   assert.equal(response.status, 200)
   assert.match(response.headers.get('cache-control'), /private, no-store/)
   const body = await response.json()
-  assert.deepEqual(body.resources.map((resource) => resource.key), ['board@tum-blockchain.com', 'members@tum-blockchain.com'])
+  assert.deepEqual(
+    body.resources.map((resource) => resource.key),
+    ['board@tum-blockchain.com', 'members@tum-blockchain.com'],
+  )
   assert.equal(body.readAt, null)
   assert.deepEqual(adapterCalls, [])
   assert.deepEqual(writes, [])
@@ -170,12 +226,23 @@ test('the first read hides groups that are not listed, and records who is in eac
   const body = await (await call('POST')).json()
   assert.deepEqual(JSON.parse(JSON.stringify(adapterCalls)), [{ includeMembers: true }])
   // old-project existed at the first read, so it is hidden; board@ was not found, so it is no longer offered.
-  assert.deepEqual(body.resources.map((resource) => resource.key), ['members@tum-blockchain.com'])
-  assert.equal(db.access_provisioning_resources.find((row) => row.resource_key === 'old-project@tum-blockchain.com').hidden, true)
-  assert.ok(db.access_provisioning_resources.find((row) => row.resource_key === 'board@tum-blockchain.com').missing_since)
+  assert.deepEqual(
+    body.resources.map((resource) => resource.key),
+    ['members@tum-blockchain.com'],
+  )
+  assert.equal(
+    db.access_provisioning_resources.find((row) => row.resource_key === 'old-project@tum-blockchain.com').hidden,
+    true,
+  )
+  assert.ok(
+    db.access_provisioning_resources.find((row) => row.resource_key === 'board@tum-blockchain.com').missing_since,
+  )
   assert.deepEqual(
     db.access_provisioning_resource_memberships.map((row) => [row.resource_key, row.identifier, row.member_id]),
-    [['members@tum-blockchain.com', 'ada@tum-blockchain.com', 1], ['members@tum-blockchain.com', 'guest@example.org', null]],
+    [
+      ['members@tum-blockchain.com', 'ada@tum-blockchain.com', 1],
+      ['members@tum-blockchain.com', 'guest@example.org', null],
+    ],
   )
   assert.deepEqual(body.memberships, { 1: ['members@tum-blockchain.com'] })
   assert.ok(body.readAt)
@@ -185,10 +252,16 @@ test('a group created after the first read is offered automatically', async () =
   await call('POST')
   google.listResources = ((original) => async (ctx, options) => {
     const result = await original(ctx, options)
-    return { ...result, resources: [...result.resources, { key: 'hackathon@tum-blockchain.com', name: 'Hackathon', members: [] }] }
+    return {
+      ...result,
+      resources: [...result.resources, { key: 'hackathon@tum-blockchain.com', name: 'Hackathon', members: [] }],
+    }
   })(google.listResources)
   const body = await (await call('POST')).json()
-  assert.deepEqual(body.resources.map((resource) => resource.key), ['hackathon@tum-blockchain.com', 'members@tum-blockchain.com'])
+  assert.deepEqual(
+    body.resources.map((resource) => resource.key),
+    ['hackathon@tum-blockchain.com', 'members@tum-blockchain.com'],
+  )
 })
 
 test('a platform that cannot be read keeps the stored list and says so, without details', async () => {

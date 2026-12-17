@@ -7,7 +7,7 @@ const BURNING_MEMBER_STATUSES = new Set(['left', 'kicked out', 'revoked'])
 
 export const getRequestedMintOwnerAddress = (
   destination: NftMintDestination,
-  requestedWalletAddress: string | null | undefined
+  requestedWalletAddress: string | null | undefined,
 ) => {
   if (destination === 'club') return null
 
@@ -22,7 +22,11 @@ export const getRequestedMintOwnerAddress = (
  */
 export const getSavedMintDestination = (
   submitted: { mint_destination?: NftMintDestination; requested_wallet_address?: string | null },
-  previous: { asset_address?: string | null; mint_destination?: NftMintDestination; requested_wallet_address?: string | null } | null
+  previous: {
+    asset_address?: string | null
+    mint_destination?: NftMintDestination
+    requested_wallet_address?: string | null
+  } | null,
 ) => {
   const source = previous?.asset_address ? previous : submitted
   const mintDestination = source.mint_destination ?? 'club'
@@ -43,7 +47,7 @@ export const getMembershipAssetState = (status: string | null | undefined) => {
 
 export const getMembershipAssetAction = (
   memberStatus: string | null | undefined,
-  assetState: MembershipAssetState
+  assetState: MembershipAssetState,
 ): MembershipAssetAction => {
   if (assetState === 'burned') return 'none'
   if (isBurningMemberStatus(memberStatus)) return 'burn'
@@ -101,11 +105,7 @@ export const buildMembershipMetadata = ({
   }
 }
 
-export const getSolanaExplorerUrl = (
-  value: string,
-  network: SolanaNetwork,
-  kind: 'tx' | 'address'
-) => {
+export const getSolanaExplorerUrl = (value: string, network: SolanaNetwork, kind: 'tx' | 'address') => {
   const cluster = network === 'devnet' ? '?cluster=devnet' : ''
   return `https://explorer.solana.com/${kind}/${encodeURIComponent(value)}${cluster}`
 }

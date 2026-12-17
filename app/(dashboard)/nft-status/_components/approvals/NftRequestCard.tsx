@@ -1,8 +1,8 @@
 /* eslint-disable @next/next/no-img-element -- previews private request images through signed and blob URLs. */
-"use client"
+'use client'
 
-import { useState } from "react"
-import { Avatar, AvatarFallback, AvatarLazyImage } from "@/components/ui/avatar"
+import { useState } from 'react'
+import { Avatar, AvatarFallback, AvatarLazyImage } from '@/components/ui/avatar'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,10 +14,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import type { NftRequestStatus } from "@/lib/nftRequests"
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import type { NftRequestStatus } from '@/lib/nftRequests'
 import { CheckIcon, ClockIcon, ExternalLinkIcon, XIcon } from 'lucide-react'
 
 export interface NFTRequest {
@@ -64,9 +64,9 @@ interface NFTRequestCardProps {
 }
 
 const STATUS_STYLES: Record<NftRequestStatus, string> = {
-  pending: "bg-white/10 text-white border border-white/15",
-  approved: "bg-emerald-500/15 text-emerald-200 border border-emerald-400/30",
-  rejected: "bg-rose-500/15 text-rose-200 border border-rose-400/30",
+  pending: 'bg-white/10 text-white border border-white/15',
+  approved: 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/30',
+  rejected: 'bg-rose-500/15 text-rose-200 border border-rose-400/30',
 }
 
 export function NftRequestCard({
@@ -82,8 +82,9 @@ export function NftRequestCard({
   onSyncLifecycle,
   onRevoke,
 }: NFTRequestCardProps) {
-  const isPending = request.status === "pending"
-  const awaitsPublication = request.status === "approved" && request.assetState !== "burned" && request.hasUnpublishedChanges
+  const isPending = request.status === 'pending'
+  const awaitsPublication =
+    request.status === 'approved' && request.assetState !== 'burned' && request.hasUnpublishedChanges
   const publicationLabel = request.assetAddress ? 'Awaiting update' : 'Awaiting mint'
   const [imageFailed, setImageFailed] = useState(false)
 
@@ -96,20 +97,22 @@ export function NftRequestCard({
             alt={`NFT request image for ${request.displayName}`}
             className="h-full w-full object-cover"
             onError={() => setImageFailed(true)}
-/>
+          />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-black px-6 text-center">
             <div>
               <p className="text-sm font-medium text-white">Image unavailable</p>
-              <p className="mt-2 text-xs text-white/45">The request exists, but the storage image could not be loaded.</p>
+              <p className="mt-2 text-xs text-white/45">
+                The request exists, but the storage image could not be loaded.
+              </p>
             </div>
           </div>
         )}
 
         <Badge variant="outline" className={`absolute right-3 top-3 ${STATUS_STYLES[request.status]}`}>
-          {request.status === "approved" ? (
+          {request.status === 'approved' ? (
             <CheckIcon className="h-3 w-3" />
-          ) : request.status === "rejected" ? (
+          ) : request.status === 'rejected' ? (
             <XIcon className="h-3 w-3" />
           ) : (
             <ClockIcon className="h-3 w-3" />
@@ -119,8 +122,8 @@ export function NftRequestCard({
       </div>
 
       <CardHeader>
-          <p className="text-[11px] uppercase tracking-[0.18em] text-cyan-200/70">Display Name</p>
-          <CardTitle className="text-lg font-semibold text-white">{request.displayName}</CardTitle>
+        <p className="text-[11px] uppercase tracking-[0.18em] text-cyan-200/70">Display Name</p>
+        <CardTitle className="text-lg font-semibold text-white">{request.displayName}</CardTitle>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4">
@@ -142,8 +145,8 @@ export function NftRequestCard({
 
         <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-black/20 p-3">
           <div>
-          <p className="text-[11px] uppercase tracking-[0.16em] text-white/45">Highlight</p>
-          <p className="mt-1 text-sm leading-6 text-white/80">{request.highlight || "No highlight provided."}</p>
+            <p className="text-[11px] uppercase tracking-[0.16em] text-white/45">Highlight</p>
+            <p className="mt-1 text-sm leading-6 text-white/80">{request.highlight || 'No highlight provided.'}</p>
           </div>
 
           <div>
@@ -165,12 +168,12 @@ export function NftRequestCard({
 
           <div>
             <p className="text-[11px] uppercase tracking-[0.16em] text-white/45">Department</p>
-            <p className="mt-1 text-sm text-white/80">{request.memberDepartment || "No department available."}</p>
+            <p className="mt-1 text-sm text-white/80">{request.memberDepartment || 'No department available.'}</p>
           </div>
 
           <div>
             <p className="text-[11px] uppercase tracking-[0.16em] text-white/45">Degree @ Uni</p>
-            <p className="mt-1 text-sm text-white/80 italic">{request.degreeAtUni || "Not specified"}</p>
+            <p className="mt-1 text-sm text-white/80 italic">{request.degreeAtUni || 'Not specified'}</p>
           </div>
 
           {request.reviewNote && (
@@ -210,65 +213,73 @@ export function NftRequestCard({
         </div>
       </CardContent>
 
-        {isPending || awaitsPublication ? (
-          <CardFooter className="gap-2 border-white/10 bg-transparent">
+      {isPending || awaitsPublication ? (
+        <CardFooter className="gap-2 border-white/10 bg-transparent">
+          <Button
+            onClick={() => onPreview(request)}
+            disabled={isUpdating || isMinting}
+            className="flex-1 bg-emerald-500 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:bg-emerald-500/60"
+          >
+            {isMinting
+              ? 'Submitting...'
+              : isPending
+                ? 'Review request'
+                : !publicationEnabled
+                  ? 'Preview approved request'
+                  : request.assetAddress
+                    ? 'Update NFT'
+                    : 'Mint NFT'}
+          </Button>
+          {isPending && (
             <Button
-              onClick={() => onPreview(request)}
-              disabled={isUpdating || isMinting}
-              className="flex-1 bg-emerald-500 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:bg-emerald-500/60"
-            >
-              {isMinting ? 'Submitting...' : isPending ? 'Review request'
-                : !publicationEnabled ? 'Preview approved request' : request.assetAddress ? 'Update NFT' : 'Mint NFT'}
-            </Button>
-            {isPending && <Button
               variant="outline"
               onClick={() => onReject(request.id)}
               disabled={isUpdating || isMinting}
               className="flex-1 border-rose-400/40 text-xs font-semibold text-rose-200 hover:bg-rose-500/10 disabled:border-rose-400/20 disabled:text-rose-200/60"
             >
               Reject
-            </Button>}
-          </CardFooter>
-        ) : chainWritesEnabled && request.assetAddress && request.assetState !== 'burned' ? (
-          <CardFooter className="flex-wrap gap-2 border-white/10 bg-transparent">
-            {request.claimWalletAddress && (
-              <Button
-                onClick={() => onApproveClaim(request.id)}
-                disabled={isLifecycleUpdating}
-                className="flex-1"
-              >
-                Confirm claim
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              onClick={() => onSyncLifecycle(request.id)}
-              disabled={isLifecycleUpdating}
-              className="flex-1"
-            >
-              Sync member status
             </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive" disabled={isLifecycleUpdating} className="flex-1">
-                  Revoke & burn
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Burn this membership NFT?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This burns the Solana asset and deletes its hosted portrait and metadata. The transaction history remains public.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction variant="destructive" onClick={() => onRevoke(request.id)}>Burn NFT</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </CardFooter>
-        ) : null}
+          )}
+        </CardFooter>
+      ) : chainWritesEnabled && request.assetAddress && request.assetState !== 'burned' ? (
+        <CardFooter className="flex-wrap gap-2 border-white/10 bg-transparent">
+          {request.claimWalletAddress && (
+            <Button onClick={() => onApproveClaim(request.id)} disabled={isLifecycleUpdating} className="flex-1">
+              Confirm claim
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => onSyncLifecycle(request.id)}
+            disabled={isLifecycleUpdating}
+            className="flex-1"
+          >
+            Sync member status
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" disabled={isLifecycleUpdating} className="flex-1">
+                Revoke & burn
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Burn this membership NFT?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This burns the Solana asset and deletes its hosted portrait and metadata. The transaction history
+                  remains public.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction variant="destructive" onClick={() => onRevoke(request.id)}>
+                  Burn NFT
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </CardFooter>
+      ) : null}
     </Card>
   )
 }

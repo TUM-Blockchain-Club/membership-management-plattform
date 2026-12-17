@@ -1,7 +1,7 @@
-"use client"
+'use client'
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -9,9 +9,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
-import { Textarea } from "@/components/ui/textarea"
+} from '@/components/ui/dialog'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Textarea } from '@/components/ui/textarea'
 import { TriangleAlertIcon as AlertTriangleIcon } from 'lucide-react'
 
 interface RejectModalProps {
@@ -21,7 +21,7 @@ interface RejectModalProps {
 }
 
 export function RejectModal({ memberName, onConfirm, onCancel }: RejectModalProps) {
-  const [reason, setReason] = useState("")
+  const [reason, setReason] = useState('')
 
   const handleConfirm = () => {
     if (reason.trim()) {
@@ -30,9 +30,12 @@ export function RejectModal({ memberName, onConfirm, onCancel }: RejectModalProp
   }
 
   return (
-    <Dialog open onOpenChange={(open) => {
-      if (!open) onCancel()
-    }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel()
+      }}
+    >
       <DialogContent className="max-w-md border-border bg-card">
         <DialogHeader>
           <div className="flex items-center gap-3">
@@ -40,12 +43,9 @@ export function RejectModal({ memberName, onConfirm, onCancel }: RejectModalProp
               <AlertTriangleIcon className="h-4.5 w-4.5 text-destructive-foreground" aria-hidden="true" />
             </div>
             <div>
-              <DialogTitle>
-                Reject NFT Request
-              </DialogTitle>
+              <DialogTitle>Reject NFT Request</DialogTitle>
               <DialogDescription className="mt-0.5 text-xs">
-                Rejecting submission from{" "}
-                <span className="text-foreground font-medium">{memberName}</span>
+                Rejecting submission from <span className="text-foreground font-medium">{memberName}</span>
               </DialogDescription>
             </div>
           </div>
@@ -63,21 +63,14 @@ export function RejectModal({ memberName, onConfirm, onCancel }: RejectModalProp
             rows={4}
             className="resize-none bg-input text-foreground"
           />
-          <FieldDescription>
-            This message will be sent to the member.
-          </FieldDescription>
+          <FieldDescription>This message will be sent to the member.</FieldDescription>
         </Field>
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel} className="flex-1">
             Cancel
           </Button>
-          <Button
-            variant="destructive"
-            onClick={handleConfirm}
-            disabled={!reason.trim()}
-            className="flex-1"
-          >
+          <Button variant="destructive" onClick={handleConfirm} disabled={!reason.trim()} className="flex-1">
             Confirm Rejection
           </Button>
         </DialogFooter>

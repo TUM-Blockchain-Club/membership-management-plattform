@@ -10,16 +10,20 @@ const emptyConfigDir = mkdtempSync(path.join(tmpdir(), 'nft-no-fonts-'))
 writeFileSync(path.join(emptyConfigDir, 'fonts.conf'), '<?xml version="1.0"?><fontconfig></fontconfig>')
 process.env.FONTCONFIG_FILE = path.join(emptyConfigDir, 'fonts.conf')
 
-const { buildNftImage } = await import(
+const { buildNftImage } = (await import(
   new URL('../lib/server/buildNftImage.ts', import.meta.url).href
-) as typeof import('../lib/server/buildNftImage')
+)) as typeof import('../lib/server/buildNftImage')
 
 // Nickname detail row on the 1190x1684 minted canvas.
 const ROW = { left: 340, top: 1284 - 50, width: 850, height: 100 }
 
 async function nicknameRowInk(nickname: string) {
   const png = await buildNftImage({
-    nickname, batch: '2024', degreeAtUni: 'M.Sc. Informatics', programs: 'Member Flex', department: 'IT & Dev',
+    nickname,
+    batch: '2024',
+    degreeAtUni: 'M.Sc. Informatics',
+    programs: 'Member Flex',
+    department: 'IT & Dev',
   })
   const { data, info } = await sharp(png).extract(ROW).greyscale().raw().toBuffer({ resolveWithObject: true })
   let ink = 0

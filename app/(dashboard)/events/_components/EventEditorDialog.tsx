@@ -17,14 +17,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { formatDateValue } from '@/lib/datePickerValues'
 
@@ -75,7 +68,7 @@ const splitStoredOptions = (value: string | null, options: string[]) => {
     (value ?? '')
       .split(',')
       .map((part) => part.trim())
-      .filter(Boolean)
+      .filter(Boolean),
   )
 
   return options.filter((option) => selected.has(option))
@@ -175,7 +168,10 @@ export function EventEditorDialog({
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null)
   const isCreate = mode === 'create'
 
-  const updateDraft = <FieldName extends keyof EventEditorDraft>(field: FieldName, value: EventEditorDraft[FieldName]) => {
+  const updateDraft = <FieldName extends keyof EventEditorDraft>(
+    field: FieldName,
+    value: EventEditorDraft[FieldName],
+  ) => {
     setDraft((current) => ({ ...current, [field]: value }))
   }
 
@@ -201,7 +197,9 @@ export function EventEditorDialog({
       <DialogContent className="flex max-h-[90dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b px-6 py-5">
           <DialogTitle>{isCreate ? 'Create external event' : 'Edit external event'}</DialogTitle>
-          <DialogDescription>{isCreate ? 'Add a new conference or hackathon.' : event?.title ?? 'External event'}</DialogDescription>
+          <DialogDescription>
+            {isCreate ? 'Add a new conference or hackathon.' : (event?.title ?? 'External event')}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
@@ -251,21 +249,37 @@ export function EventEditorDialog({
 
             <Field>
               <FieldLabel htmlFor="event-title">Title</FieldLabel>
-              <Input id="event-title" value={draft.title} onChange={(event) => updateDraft('title', event.target.value)} />
+              <Input
+                id="event-title"
+                value={draft.title}
+                onChange={(event) => updateDraft('title', event.target.value)}
+              />
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-3">
               <Field>
                 <FieldLabel htmlFor="event-start-date">Start date</FieldLabel>
-                <DatePicker id="event-start-date" value={draft.start_date} onChange={(value) => updateDraft('start_date', value)} />
+                <DatePicker
+                  id="event-start-date"
+                  value={draft.start_date}
+                  onChange={(value) => updateDraft('start_date', value)}
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor="event-end-date">End date</FieldLabel>
-                <DatePicker id="event-end-date" value={draft.end_date} onChange={(value) => updateDraft('end_date', value)} />
+                <DatePicker
+                  id="event-end-date"
+                  value={draft.end_date}
+                  onChange={(value) => updateDraft('end_date', value)}
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor="event-city">City</FieldLabel>
-                <Input id="event-city" value={draft.city} onChange={(event) => updateDraft('city', event.target.value)} />
+                <Input
+                  id="event-city"
+                  value={draft.city}
+                  onChange={(event) => updateDraft('city', event.target.value)}
+                />
               </Field>
             </div>
 
@@ -288,7 +302,9 @@ export function EventEditorDialog({
                     <SelectGroup>
                       <SelectItem value="none">None</SelectItem>
                       {STATUS_OPTIONS.map((status) => (
-                        <SelectItem key={status} value={status}>{status}</SelectItem>
+                        <SelectItem key={status} value={status}>
+                          {status}
+                        </SelectItem>
                       ))}
                     </SelectGroup>
                   </SelectContent>
@@ -304,7 +320,9 @@ export function EventEditorDialog({
                     <SelectGroup>
                       <SelectItem value="none">None</SelectItem>
                       {PRIORITY_OPTIONS.map((priority) => (
-                        <SelectItem key={priority.value} value={priority.value}>{priority.label}</SelectItem>
+                        <SelectItem key={priority.value} value={priority.value}>
+                          {priority.label}
+                        </SelectItem>
                       ))}
                     </SelectGroup>
                   </SelectContent>
@@ -322,7 +340,11 @@ export function EventEditorDialog({
 
             <Field>
               <FieldLabel htmlFor="event-link">Event link</FieldLabel>
-              <Input id="event-link" value={draft.event_link_url} onChange={(event) => updateDraft('event_link_url', event.target.value)} />
+              <Input
+                id="event-link"
+                value={draft.event_link_url}
+                onChange={(event) => updateDraft('event_link_url', event.target.value)}
+              />
             </Field>
 
             <Field>
@@ -346,7 +368,6 @@ export function EventEditorDialog({
                 placeholder="https://chat.whatsapp.com/..."
               />
             </Field>
-
           </FieldGroup>
         </div>
 
@@ -354,7 +375,10 @@ export function EventEditorDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving || uploading}>
             Cancel
           </Button>
-          <Button onClick={() => void handleSave()} disabled={saving || uploading || !draft.title.trim() || !draft.start_date}>
+          <Button
+            onClick={() => void handleSave()}
+            disabled={saving || uploading || !draft.title.trim() || !draft.start_date}
+          >
             {saving ? <Spinner data-icon="inline-start" /> : <SaveIcon data-icon="inline-start" />}
             {saving ? 'Saving...' : isCreate ? 'Create event' : 'Save changes'}
           </Button>

@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const provisioning = loadProvisioningModule('index.ts')
 
@@ -33,14 +30,7 @@ describe('isValidAdapterId & isValidSecretName', () => {
   test('validates adapter slugs against ADAPTER_ID_PATTERN', () => {
     assert.ok(ADAPTER_ID_PATTERN instanceof RegExp)
 
-    for (const valid of [
-      'vercel',
-      'github',
-      'manual-task',
-      'a1',
-      'ghost-blog-v5',
-      'a'.repeat(64),
-    ]) {
+    for (const valid of ['vercel', 'github', 'manual-task', 'a1', 'ghost-blog-v5', 'a'.repeat(64)]) {
       assert.equal(isValidAdapterId(valid), true, `expected valid: ${valid}`)
     }
 
@@ -57,24 +47,14 @@ describe('isValidAdapterId & isValidSecretName', () => {
       undefined,
       123,
     ]) {
-      assert.equal(
-        isValidAdapterId(invalid),
-        false,
-        `expected invalid: ${String(invalid)}`,
-      )
+      assert.equal(isValidAdapterId(invalid), false, `expected invalid: ${String(invalid)}`)
     }
   })
 
   test('validates secret names against SECRET_NAME_PATTERN and derives env var names', () => {
     assert.ok(SECRET_NAME_PATTERN instanceof RegExp)
 
-    for (const valid of [
-      'vercel.team.token',
-      'github_org_pat',
-      'mailgun-api-key',
-      'ab',
-      `a${'b'.repeat(127)}`,
-    ]) {
+    for (const valid of ['vercel.team.token', 'github_org_pat', 'mailgun-api-key', 'ab', `a${'b'.repeat(127)}`]) {
       assert.equal(isValidSecretName(valid), true, `expected valid: ${valid}`)
     }
 
@@ -91,21 +71,11 @@ describe('isValidAdapterId & isValidSecretName', () => {
       null,
       undefined,
     ]) {
-      assert.equal(
-        isValidSecretName(invalid),
-        false,
-        `expected invalid: ${String(invalid)}`,
-      )
+      assert.equal(isValidSecretName(invalid), false, `expected invalid: ${String(invalid)}`)
     }
 
-    assert.equal(
-      secretNameToEnvVar('vercel.team.token'),
-      'ACCESS_PROVISIONING_SECRET_VERCEL_TEAM_TOKEN',
-    )
-    assert.equal(
-      secretNameToEnvVar('github-org_pat.v2'),
-      'ACCESS_PROVISIONING_SECRET_GITHUB_ORG_PAT_V2',
-    )
+    assert.equal(secretNameToEnvVar('vercel.team.token'), 'ACCESS_PROVISIONING_SECRET_VERCEL_TEAM_TOKEN')
+    assert.equal(secretNameToEnvVar('github-org_pat.v2'), 'ACCESS_PROVISIONING_SECRET_GITHUB_ORG_PAT_V2')
     assert.equal(normalizeIdentifier('  Alice@TUM-Blockchain.COM '), 'alice@tum-blockchain.com')
   })
 })
@@ -347,7 +317,10 @@ describe('computeAccessDiff', () => {
       protectedRoles: ['owner'],
     })
 
-    assert.deepEqual(diff.toUpdate.map((item) => item.identifier), ['lead@tum-blockchain.com'])
+    assert.deepEqual(
+      diff.toUpdate.map((item) => item.identifier),
+      ['lead@tum-blockchain.com'],
+    )
     assert.deepEqual(diff.protectedSkipped, ['president@tum-blockchain.com', 'it@tum-blockchain.com'])
     assert.equal(diff.unchangedCount, 1, 'an owner who keeps the owner role is simply correct')
     assert.deepEqual(diff.toRevoke, [])
@@ -360,8 +333,7 @@ describe('computeAccessDiff', () => {
       identityKey: 'email',
       now: fixedNow,
       manualOnly: true,
-      requiresApproval: (item) =>
-        item.desiredRole === 'admin' || item.action === 'revoke',
+      requiresApproval: (item) => item.desiredRole === 'admin' || item.action === 'revoke',
       desired: [
         {
           memberId: 1,
@@ -440,17 +412,14 @@ describe('computeAccessDiff', () => {
       actual: makeActual(DEFAULT_BULK_REVOKE_APPROVAL_THRESHOLD + 1),
     })
     assert.equal(aboveThreshold.toRevoke.length, 6)
-    assert.ok(
-      aboveThreshold.toRevoke.every((item) => item.requiresApproval === true),
-    )
+    assert.ok(aboveThreshold.toRevoke.every((item) => item.requiresApproval === true))
 
     const customThresholdAndHook = computeAccessDiff({
       adapterId: 'vercel',
       identityKey: 'email',
       now: fixedNow,
       bulkRevokeApprovalThreshold: 2,
-      requiresApproval: (item) =>
-        item.action === 'grant' && item.desiredRole === 'owner',
+      requiresApproval: (item) => item.action === 'grant' && item.desiredRole === 'owner',
       desired: [
         {
           memberId: 1,
@@ -466,19 +435,11 @@ describe('computeAccessDiff', () => {
       actual: makeActual(3),
     })
 
-    const ownerGrant = customThresholdAndHook.toGrant.find(
-      (i) => i.identifier === 'new-owner@tum-blockchain.com',
-    )
-    const memberGrant = customThresholdAndHook.toGrant.find(
-      (i) => i.identifier === 'new-member@tum-blockchain.com',
-    )
+    const ownerGrant = customThresholdAndHook.toGrant.find((i) => i.identifier === 'new-owner@tum-blockchain.com')
+    const memberGrant = customThresholdAndHook.toGrant.find((i) => i.identifier === 'new-member@tum-blockchain.com')
     assert.equal(ownerGrant.requiresApproval, true)
     assert.equal(memberGrant.requiresApproval, undefined)
-    assert.ok(
-      customThresholdAndHook.toRevoke.every(
-        (item) => item.requiresApproval === true,
-      ),
-    )
+    assert.ok(customThresholdAndHook.toRevoke.every((item) => item.requiresApproval === true))
   })
 })
 
@@ -509,14 +470,8 @@ describe('Secret providers & validateAdapterSecrets', () => {
       },
     )
 
-    assert.throws(
-      () => createInMemorySecretProvider({ BAD_NAME: 'x' }),
-      /Invalid provisioning secret name/,
-    )
-    await assert.rejects(
-      () => provider.getSecret('INVALID'),
-      /Invalid provisioning secret name/,
-    )
+    assert.throws(() => createInMemorySecretProvider({ BAD_NAME: 'x' }), /Invalid provisioning secret name/)
+    await assert.rejects(() => provider.getSecret('INVALID'), /Invalid provisioning secret name/)
   })
 
   test('createSupabaseVaultSecretProvider reads from Vault RPC get_provisioning_secret', async () => {
@@ -544,10 +499,7 @@ describe('Secret providers & validateAdapterSecrets', () => {
       params: { p_name: 'vercel.team.token' },
     })
 
-    await assert.rejects(
-      () => provider.requireSecret('unknown.secret', 'UNKNOWN_SECRET'),
-      MissingSecretError,
-    )
+    await assert.rejects(() => provider.requireSecret('unknown.secret', 'UNKNOWN_SECRET'), MissingSecretError)
   })
 
   test('createSupabaseVaultSecretProvider supports non-prod env fallback (explicit envVar and derived key)', async () => {
@@ -566,14 +518,8 @@ describe('Secret providers & validateAdapterSecrets', () => {
       env,
     })
 
-    assert.equal(
-      await nullVaultProvider.getSecret('vercel.team.token', 'VERCEL_API_TOKEN'),
-      'from_explicit_env',
-    )
-    assert.equal(
-      await nullVaultProvider.getSecret('github.org.pat'),
-      'from_derived_env',
-    )
+    assert.equal(await nullVaultProvider.getSecret('vercel.team.token', 'VERCEL_API_TOKEN'), 'from_explicit_env')
+    assert.equal(await nullVaultProvider.getSecret('github.org.pat'), 'from_derived_env')
 
     const errorVaultProvider = createSupabaseVaultSecretProvider({
       rpcClient: {
@@ -584,20 +530,14 @@ describe('Secret providers & validateAdapterSecrets', () => {
       allowEnvFallback: true,
       env,
     })
-    assert.equal(
-      await errorVaultProvider.getSecret('vercel.team.token', 'VERCEL_API_TOKEN'),
-      'from_explicit_env',
-    )
+    assert.equal(await errorVaultProvider.getSecret('vercel.team.token', 'VERCEL_API_TOKEN'), 'from_explicit_env')
 
     const noClientProvider = createSupabaseVaultSecretProvider({
       rpcClient: null,
       allowEnvFallback: true,
       env,
     })
-    assert.equal(
-      await noClientProvider.getSecret('github.org.pat'),
-      'from_derived_env',
-    )
+    assert.equal(await noClientProvider.getSecret('github.org.pat'), 'from_derived_env')
   })
 
   test('createSupabaseVaultSecretProvider fails closed in production on Vault RPC error or unavailable client', async () => {
@@ -643,10 +583,7 @@ describe('Secret providers & validateAdapterSecrets', () => {
       },
     })
 
-    assert.equal(
-      await nullResultProd.getSecret('vercel.team.token', 'VERCEL_API_TOKEN'),
-      null,
-    )
+    assert.equal(await nullResultProd.getSecret('vercel.team.token', 'VERCEL_API_TOKEN'), null)
   })
 
   test('createSupabaseVaultSecretProvider respects cacheTtlMs and expires cached values', async () => {
@@ -700,11 +637,10 @@ describe('Secret providers & validateAdapterSecrets', () => {
     assert.equal(getAccessVaultAdminClient(mainDbOnlyEnv), null)
     assert.equal(createClientCalls.length, 0)
 
-    const prodMainDbOnlyProvider =
-      mockedSecrets.createSupabaseVaultSecretProvider({
-        allowEnvFallback: false,
-        env: mainDbOnlyEnv,
-      })
+    const prodMainDbOnlyProvider = mockedSecrets.createSupabaseVaultSecretProvider({
+      allowEnvFallback: false,
+      env: mainDbOnlyEnv,
+    })
     await assert.rejects(
       () => prodMainDbOnlyProvider.getSecret('vercel.team.token'),
       /Supabase Vault client is unavailable/,
@@ -735,10 +671,7 @@ describe('Secret providers & validateAdapterSecrets', () => {
       env: vaultEnv,
     })
 
-    assert.equal(
-      await provider.getSecret('vercel.team.token'),
-      'isolated-vault-secret',
-    )
+    assert.equal(await provider.getSecret('vercel.team.token'), 'isolated-vault-secret')
     assert.equal(createClientCalls.length, 1)
     assert.deepEqual(createClientCalls[0], {
       url: 'https://vault-isolated.supabase.co',
@@ -821,10 +754,7 @@ describe('createAdapterRegistry & defaultAdapterRegistry', () => {
 
     assert.equal(registry.has('plausible-analytics'), false)
     assert.equal(registry.get('plausible-analytics'), undefined)
-    assert.throws(
-      () => registry.require('plausible-analytics'),
-      /is not registered/,
-    )
+    assert.throws(() => registry.require('plausible-analytics'), /is not registered/)
 
     registry.register(customAdapter)
 
@@ -852,10 +782,7 @@ describe('createAdapterRegistry & defaultAdapterRegistry', () => {
     const registry = createAdapterRegistry()
     registry.register(manualTaskAdapter)
 
-    assert.throws(
-      () => registry.register(manualTaskAdapter),
-      /already registered/,
-    )
+    assert.throws(() => registry.register(manualTaskAdapter), /already registered/)
 
     assert.throws(
       () =>
@@ -966,10 +893,7 @@ describe('createManualTaskAdapter', () => {
     assert.equal(grantResults[0].outcome, 'queued_manual')
     assert.match(grantResults[0].details, /Manually grant role "member"/)
     assert.match(grantResults[0].details, /Head of Operations/)
-    assert.match(
-      grantResults[0].details,
-      /https:\/\/wiki\.tum-blockchain\.com\/runbooks\/notion/,
-    )
+    assert.match(grantResults[0].details, /https:\/\/wiki\.tum-blockchain\.com\/runbooks\/notion/)
 
     const revokeResults = await adapter.revokeAccess(
       [
@@ -1154,10 +1078,7 @@ function createMockAutomatedAdapter(initialRecords) {
       },
 
       async listAccess(ctx) {
-        await ctx.secrets.requireSecret(
-          'mock-automated.api.token',
-          'MOCK_AUTOMATED_API_TOKEN',
-        )
+        await ctx.secrets.requireSecret('mock-automated.api.token', 'MOCK_AUTOMATED_API_TOKEN')
         return store.map((r) => ({ ...r }))
       },
 
@@ -1175,10 +1096,7 @@ function createMockAutomatedAdapter(initialRecords) {
 
       async grantAccess(items, ctx) {
         if (items.length === 0) return []
-        await ctx.secrets.requireSecret(
-          'mock-automated.api.token',
-          'MOCK_AUTOMATED_API_TOKEN',
-        )
+        await ctx.secrets.requireSecret('mock-automated.api.token', 'MOCK_AUTOMATED_API_TOKEN')
         return items.map((item) => {
           if (ctx.dryRun) {
             return {
@@ -1206,10 +1124,7 @@ function createMockAutomatedAdapter(initialRecords) {
 
       async revokeAccess(items, ctx) {
         if (items.length === 0) return []
-        await ctx.secrets.requireSecret(
-          'mock-automated.api.token',
-          'MOCK_AUTOMATED_API_TOKEN',
-        )
+        await ctx.secrets.requireSecret('mock-automated.api.token', 'MOCK_AUTOMATED_API_TOKEN')
         return items.map((item) => {
           if (ctx.dryRun) {
             return {
@@ -1220,9 +1135,7 @@ function createMockAutomatedAdapter(initialRecords) {
             }
           }
           mutations += 1
-          const idx = store.findIndex(
-            (r) => normalizeIdentifier(r.email ?? '') === item.identifier,
-          )
+          const idx = store.findIndex((r) => normalizeIdentifier(r.email ?? '') === item.identifier)
           if (idx >= 0) store.splice(idx, 1)
           return {
             adapterId: this.id,

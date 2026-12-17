@@ -2,12 +2,7 @@
 
 import { Badge } from '@/components/ui/badge'
 import { PLATFORMS } from '@/lib/accessOverview'
-import {
-  ACTION_LABELS,
-  CLASSIFICATION_LABELS,
-  REASON_LABELS,
-  type PlannedAction,
-} from '@/lib/accessProvisioningRuns'
+import { ACTION_LABELS, CLASSIFICATION_LABELS, REASON_LABELS, type PlannedAction } from '@/lib/accessProvisioningRuns'
 
 export type MemberNames = ReadonlyMap<number, { Name?: string | null }>
 
@@ -22,16 +17,29 @@ export function ChangePerson({ action, members }: { action: PlannedAction; membe
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="flex flex-wrap items-center gap-2 font-medium break-words">
         {name ?? account}
-        {action.member_id === null && <Badge variant="outline" className="text-muted-foreground">No member profile</Badge>}
+        {action.member_id === null && (
+          <Badge variant="outline" className="text-muted-foreground">
+            No member profile
+          </Badge>
+        )}
       </span>
-      {name && <span className="max-w-xs truncate text-xs text-muted-foreground" title={account}>{account}</span>}
-      {group && <span className="max-w-xs truncate text-xs text-muted-foreground" title={group}>Group {group}</span>}
+      {name && (
+        <span className="max-w-xs truncate text-xs text-muted-foreground" title={account}>
+          {account}
+        </span>
+      )}
+      {group && (
+        <span className="max-w-xs truncate text-xs text-muted-foreground" title={group}>
+          Group {group}
+        </span>
+      )}
     </div>
   )
 }
 
 export function describeChange(action: PlannedAction) {
-  if (action.action === 'update') return `${ACTION_LABELS.update}: ${action.previous_role ?? '?'} → ${action.role ?? '?'}`
+  if (action.action === 'update')
+    return `${ACTION_LABELS.update}: ${action.previous_role ?? '?'} → ${action.role ?? '?'}`
   return action.role ? `${ACTION_LABELS[action.action]} (${action.role})` : ACTION_LABELS[action.action]
 }
 
@@ -40,6 +48,7 @@ export function describeReasons(action: PlannedAction) {
 }
 
 export function ClassificationBadge({ action }: { action: PlannedAction }) {
-  const variant = action.classification === 'auto' ? 'secondary' : action.classification === 'approval' ? 'default' : 'outline'
+  const variant =
+    action.classification === 'auto' ? 'secondary' : action.classification === 'approval' ? 'default' : 'outline'
   return <Badge variant={variant}>{CLASSIFICATION_LABELS[action.classification]}</Badge>
 }

@@ -124,7 +124,10 @@ describe('TBC governance role resolution & provisioning authority', () => {
       }),
       'head_of_it',
     )
-    assert.equal(resolveGovernanceRole({ id: 102, Status: 'Active', Role: 'Board Member', Department: 'IT&Dev' }), 'board_member')
+    assert.equal(
+      resolveGovernanceRole({ id: 102, Status: 'Active', Role: 'Board Member', Department: 'IT&Dev' }),
+      'board_member',
+    )
   })
 
   test('leadership needs the Board Member role together with a leadership department', () => {
@@ -243,21 +246,15 @@ describe('Default NONE access & inactive member revocation', () => {
     ]
 
     assert.equal(
-      evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'supabase', { now }).some(
-        (e) => e.memberId === 5,
-      ),
+      evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'supabase', { now }).some((e) => e.memberId === 5),
       false,
     )
     assert.equal(
-      evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'ghost', { now }).some(
-        (e) => e.memberId === 4,
-      ),
+      evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'ghost', { now }).some((e) => e.memberId === 4),
       false,
     )
     assert.equal(
-      evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'plausible', { now }).some(
-        (e) => e.memberId === 7,
-      ),
+      evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'plausible', { now }).some((e) => e.memberId === 7),
       true,
     )
   })
@@ -306,18 +303,14 @@ describe('Platform-specific TBC policy rules', () => {
     const boardMember = desired.find((e) => e.memberId === 4)
     assert.equal(boardMember?.targetRole, 'member')
     assert.deepEqual(boardMember?.metadata?.teams, ['members'])
-    assert.deepEqual(boardMember?.metadata?.repoGrants, [
-      { repo: 'board', permission: 'push' },
-    ])
+    assert.deepEqual(boardMember?.metadata?.repoGrants, [{ repo: 'board', permission: 'push' }])
 
     // Brain user -> outside_collaborator with brain repoGrant and NO teams
     const brainUser = desired.find((e) => e.memberId === 7)
     assert.equal(brainUser?.targetRole, 'outside_collaborator')
     assert.equal(brainUser?.externalHandle, 'brain-researcher')
     assert.equal(brainUser?.metadata?.teams, undefined)
-    assert.deepEqual(brainUser?.metadata?.repoGrants, [
-      { repo: 'brain', permission: 'push' },
-    ])
+    assert.deepEqual(brainUser?.metadata?.repoGrants, [{ repo: 'brain', permission: 'push' }])
 
     // Member 6 has no GitHub username -> still emitted with externalHandle: undefined,
     // and computeAccessDiff cleanly records them in unmappedIdentities!
@@ -365,11 +358,7 @@ describe('Platform-specific TBC policy rules', () => {
       },
     ]
 
-    const desired = evaluateDesiredEntitlements(
-      SAMPLE_MEMBERS,
-      grants,
-      'vaultwarden',
-    )
+    const desired = evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'vaultwarden')
 
     assert.equal(desired.find((e) => e.memberId === 1)?.targetRole, 'admin')
     assert.equal(desired.find((e) => e.memberId === 2)?.targetRole, 'admin')
@@ -377,11 +366,7 @@ describe('Platform-specific TBC policy rules', () => {
 
     const memberEnt = desired.find((e) => e.memberId === 5)
     assert.equal(memberEnt?.targetRole, 'user')
-    assert.deepEqual(memberEnt?.metadata?.collections, [
-      'vercel',
-      'ci-tokens',
-      'dns',
-    ])
+    assert.deepEqual(memberEnt?.metadata?.collections, ['vercel', 'ci-tokens', 'dns'])
   })
 
   test('supabase: leadership -> Administrator, explicit members -> Developer (or explicit role)', () => {
@@ -389,11 +374,7 @@ describe('Platform-specific TBC policy rules', () => {
       { memberId: 5, platformId: 'supabase' },
       { memberId: 4, platformId: 'supabase', role: 'Administrator' },
     ]
-    const desired = evaluateDesiredEntitlements(
-      SAMPLE_MEMBERS,
-      grants,
-      'supabase',
-    )
+    const desired = evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'supabase')
 
     assert.equal(desired.find((e) => e.memberId === 1)?.targetRole, 'Administrator')
     assert.equal(desired.find((e) => e.memberId === 2)?.targetRole, 'Administrator')
@@ -438,11 +419,7 @@ describe('Platform-specific TBC policy rules', () => {
       { memberId: 4, platformId: 'plausible' },
       { memberId: 5, platformId: 'plausible', role: 'admin' },
     ]
-    const desired = evaluateDesiredEntitlements(
-      SAMPLE_MEMBERS,
-      grants,
-      'plausible',
-    )
+    const desired = evaluateDesiredEntitlements(SAMPLE_MEMBERS, grants, 'plausible')
 
     assert.equal(desired.find((e) => e.memberId === 1)?.targetRole, 'admin')
     assert.equal(desired.find((e) => e.memberId === 2)?.targetRole, 'admin')
@@ -461,15 +438,9 @@ describe('Platform-specific TBC policy rules', () => {
     }
     assert.equal(isAdvisorMember(advisorMember), true)
     assert.equal(isAdvisorMember(SAMPLE_MEMBERS[4]), false)
-    assert.deepEqual(resolveDepartmentGoogleGroups(advisorMember), [
-      'it@tum-blockchain.com',
-    ])
+    assert.deepEqual(resolveDepartmentGoogleGroups(advisorMember), ['it@tum-blockchain.com'])
 
-    const desired = evaluateDesiredEntitlements(
-      [...SAMPLE_MEMBERS, advisorMember],
-      [],
-      'google-workspace',
-    )
+    const desired = evaluateDesiredEntitlements([...SAMPLE_MEMBERS, advisorMember], [], 'google-workspace')
 
     // Active Head of IT -> members@, it@, board@
     const headIt = desired.find((e) => e.memberId === 1)
@@ -490,10 +461,7 @@ describe('Platform-specific TBC policy rules', () => {
 
     // Active IT Core Member -> members@, it@ (NO board@)
     const itMember = desired.find((e) => e.memberId === 5)
-    assert.deepEqual(itMember?.metadata?.groups, [
-      GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP,
-      'it@tum-blockchain.com',
-    ])
+    assert.deepEqual(itMember?.metadata?.groups, [GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP, 'it@tum-blockchain.com'])
 
     // Department Advisor -> ONLY it@ (NO members@ and NO board@)
     const advisorEnt = desired.find((e) => e.memberId === 20)
@@ -501,9 +469,18 @@ describe('Platform-specific TBC policy rules', () => {
     assert.equal(advisorEnt?.metadata?.preserveUserAccounts, true)
 
     // Passive / Left / Kicked out -> removed from all groups
-    assert.equal(desired.some((e) => e.memberId === 8), false)
-    assert.equal(desired.some((e) => e.memberId === 9), false)
-    assert.equal(desired.some((e) => e.memberId === 10), false)
+    assert.equal(
+      desired.some((e) => e.memberId === 8),
+      false,
+    )
+    assert.equal(
+      desired.some((e) => e.memberId === 9),
+      false,
+    )
+    assert.equal(
+      desired.some((e) => e.memberId === 10),
+      false,
+    )
   })
 
   test('notion: board gets board_group; other active members and advisors get their teamspaces', () => {
@@ -530,10 +507,7 @@ describe('Platform-specific TBC policy rules', () => {
 
     // Leadership + Board Member (1, 2, 3, 4) -> board_group
     for (const id of [1, 2, 3, 4]) {
-      assert.equal(
-        desired.find((e) => e.memberId === id)?.targetRole,
-        NOTION_POLICY_BOARD_GROUP_ROLE,
-      )
+      assert.equal(desired.find((e) => e.memberId === id)?.targetRole, NOTION_POLICY_BOARD_GROUP_ROLE)
     }
     // Passive, Left and Kicked out (8, 9, 10) -> NONE
     assert.deepEqual(
@@ -560,8 +534,7 @@ describe('Platform-specific TBC policy rules', () => {
       ...SAMPLE_MEMBERS[1],
       'University Email': ' president@tum.de ',
     }
-    const emailFor = (member, platform) =>
-      evaluateDesiredEntitlements([member], [], platform)[0].email
+    const emailFor = (member, platform) => evaluateDesiredEntitlements([member], [], platform)[0].email
 
     assert.equal(emailFor(president, 'notion'), 'president@tum.de')
     assert.equal(emailFor(president, 'tally'), 'president@tum-blockchain.com')
@@ -598,11 +571,7 @@ describe('Platform-specific TBC policy rules', () => {
   })
 
   test('whatsapp and ghost: default none; leadership admin + explicit active member grants only', () => {
-    const whatsapp = evaluateDesiredEntitlements(
-      SAMPLE_MEMBERS,
-      [{ memberId: 5, platformId: 'whatsapp' }],
-      'whatsapp',
-    )
+    const whatsapp = evaluateDesiredEntitlements(SAMPLE_MEMBERS, [{ memberId: 5, platformId: 'whatsapp' }], 'whatsapp')
     assert.deepEqual(
       whatsapp.map((e) => ({ memberId: e.memberId, targetRole: e.targetRole })),
       [

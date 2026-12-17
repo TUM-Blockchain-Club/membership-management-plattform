@@ -1,22 +1,43 @@
 import 'server-only'
 
-import { computeAccessDiff,normalizeIdentifier } from "../../diff"
+import { computeAccessDiff, normalizeIdentifier } from '../../diff'
 import type {
-AdapterRole,
-AccessAdapter,
-AccessDiff,
-AccessDiffItem,
-ActualAccessRecord,
-AdapterCapabilities,
-AdapterContext,
-AdapterHealthCheckResult,
-DesiredEntitlement,
-ProvisioningResult,
-SecretRequirement,
-} from "../../types"
-import { TALLY_SECRET_NAMES,TALLY_ENV_VARS } from './constants'
-import { USER_EXTERNAL_ID_PREFIX,INVITE_EXTERNAL_ID_PREFIX,dedupeStrings,extractItemWorkspaceIds,parseExternalIdTarget } from './mapping'
-import { DEFAULT_MAX_WORKSPACE_PAGES,USER_AGENT,TallyFetchLike,TallyUser,TallyOrganizationInvite,TallyWorkspace,TallyAdapterOptions,TallyApiError,readResponseTextSafe,extractTallyErrorMessage,formatErrorDetails,extractArrayPayload,ResolvedTallyConfig,resolveTallyConfig } from './client'
+  AdapterRole,
+  AccessAdapter,
+  AccessDiff,
+  AccessDiffItem,
+  ActualAccessRecord,
+  AdapterCapabilities,
+  AdapterContext,
+  AdapterHealthCheckResult,
+  DesiredEntitlement,
+  ProvisioningResult,
+  SecretRequirement,
+} from '../../types'
+import { TALLY_SECRET_NAMES, TALLY_ENV_VARS } from './constants'
+import {
+  USER_EXTERNAL_ID_PREFIX,
+  INVITE_EXTERNAL_ID_PREFIX,
+  dedupeStrings,
+  extractItemWorkspaceIds,
+  parseExternalIdTarget,
+} from './mapping'
+import {
+  DEFAULT_MAX_WORKSPACE_PAGES,
+  USER_AGENT,
+  TallyFetchLike,
+  TallyUser,
+  TallyOrganizationInvite,
+  TallyWorkspace,
+  TallyAdapterOptions,
+  TallyApiError,
+  readResponseTextSafe,
+  extractTallyErrorMessage,
+  formatErrorDetails,
+  extractArrayPayload,
+  ResolvedTallyConfig,
+  resolveTallyConfig,
+} from './client'
 
 /**
  * Tally Forms AccessAdapter — backed by Tally's verified public REST API
@@ -49,59 +70,56 @@ import { DEFAULT_MAX_WORKSPACE_PAGES,USER_AGENT,TallyFetchLike,TallyUser,TallyOr
  *   `tally.api_key` under `it@tum-blockchain.com`.
  */
 
-export const TALLY_ADAPTER_ID = "tally"
-const TALLY_DISPLAY_NAME = "Tally Forms"
-export const TALLY_DEFAULT_BASE_URL = "https://api.tally.so"
-const TALLY_DEFAULT_MEMBER_ROLE = "member"
+export const TALLY_ADAPTER_ID = 'tally'
+const TALLY_DISPLAY_NAME = 'Tally Forms'
+export const TALLY_DEFAULT_BASE_URL = 'https://api.tally.so'
+const TALLY_DEFAULT_MEMBER_ROLE = 'member'
 
-const TALLY_OWNER_ROLE = "owner"
+const TALLY_OWNER_ROLE = 'owner'
 
 // Tally has one membership level, so rules grant "member". The workspace is not owned by the
 // club and nobody can be made owner, so that option is listed but disabled.
 const TALLY_ROLES: readonly AdapterRole[] = [
-  { id: "member", label: "Member", privileged: false },
+  { id: 'member', label: 'Member', privileged: false },
   {
     id: TALLY_OWNER_ROLE,
-    label: "Owner",
+    label: 'Owner',
     privileged: true,
     disabled: true,
-    note: "Not available: the Tally workspace is not owned by the club, so nobody can be made owner.",
+    note: 'Not available: the Tally workspace is not owned by the club, so nobody can be made owner.',
   },
 ]
 
 export const TALLY_OWNERSHIP_PREREQUISITE_NOTE =
-  "Prerequisite: Tally organization ownership must be transferred from a personal account to the club role account (it@tum-blockchain.com), and tally.api_key must be created under it@tum-blockchain.com so DELETE /organizations/{organizationId}/users/{userId} is authorized by Tally."
+  'Prerequisite: Tally organization ownership must be transferred from a personal account to the club role account (it@tum-blockchain.com), and tally.api_key must be created under it@tum-blockchain.com so DELETE /organizations/{organizationId}/users/{userId} is authorized by Tally.'
 
-const TALLY_DEFAULT_PROTECTED_IDENTIFIERS = [
-  "it@tum-blockchain.com",
-] as const
+const TALLY_DEFAULT_PROTECTED_IDENTIFIERS = ['it@tum-blockchain.com'] as const
 
 const TALLY_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: TALLY_SECRET_NAMES.apiKey,
     description:
-      "Tally API key (tly-...) generated under the club role account (it@tum-blockchain.com, org creator) at Settings -> API keys",
+      'Tally API key (tly-...) generated under the club role account (it@tum-blockchain.com, org creator) at Settings -> API keys',
     envVar: TALLY_ENV_VARS.apiKey,
     required: true,
   },
   {
     name: TALLY_SECRET_NAMES.workspaceId,
     description:
-      "Target Tally workspace ID (or comma-separated / JSON array of workspace IDs) for POST /organizations/{organizationId}/invites (optional; auto-discovers via GET /workspaces if omitted)",
+      'Target Tally workspace ID (or comma-separated / JSON array of workspace IDs) for POST /organizations/{organizationId}/invites (optional; auto-discovers via GET /workspaces if omitted)',
     envVar: TALLY_ENV_VARS.workspaceId,
     required: false,
   },
   {
     name: TALLY_SECRET_NAMES.organizationId,
     description:
-      "Target Tally organization ID (optional; auto-discovered from GET /users/me organizationId if omitted)",
+      'Target Tally organization ID (optional; auto-discovered from GET /users/me organizationId if omitted)',
     envVar: TALLY_ENV_VARS.organizationId,
     required: false,
   },
   {
     name: TALLY_SECRET_NAMES.protectedEmails,
-    description:
-      "Comma-separated emails of partner accounts that keep access without a members_main row",
+    description: 'Comma-separated emails of partner accounts that keep access without a members_main row',
     envVar: TALLY_ENV_VARS.protectedEmails,
     required: false,
   },
@@ -115,36 +133,20 @@ const TALLY_CAPABILITIES: AdapterCapabilities = {
   supportsDryRun: true,
 }
 
-export function createTallyAdapter(
-  options: TallyAdapterOptions = {},
-): AccessAdapter {
-  const fetchFn: TallyFetchLike =
-    options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
-  const baseUrl = (options.baseUrl ?? TALLY_DEFAULT_BASE_URL).replace(
-    /\/+$/,
-    "",
-  )
+export function createTallyAdapter(options: TallyAdapterOptions = {}): AccessAdapter {
+  const fetchFn: TallyFetchLike = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
+  const baseUrl = (options.baseUrl ?? TALLY_DEFAULT_BASE_URL).replace(/\/+$/, '')
   const protectedIdentifiers =
     options.protectedIdentifiers !== undefined
       ? [...options.protectedIdentifiers]
       : [...TALLY_DEFAULT_PROTECTED_IDENTIFIERS]
-  const protectedRoles =
-    options.protectedRoles !== undefined ? [...options.protectedRoles] : []
-  const maxWorkspacePages =
-    options.maxWorkspacePages ?? DEFAULT_MAX_WORKSPACE_PAGES
+  const protectedRoles = options.protectedRoles !== undefined ? [...options.protectedRoles] : []
+  const maxWorkspacePages = options.maxWorkspacePages ?? DEFAULT_MAX_WORKSPACE_PAGES
   const now = options.now ?? (() => new Date())
 
-  const resolveProtectedIdentifiers = async (
-    ctx: AdapterContext,
-  ): Promise<string[]> => {
-    const raw = await ctx.secrets.getSecret(
-      TALLY_SECRET_NAMES.protectedEmails,
-      TALLY_ENV_VARS.protectedEmails,
-    )
-    return [
-      ...protectedIdentifiers,
-      ...(raw ?? "").split(",").map(normalizeIdentifier).filter(Boolean),
-    ]
+  const resolveProtectedIdentifiers = async (ctx: AdapterContext): Promise<string[]> => {
+    const raw = await ctx.secrets.getSecret(TALLY_SECRET_NAMES.protectedEmails, TALLY_ENV_VARS.protectedEmails)
+    return [...protectedIdentifiers, ...(raw ?? '').split(',').map(normalizeIdentifier).filter(Boolean)]
   }
 
   const tallyRequest = async (
@@ -161,33 +163,27 @@ export function createTallyAdapter(
       ...(signal ? { signal } : {}),
       headers: {
         Authorization: `Bearer ${apiKey}`,
-        Accept: "application/json",
-        "User-Agent": USER_AGENT,
-        ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        Accept: 'application/json',
+        'User-Agent': USER_AGENT,
+        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       },
       ...(hasBody ? { body: JSON.stringify(body) } : {}),
     })
 
     if (!response.ok) {
       const bodyText = await readResponseTextSafe(response)
-      const apiMessage = extractTallyErrorMessage(
-        bodyText,
-        response.statusText || `HTTP ${response.status}`,
-      )
-      throw new TallyApiError(
-        `Tally API ${method} ${url} failed with HTTP ${response.status}: ${apiMessage}`,
-        {
-          status: response.status,
-          responseBody: bodyText || undefined,
-        },
-      )
+      const apiMessage = extractTallyErrorMessage(bodyText, response.statusText || `HTTP ${response.status}`)
+      throw new TallyApiError(`Tally API ${method} ${url} failed with HTTP ${response.status}: ${apiMessage}`, {
+        status: response.status,
+        responseBody: bodyText || undefined,
+      })
     }
 
     return response
   }
 
   const getMe = async (apiKey: string): Promise<TallyUser> => {
-    const response = await tallyRequest(apiKey, "GET", "/users/me")
+    const response = await tallyRequest(apiKey, 'GET', '/users/me')
     return (await response.json()) as TallyUser
   }
 
@@ -198,34 +194,23 @@ export function createTallyAdapter(
       return { organizationId: config.organizationId }
     }
     const me = await getMe(config.apiKey)
-    const orgId =
-      typeof me.organizationId === "string" ? me.organizationId.trim() : ""
+    const orgId = typeof me.organizationId === 'string' ? me.organizationId.trim() : ''
     if (!orgId) {
-      throw new Error(
-        "Unable to determine Tally organizationId from GET /users/me; configure tally.organization_id.",
-      )
+      throw new Error('Unable to determine Tally organizationId from GET /users/me; configure tally.organization_id.')
     }
     return { organizationId: orgId, me }
   }
 
-  const listAllWorkspaces = async (
-    apiKey: string,
-  ): Promise<TallyWorkspace[]> => {
+  const listAllWorkspaces = async (apiKey: string): Promise<TallyWorkspace[]> => {
     const workspaces: TallyWorkspace[] = []
     let page = 1
     let hasMore = true
 
     while (hasMore) {
       if (page > maxWorkspacePages) {
-        throw new Error(
-          `Tally workspaces pagination exceeded maximum page limit (${maxWorkspacePages}).`,
-        )
+        throw new Error(`Tally workspaces pagination exceeded maximum page limit (${maxWorkspacePages}).`)
       }
-      const response = await tallyRequest(
-        apiKey,
-        "GET",
-        `/workspaces?page=${page}`,
-      )
+      const response = await tallyRequest(apiKey, 'GET', `/workspaces?page=${page}`)
       const payload = (await response.json()) as {
         items?: unknown
         hasMore?: unknown
@@ -249,14 +234,11 @@ export function createTallyAdapter(
   }> => {
     const encodedOrg = encodeURIComponent(organizationId)
     const [usersRes, invitesRes] = await Promise.all([
-      tallyRequest(apiKey, "GET", `/organizations/${encodedOrg}/users`),
-      tallyRequest(apiKey, "GET", `/organizations/${encodedOrg}/invites`),
+      tallyRequest(apiKey, 'GET', `/organizations/${encodedOrg}/users`),
+      tallyRequest(apiKey, 'GET', `/organizations/${encodedOrg}/invites`),
     ])
 
-    const [usersPayload, invitesPayload] = await Promise.all([
-      usersRes.json(),
-      invitesRes.json(),
-    ])
+    const [usersPayload, invitesPayload] = await Promise.all([usersRes.json(), invitesRes.json()])
 
     return {
       users: extractArrayPayload<TallyUser>(usersPayload),
@@ -273,15 +255,11 @@ export function createTallyAdapter(
     const seenUserIds = new Set<string>()
 
     for (const user of users) {
-      const email =
-        typeof user.email === "string" ? normalizeIdentifier(user.email) : ""
+      const email = typeof user.email === 'string' ? normalizeIdentifier(user.email) : ''
       if (!email) {
         continue
       }
-      const userId =
-        typeof user.id === "string" && user.id.trim()
-          ? user.id.trim()
-          : email
+      const userId = typeof user.id === 'string' && user.id.trim() ? user.id.trim() : email
       if (seenUserIds.has(userId)) {
         continue
       }
@@ -296,9 +274,9 @@ export function createTallyAdapter(
         externalId: `${USER_EXTERNAL_ID_PREFIX}${userId}`,
         email,
         role: TALLY_DEFAULT_MEMBER_ROLE,
-        status: isDeleted ? "inactive" : "active",
+        status: isDeleted ? 'inactive' : 'active',
         raw: {
-          kind: "user",
+          kind: 'user',
           userId,
           ...user,
         },
@@ -307,27 +285,21 @@ export function createTallyAdapter(
 
     const seenInviteEmails = new Set<string>()
     for (const invite of invites) {
-      const email =
-        typeof invite.email === "string"
-          ? normalizeIdentifier(invite.email)
-          : ""
+      const email = typeof invite.email === 'string' ? normalizeIdentifier(invite.email) : ''
       if (!email || activeEmails.has(email) || seenInviteEmails.has(email)) {
         continue
       }
       seenInviteEmails.add(email)
 
-      const inviteId =
-        typeof invite.id === "string" && invite.id.trim()
-          ? invite.id.trim()
-          : email
+      const inviteId = typeof invite.id === 'string' && invite.id.trim() ? invite.id.trim() : email
 
       records.push({
         externalId: `${INVITE_EXTERNAL_ID_PREFIX}${inviteId}`,
         email,
         role: TALLY_DEFAULT_MEMBER_ROLE,
-        status: "pending_invite",
+        status: 'pending_invite',
         raw: {
-          kind: "invite",
+          kind: 'invite',
           inviteId,
           ...invite,
         },
@@ -341,8 +313,8 @@ export function createTallyAdapter(
     id: TALLY_ADAPTER_ID,
     displayName: TALLY_DISPLAY_NAME,
     // Adding is automatic, removing is a manual task.
-    mode: "hybrid",
-    identityKey: "email",
+    mode: 'hybrid',
+    identityKey: 'email',
     requiredSecrets: TALLY_REQUIRED_SECRETS,
     roles: TALLY_ROLES,
     capabilities: TALLY_CAPABILITIES,
@@ -350,13 +322,10 @@ export function createTallyAdapter(
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
       const config = await resolveTallyConfig(ctx, options)
       const { organizationId } = await resolveOrganizationId(config)
-      const { users, invites } = await fetchOrgUsersAndInvites(
-        config.apiKey,
-        organizationId,
-      )
+      const { users, invites } = await fetchOrgUsersAndInvites(config.apiKey, organizationId)
       const records = mapOrgStateToRecords(users, invites)
 
-      ctx.logger?.info("Listed Tally organization access", {
+      ctx.logger?.info('Listed Tally organization access', {
         adapterId: TALLY_ADAPTER_ID,
         organizationId,
         usersCount: users.length,
@@ -367,10 +336,7 @@ export function createTallyAdapter(
       return records
     },
 
-    async dryRunDiff(
-      desired: DesiredEntitlement[],
-      ctx: AdapterContext,
-    ): Promise<AccessDiff> {
+    async dryRunDiff(desired: DesiredEntitlement[], ctx: AdapterContext): Promise<AccessDiff> {
       const actual = await adapter.listAccess(ctx)
 
       // Tally's public API has flat organization membership with no role-change API.
@@ -380,8 +346,7 @@ export function createTallyAdapter(
         targetRole: TALLY_DEFAULT_MEMBER_ROLE,
         metadata: {
           ...(entry.metadata ?? {}),
-          ...(entry.targetRole &&
-          normalizeIdentifier(entry.targetRole) !== TALLY_DEFAULT_MEMBER_ROLE
+          ...(entry.targetRole && normalizeIdentifier(entry.targetRole) !== TALLY_DEFAULT_MEMBER_ROLE
             ? { requestedRole: entry.targetRole }
             : {}),
         },
@@ -402,17 +367,14 @@ export function createTallyAdapter(
       // Adding is automatic; removing is a task for a person (TALLY_MANUAL_REMOVAL_NOTE).
       const removals = diff.toRevoke.map((item): AccessDiffItem => ({
         ...item,
-        action: "manual_task",
+        action: 'manual_task',
         reason: `Remove ${item.identifier} from the Tally workspace by hand (Settings → Members)`,
-        metadata: { ...(item.metadata ?? {}), originalAction: "revoke" },
+        metadata: { ...(item.metadata ?? {}), originalAction: 'revoke' },
       }))
       return { ...diff, toRevoke: [], manualTasks: [...diff.manualTasks, ...removals] }
     },
 
-    async grantAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async grantAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -422,9 +384,8 @@ export function createTallyAdapter(
           adapterId: TALLY_ADAPTER_ID,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details:
-            "Dry-run mode enabled; no Tally organization invitations sent.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no Tally organization invitations sent.',
         }))
       }
 
@@ -440,9 +401,7 @@ export function createTallyAdapter(
         if (discoveredWorkspaceIds === null) {
           const workspaces = await listAllWorkspaces(config.apiKey)
           discoveredWorkspaceIds = dedupeStrings(
-            workspaces
-              .map((ws) => (typeof ws.id === "string" ? ws.id : ""))
-              .filter(Boolean),
+            workspaces.map((ws) => (typeof ws.id === 'string' ? ws.id : '')).filter(Boolean),
           )
         }
         return discoveredWorkspaceIds
@@ -457,26 +416,23 @@ export function createTallyAdapter(
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
-            details: "Missing email address for Tally organization invite.",
+            outcome: 'failed',
+            details: 'Missing email address for Tally organization invite.',
           })
           continue
         }
 
         const itemWorkspaceIds = extractItemWorkspaceIds(item.metadata)
-        const targetWorkspaceIds =
-          itemWorkspaceIds.length > 0
-            ? itemWorkspaceIds
-            : await resolveDefaultWorkspaceIds()
+        const targetWorkspaceIds = itemWorkspaceIds.length > 0 ? itemWorkspaceIds : await resolveDefaultWorkspaceIds()
 
         if (targetWorkspaceIds.length === 0) {
           results.push({
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details:
-              "No Tally workspace IDs configured or discovered. Configure tally.workspace_id or pass metadata.workspaceIds.",
+              'No Tally workspace IDs configured or discovered. Configure tally.workspace_id or pass metadata.workspaceIds.',
           })
           continue
         }
@@ -484,7 +440,7 @@ export function createTallyAdapter(
         try {
           await tallyRequest(
             config.apiKey,
-            "POST",
+            'POST',
             `/organizations/${encodedOrg}/invites`,
             {
               workspaceIds: targetWorkspaceIds,
@@ -497,8 +453,8 @@ export function createTallyAdapter(
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "applied",
-            details: `Invited ${email} to Tally organization ${organizationId} workspaces [${targetWorkspaceIds.join(", ")}].`,
+            outcome: 'applied',
+            details: `Invited ${email} to Tally organization ${organizationId} workspaces [${targetWorkspaceIds.join(', ')}].`,
           })
         } catch (err) {
           if (err instanceof TallyApiError && err.status === 409) {
@@ -506,14 +462,14 @@ export function createTallyAdapter(
               adapterId: TALLY_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
+              outcome: 'skipped',
               details: `${email} is already invited or a member of Tally organization ${organizationId} (HTTP 409 treated idempotently).`,
             })
             continue
           }
 
           const message = formatErrorDetails(err)
-          ctx.logger?.error("Failed to invite user to Tally organization", {
+          ctx.logger?.error('Failed to invite user to Tally organization', {
             adapterId: TALLY_ADAPTER_ID,
             organizationId,
             identifier: item.identifier,
@@ -523,7 +479,7 @@ export function createTallyAdapter(
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: message,
           })
         }
@@ -532,10 +488,7 @@ export function createTallyAdapter(
       return results
     },
 
-    async revokeAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async revokeAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -545,9 +498,8 @@ export function createTallyAdapter(
           adapterId: TALLY_ADAPTER_ID,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details:
-            "Dry-run mode enabled; no Tally organization users or invites removed.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no Tally organization users or invites removed.',
         }))
       }
 
@@ -555,9 +507,7 @@ export function createTallyAdapter(
       const { organizationId } = await resolveOrganizationId(config)
       const encodedOrg = encodeURIComponent(organizationId)
 
-      const protectedEmails = new Set(
-        (await resolveProtectedIdentifiers(ctx)).map(normalizeIdentifier),
-      )
+      const protectedEmails = new Set((await resolveProtectedIdentifiers(ctx)).map(normalizeIdentifier))
 
       let cachedLookup: {
         usersByEmail: Map<string, string>
@@ -568,31 +518,22 @@ export function createTallyAdapter(
         if (cachedLookup) {
           return cachedLookup
         }
-        const { users, invites } = await fetchOrgUsersAndInvites(
-          config.apiKey,
-          organizationId,
-        )
+        const { users, invites } = await fetchOrgUsersAndInvites(config.apiKey, organizationId)
         const usersByEmail = new Map<string, string>()
         for (const user of users) {
           if (user.isDeleted === true) {
             continue
           }
-          const email =
-            typeof user.email === "string"
-              ? normalizeIdentifier(user.email)
-              : ""
-          const id = typeof user.id === "string" ? user.id.trim() : ""
+          const email = typeof user.email === 'string' ? normalizeIdentifier(user.email) : ''
+          const id = typeof user.id === 'string' ? user.id.trim() : ''
           if (email && id) {
             usersByEmail.set(email, id)
           }
         }
         const invitesByEmail = new Map<string, string>()
         for (const invite of invites) {
-          const email =
-            typeof invite.email === "string"
-              ? normalizeIdentifier(invite.email)
-              : ""
-          const id = typeof invite.id === "string" ? invite.id.trim() : ""
+          const email = typeof invite.email === 'string' ? normalizeIdentifier(invite.email) : ''
+          const id = typeof invite.id === 'string' ? invite.id.trim() : ''
           if (email && id) {
             invitesByEmail.set(email, id)
           }
@@ -610,8 +551,8 @@ export function createTallyAdapter(
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
-            details: "Missing email address for Tally revocation.",
+            outcome: 'failed',
+            details: 'Missing email address for Tally revocation.',
           })
           continue
         }
@@ -621,7 +562,7 @@ export function createTallyAdapter(
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "skipped",
+            outcome: 'skipped',
             details: `${email} is a protected Tally account and was not removed.`,
           })
           continue
@@ -634,9 +575,9 @@ export function createTallyAdapter(
             const matchedUserId = lookup.usersByEmail.get(email)
             const matchedInviteId = lookup.invitesByEmail.get(email)
             if (matchedUserId) {
-              target = { kind: "user", id: matchedUserId }
+              target = { kind: 'user', id: matchedUserId }
             } else if (matchedInviteId) {
-              target = { kind: "invite", id: matchedInviteId }
+              target = { kind: 'invite', id: matchedInviteId }
             }
           } catch (err) {
             const message = formatErrorDetails(err)
@@ -644,7 +585,7 @@ export function createTallyAdapter(
               adapterId: TALLY_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "failed",
+              outcome: 'failed',
               details: message,
             })
             continue
@@ -656,27 +597,27 @@ export function createTallyAdapter(
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "skipped",
-            code: "absent",
+            outcome: 'skipped',
+            code: 'absent',
             details: `${email} was not found as an active user or pending invite in Tally organization ${organizationId}.`,
           })
           continue
         }
 
         const deletePath =
-          target.kind === "invite"
+          target.kind === 'invite'
             ? `/organizations/${encodedOrg}/invites/${encodeURIComponent(target.id)}`
             : `/organizations/${encodedOrg}/users/${encodeURIComponent(target.id)}`
 
         try {
-          await tallyRequest(config.apiKey, "DELETE", deletePath, undefined, ctx.signal)
+          await tallyRequest(config.apiKey, 'DELETE', deletePath, undefined, ctx.signal)
           results.push({
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "applied",
+            outcome: 'applied',
             details:
-              target.kind === "invite"
+              target.kind === 'invite'
                 ? `Cancelled pending Tally invite (${target.id}) for ${email} in organization ${organizationId}.`
                 : `Removed Tally user (${target.id}) ${email} from organization ${organizationId}.`,
           })
@@ -686,8 +627,8 @@ export function createTallyAdapter(
               adapterId: TALLY_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
-              code: "absent",
+              outcome: 'skipped',
+              code: 'absent',
               details: `Tally ${target.kind} (${target.id}) for ${email} was already removed (HTTP 404 treated idempotently).`,
             })
             continue
@@ -698,11 +639,11 @@ export function createTallyAdapter(
             err instanceof TallyApiError &&
             (err.status === 403 ||
               // Live response when the API key's user is not the organization owner.
-              err.responseBody?.includes("UNAUTHORIZED_ACTION"))
+              err.responseBody?.includes('UNAUTHORIZED_ACTION'))
               ? `${baseMessage} ${TALLY_OWNERSHIP_PREREQUISITE_NOTE}`
               : baseMessage
 
-          ctx.logger?.error("Failed to revoke Tally organization access", {
+          ctx.logger?.error('Failed to revoke Tally organization access', {
             adapterId: TALLY_ADAPTER_ID,
             organizationId,
             identifier: item.identifier,
@@ -714,7 +655,7 @@ export function createTallyAdapter(
             adapterId: TALLY_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: message,
           })
         }
@@ -728,39 +669,32 @@ export function createTallyAdapter(
         const config = await resolveTallyConfig(ctx, options)
         const me = await getMe(config.apiKey)
         const organizationId =
-          config.organizationId ??
-          (typeof me.organizationId === "string"
-            ? me.organizationId.trim()
-            : "")
+          config.organizationId ?? (typeof me.organizationId === 'string' ? me.organizationId.trim() : '')
 
         if (!organizationId) {
           return {
             ok: false,
-            details:
-              "Authenticated with Tally GET /users/me, but no organizationId was returned or configured.",
+            details: 'Authenticated with Tally GET /users/me, but no organizationId was returned or configured.',
           }
         }
 
-        let workspaceSummary = ""
+        let workspaceSummary = ''
         if (config.workspaceIds.length > 0) {
           const primaryWorkspaceId = config.workspaceIds[0]
           const wsRes = await tallyRequest(
             config.apiKey,
-            "GET",
+            'GET',
             `/workspaces/${encodeURIComponent(primaryWorkspaceId)}`,
           )
           const ws = (await wsRes.json()) as TallyWorkspace
           workspaceSummary = `; verified workspace ${ws.name ? `"${ws.name}" (${primaryWorkspaceId})` : primaryWorkspaceId}`
         }
 
-        const accountEmail =
-          typeof me.email === "string" && me.email.trim()
-            ? me.email.trim()
-            : "unknown"
+        const accountEmail = typeof me.email === 'string' && me.email.trim() ? me.email.trim() : 'unknown'
         const ownershipWarning =
-          normalizeIdentifier(accountEmail) !== "it@tum-blockchain.com"
+          normalizeIdentifier(accountEmail) !== 'it@tum-blockchain.com'
             ? ` Warning: API key belongs to ${accountEmail} instead of it@tum-blockchain.com. ${TALLY_OWNERSHIP_PREREQUISITE_NOTE}`
-            : ""
+            : ''
 
         return {
           ok: true,

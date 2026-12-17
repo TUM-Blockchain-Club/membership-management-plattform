@@ -1,20 +1,20 @@
 import 'server-only'
 
-import { createAdapterRegistry, type AdapterRegistry } from "../registry"
-import { accessManagementAdapter } from "./access-management"
-import { ghostAdapter } from "./ghost"
-import { githubAdapter } from "./github"
-import { googleWorkspaceAdapter } from "./google-workspace"
-import { mailgunAdapter } from "./mailgun"
-import { manualTaskAdapter } from "./manual-task"
-import { notionAdapter } from "./notion"
-import { pitchAdapter } from "./pitch"
-import { plausibleAdapter } from "./plausible"
-import { supabaseAdapter } from "./supabase"
-import { tallyAdapter } from "./tally"
-import { vaultwardenAdapter } from "./vaultwarden"
-import { vercelAdapter } from "./vercel"
-import { whatsappAdapter } from "./whatsapp"
+import { createAdapterRegistry, type AdapterRegistry } from '../registry'
+import { accessManagementAdapter } from './access-management'
+import { ghostAdapter } from './ghost'
+import { githubAdapter } from './github'
+import { googleWorkspaceAdapter } from './google-workspace'
+import { mailgunAdapter } from './mailgun'
+import { manualTaskAdapter } from './manual-task'
+import { notionAdapter } from './notion'
+import { pitchAdapter } from './pitch'
+import { plausibleAdapter } from './plausible'
+import { supabaseAdapter } from './supabase'
+import { tallyAdapter } from './tally'
+import { vaultwardenAdapter } from './vaultwarden'
+import { vercelAdapter } from './vercel'
+import { whatsappAdapter } from './whatsapp'
 
 export const defaultAdapterRegistry: AdapterRegistry = createAdapterRegistry()
 

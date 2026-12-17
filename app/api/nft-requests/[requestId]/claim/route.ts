@@ -1,14 +1,15 @@
 import { NftPublicationConsentError, requireNftPublicationConsent } from '@/lib/server/nftPublicationConsent'
 import { NextResponse } from 'next/server'
-import {
-  confirmNftChainOperation,
-  failNftChainOperation,
-  startNftChainOperation,
-} from '@/lib/server/nftChainOperation'
+import { confirmNftChainOperation, failNftChainOperation, startNftChainOperation } from '@/lib/server/nftChainOperation'
 import { NftRequestAdminError, requireNftRequestAdmin } from '@/lib/server/nftRequestAdmin'
 import { isSolanaPublicKey } from '@/lib/solanaAddress'
 import { claimMembershipAsset } from '@/lib/server/solanaMembership'
-import { assertAssetOnConfiguredNetwork, assertNftChainWriteAccess, NftChainWriteAccessError, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
+import {
+  assertAssetOnConfiguredNetwork,
+  assertNftChainWriteAccess,
+  NftChainWriteAccessError,
+  SolanaNetworkMismatchError,
+} from '@/lib/server/solanaNetwork'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -75,7 +76,12 @@ export async function POST(request: Request, context: RouteContext) {
       const dataClient = getSupabaseAdminClient()
       if (dataClient) await failNftChainOperation(dataClient, operationId, message)
     }
-    if (error instanceof NftRequestAdminError || error instanceof NftPublicationConsentError || error instanceof SolanaNetworkMismatchError || error instanceof NftChainWriteAccessError) {
+    if (
+      error instanceof NftRequestAdminError ||
+      error instanceof NftPublicationConsentError ||
+      error instanceof SolanaNetworkMismatchError ||
+      error instanceof NftChainWriteAccessError
+    ) {
       return NextResponse.json({ error: message }, { status: error.status })
     }
     return NextResponse.json({ error: message }, { status: 500 })

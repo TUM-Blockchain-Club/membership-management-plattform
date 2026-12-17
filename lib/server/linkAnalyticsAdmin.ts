@@ -8,10 +8,16 @@ type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient
 type SupabaseQueryClient = {
   from: (table: string) => {
     select: (columns: string) => {
-      eq: (column: string, value: string | number) => {
+      eq: (
+        column: string,
+        value: string | number,
+      ) => {
         maybeSingle: () => Promise<{ data: Record<string, unknown> | null; error: { message?: string } | null }>
       }
-      ilike: (column: string, value: string) => {
+      ilike: (
+        column: string,
+        value: string,
+      ) => {
         maybeSingle: () => Promise<{ data: Record<string, unknown> | null; error: { message?: string } | null }>
       }
     }
@@ -42,10 +48,7 @@ const isLocalRequestDevBypassEnabled = (request?: Request) => {
 const isBoardMemberRow = (row: Record<string, unknown> | null) =>
   typeof row?.Role === 'string' && row.Role.trim() === 'Board Member'
 
-export const requireLinkAnalyticsAdmin = async (
-  supabase: SupabaseServerClient,
-  request?: Request
-) => {
+export const requireLinkAnalyticsAdmin = async (supabase: SupabaseServerClient, request?: Request) => {
   const adminClient = getSupabaseAdminClient()
   const dataClient = adminClient ?? supabase
   const allowLocalDevBypass = isLocalRequestDevBypassEnabled(request)
@@ -72,15 +75,14 @@ export const requireLinkAnalyticsAdmin = async (
     return { user: null, dataClient }
   }
 
-  const [{ data: hasSpecialAccess, error: accessError }, { data: member, error: memberError }] =
-    await Promise.all([
-      (supabase as unknown as SupabaseQueryClient).rpc('has_special_access'),
-      (dataClient as unknown as SupabaseQueryClient)
-        .from('members_main')
-        .select('id, Role, Name, "TBC Email"')
-        .ilike('TBC Email', user.email ?? '')
-        .maybeSingle(),
-    ])
+  const [{ data: hasSpecialAccess, error: accessError }, { data: member, error: memberError }] = await Promise.all([
+    (supabase as unknown as SupabaseQueryClient).rpc('has_special_access'),
+    (dataClient as unknown as SupabaseQueryClient)
+      .from('members_main')
+      .select('id, Role, Name, "TBC Email"')
+      .ilike('TBC Email', user.email ?? '')
+      .maybeSingle(),
+  ])
 
   if (accessError) {
     throw new LinkAnalyticsAdminError('Could not verify special access.', 500)

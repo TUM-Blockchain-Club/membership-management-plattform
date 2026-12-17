@@ -119,7 +119,10 @@ export function buildMemberRows(
 ): MemberRow[] {
   const byId = new Map(directory.map((member) => [member.id, member]))
   const checked = CHECKED_PLATFORMS.filter(({ id }) => results[id]?.status === 'checked')
-  const rows = new Map<string, MemberRow & { entryName: string | null; entryStatus: string | null; account: string | null }>()
+  const rows = new Map<
+    string,
+    MemberRow & { entryName: string | null; entryStatus: string | null; account: string | null }
+  >()
 
   const rowFor = (key: string, seed: Pick<AccessOverviewEntry, 'memberKey' | 'name' | 'memberStatus' | 'account'>) => {
     let row = rows.get(key)
@@ -158,8 +161,10 @@ export function buildMemberRows(
       for (const entry of result[category]) {
         const row = rowFor(personKey(entry), entry)
         const cell = row.cells[id]
-        if (rank(category) < rank(cell.status)) row.cells[id] = { status: category, groups: entry.group ? [entry.group] : [] }
-        else if (cell.status === category && entry.group && !cell.groups.includes(entry.group)) cell.groups.push(entry.group)
+        if (rank(category) < rank(cell.status))
+          row.cells[id] = { status: category, groups: entry.group ? [entry.group] : [] }
+        else if (cell.status === category && entry.group && !cell.groups.includes(entry.group))
+          cell.groups.push(entry.group)
       }
     }
   }

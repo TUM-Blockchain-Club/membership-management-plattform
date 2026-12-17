@@ -2,10 +2,7 @@ import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { requireNewsletterAccess } from '@/lib/newsletter/auth'
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
     const supabase = await createSupabaseServerClient()
@@ -14,10 +11,7 @@ export async function DELETE(
       return NextResponse.json({ error: auth.error }, { status: auth.status })
     }
 
-    const { error } = await auth.dataClient
-      .from('newsletter_projects')
-      .delete()
-      .eq('id', id)
+    const { error } = await auth.dataClient.from('newsletter_projects').delete().eq('id', id)
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })

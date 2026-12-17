@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
 const {
@@ -32,13 +29,8 @@ function createMockSupabaseServer({
 
   const fetchFn = async (url, init = {}) => {
     const method = (init.method ?? 'GET').toUpperCase()
-    const headers = Object.fromEntries(
-      Object.entries(init.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
-    )
-    const body =
-      typeof init.body === 'string' && init.body.length > 0
-        ? JSON.parse(init.body)
-        : undefined
+    const headers = Object.fromEntries(Object.entries(init.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]))
+    const body = typeof init.body === 'string' && init.body.length > 0 ? JSON.parse(init.body) : undefined
     const record = { method, url, headers, body }
     calls.push(record)
 
@@ -75,11 +67,7 @@ function createMockSupabaseServer({
   return { fetchFn, calls }
 }
 
-function createSupabaseContext({
-  pat = 'sbp_role_account_token',
-  orgSlug = 'tum-blockchain',
-  dryRun = false,
-} = {}) {
+function createSupabaseContext({ pat = 'sbp_role_account_token', orgSlug = 'tum-blockchain', dryRun = false } = {}) {
   const initial = {}
   if (pat !== null) {
     initial[SUPABASE_SECRET_NAMES.managementPat] = pat
@@ -141,14 +129,8 @@ runAdapterContractTests({
   sampleActual: contractSampleActual,
   sampleDesired: contractSampleDesired,
   assertNoMutations: () => {
-    const mutations = contractServer.calls.filter(
-      (call) => call.method !== 'GET',
-    )
-    assert.deepEqual(
-      mutations,
-      [],
-      `Expected zero mutating requests during dryRunDiff, got ${mutations.length}`,
-    )
+    const mutations = contractServer.calls.filter((call) => call.method !== 'GET')
+    assert.deepEqual(mutations, [], `Expected zero mutating requests during dryRunDiff, got ${mutations.length}`)
   },
 })
 
@@ -163,7 +145,10 @@ describe('Supabase Organization adapter — unit tests', () => {
       supabaseAdapter.requiredSecrets.map((s) => s.name),
       ['supabase.management_pat', 'supabase.org_slug'],
     )
-    assert.equal(supabaseAdapter.requiredSecrets.every((s) => s.required === true), true)
+    assert.equal(
+      supabaseAdapter.requiredSecrets.every((s) => s.required === true),
+      true,
+    )
   })
 
   test('listAccess fetches GET /v1/organizations/{slug}/members and maps records', async () => {
@@ -219,10 +204,7 @@ describe('Supabase Organization adapter — unit tests', () => {
 
     assert.equal(server.calls.length, 1)
     assert.equal(server.calls[0].method, 'GET')
-    assert.equal(
-      server.calls[0].url,
-      `${customBaseUrl}/v1/organizations/tbc-org/members`,
-    )
+    assert.equal(server.calls[0].url, `${customBaseUrl}/v1/organizations/tbc-org/members`)
     assert.equal(server.calls[0].headers.authorization, 'Bearer sbp_secret_123')
   })
 
@@ -279,14 +261,11 @@ describe('Supabase Organization adapter — unit tests', () => {
     )
 
     assert.equal(diff.unchangedCount, 1)
-    assert.deepEqual(
-      diff.protectedSkipped.sort(),
-      [
-        'ci-bot@tum-blockchain.com',
-        'founder@tum-blockchain.com',
-        'it@tum-blockchain.com',
-      ],
-    )
+    assert.deepEqual(diff.protectedSkipped.sort(), [
+      'ci-bot@tum-blockchain.com',
+      'founder@tum-blockchain.com',
+      'it@tum-blockchain.com',
+    ])
 
     assert.equal(diff.toRevoke.length, 1)
     assert.equal(diff.toRevoke[0].identifier, 'exmember@tum-blockchain.com')
@@ -344,7 +323,10 @@ describe('Supabase Organization adapter — unit tests', () => {
     )
 
     assert.equal(results.length, 3)
-    assert.equal(results.every((r) => r.outcome === 'applied'), true)
+    assert.equal(
+      results.every((r) => r.outcome === 'applied'),
+      true,
+    )
 
     const mutations = server.calls
       .filter((c) => c.method !== 'GET')
@@ -386,10 +368,7 @@ describe('Supabase Organization adapter — unit tests', () => {
       onRequest: ({ method }) =>
         method === 'GET'
           ? undefined
-          : jsonResponse(
-              { error: { code: 'payment_required', message: 'Requires the Team plan' } },
-              402,
-            ),
+          : jsonResponse({ error: { code: 'payment_required', message: 'Requires the Team plan' } }, 402),
     })
     const adapter = createSupabaseAdapter({ fetchFn: server.fetchFn })
 
@@ -416,17 +395,10 @@ describe('Supabase Organization adapter — unit tests', () => {
     for (const result of [invite, update]) {
       assert.equal(result.outcome, 'queued_manual')
       assert.match(result.details, /Head of IT/)
-      assert.ok(
-        result.details.includes(
-          'https://supabase.com/dashboard/org/tum-blockchain/team',
-        ),
-      )
+      assert.ok(result.details.includes('https://supabase.com/dashboard/org/tum-blockchain/team'))
     }
     assert.match(invite.details, /Invite newdev@tum-blockchain\.com.*"Developer"/)
-    assert.match(
-      update.details,
-      /Change lead@tum-blockchain\.com from "Developer" to "Administrator"/,
-    )
+    assert.match(update.details, /Change lead@tum-blockchain\.com from "Developer" to "Administrator"/)
   })
 
   test('a removal rejected with HTTP 402 becomes a manual task, other errors stay failed', async () => {
@@ -585,9 +557,7 @@ describe('Supabase Organization adapter — unit tests', () => {
     assert.equal(results[4].outcome, 'failed')
     assert.match(results[4].details ?? '', /429/)
 
-    const deleteUrls = server.calls
-      .filter((c) => c.method === 'DELETE')
-      .map((c) => c.url)
+    const deleteUrls = server.calls.filter((c) => c.method === 'DELETE').map((c) => c.url)
     assert.deepEqual(deleteUrls, [
       `${SUPABASE_DEFAULT_BASE_URL}/v2/organizations/tum-blockchain/members/u-direct-1`,
       `${SUPABASE_DEFAULT_BASE_URL}/v2/organizations/tum-blockchain/members/u-fallback-99`,
@@ -642,16 +612,12 @@ describe('Supabase Organization adapter — unit tests', () => {
       expectedPat: 'different_pat',
     })
     const failAdapter = createSupabaseAdapter({ fetchFn: failServer.fetchFn })
-    const failRes = await failAdapter.healthCheck(
-      createSupabaseContext({ pat: 'sbp_super_secret_pat' }),
-    )
+    const failRes = await failAdapter.healthCheck(createSupabaseContext({ pat: 'sbp_super_secret_pat' }))
     assert.equal(failRes.ok, false)
     assert.match(failRes.details ?? '', /401/)
     assert.equal((failRes.details ?? '').includes('sbp_super_secret_pat'), false)
 
-    const missingSecretRes = await okAdapter.healthCheck(
-      createSupabaseContext({ pat: null }),
-    )
+    const missingSecretRes = await okAdapter.healthCheck(createSupabaseContext({ pat: null }))
     assert.equal(missingSecretRes.ok, false)
     assert.match(missingSecretRes.details ?? '', /supabase\.management_pat/)
   })
@@ -669,13 +635,24 @@ describe('Supabase revoke idempotency and cancellation (Step 4)', () => {
     const adapter = createSupabaseAdapter({ fetchFn: server.fetchFn })
     const results = await adapter.revokeAccess(
       [
-        { action: 'revoke', identifier: 'never-joined@tum-blockchain.com', currentRole: 'Developer', reason: 'Offboard' },
+        {
+          action: 'revoke',
+          identifier: 'never-joined@tum-blockchain.com',
+          currentRole: 'Developer',
+          reason: 'Offboard',
+        },
         { action: 'revoke', identifier: 'gone@tum-blockchain.com', currentRole: 'Developer', reason: 'Offboard' },
       ],
       createSupabaseContext(),
     )
-    assert.deepEqual(results.map((r) => r.outcome), ['skipped', 'skipped'])
-    assert.deepEqual(results.map((r) => r.code), ['absent', 'absent'])
+    assert.deepEqual(
+      results.map((r) => r.outcome),
+      ['skipped', 'skipped'],
+    )
+    assert.deepEqual(
+      results.map((r) => r.code),
+      ['absent', 'absent'],
+    )
   })
 
   test('passes the abort signal to the member lookup and the DELETE', async () => {
@@ -715,7 +692,10 @@ describe('Supabase owner protection on role changes', () => {
       members: [{ user_id: 'u-owner', email: 'owner@tum-blockchain.com', role_name: 'Owner' }],
     })
     const adapter = createSupabaseAdapter({ fetchFn: server.fetchFn })
-    const [result] = await adapter.grantAccess([update('owner@tum-blockchain.com', { externalId: 'u-owner' })], createSupabaseContext())
+    const [result] = await adapter.grantAccess(
+      [update('owner@tum-blockchain.com', { externalId: 'u-owner' })],
+      createSupabaseContext(),
+    )
     assert.equal(result.outcome, 'skipped')
     assert.equal(result.code, 'protected')
     assert.deepEqual(patches(server), [])
@@ -731,7 +711,13 @@ describe('Supabase owner protection on role changes', () => {
       ],
       createSupabaseContext(),
     )
-    assert.deepEqual(results.map((r) => [r.outcome, r.code]), [['skipped', 'protected'], ['skipped', 'protected']])
+    assert.deepEqual(
+      results.map((r) => [r.outcome, r.code]),
+      [
+        ['skipped', 'protected'],
+        ['skipped', 'protected'],
+      ],
+    )
     assert.deepEqual(patches(server), [])
   })
 })

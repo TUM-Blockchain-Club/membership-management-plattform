@@ -35,7 +35,12 @@ export async function decodeRgb(bytes: Uint8Array): Promise<RawImage> {
     if (info.width < MIN_EDGE || info.height < MIN_EDGE) {
       throw new PictureWallInputError('The picture is too small to process.')
     }
-    return { w: info.width, h: info.height, channels: 3, data: new Uint8Array(data.buffer, data.byteOffset, data.length) }
+    return {
+      w: info.width,
+      h: info.height,
+      channels: 3,
+      data: new Uint8Array(data.buffer, data.byteOffset, data.length),
+    }
   } catch (error) {
     if (error instanceof PictureWallInputError) throw error
     console.warn('[picture-wall] could not decode an image:', error instanceof Error ? error.message : 'unknown')
@@ -50,10 +55,14 @@ export async function resizeRaw(
   kernel: 'lanczos3' | 'cubic',
 ): Promise<RawImage> {
   if (image.w === w && image.h === h) return image
-  let pipeline = sharp(image.data, { raw: { width: image.w, height: image.h, channels: image.channels } }).resize(w, h, {
-    fit: 'fill',
-    kernel,
-  })
+  let pipeline = sharp(image.data, { raw: { width: image.w, height: image.h, channels: image.channels } }).resize(
+    w,
+    h,
+    {
+      fit: 'fill',
+      kernel,
+    },
+  )
   // sharp expands a one-channel image to three on raw output unless told otherwise
   if (image.channels === 1) pipeline = pipeline.toColourspace('b-w')
   const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true })

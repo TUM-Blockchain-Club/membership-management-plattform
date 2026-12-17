@@ -1,12 +1,6 @@
 import 'server-only'
 
-import {
-  ADAPTER_ID_PATTERN,
-  isValidAdapterId,
-  type AccessAdapter,
-  type AdapterId,
-  type AdapterMetadata,
-} from "./types"
+import { ADAPTER_ID_PATTERN, isValidAdapterId, type AccessAdapter, type AdapterId, type AdapterMetadata } from './types'
 
 export interface AdapterRegistry {
   register(adapter: AccessAdapter): void
@@ -22,14 +16,10 @@ export function createAdapterRegistry(): AdapterRegistry {
 
   const register = (adapter: AccessAdapter): void => {
     if (!isValidAdapterId(adapter.id)) {
-      throw new Error(
-        `Invalid adapter id "${adapter.id}": must match ${ADAPTER_ID_PATTERN.source}`,
-      )
+      throw new Error(`Invalid adapter id "${adapter.id}": must match ${ADAPTER_ID_PATTERN.source}`)
     }
     if (adapters.has(adapter.id)) {
-      throw new Error(
-        `Access provisioning adapter "${adapter.id}" is already registered`,
-      )
+      throw new Error(`Access provisioning adapter "${adapter.id}" is already registered`)
     }
     adapters.set(adapter.id, adapter)
   }
@@ -41,9 +31,7 @@ export function createAdapterRegistry(): AdapterRegistry {
   const require = (id: AdapterId): AccessAdapter => {
     const adapter = adapters.get(id)
     if (!adapter) {
-      throw new Error(
-        `Access provisioning adapter "${id}" is not registered`,
-      )
+      throw new Error(`Access provisioning adapter "${id}" is not registered`)
     }
     return adapter
   }

@@ -1,5 +1,4 @@
-import type { LinkAnalyticsSummary,LinkDefinition } from '@/lib/server/linkAnalytics'
-
+import type { LinkAnalyticsSummary, LinkDefinition } from '@/lib/server/linkAnalytics'
 
 export type MetadataFormState = {
   display_label: string
@@ -69,10 +68,7 @@ const emptyDailyBuckets = (windowDays: number) =>
     }
   })
 
-export const createEmptyLinkSummary = (
-  definition: LinkDefinition,
-  windowDays: number
-): LinkAnalyticsSummary => ({
+export const createEmptyLinkSummary = (definition: LinkDefinition, windowDays: number): LinkAnalyticsSummary => ({
   key: `${definition.year}/${definition.slug}`,
   url: `https://link.tum-blockchain.com/q/${definition.year}/${definition.slug}`,
   definition,

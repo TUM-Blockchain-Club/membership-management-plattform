@@ -1,6 +1,6 @@
-export type MemberRole = 'Core Member' | 'Ex-Core Member' | 'Board Member' | 'Guest';
+export type MemberRole = 'Core Member' | 'Ex-Core Member' | 'Board Member' | 'Guest'
 
-export type MemberStatus = 'Active' | 'Honorary' | 'Alumni' | 'Advisor' | 'Passive' | 'Kicked out' | 'Left';
+export type MemberStatus = 'Active' | 'Honorary' | 'Alumni' | 'Advisor' | 'Passive' | 'Kicked out' | 'Left'
 
 export type Department =
   | 'President'
@@ -11,9 +11,9 @@ export type Department =
   | 'External Relations'
   | 'Research'
   | 'Marketing'
-  | 'IT & Development';
+  | 'IT & Development'
 
-export type MerchSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL';
+export type MerchSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL'
 
 export type MemberPicture =
   | string
@@ -25,44 +25,44 @@ export type MemberPicture =
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export interface Member {
-  id: number;
-  created_at: string;
-  Name: string | null;
-  Role: MemberRole | string | null;
-  Status: MemberStatus | string | null;
-  Department: string | null;
-  'Project/Task': string | null;
-  'Area of Expertise': string | null;
-  Picture: MemberPicture;
-  Uni: string | null;
-  'Semester Joined': string | null;
-  Degree: string | null;
-  Phone: string | null;
-  'Private Email': string | null;
-  'TBC Email': string | null;
-  'University Email': string | null;
-  Linkedin: string | null;
-  GitHub: string | null;
-  Telegram: string | null;
-  Discord: string | null;
-  Instagram: string | null;
-  Twitter: string | null;
-  'Size Merch': MerchSize | string | null;
-  Batch?: string | number | null;
-  'Bachelor/Master'?: string | null;
-  UUID?: string | null;
-  degree_at_uni?: string | null;
-  highlight?: string | null;
-  nft_avatar?: string | null;
-  nft_consent?: boolean | null;
-  nickname?: string | null;
-  cc_interests?: string[] | null;
-  cc_study_programme?: string | null;
-  cc_already_know?: number[] | null;
-  cc_favourite_coffee?: string | null;
-  cc_favourite_spots?: string[] | null;
-  cc_fun_fact?: string | null;
-  cc_active?: boolean | null;
+  id: number
+  created_at: string
+  Name: string | null
+  Role: MemberRole | string | null
+  Status: MemberStatus | string | null
+  Department: string | null
+  'Project/Task': string | null
+  'Area of Expertise': string | null
+  Picture: MemberPicture
+  Uni: string | null
+  'Semester Joined': string | null
+  Degree: string | null
+  Phone: string | null
+  'Private Email': string | null
+  'TBC Email': string | null
+  'University Email': string | null
+  Linkedin: string | null
+  GitHub: string | null
+  Telegram: string | null
+  Discord: string | null
+  Instagram: string | null
+  Twitter: string | null
+  'Size Merch': MerchSize | string | null
+  Batch?: string | number | null
+  'Bachelor/Master'?: string | null
+  UUID?: string | null
+  degree_at_uni?: string | null
+  highlight?: string | null
+  nft_avatar?: string | null
+  nft_consent?: boolean | null
+  nickname?: string | null
+  cc_interests?: string[] | null
+  cc_study_programme?: string | null
+  cc_already_know?: number[] | null
+  cc_favourite_coffee?: string | null
+  cc_favourite_spots?: string[] | null
+  cc_fun_fact?: string | null
+  cc_active?: boolean | null
 }
 
 export interface CoffeeChatRound {
@@ -209,8 +209,7 @@ export interface Database {
       }
       cc_rounds: {
         Row: CoffeeChatRound & Record<string, unknown>
-        Insert: Pick<CoffeeChatRound, 'month'> &
-          Partial<Omit<CoffeeChatRound, 'month'>>
+        Insert: Pick<CoffeeChatRound, 'month'> & Partial<Omit<CoffeeChatRound, 'month'>>
         Update: Partial<Omit<CoffeeChatRound, 'id' | 'created_at'>>
         Relationships: []
       }
@@ -261,7 +260,9 @@ export interface Database {
       }
       newsletter_deliveries: {
         Row: NewsletterDelivery & Record<string, unknown>
-        Insert: Partial<Pick<NewsletterDelivery, 'id' | 'created_at' | 'updated_at' | 'delivery_type' | 'status' | 'event_summary'>> &
+        Insert: Partial<
+          Pick<NewsletterDelivery, 'id' | 'created_at' | 'updated_at' | 'delivery_type' | 'status' | 'event_summary'>
+        > &
           Pick<NewsletterDelivery, 'subject' | 'from_email' | 'recipient'> &
           Partial<Omit<NewsletterDelivery, 'id' | 'subject' | 'from_email' | 'recipient' | 'created_at' | 'updated_at'>>
         Update: Partial<Omit<NewsletterDelivery, 'id' | 'created_at' | 'updated_at'>>

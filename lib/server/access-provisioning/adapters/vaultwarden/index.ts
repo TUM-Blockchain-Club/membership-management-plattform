@@ -1,63 +1,89 @@
 import 'server-only'
 
-
-import { computeAccessDiff,normalizeIdentifier } from "../../diff"
+import { computeAccessDiff, normalizeIdentifier } from '../../diff'
 import type {
-AdapterRole,
-AccessAdapter,
-AccessDiff,
-AccessDiffItem,
-ActualAccessRecord,AdapterCapabilities,
-AdapterContext,
-AdapterHealthCheckResult,
-DesiredEntitlement,
-ProvisioningResult,
-SecretRequirement
-} from "../../types"
-import { VaultwardenFetchLike,VaultwardenMemberRole,VaultwardenPublicMember,VaultwardenPublicCollection } from './types'
-import { mapVaultwardenMemberTypeToRole,mapVaultwardenRoleToMemberType,mapVaultwardenMemberStatus,normalizeCollections,extractRequestedCollections,mergeCollections,resolveCollectionAssignmentForItem,isBitwardenCipherString,normalizeCollectionDesiredRole,deriveCollectionMemberRole,resolveMemberAccessAll,mapRawMemberToActualRecord,buildMemberLookupIndex,resolveMemberFromIndex,createProtectionChecker } from './mapping'
-import { VAULTWARDEN_SECRET_NAMES,VAULTWARDEN_ENV_VARS,VaultwardenApiClient,VaultwardenApiError,formatErrorDetails,resolveVaultwardenCredentials,createVaultwardenApiClient } from './client'
+  AdapterRole,
+  AccessAdapter,
+  AccessDiff,
+  AccessDiffItem,
+  ActualAccessRecord,
+  AdapterCapabilities,
+  AdapterContext,
+  AdapterHealthCheckResult,
+  DesiredEntitlement,
+  ProvisioningResult,
+  SecretRequirement,
+} from '../../types'
+import {
+  VaultwardenFetchLike,
+  VaultwardenMemberRole,
+  VaultwardenPublicMember,
+  VaultwardenPublicCollection,
+} from './types'
+import {
+  mapVaultwardenMemberTypeToRole,
+  mapVaultwardenRoleToMemberType,
+  mapVaultwardenMemberStatus,
+  normalizeCollections,
+  extractRequestedCollections,
+  mergeCollections,
+  resolveCollectionAssignmentForItem,
+  isBitwardenCipherString,
+  normalizeCollectionDesiredRole,
+  deriveCollectionMemberRole,
+  resolveMemberAccessAll,
+  mapRawMemberToActualRecord,
+  buildMemberLookupIndex,
+  resolveMemberFromIndex,
+  createProtectionChecker,
+} from './mapping'
+import {
+  VAULTWARDEN_SECRET_NAMES,
+  VAULTWARDEN_ENV_VARS,
+  VaultwardenApiClient,
+  VaultwardenApiError,
+  formatErrorDetails,
+  resolveVaultwardenCredentials,
+  createVaultwardenApiClient,
+} from './client'
 
-const VAULTWARDEN_ADAPTER_ID = "vaultwarden"
-const VAULTWARDEN_DISPLAY_NAME = "Vaultwarden (Role-Scoped Collections)"
+const VAULTWARDEN_ADAPTER_ID = 'vaultwarden'
+const VAULTWARDEN_DISPLAY_NAME = 'Vaultwarden (Role-Scoped Collections)'
 
 const VAULTWARDEN_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: VAULTWARDEN_SECRET_NAMES.baseUrl,
-    description:
-      "Base URL of the Vaultwarden/Bitwarden server (e.g. https://password.tum-blockchain.com)",
+    description: 'Base URL of the Vaultwarden/Bitwarden server (e.g. https://password.tum-blockchain.com)',
     envVar: VAULTWARDEN_ENV_VARS.baseUrl,
     required: true,
   },
   {
     name: VAULTWARDEN_SECRET_NAMES.clientId,
     description:
-      "Vaultwarden Personal API Key client_id (user.<user-uuid>, recommended for upstream dani-garcia/vaultwarden) or Bitwarden Organization API client_id (organization.<org-uuid>)",
+      'Vaultwarden Personal API Key client_id (user.<user-uuid>, recommended for upstream dani-garcia/vaultwarden) or Bitwarden Organization API client_id (organization.<org-uuid>)',
     envVar: VAULTWARDEN_ENV_VARS.clientId,
     required: true,
   },
   {
     name: VAULTWARDEN_SECRET_NAMES.clientSecret,
-    description: "Vaultwarden Personal API Key or Organization API client_secret",
+    description: 'Vaultwarden Personal API Key or Organization API client_secret',
     envVar: VAULTWARDEN_ENV_VARS.clientSecret,
     required: true,
   },
   {
     name: VAULTWARDEN_SECRET_NAMES.organizationId,
     description:
-      "Optional Vaultwarden Organization UUID (auto-discovered from /api/accounts/profile when using a user.<uuid> Personal API Key in a single-organization instance)",
+      'Optional Vaultwarden Organization UUID (auto-discovered from /api/accounts/profile when using a user.<uuid> Personal API Key in a single-organization instance)',
     envVar: VAULTWARDEN_ENV_VARS.organizationId,
     required: false,
   },
 ] as const
 
-const VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS = [
-  "it@tum-blockchain.com",
-] as const
+const VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS = ['it@tum-blockchain.com'] as const
 
-const VAULTWARDEN_DEFAULT_PROTECTED_ROLES = ["owner"] as const
+const VAULTWARDEN_DEFAULT_PROTECTED_ROLES = ['owner'] as const
 
-const VAULTWARDEN_APPROVAL_ROLES = new Set(["owner", "admin"])
+const VAULTWARDEN_APPROVAL_ROLES = new Set(['owner', 'admin'])
 
 export interface VaultwardenAdapterOptions {
   fetchFn?: VaultwardenFetchLike
@@ -96,16 +122,16 @@ interface VaultwardenRevokeCollectionOptions {
 
 // Organization member types from mapVaultwardenRoleToMemberType. Owner is protected and custom needs per-permission setup, so rules cannot assign either.
 const VAULTWARDEN_ROLES: readonly AdapterRole[] = [
-  { id: "user", label: "User", privileged: false },
-  { id: "manager", label: "Manager", privileged: true },
-  { id: "admin", label: "Admin", privileged: true },
+  { id: 'user', label: 'User', privileged: false },
+  { id: 'manager', label: 'Manager', privileged: true },
+  { id: 'admin', label: 'Admin', privileged: true },
 ]
 
 // Collection access levels from normalizeCollectionDesiredRole.
 const VAULTWARDEN_COLLECTION_ROLES: readonly AdapterRole[] = [
-  { id: "member", label: "Can use", privileged: false },
-  { id: "read_only", label: "View only", privileged: false },
-  { id: "manage", label: "Can manage", privileged: true },
+  { id: 'member', label: 'Can use', privileged: false },
+  { id: 'read_only', label: 'View only', privileged: false },
+  { id: 'manage', label: 'Can manage', privileged: true },
 ]
 
 export interface VaultwardenCollectionAdapterConfig {
@@ -127,10 +153,7 @@ export interface VaultwardenCollectionAdapterConfig {
   includeAccessAllMembers?: boolean
   now?: () => Date
   requiresApproval?: (item: AccessDiffItem) => boolean
-  extraHealthCheck?: (
-    ctx: AdapterContext,
-    collectionId: string,
-  ) => Promise<AdapterHealthCheckResult | null>
+  extraHealthCheck?: (ctx: AdapterContext, collectionId: string) => Promise<AdapterHealthCheckResult | null>
 }
 
 const VAULTWARDEN_CAPABILITIES: AdapterCapabilities = {
@@ -156,7 +179,7 @@ async function listCollectionMembersWithClient(
 ): Promise<ActualAccessRecord[]> {
   const normalizedCollectionId = collectionId.trim()
   if (!normalizedCollectionId) {
-    throw new Error("Vaultwarden collectionId must be non-empty.")
+    throw new Error('Vaultwarden collectionId must be non-empty.')
   }
 
   const includeAccessAll = options.includeAccessAllMembers ?? true
@@ -165,22 +188,16 @@ async function listCollectionMembersWithClient(
 
   for (const member of members) {
     const normalizedCollections = normalizeCollections(member.collections)
-    const explicitEntry = normalizedCollections.find(
-      (col) => col.id === normalizedCollectionId,
-    )
-    const hasAccessViaAccessAll =
-      !explicitEntry && includeAccessAll && resolveMemberAccessAll(member)
+    const explicitEntry = normalizedCollections.find((col) => col.id === normalizedCollectionId)
+    const hasAccessViaAccessAll = !explicitEntry && includeAccessAll && resolveMemberAccessAll(member)
 
     if (!explicitEntry && !hasAccessViaAccessAll) {
       continue
     }
 
-    const id = typeof member.id === "string" ? member.id.trim() : ""
-    const email =
-      typeof member.email === "string" && member.email.trim()
-        ? member.email.trim()
-        : undefined
-    const externalId = id || email || ""
+    const id = typeof member.id === 'string' ? member.id.trim() : ''
+    const email = typeof member.email === 'string' && member.email.trim() ? member.email.trim() : undefined
+    const externalId = id || email || ''
     if (!externalId) {
       continue
     }
@@ -217,7 +234,7 @@ async function grantCollectionAccessWithClient(
 
   const normalizedCollectionId = collectionId.trim()
   if (!normalizedCollectionId) {
-    throw new Error("Vaultwarden collectionId must be non-empty.")
+    throw new Error('Vaultwarden collectionId must be non-empty.')
   }
 
   if (ctx.dryRun) {
@@ -225,15 +242,12 @@ async function grantCollectionAccessWithClient(
       adapterId,
       action: item.action,
       identifier: item.identifier,
-      outcome: "skipped",
+      outcome: 'skipped',
       details: `Dry-run mode enabled; no Vaultwarden collection "${normalizedCollectionId}" grants performed.`,
     }))
   }
 
-  const defaultInviteType = mapVaultwardenRoleToMemberType(
-    options.defaultMemberRole ?? "user",
-    2,
-  )
+  const defaultInviteType = mapVaultwardenRoleToMemberType(options.defaultMemberRole ?? 'user', 2)
   const isProtected = createProtectionChecker(
     options.protectedIdentifiers ?? VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS,
     options.protectedRoles ?? VAULTWARDEN_DEFAULT_PROTECTED_ROLES,
@@ -249,66 +263,47 @@ async function grantCollectionAccessWithClient(
         adapterId,
         action: item.action,
         identifier: item.identifier,
-        outcome: "failed",
-        details: "Missing email identifier for Vaultwarden collection grant.",
+        outcome: 'failed',
+        details: 'Missing email identifier for Vaultwarden collection grant.',
       })
       continue
     }
 
-    const targetAssignment = resolveCollectionAssignmentForItem(
-      normalizedCollectionId,
-      item,
-      {
-        readOnly: options.readOnly,
-        hidePasswords: options.hidePasswords,
-        manage: options.manage,
-      },
-    )
+    const targetAssignment = resolveCollectionAssignmentForItem(normalizedCollectionId, item, {
+      readOnly: options.readOnly,
+      hidePasswords: options.hidePasswords,
+      manage: options.manage,
+    })
 
     try {
       const existingMember = resolveMemberFromIndex(index, item)
 
       // Re-checked at write time against the live member: a protected account's
       // access level on the collection is changed by hand.
-      if (
-        item.action === "update" &&
-        isProtected(item.identifier, item.currentRole, existingMember)
-      ) {
+      if (item.action === 'update' && isProtected(item.identifier, item.currentRole, existingMember)) {
         results.push({
           adapterId,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          code: "protected",
+          outcome: 'skipped',
+          code: 'protected',
           details: `Refused: "${item.identifier}" is a protected Vaultwarden member or role; its access is changed by hand.`,
         })
         continue
       }
 
       if (existingMember) {
-        const currentCollections = normalizeCollections(
-          existingMember.collections,
-        )
-        const updatedCollections = mergeCollections(currentCollections, [
-          targetAssignment,
-        ])
+        const currentCollections = normalizeCollections(existingMember.collections)
+        const updatedCollections = mergeCollections(currentCollections, [targetAssignment])
         const payload = {
           type: existingMember.type,
           accessAll: resolveMemberAccessAll(existingMember),
           collections: updatedCollections,
-          ...(Array.isArray(existingMember.groups)
-            ? { groups: existingMember.groups }
-            : {}),
-          ...(existingMember.externalId !== undefined
-            ? { externalId: existingMember.externalId }
-            : {}),
+          ...(Array.isArray(existingMember.groups) ? { groups: existingMember.groups } : {}),
+          ...(existingMember.externalId !== undefined ? { externalId: existingMember.externalId } : {}),
         }
 
-        const updated = await client.updateMember(
-          ctx,
-          existingMember.id,
-          payload,
-        )
+        const updated = await client.updateMember(ctx, existingMember.id, payload)
         const nextMember: VaultwardenPublicMember = updated ?? {
           ...existingMember,
           collections: updatedCollections,
@@ -320,7 +315,7 @@ async function grantCollectionAccessWithClient(
           adapterId,
           action: item.action,
           identifier: item.identifier,
-          outcome: "applied",
+          outcome: 'applied',
           details: `Granted Vaultwarden collection "${normalizedCollectionId}" to "${existingMember.email}" (${existingMember.id}) while preserving ${Math.max(0, updatedCollections.length - 1)} other collection(s).`,
         })
       } else {
@@ -331,7 +326,7 @@ async function grantCollectionAccessWithClient(
           collections: [targetAssignment],
         }
         const created = await client.inviteMember(ctx, invitePayload)
-        if (created && typeof created.id === "string" && created.id.trim()) {
+        if (created && typeof created.id === 'string' && created.id.trim()) {
           index.byId.set(created.id.trim(), created)
           index.byEmail.set(normalizeIdentifier(email), created)
         }
@@ -340,13 +335,13 @@ async function grantCollectionAccessWithClient(
           adapterId,
           action: item.action,
           identifier: item.identifier,
-          outcome: "applied",
+          outcome: 'applied',
           details: `Invited "${email}" to Vaultwarden organization with collection "${normalizedCollectionId}".`,
         })
       }
     } catch (err) {
       const message = formatErrorDetails(err)
-      ctx.logger?.error("Failed to grant Vaultwarden collection access", {
+      ctx.logger?.error('Failed to grant Vaultwarden collection access', {
         adapterId,
         collectionId: normalizedCollectionId,
         identifier: item.identifier,
@@ -356,7 +351,7 @@ async function grantCollectionAccessWithClient(
         adapterId,
         action: item.action,
         identifier: item.identifier,
-        outcome: "failed",
+        outcome: 'failed',
         details: message,
       })
     }
@@ -379,7 +374,7 @@ async function revokeCollectionAccessWithClient(
 
   const normalizedCollectionId = collectionId.trim()
   if (!normalizedCollectionId) {
-    throw new Error("Vaultwarden collectionId must be non-empty.")
+    throw new Error('Vaultwarden collectionId must be non-empty.')
   }
 
   if (ctx.dryRun) {
@@ -387,7 +382,7 @@ async function revokeCollectionAccessWithClient(
       adapterId,
       action: item.action,
       identifier: item.identifier,
-      outcome: "skipped",
+      outcome: 'skipped',
       details: `Dry-run mode enabled; no Vaultwarden collection "${normalizedCollectionId}" revocations performed.`,
     }))
   }
@@ -407,7 +402,7 @@ async function revokeCollectionAccessWithClient(
         adapterId,
         action: item.action,
         identifier: item.identifier,
-        outcome: "skipped",
+        outcome: 'skipped',
         details: `Skipped Vaultwarden collection "${normalizedCollectionId}" revocation for protected account or role (${item.currentRole ?? item.identifier}).`,
       })
       continue
@@ -421,8 +416,8 @@ async function revokeCollectionAccessWithClient(
           adapterId,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          code: "absent",
+          outcome: 'skipped',
+          code: 'absent',
           details: `"${item.identifier}" is not a member of the Vaultwarden organization, so it has no access to collection "${normalizedCollectionId}".`,
         })
         continue
@@ -433,18 +428,14 @@ async function revokeCollectionAccessWithClient(
           adapterId,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
+          outcome: 'skipped',
           details: `Skipped Vaultwarden collection "${normalizedCollectionId}" revocation for protected account or role (${mapVaultwardenMemberTypeToRole(existingMember.type)}).`,
         })
         continue
       }
 
-      const currentCollections = normalizeCollections(
-        existingMember.collections,
-      )
-      const hadExplicitCollection = currentCollections.some(
-        (col) => col.id === normalizedCollectionId,
-      )
+      const currentCollections = normalizeCollections(existingMember.collections)
+      const hadExplicitCollection = currentCollections.some((col) => col.id === normalizedCollectionId)
 
       if (!hadExplicitCollection) {
         if (resolveMemberAccessAll(existingMember)) {
@@ -452,7 +443,7 @@ async function revokeCollectionAccessWithClient(
             adapterId,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: `Member "${existingMember.email}" has org-wide accessAll=true in Vaultwarden; cannot revoke collection "${normalizedCollectionId}" individually without modifying org-wide accessAll.`,
           })
         } else {
@@ -460,27 +451,21 @@ async function revokeCollectionAccessWithClient(
             adapterId,
             action: item.action,
             identifier: item.identifier,
-            outcome: "skipped",
-            code: "absent",
+            outcome: 'skipped',
+            code: 'absent',
             details: `Member "${existingMember.email}" does not hold Vaultwarden collection "${normalizedCollectionId}"; nothing to revoke.`,
           })
         }
         continue
       }
 
-      const remainingCollections = currentCollections.filter(
-        (col) => col.id !== normalizedCollectionId,
-      )
+      const remainingCollections = currentCollections.filter((col) => col.id !== normalizedCollectionId)
       const payload = {
         type: existingMember.type,
         accessAll: resolveMemberAccessAll(existingMember),
         collections: remainingCollections,
-        ...(Array.isArray(existingMember.groups)
-          ? { groups: existingMember.groups }
-          : {}),
-        ...(existingMember.externalId !== undefined
-          ? { externalId: existingMember.externalId }
-          : {}),
+        ...(Array.isArray(existingMember.groups) ? { groups: existingMember.groups } : {}),
+        ...(existingMember.externalId !== undefined ? { externalId: existingMember.externalId } : {}),
       }
 
       const updated = await client.updateMember(ctx, existingMember.id, payload)
@@ -495,12 +480,12 @@ async function revokeCollectionAccessWithClient(
         adapterId,
         action: item.action,
         identifier: item.identifier,
-        outcome: "applied",
+        outcome: 'applied',
         details: `Removed Vaultwarden collection "${normalizedCollectionId}" from "${existingMember.email}" (${existingMember.id}) while preserving ${remainingCollections.length} other collection(s).`,
       })
     } catch (err) {
       const message = formatErrorDetails(err)
-      ctx.logger?.error("Failed to revoke Vaultwarden collection access", {
+      ctx.logger?.error('Failed to revoke Vaultwarden collection access', {
         adapterId,
         collectionId: normalizedCollectionId,
         identifier: item.identifier,
@@ -510,7 +495,7 @@ async function revokeCollectionAccessWithClient(
         adapterId,
         action: item.action,
         identifier: item.identifier,
-        outcome: "failed",
+        outcome: 'failed',
         details: message,
       })
     }
@@ -563,13 +548,7 @@ export async function grantCollectionAccess(
     fetchFn: options.fetchFn,
     now: options.now,
   })
-  return grantCollectionAccessWithClient(
-    client,
-    collectionId,
-    items,
-    ctx,
-    options,
-  )
+  return grantCollectionAccessWithClient(client, collectionId, items, ctx, options)
 }
 
 /**
@@ -586,30 +565,20 @@ export async function revokeCollectionAccess(
     fetchFn: options.fetchFn,
     now: options.now,
   })
-  return revokeCollectionAccessWithClient(
-    client,
-    collectionId,
-    items,
-    ctx,
-    options,
-  )
+  return revokeCollectionAccessWithClient(client, collectionId, items, ctx, options)
 }
 
 /**
  * Reusable factory for any shared-account service whose credentials live in a dedicated
  * Vaultwarden collection (e.g. Vercel Pro 1-seat shared login, United Domains, etc.).
  */
-export function createVaultwardenCollectionAdapter(
-  config: VaultwardenCollectionAdapterConfig,
-): AccessAdapter {
+export function createVaultwardenCollectionAdapter(config: VaultwardenCollectionAdapterConfig): AccessAdapter {
   const client = createVaultwardenApiClient({
     fetchFn: config.fetchFn,
     now: config.now,
   })
-  const protectedIdentifiers =
-    config.protectedIdentifiers ?? VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS
-  const protectedRoles =
-    config.protectedRoles ?? VAULTWARDEN_DEFAULT_PROTECTED_ROLES
+  const protectedIdentifiers = config.protectedIdentifiers ?? VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS
+  const protectedRoles = config.protectedRoles ?? VAULTWARDEN_DEFAULT_PROTECTED_ROLES
   const now = config.now ?? (() => new Date())
 
   const requiredSecrets: readonly SecretRequirement[] = [
@@ -619,24 +588,17 @@ export function createVaultwardenCollectionAdapter(
       description:
         config.collectionIdDescription ??
         `Vaultwarden collection UUID granting shared access for ${config.displayName}`,
-      ...(config.collectionIdEnvVar
-        ? { envVar: config.collectionIdEnvVar }
-        : {}),
+      ...(config.collectionIdEnvVar ? { envVar: config.collectionIdEnvVar } : {}),
       required: true,
     },
     ...(config.extraSecrets ?? []),
   ]
 
   const resolveCollectionId = async (ctx: AdapterContext): Promise<string> => {
-    const raw = await ctx.secrets.requireSecret(
-      config.collectionIdSecretName,
-      config.collectionIdEnvVar,
-    )
+    const raw = await ctx.secrets.requireSecret(config.collectionIdSecretName, config.collectionIdEnvVar)
     const trimmed = raw.trim()
     if (!trimmed) {
-      throw new Error(
-        `Secret "${config.collectionIdSecretName}" must be a non-empty Vaultwarden collection ID.`,
-      )
+      throw new Error(`Secret "${config.collectionIdSecretName}" must be a non-empty Vaultwarden collection ID.`)
     }
     return trimmed
   }
@@ -644,21 +606,18 @@ export function createVaultwardenCollectionAdapter(
   const adapter: AccessAdapter = {
     id: config.id,
     displayName: config.displayName,
-    mode: "automated",
-    identityKey: "email",
+    mode: 'automated',
+    identityKey: 'email',
     requiredSecrets,
     capabilities: VAULTWARDEN_CAPABILITIES,
     roles: config.roles ?? VAULTWARDEN_COLLECTION_ROLES,
 
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
       const collectionId = await resolveCollectionId(ctx)
-      const records = await listCollectionMembersWithClient(
-        client,
-        collectionId,
-        ctx,
-        { includeAccessAllMembers: config.includeAccessAllMembers },
-      )
-      ctx.logger?.info("Listed Vaultwarden collection members", {
+      const records = await listCollectionMembersWithClient(client, collectionId, ctx, {
+        includeAccessAllMembers: config.includeAccessAllMembers,
+      })
+      ctx.logger?.info('Listed Vaultwarden collection members', {
         adapterId: config.id,
         collectionId,
         memberCount: records.length,
@@ -666,10 +625,7 @@ export function createVaultwardenCollectionAdapter(
       return records
     },
 
-    async dryRunDiff(
-      desired: DesiredEntitlement[],
-      ctx: AdapterContext,
-    ): Promise<AccessDiff> {
+    async dryRunDiff(desired: DesiredEntitlement[], ctx: AdapterContext): Promise<AccessDiff> {
       const actual = await adapter.listAccess(ctx)
       const normalizedDesired = desired.map((entry) => ({
         ...entry,
@@ -688,10 +644,7 @@ export function createVaultwardenCollectionAdapter(
       })
     },
 
-    async grantAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async grantAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -700,7 +653,7 @@ export function createVaultwardenCollectionAdapter(
           adapterId: config.id,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
+          outcome: 'skipped',
           details: `Dry-run mode enabled; no ${config.displayName} Vaultwarden collection grants performed.`,
         }))
       }
@@ -715,10 +668,7 @@ export function createVaultwardenCollectionAdapter(
       })
     },
 
-    async revokeAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async revokeAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -727,7 +677,7 @@ export function createVaultwardenCollectionAdapter(
           adapterId: config.id,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
+          outcome: 'skipped',
           details: `Dry-run mode enabled; no ${config.displayName} Vaultwarden collection revocations performed.`,
         }))
       }
@@ -759,9 +709,7 @@ export function createVaultwardenCollectionAdapter(
           if (extra) {
             return {
               ok: extra.ok,
-              details: extra.details
-                ? `${baseDetails} ${extra.details}`
-                : baseDetails,
+              details: extra.details ? `${baseDetails} ${extra.details}` : baseDetails,
             }
           }
         }
@@ -782,56 +730,38 @@ export function createVaultwardenCollectionAdapter(
   return adapter
 }
 
-export function createVaultwardenAdapter(
-  options: VaultwardenAdapterOptions = {},
-): AccessAdapter {
+export function createVaultwardenAdapter(options: VaultwardenAdapterOptions = {}): AccessAdapter {
   const client = createVaultwardenApiClient({
     fetchFn: options.fetchFn,
     now: options.now,
   })
-  const protectedIdentifiers =
-    options.protectedIdentifiers ?? VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS
-  const protectedRoles =
-    options.protectedRoles ?? VAULTWARDEN_DEFAULT_PROTECTED_ROLES
-  const defaultMemberType = mapVaultwardenRoleToMemberType(
-    options.defaultMemberRole ?? "user",
-    2,
-  )
+  const protectedIdentifiers = options.protectedIdentifiers ?? VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS
+  const protectedRoles = options.protectedRoles ?? VAULTWARDEN_DEFAULT_PROTECTED_ROLES
+  const defaultMemberType = mapVaultwardenRoleToMemberType(options.defaultMemberRole ?? 'user', 2)
   const now = options.now ?? (() => new Date())
-  const isProtected = createProtectionChecker(
-    protectedIdentifiers,
-    protectedRoles,
-  )
+  const isProtected = createProtectionChecker(protectedIdentifiers, protectedRoles)
 
   const adapter: AccessAdapter = {
     id: VAULTWARDEN_ADAPTER_ID,
     displayName: VAULTWARDEN_DISPLAY_NAME,
-    mode: "automated",
-    identityKey: "email",
+    mode: 'automated',
+    identityKey: 'email',
     requiredSecrets: VAULTWARDEN_REQUIRED_SECRETS,
     capabilities: VAULTWARDEN_CAPABILITIES,
     roles: VAULTWARDEN_ROLES,
-    ruleMetadataLists: ["collections"],
+    ruleMetadataLists: ['collections'],
 
     async listResources(ctx, resourceOptions = {}) {
       const [collections, rawMembers] = await Promise.all([
         listCollectionsWithClient(client, ctx),
-        resourceOptions.includeMembers
-          ? client.listRawMembers(ctx)
-          : Promise.resolve(null),
+        resourceOptions.includeMembers ? client.listRawMembers(ctx) : Promise.resolve(null),
       ])
 
-      const membersByCollection = new Map<
-        string,
-        { identifier: string; role?: string }[]
-      >()
+      const membersByCollection = new Map<string, { identifier: string; role?: string }[]>()
       if (rawMembers) {
         for (const member of rawMembers) {
-          if (mapVaultwardenMemberStatus(member.status) === "inactive") continue
-          const email =
-            typeof member.email === "string"
-              ? normalizeIdentifier(member.email)
-              : ""
+          if (mapVaultwardenMemberStatus(member.status) === 'inactive') continue
+          const email = typeof member.email === 'string' ? normalizeIdentifier(member.email) : ''
           if (!email) continue
           for (const col of normalizeCollections(member.collections)) {
             const colKey = col.id.toLowerCase()
@@ -847,17 +777,13 @@ export function createVaultwardenAdapter(
 
       const resources = []
       for (const col of collections) {
-        const key = typeof col.id === "string" ? col.id.trim() : ""
+        const key = typeof col.id === 'string' ? col.id.trim() : ''
         if (!key) continue
-        const rawName = typeof col.name === "string" ? col.name.trim() : ""
-        const externalId =
-          typeof col.externalId === "string" ? col.externalId.trim() : ""
-        const plaintextName =
-          rawName && !isBitwardenCipherString(rawName) ? rawName : null
+        const rawName = typeof col.name === 'string' ? col.name.trim() : ''
+        const externalId = typeof col.externalId === 'string' ? col.externalId.trim() : ''
+        const plaintextName = rawName && !isBitwardenCipherString(rawName) ? rawName : null
         const name = plaintextName ?? (externalId || null)
-        const members = rawMembers
-          ? (membersByCollection.get(key.toLowerCase()) ?? [])
-          : undefined
+        const members = rawMembers ? (membersByCollection.get(key.toLowerCase()) ?? []) : undefined
         resources.push({
           key,
           name,
@@ -867,7 +793,7 @@ export function createVaultwardenAdapter(
         })
       }
 
-      return { kind: "collection" as const, resources }
+      return { kind: 'collection' as const, resources }
     },
 
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
@@ -881,7 +807,7 @@ export function createVaultwardenAdapter(
         }
       }
 
-      ctx.logger?.info("Listed Vaultwarden organization members", {
+      ctx.logger?.info('Listed Vaultwarden organization members', {
         adapterId: VAULTWARDEN_ADAPTER_ID,
         memberCount: records.length,
       })
@@ -889,10 +815,7 @@ export function createVaultwardenAdapter(
       return records
     },
 
-    async dryRunDiff(
-      desired: DesiredEntitlement[],
-      ctx: AdapterContext,
-    ): Promise<AccessDiff> {
+    async dryRunDiff(desired: DesiredEntitlement[], ctx: AdapterContext): Promise<AccessDiff> {
       const actual = await adapter.listAccess(ctx)
       const diff = computeAccessDiff({
         adapterId: VAULTWARDEN_ADAPTER_ID,
@@ -905,20 +828,16 @@ export function createVaultwardenAdapter(
         now,
         requiresApproval: (item: AccessDiffItem) => {
           if (
-            (item.action === "grant" || item.action === "update") &&
+            (item.action === 'grant' || item.action === 'update') &&
             item.desiredRole &&
-            VAULTWARDEN_APPROVAL_ROLES.has(
-              normalizeIdentifier(item.desiredRole),
-            )
+            VAULTWARDEN_APPROVAL_ROLES.has(normalizeIdentifier(item.desiredRole))
           ) {
             return true
           }
           if (
-            item.action === "revoke" &&
+            item.action === 'revoke' &&
             item.currentRole &&
-            VAULTWARDEN_APPROVAL_ROLES.has(
-              normalizeIdentifier(item.currentRole),
-            )
+            VAULTWARDEN_APPROVAL_ROLES.has(normalizeIdentifier(item.currentRole))
           ) {
             return true
           }
@@ -931,18 +850,14 @@ export function createVaultwardenAdapter(
       // plans an update rather than appearing unchanged.
       const actualByEmail = new Map<string, ActualAccessRecord>()
       for (const record of actual) {
-        if (record.status === "inactive") continue
+        if (record.status === 'inactive') continue
         const key = normalizeIdentifier(record.email ?? record.externalId)
         if (key) actualByEmail.set(key, record)
       }
       const alreadyActioned = new Set(
-        [...diff.toGrant, ...diff.toUpdate, ...diff.toRevoke].map((item) =>
-          normalizeIdentifier(item.identifier),
-        ),
+        [...diff.toGrant, ...diff.toUpdate, ...diff.toRevoke].map((item) => normalizeIdentifier(item.identifier)),
       )
-      const protectedSkipped = new Set(
-        diff.protectedSkipped.map(normalizeIdentifier),
-      )
+      const protectedSkipped = new Set(diff.protectedSkipped.map(normalizeIdentifier))
       for (const entry of desired) {
         const email = normalizeIdentifier(entry.email)
         if (!email || alreadyActioned.has(email) || protectedSkipped.has(email)) {
@@ -955,23 +870,17 @@ export function createVaultwardenAdapter(
         const rawMember = record.raw as VaultwardenPublicMember | undefined
         if (isProtected(email, record.role, rawMember)) continue
         if (rawMember && resolveMemberAccessAll(rawMember)) continue
-        const currentIds = new Set(
-          normalizeCollections(rawMember?.collections).map((col) =>
-            col.id.toLowerCase(),
-          ),
-        )
-        const missing = requested.filter(
-          (col) => !currentIds.has(col.id.toLowerCase()),
-        )
+        const currentIds = new Set(normalizeCollections(rawMember?.collections).map((col) => col.id.toLowerCase()))
+        const missing = requested.filter((col) => !currentIds.has(col.id.toLowerCase()))
         if (missing.length === 0) continue
         diff.toUpdate.push({
-          action: "update",
+          action: 'update',
           memberId: entry.memberId,
           identifier: email,
           externalId: record.externalId,
           currentRole: record.role,
           desiredRole: entry.targetRole,
-          reason: `Add ${missing.length} Vaultwarden ${missing.length === 1 ? "collection" : "collections"}`,
+          reason: `Add ${missing.length} Vaultwarden ${missing.length === 1 ? 'collection' : 'collections'}`,
           requiresApproval: false,
           metadata: {
             ...(entry.metadata ?? {}),
@@ -984,10 +893,7 @@ export function createVaultwardenAdapter(
       return diff
     },
 
-    async grantAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async grantAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -997,9 +903,8 @@ export function createVaultwardenAdapter(
           adapterId: VAULTWARDEN_ADAPTER_ID,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details:
-            "Dry-run mode enabled; no Vaultwarden organization member changes performed.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no Vaultwarden organization member changes performed.',
         }))
       }
 
@@ -1014,18 +919,15 @@ export function createVaultwardenAdapter(
             adapterId: VAULTWARDEN_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
-            details: "Missing email identifier for Vaultwarden member grant.",
+            outcome: 'failed',
+            details: 'Missing email identifier for Vaultwarden member grant.',
           })
           continue
         }
 
         const requestedCollections = extractRequestedCollections(item.metadata)
         const replaceCollections = item.metadata?.replaceCollections === true
-        const requestedAccessAll =
-          typeof item.metadata?.accessAll === "boolean"
-            ? item.metadata.accessAll
-            : undefined
+        const requestedAccessAll = typeof item.metadata?.accessAll === 'boolean' ? item.metadata.accessAll : undefined
 
         try {
           const existingMember = resolveMemberFromIndex(index, item)
@@ -1034,58 +936,42 @@ export function createVaultwardenAdapter(
               adapterId: VAULTWARDEN_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
-              code: "protected",
+              outcome: 'skipped',
+              code: 'protected',
               details: `Refused: "${item.identifier}" is a protected Vaultwarden member or role (${role}); its role is changed by hand.`,
             })
 
           // Re-checked at write time against the live member, not only in the diff:
           // the plan may be old, and a demoted owner cannot be restored by the automation.
-          if (
-            item.action === "update" &&
-            isProtected(item.identifier, item.currentRole, existingMember)
-          ) {
+          if (item.action === 'update' && isProtected(item.identifier, item.currentRole, existingMember)) {
             refuseProtected(
               existingMember
                 ? mapVaultwardenMemberTypeToRole(existingMember.type)
-                : item.currentRole ?? item.identifier,
+                : (item.currentRole ?? item.identifier),
             )
             continue
           }
 
           if (existingMember) {
-            const currentCollections = normalizeCollections(
-              existingMember.collections,
-            )
+            const currentCollections = normalizeCollections(existingMember.collections)
             const nextCollections = replaceCollections
               ? requestedCollections
               : mergeCollections(currentCollections, requestedCollections)
             const nextType = item.desiredRole
-              ? mapVaultwardenRoleToMemberType(
-                  item.desiredRole,
-                  existingMember.type,
-                )
+              ? mapVaultwardenRoleToMemberType(item.desiredRole, existingMember.type)
               : existingMember.type
-            if (
-              nextType !== existingMember.type &&
-              isProtected(item.identifier, item.currentRole, existingMember)
-            ) {
+            if (nextType !== existingMember.type && isProtected(item.identifier, item.currentRole, existingMember)) {
               refuseProtected(mapVaultwardenMemberTypeToRole(existingMember.type))
               continue
             }
-            const nextAccessAll =
-              requestedAccessAll ?? resolveMemberAccessAll(existingMember)
+            const nextAccessAll = requestedAccessAll ?? resolveMemberAccessAll(existingMember)
 
             const updated = await client.updateMember(ctx, existingMember.id, {
               type: nextType,
               accessAll: nextAccessAll,
               collections: nextCollections,
-              ...(Array.isArray(existingMember.groups)
-                ? { groups: existingMember.groups }
-                : {}),
-              ...(existingMember.externalId !== undefined
-                ? { externalId: existingMember.externalId }
-                : {}),
+              ...(Array.isArray(existingMember.groups) ? { groups: existingMember.groups } : {}),
+              ...(existingMember.externalId !== undefined ? { externalId: existingMember.externalId } : {}),
             })
 
             const nextMember: VaultwardenPublicMember = updated ?? {
@@ -1095,24 +981,18 @@ export function createVaultwardenAdapter(
               collections: nextCollections,
             }
             index.byId.set(existingMember.id, nextMember)
-            index.byEmail.set(
-              normalizeIdentifier(existingMember.email),
-              nextMember,
-            )
+            index.byEmail.set(normalizeIdentifier(existingMember.email), nextMember)
 
             results.push({
               adapterId: VAULTWARDEN_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "applied",
+              outcome: 'applied',
               details: `Updated Vaultwarden member "${existingMember.email}" (${existingMember.id}) role to ${mapVaultwardenMemberTypeToRole(nextType)} with ${nextCollections.length} collection(s).`,
             })
           } else {
             const inviteType = item.desiredRole
-              ? mapVaultwardenRoleToMemberType(
-                  item.desiredRole,
-                  defaultMemberType,
-                )
+              ? mapVaultwardenRoleToMemberType(item.desiredRole, defaultMemberType)
               : defaultMemberType
             const created = await client.inviteMember(ctx, {
               email,
@@ -1121,7 +1001,7 @@ export function createVaultwardenAdapter(
               collections: requestedCollections,
             })
 
-            if (created && typeof created.id === "string" && created.id.trim()) {
+            if (created && typeof created.id === 'string' && created.id.trim()) {
               index.byId.set(created.id.trim(), created)
               index.byEmail.set(normalizeIdentifier(email), created)
             }
@@ -1130,13 +1010,13 @@ export function createVaultwardenAdapter(
               adapterId: VAULTWARDEN_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "applied",
+              outcome: 'applied',
               details: `Invited "${email}" to Vaultwarden organization with role ${mapVaultwardenMemberTypeToRole(inviteType)} and ${requestedCollections.length} collection(s).`,
             })
           }
         } catch (err) {
           const message = formatErrorDetails(err)
-          ctx.logger?.error("Failed to grant/update Vaultwarden member", {
+          ctx.logger?.error('Failed to grant/update Vaultwarden member', {
             adapterId: VAULTWARDEN_ADAPTER_ID,
             identifier: item.identifier,
             action: item.action,
@@ -1146,7 +1026,7 @@ export function createVaultwardenAdapter(
             adapterId: VAULTWARDEN_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: message,
           })
         }
@@ -1155,10 +1035,7 @@ export function createVaultwardenAdapter(
       return results
     },
 
-    async revokeAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async revokeAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -1168,9 +1045,8 @@ export function createVaultwardenAdapter(
           adapterId: VAULTWARDEN_ADAPTER_ID,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details:
-            "Dry-run mode enabled; no Vaultwarden organization member revocations performed.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no Vaultwarden organization member revocations performed.',
         }))
       }
 
@@ -1195,7 +1071,7 @@ export function createVaultwardenAdapter(
             adapterId: VAULTWARDEN_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "skipped",
+            outcome: 'skipped',
             details: `Skipped revocation of protected Vaultwarden member or role (${item.currentRole ?? item.identifier}).`,
           })
           continue
@@ -1211,15 +1087,12 @@ export function createVaultwardenAdapter(
             memberId = resolvedMember?.id?.trim()
           }
 
-          if (
-            resolvedMember &&
-            isProtected(item.identifier, item.currentRole, resolvedMember)
-          ) {
+          if (resolvedMember && isProtected(item.identifier, item.currentRole, resolvedMember)) {
             results.push({
               adapterId: VAULTWARDEN_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
+              outcome: 'skipped',
               details: `Skipped revocation of protected Vaultwarden member or role (${mapVaultwardenMemberTypeToRole(resolvedMember.type)}).`,
             })
             continue
@@ -1232,8 +1105,8 @@ export function createVaultwardenAdapter(
               adapterId: VAULTWARDEN_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
-              code: "absent",
+              outcome: 'skipped',
+              code: 'absent',
               details: `"${item.identifier}" is not a member of the Vaultwarden organization.`,
             })
             continue
@@ -1247,8 +1120,8 @@ export function createVaultwardenAdapter(
               adapterId: VAULTWARDEN_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
-              code: "absent",
+              outcome: 'skipped',
+              code: 'absent',
               details: `"${item.identifier}" was already removed from the Vaultwarden organization.`,
             })
             continue
@@ -1258,12 +1131,12 @@ export function createVaultwardenAdapter(
             adapterId: VAULTWARDEN_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "applied",
+            outcome: 'applied',
             details: `Revoked Vaultwarden organization member "${item.identifier}" (${memberId}).`,
           })
         } catch (err) {
           const message = formatErrorDetails(err)
-          ctx.logger?.error("Failed to revoke Vaultwarden member", {
+          ctx.logger?.error('Failed to revoke Vaultwarden member', {
             adapterId: VAULTWARDEN_ADAPTER_ID,
             identifier: item.identifier,
             error: message,
@@ -1272,7 +1145,7 @@ export function createVaultwardenAdapter(
             adapterId: VAULTWARDEN_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: message,
           })
         }
@@ -1286,9 +1159,7 @@ export function createVaultwardenAdapter(
         const creds = await resolveVaultwardenCredentials(ctx)
         const collections = await listCollectionsWithClient(client, ctx)
         const modeLabel =
-          creds.apiMode === "native"
-            ? "native Vaultwarden Organization API"
-            : "Vaultwarden Organization Public API"
+          creds.apiMode === 'native' ? 'native Vaultwarden Organization API' : 'Vaultwarden Organization Public API'
         return {
           ok: true,
           details: `Verified ${modeLabel} access (${collections.length} collection(s)).`,

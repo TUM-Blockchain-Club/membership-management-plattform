@@ -7,17 +7,35 @@ import { canManageNftRequests } from '@/lib/memberPermissions'
 import { coffeeChatsDemoEnabled, demoDashboardMember } from '@/lib/coffeeChats'
 
 export const loadDashboardInitialData = cache(async (): Promise<DashboardInitialData> => {
-  if (coffeeChatsDemoEnabled) return {
-    allMembers: [], events: [], member: demoDashboardMember, message: null,
-    canManageCoffeeChats: true, canManageNewsletter: true, canManageNftRequests: false, canManageYearbook: false,
-    hasSpecialAccess: true, viewedMemberHasSpecialAccess: true,
-  }
+  if (coffeeChatsDemoEnabled)
+    return {
+      allMembers: [],
+      events: [],
+      member: demoDashboardMember,
+      message: null,
+      canManageCoffeeChats: true,
+      canManageNewsletter: true,
+      canManageNftRequests: false,
+      canManageYearbook: false,
+      hasSpecialAccess: true,
+      viewedMemberHasSpecialAccess: true,
+    }
   const { member, user, supabase, dataClient, isDevBypass, error } = await getRequestMember()
-  if (!member) return {
-    allMembers: [], events: [], member: null, canManageNftRequests: false,
-    hasSpecialAccess: false, viewedMemberHasSpecialAccess: false,
-    message: { type: 'error', text: error ? 'Could not load your member profile. Please try again.' : 'Sign in with your member account to view the dashboard.' },
-  }
+  if (!member)
+    return {
+      allMembers: [],
+      events: [],
+      member: null,
+      canManageNftRequests: false,
+      hasSpecialAccess: false,
+      viewedMemberHasSpecialAccess: false,
+      message: {
+        type: 'error',
+        text: error
+          ? 'Could not load your member profile. Please try again.'
+          : 'Sign in with your member account to view the dashboard.',
+      },
+    }
   const email = user?.email ?? member['TBC Email'] ?? ''
   const [special, coffee, newsletter, yearbook, accessManagement] = await Promise.all([
     supabase.rpc('has_special_access'),
@@ -31,7 +49,11 @@ export const loadDashboardInitialData = cache(async (): Promise<DashboardInitial
   ])
   const hasSpecialAccess = special.data === true || (isDevBypass && hasLocalDevBypassSpecialAccess())
   return {
-    allMembers: [], events: [], member, message: null, hasSpecialAccess,
+    allMembers: [],
+    events: [],
+    member,
+    message: null,
+    hasSpecialAccess,
     viewedMemberHasSpecialAccess: hasSpecialAccess,
     canManageCoffeeChats: coffee.data === true || (isDevBypass && hasLocalDevBypassSpecialAccess()),
     canManageNewsletter: newsletter.data === true,

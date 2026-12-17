@@ -49,7 +49,12 @@ export function PhotoCropDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onCancel() }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel()
+      }}
+    >
       {/* No zoom-in on open: the cropper measures itself once, and a scaled box would shift the crop. */}
       <DialogContent className="max-w-md data-open:[--tw-enter-scale:1]!">
         <DialogHeader>
@@ -92,10 +97,7 @@ export function PhotoCropDialog({
             Cancel
           </Button>
           <Button type="button" onClick={confirm} disabled={!area || cropping}>
-            {cropping
-              ? <Spinner data-icon="inline-start" />
-              : <CheckIcon data-icon="inline-start" />
-            }
+            {cropping ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
             Use photo
           </Button>
         </DialogFooter>

@@ -109,17 +109,11 @@ export const eventService = {
         return { data: [], error: null }
       }
 
-      const eventIds = typedEventsData.map(event => event.id)
+      const eventIds = typedEventsData.map((event) => event.id)
 
       const [registrationsResult, interestResult] = await Promise.all([
-        supabase
-          .from('event_registrations')
-          .select('event_id, member_id')
-          .in('event_id', eventIds),
-        supabase
-          .from('event_interest')
-          .select('event_id, member_id')
-          .in('event_id', eventIds),
+        supabase.from('event_registrations').select('event_id, member_id').in('event_id', eventIds),
+        supabase.from('event_interest').select('event_id, member_id').in('event_id', eventIds),
       ])
 
       if (registrationsResult.error) return { data: null, error: registrationsResult.error }
@@ -128,13 +122,13 @@ export const eventService = {
       const typedRegistrationsData = (registrationsResult.data ?? []) as EventRegistrationRow[]
       const typedInterestData = (interestResult.data ?? []) as EventInterestRow[]
 
-      const eventsWithData = typedEventsData.map(event => {
-        const eventRegistrations = typedRegistrationsData.filter(reg => reg.event_id === event.id)
-        const eventInterests = typedInterestData.filter(row => row.event_id === event.id)
+      const eventsWithData = typedEventsData.map((event) => {
+        const eventRegistrations = typedRegistrationsData.filter((reg) => reg.event_id === event.id)
+        const eventInterests = typedInterestData.filter((row) => row.event_id === event.id)
         const currentRegistrations = eventRegistrations.length
-        const isRegistered = memberId ? eventRegistrations.some(reg => reg.member_id === memberId) : false
+        const isRegistered = memberId ? eventRegistrations.some((reg) => reg.member_id === memberId) : false
         const interestCount = eventInterests.length
-        const isInterested = memberId ? eventInterests.some(row => row.member_id === memberId) : false
+        const isInterested = memberId ? eventInterests.some((row) => row.member_id === memberId) : false
 
         return {
           ...event,

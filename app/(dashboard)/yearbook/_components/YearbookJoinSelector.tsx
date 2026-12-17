@@ -28,7 +28,13 @@ const OPTIONS: Array<{ value: Choice; title: string; description: string; icon: 
   },
 ]
 
-export function YearbookJoinSelector({ edition, participantCount }: { edition: YearbookEdition; participantCount: number }) {
+export function YearbookJoinSelector({
+  edition,
+  participantCount,
+}: {
+  edition: YearbookEdition
+  participantCount: number
+}) {
   const router = useRouter()
   const [choice, setChoice] = useState<Choice | null>(null)
   const [skipped, setSkipped] = useState(false)
@@ -67,7 +73,13 @@ export function YearbookJoinSelector({ edition, participantCount }: { edition: Y
           </CardDescription>
         </CardHeader>
         <CardFooter className="border-border bg-muted/30">
-          <Button variant="outline" onClick={() => { setSkipped(false); setChoice('join') }}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSkipped(false)
+              setChoice('join')
+            }}
+          >
             I changed my mind
           </Button>
         </CardFooter>
@@ -84,7 +96,8 @@ export function YearbookJoinSelector({ edition, participantCount }: { edition: Y
         </CardTitle>
         <CardDescription>
           Like a school yearbook: members write messages about each other and we print it at the end.
-          {participantCount > 0 && ` ${participantCount} member${participantCount === 1 ? ' has' : 's have'} joined so far.`}
+          {participantCount > 0 &&
+            ` ${participantCount} member${participantCount === 1 ? ' has' : 's have'} joined so far.`}
         </CardDescription>
       </CardHeader>
       <CardContent>

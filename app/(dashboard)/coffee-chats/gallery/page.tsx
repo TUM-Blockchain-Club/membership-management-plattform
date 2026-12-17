@@ -1,7 +1,10 @@
 import { coffeeChatsDemoEnabled, demoGallery } from '@/lib/coffeeChats'
 import { getCoffeeChatAdminClient } from '@/lib/server/coffeeChats'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { CoffeeChatsGalleryView, type GalleryItem } from '@/app/(dashboard)/coffee-chats/_components/CoffeeChatsGalleryView'
+import {
+  CoffeeChatsGalleryView,
+  type GalleryItem,
+} from '@/app/(dashboard)/coffee-chats/_components/CoffeeChatsGalleryView'
 
 interface GalleryPair {
   id: string
@@ -45,12 +48,10 @@ export default async function GalleryPage() {
   const validPairs: GalleryItem[] = (
     await Promise.all(
       ((pairs ?? []) as unknown as GalleryPair[]).map(async (pair) => {
-        const { data } = await admin.storage
-          .from('coffee-chat-selfies')
-          .createSignedUrl(pair.selfie_path, 60 * 60)
+        const { data } = await admin.storage.from('coffee-chat-selfies').createSignedUrl(pair.selfie_path, 60 * 60)
         if (!data?.signedUrl) return null
 
-        const round = Array.isArray(pair.round) ? pair.round[0] ?? null : pair.round
+        const round = Array.isArray(pair.round) ? (pair.round[0] ?? null) : pair.round
         return {
           id: pair.id,
           selfieUrl: data.signedUrl,

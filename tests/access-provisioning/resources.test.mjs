@@ -16,7 +16,8 @@ const { privateKey } = generateKeyPairSync('rsa', {
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
 })
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 describe('Google Workspace', () => {
   const ctx = {
@@ -37,7 +38,10 @@ describe('Google Workspace', () => {
       if (parsed.hostname === 'oauth2.googleapis.com') return json({ access_token: 'token', expires_in: 3600 })
       if (parsed.pathname.endsWith('/groups') && method === 'GET') {
         if (!parsed.searchParams.get('pageToken')) {
-          return json({ groups: [{ email: 'Members@tum-blockchain.com', name: 'Members', directMembersCount: '2' }], nextPageToken: 'p2' })
+          return json({
+            groups: [{ email: 'Members@tum-blockchain.com', name: 'Members', directMembersCount: '2' }],
+            nextPageToken: 'p2',
+          })
         }
         return json({ groups: [{ email: 'trading@tum-blockchain.com', name: 'Trading', description: ' Desk ' }] })
       }
@@ -46,7 +50,10 @@ describe('Google Workspace', () => {
         const group = decodeURIComponent(members[1])
         return json({
           members: group.startsWith('members@')
-            ? [{ email: 'Ada@tum-blockchain.com', role: 'MEMBER', type: 'USER' }, { email: 'ben@tum-blockchain.com', role: 'MANAGER', type: 'USER' }]
+            ? [
+                { email: 'Ada@tum-blockchain.com', role: 'MEMBER', type: 'USER' },
+                { email: 'ben@tum-blockchain.com', role: 'MANAGER', type: 'USER' },
+              ]
             : [{ email: 'ada@tum-blockchain.com', role: 'OWNER', type: 'USER' }],
         })
       }
@@ -85,18 +92,36 @@ describe('Google Workspace', () => {
     const adapter = createGoogleWorkspaceAdapter({ fetchFn })
     const diff = await adapter.dryRunDiff(
       [
-        { memberId: 1, email: 'ada@tum-blockchain.com', targetRole: 'SUPER_ADMIN', metadata: { groups: ['members@tum-blockchain.com'] } },
-        { memberId: 2, email: 'boss@tum-blockchain.com', targetRole: 'SUPER_ADMIN', metadata: { groups: ['members@tum-blockchain.com'] } },
-        { memberId: 3, email: 'nobody@tum-blockchain.com', targetRole: 'SUPER_ADMIN', metadata: { groups: ['members@tum-blockchain.com'] } },
+        {
+          memberId: 1,
+          email: 'ada@tum-blockchain.com',
+          targetRole: 'SUPER_ADMIN',
+          metadata: { groups: ['members@tum-blockchain.com'] },
+        },
+        {
+          memberId: 2,
+          email: 'boss@tum-blockchain.com',
+          targetRole: 'SUPER_ADMIN',
+          metadata: { groups: ['members@tum-blockchain.com'] },
+        },
+        {
+          memberId: 3,
+          email: 'nobody@tum-blockchain.com',
+          targetRole: 'SUPER_ADMIN',
+          metadata: { groups: ['members@tum-blockchain.com'] },
+        },
       ],
       ctx,
     )
     // Ada is already a MEMBER of members@: no group change, only the admin task.
     assert.ok(!diff.toUpdate.some((item) => item.identifier.startsWith('ada@')))
-    assert.deepEqual(diff.manualTasks.map((task) => [task.identifier, task.desiredRole, task.requiresApproval]), [
-      ['ada@tum-blockchain.com', 'SUPER_ADMIN', true],
-      ['nobody@tum-blockchain.com', 'SUPER_ADMIN', true],
-    ])
+    assert.deepEqual(
+      diff.manualTasks.map((task) => [task.identifier, task.desiredRole, task.requiresApproval]),
+      [
+        ['ada@tum-blockchain.com', 'SUPER_ADMIN', true],
+        ['nobody@tum-blockchain.com', 'SUPER_ADMIN', true],
+      ],
+    )
     assert.match(diff.manualTasks[1].reason, /Create/)
     assert.equal(adapter.isPrivilegedItem(diff.manualTasks[0]), true)
   })
@@ -105,7 +130,14 @@ describe('Google Workspace', () => {
     const { requests, fetchFn } = fakeGoogle()
     const adapter = createGoogleWorkspaceAdapter({ fetchFn })
     const diff = await adapter.dryRunDiff(
-      [{ memberId: 1, email: 'ada@tum-blockchain.com', targetRole: 'MEMBER', metadata: { groups: ['trading@tum-blockchain.com'] } }],
+      [
+        {
+          memberId: 1,
+          email: 'ada@tum-blockchain.com',
+          targetRole: 'MEMBER',
+          metadata: { groups: ['trading@tum-blockchain.com'] },
+        },
+      ],
       ctx,
     )
     assert.ok(requests.some((request) => request.includes('trading%40tum-blockchain.com/members')))
@@ -175,9 +207,21 @@ describe('Vaultwarden', () => {
       if (parsed.pathname === '/api/organizations/org-1/users') {
         return json({
           data: [
-            { id: 'u-1', email: 'Ada@tum-blockchain.com', type: 2, status: 2, collections: [{ id: IT_COL, readOnly: true, hidePasswords: false, manage: false }] },
+            {
+              id: 'u-1',
+              email: 'Ada@tum-blockchain.com',
+              type: 2,
+              status: 2,
+              collections: [{ id: IT_COL, readOnly: true, hidePasswords: false, manage: false }],
+            },
             { id: 'u-2', email: 'boss@tum-blockchain.com', type: 1, status: 2, collections: [] },
-            { id: 'u-3', email: 'revoked@tum-blockchain.com', type: 2, status: -1, collections: [{ id: IT_COL, readOnly: false, hidePasswords: false, manage: false }] },
+            {
+              id: 'u-3',
+              email: 'revoked@tum-blockchain.com',
+              type: 2,
+              status: -1,
+              collections: [{ id: IT_COL, readOnly: false, hidePasswords: false, manage: false }],
+            },
           ],
         })
       }
@@ -203,7 +247,13 @@ describe('Vaultwarden', () => {
       kind: 'collection',
       resources: [
         { key: VERCEL_COL, name: null, description: null, memberCount: 0, members: [] },
-        { key: IT_COL, name: null, description: null, memberCount: 1, members: [{ identifier: 'ada@tum-blockchain.com', role: 'read_only' }] },
+        {
+          key: IT_COL,
+          name: null,
+          description: null,
+          memberCount: 1,
+          members: [{ identifier: 'ada@tum-blockchain.com', role: 'read_only' }],
+        },
         { key: PLAIN_COL, name: 'Marketing', description: null, memberCount: 0, members: [] },
       ],
     })
@@ -213,7 +263,12 @@ describe('Vaultwarden', () => {
     const adapter = createVaultwardenAdapter(fakeVaultwarden())
     const diff = await adapter.dryRunDiff(
       [
-        { memberId: 1, email: 'ada@tum-blockchain.com', targetRole: 'user', metadata: { collections: [IT_COL, PLAIN_COL] } },
+        {
+          memberId: 1,
+          email: 'ada@tum-blockchain.com',
+          targetRole: 'user',
+          metadata: { collections: [IT_COL, PLAIN_COL] },
+        },
         { memberId: 2, email: 'boss@tum-blockchain.com', targetRole: 'admin', metadata: { collections: [PLAIN_COL] } },
       ],
       ctx,

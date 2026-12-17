@@ -40,10 +40,7 @@ test('member can persist matching interests through the browser interface', asyn
     await expect(page.getByText('Matching preferences saved.')).toBeVisible()
 
     await page.reload()
-    await expect(page.getByRole('button', { name: targetName })).toHaveAttribute(
-      'aria-pressed',
-      String(!wasSelected),
-    )
+    await expect(page.getByRole('button', { name: targetName })).toHaveAttribute('aria-pressed', String(!wasSelected))
   } finally {
     await page.getByRole('button', { name: targetName }).click()
     await page.getByRole('button', { name: 'Save preferences' }).click()

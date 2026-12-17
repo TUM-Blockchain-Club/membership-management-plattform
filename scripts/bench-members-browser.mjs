@@ -42,17 +42,13 @@ const pickMetrics = (metrics) => {
   ])
 
   return Object.fromEntries(
-    metrics
-      .filter((metric) => wanted.has(metric.name))
-      .map((metric) => [metric.name, metric.value]),
+    metrics.filter((metric) => wanted.has(metric.name)).map((metric) => [metric.name, metric.value]),
   )
 }
 
 const diffMetrics = (before, after) => {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)])
-  return Object.fromEntries(
-    [...keys].map((key) => [key, Number(((after[key] ?? 0) - (before[key] ?? 0)).toFixed(3))]),
-  )
+  return Object.fromEntries([...keys].map((key) => [key, Number(((after[key] ?? 0) - (before[key] ?? 0)).toFixed(3))]))
 }
 
 const serializeConsoleMessage = async (message) => {
@@ -75,17 +71,16 @@ const serializeConsoleMessage = async (message) => {
 
 const getPageSummary = async (page) =>
   page.evaluate(() => {
-    const resources = performance.getEntriesByType('resource')
-      .map((entry) => {
-        const resource = entry
-        return {
-          name: resource.name,
-          initiatorType: resource.initiatorType,
-          duration: Math.round(resource.duration),
-          transferSize: resource.transferSize,
-          encodedBodySize: resource.encodedBodySize,
-        }
-      })
+    const resources = performance.getEntriesByType('resource').map((entry) => {
+      const resource = entry
+      return {
+        name: resource.name,
+        initiatorType: resource.initiatorType,
+        duration: Math.round(resource.duration),
+        transferSize: resource.transferSize,
+        encodedBodySize: resource.encodedBodySize,
+      }
+    })
 
     const byType = resources.reduce((summary, resource) => {
       const key = resource.initiatorType || 'other'
@@ -104,9 +99,7 @@ const getPageSummary = async (page) =>
       return summary
     }, {})
 
-    const slowResources = [...resources]
-      .sort((a, b) => b.duration - a.duration)
-      .slice(0, 12)
+    const slowResources = [...resources].sort((a, b) => b.duration - a.duration).slice(0, 12)
 
     return {
       location: window.location.href,
@@ -186,12 +179,8 @@ const run = async () => {
 
   await browser.close()
 
-  const membersPerfMessages = consoleMessages.filter((message) =>
-    message.text.startsWith('[members-perf]'),
-  )
-  const webVitalsMessages = consoleMessages.filter((message) =>
-    message.text.startsWith('[web-vitals]'),
-  )
+  const membersPerfMessages = consoleMessages.filter((message) => message.text.startsWith('[members-perf]'))
+  const webVitalsMessages = consoleMessages.filter((message) => message.text.startsWith('[web-vitals]'))
 
   const report = {
     targetUrl,
@@ -210,9 +199,7 @@ const run = async () => {
     console: {
       membersPerfMessages,
       webVitalsMessages,
-      warningsAndErrors: consoleMessages.filter((message) =>
-        ['warning', 'error'].includes(message.type),
-      ),
+      warningsAndErrors: consoleMessages.filter((message) => ['warning', 'error'].includes(message.type)),
     },
     tracePath: traceEnabled ? tracePath : null,
   }

@@ -1,9 +1,9 @@
-import Image from "next/image"
-import Link from "next/link"
-import type { ReactNode } from "react"
-import { ArrowLeftIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import Image from 'next/image'
+import Link from 'next/link'
+import type { ReactNode } from 'react'
+import { ArrowLeftIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 type LegalSection = {
   title: string
@@ -48,9 +48,7 @@ export function LegalPageLayout({ description, sections, title }: LegalPageLayou
             {sections.map((section) => (
               <section key={section.title} className="flex flex-col gap-2">
                 <h2 className="text-base font-medium text-foreground">{section.title}</h2>
-                <div className="flex flex-col gap-2 text-sm leading-6 text-muted-foreground">
-                  {section.content}
-                </div>
+                <div className="flex flex-col gap-2 text-sm leading-6 text-muted-foreground">{section.content}</div>
               </section>
             ))}
           </CardContent>

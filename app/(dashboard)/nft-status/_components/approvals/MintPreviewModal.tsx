@@ -1,10 +1,10 @@
 /* eslint-disable @next/next/no-img-element -- previews private request images through signed and blob URLs. */
-"use client"
+'use client'
 
-import { useMemo, useState } from "react"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { useMemo, useState } from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -12,12 +12,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Spinner } from "@/components/ui/spinner"
-import { nftRequestService } from "@/lib/nftRequests"
-import type { SolanaNetwork } from "@/lib/nftLifecycle"
-import { SolanaNetworkNotice } from "@/components/shared/SolanaNetworkNotice"
-import type { NFTRequest } from "./NftRequestCard"
+} from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
+import { nftRequestService } from '@/lib/nftRequests'
+import type { SolanaNetwork } from '@/lib/nftLifecycle'
+import { SolanaNetworkNotice } from '@/components/shared/SolanaNetworkNotice'
+import type { NFTRequest } from './NftRequestCard'
 import { HexagonIcon } from 'lucide-react'
 
 interface MintPreviewModalProps {
@@ -32,14 +32,18 @@ interface MintPreviewModalProps {
 export function MintPreviewModal({ request, network, isSubmitting, error, action, onCancel }: MintPreviewModalProps) {
   const [imageFailed, setImageFailed] = useState(false)
   const previewUrl = useMemo(
-    () => `${nftRequestService.getRequestCompositePreviewUrl(request.id)}?t=${encodeURIComponent(request.consentReceiptId ?? request.submittedAtValue)}`,
-    [request.id, request.consentReceiptId, request.submittedAtValue]
+    () =>
+      `${nftRequestService.getRequestCompositePreviewUrl(request.id)}?t=${encodeURIComponent(request.consentReceiptId ?? request.submittedAtValue)}`,
+    [request.id, request.consentReceiptId, request.submittedAtValue],
   )
 
   return (
-    <Dialog open onOpenChange={(open) => {
-      if (!open && !isSubmitting) onCancel()
-    }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !isSubmitting) onCancel()
+      }}
+    >
       <DialogContent
         className="flex max-w-5xl flex-col gap-0 overflow-hidden border-white/12 bg-[#090b15] p-0 text-white shadow-2xl shadow-black/50"
         showCloseButton={!isSubmitting}
@@ -88,38 +92,38 @@ export function MintPreviewModal({ request, network, isSubmitting, error, action
           <div className="w-full max-w-xl p-5 lg:p-6">
             <Card className="border-white/10 bg-white/[0.03]">
               <CardContent className="p-4">
-              <p className="text-[11px] uppercase tracking-[0.2em] text-cyan-200/65">Display Name</p>
-              <p className="mt-2 text-2xl font-semibold text-white">{request.displayName}</p>
+                <p className="text-[11px] uppercase tracking-[0.2em] text-cyan-200/65">Display Name</p>
+                <p className="mt-2 text-2xl font-semibold text-white">{request.displayName}</p>
               </CardContent>
             </Card>
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Card className="border-white/10 bg-white/[0.03]">
                 <CardContent className="p-4">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">Department</p>
-                <p className="mt-2 text-sm leading-6 text-white/82">
-                  {request.memberDepartment || "No department available."}
-                </p>
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">Department</p>
+                  <p className="mt-2 text-sm leading-6 text-white/82">
+                    {request.memberDepartment || 'No department available.'}
+                  </p>
                 </CardContent>
               </Card>
 
               <Card className="border-white/10 bg-white/[0.03]">
                 <CardContent className="p-4">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">Degree @ Uni</p>
-                <p className="mt-2 text-sm leading-6 text-white/82 italic">
-                  {request.degreeAtUni || "Not specified"}
-                </p>
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">Degree @ Uni</p>
+                  <p className="mt-2 text-sm leading-6 text-white/82 italic">
+                    {request.degreeAtUni || 'Not specified'}
+                  </p>
                 </CardContent>
               </Card>
 
               <Card className="border-white/10 bg-white/[0.03]">
                 <CardContent className="p-4">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">Mint Destination</p>
-                <p className="mt-2 break-all text-sm leading-6 text-white/82">
-                  {request.mintDestination === 'member'
-                    ? request.requestedWalletAddress || 'Member wallet'
-                    : 'TBC club wallet'}
-                </p>
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">Mint Destination</p>
+                  <p className="mt-2 break-all text-sm leading-6 text-white/82">
+                    {request.mintDestination === 'member'
+                      ? request.requestedWalletAddress || 'Member wallet'
+                      : 'TBC club wallet'}
+                  </p>
                 </CardContent>
               </Card>
             </div>
@@ -127,9 +131,7 @@ export function MintPreviewModal({ request, network, isSubmitting, error, action
             <Card className="mt-4 border-white/10 bg-white/[0.03]">
               <CardContent className="p-4">
                 <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">Member Flex</p>
-                <p className="mt-2 text-sm leading-7 text-white/82">
-                  {request.highlight || "No highlight provided."}
-                </p>
+                <p className="mt-2 text-sm leading-7 text-white/82">{request.highlight || 'No highlight provided.'}</p>
               </CardContent>
             </Card>
           </div>
@@ -151,14 +153,16 @@ export function MintPreviewModal({ request, network, isSubmitting, error, action
             >
               {action ? 'Cancel' : 'Close'}
             </Button>
-            {action && <Button
-              onClick={action.run}
-              disabled={isSubmitting}
-              className="bg-[#5a038d] text-sm sm:flex-1 font-semibold text-white hover:bg-[#6e0ea5] disabled:bg-[#5a038d]/50"
-            >
-              {isSubmitting && <Spinner data-icon="inline-start" />}
-              {isSubmitting ? "Submitting..." : action.label}
-            </Button>}
+            {action && (
+              <Button
+                onClick={action.run}
+                disabled={isSubmitting}
+                className="bg-[#5a038d] text-sm sm:flex-1 font-semibold text-white hover:bg-[#6e0ea5] disabled:bg-[#5a038d]/50"
+              >
+                {isSubmitting && <Spinner data-icon="inline-start" />}
+                {isSubmitting ? 'Submitting...' : action.label}
+              </Button>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>

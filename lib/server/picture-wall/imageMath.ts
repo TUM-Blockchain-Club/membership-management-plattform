@@ -103,7 +103,14 @@ export function blur(src: Plane, w: number, h: number, sigma: number): Plane {
   return upscaleBilinear(blurDirect(small.data, small.w, small.h, sigma / factor), small.w, small.h, w, h)
 }
 
-function slidingExtreme(line: Float32Array, out: Float32Array, size: number, half: number, takeMin: boolean, queue: Int32Array) {
+function slidingExtreme(
+  line: Float32Array,
+  out: Float32Array,
+  size: number,
+  half: number,
+  takeMin: boolean,
+  queue: Int32Array,
+) {
   // Monotonic deque: O(n) whatever the window. Windows are clamped at the edges (outside pixels are ignored).
   let head = 0
   let tail = 0

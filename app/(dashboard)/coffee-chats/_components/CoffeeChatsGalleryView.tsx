@@ -37,9 +37,7 @@ export function CoffeeChatsGalleryView({ pairs }: { pairs: GalleryItem[] }) {
                   loading="lazy"
                 />
                 <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end bg-black/75 p-3">
-                  {pair.round?.month && (
-                    <p className="text-white text-xs font-medium">{pair.round.month}</p>
-                  )}
+                  {pair.round?.month && <p className="text-white text-xs font-medium">{pair.round.month}</p>}
                   {pair.highlight_note && (
                     <p className="text-white/80 text-xs mt-0.5 line-clamp-2">{pair.highlight_note}</p>
                   )}
@@ -53,7 +51,9 @@ export function CoffeeChatsGalleryView({ pairs }: { pairs: GalleryItem[] }) {
       {pairs.length === 0 && (
         <Empty className="border">
           <EmptyHeader>
-            <EmptyMedia variant="icon"><ImagesIcon /></EmptyMedia>
+            <EmptyMedia variant="icon">
+              <ImagesIcon />
+            </EmptyMedia>
             <EmptyTitle>No selfies yet</EmptyTitle>
             <EmptyDescription>
               Photos appear here after members complete a Coffee Chat and upload a selfie.

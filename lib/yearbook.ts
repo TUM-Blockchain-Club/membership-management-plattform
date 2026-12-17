@@ -185,7 +185,7 @@ export function parseMemberId(value: unknown): number {
 }
 
 export function parseEditionInput(value: unknown): { title: string; closesAt: string | null } {
-  const input = value && typeof value === 'object' ? value as Record<string, unknown> : {}
+  const input = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   const title = typeof input.title === 'string' ? input.title.trim() : ''
   if (!title) throw new YearbookValidationError('Give the yearbook a title.')
   if (title.length > YEARBOOK_MAX_TITLE_LENGTH) {
@@ -203,7 +203,7 @@ export function parseOptionalDate(value: unknown): string | null {
 }
 
 export function isWritableSubjectStatus(status: string | null | undefined): boolean {
-  return !YEARBOOK_EXCLUDED_STATUSES.includes(status as typeof YEARBOOK_EXCLUDED_STATUSES[number])
+  return !YEARBOOK_EXCLUDED_STATUSES.includes(status as (typeof YEARBOOK_EXCLUDED_STATUSES)[number])
 }
 
 export function isActiveMemberStatus(status: string | null | undefined): boolean {
@@ -353,7 +353,9 @@ export function toYearbookCsv(pages: YearbookExportPage[], options?: { includeLo
       ? [page.memberId, page.name, page.department, page.quote, page.portraitUrl, page.portraitFile ?? '']
       : [page.memberId, page.name, page.department, page.quote, page.portraitUrl]
     if (page.messages.length === 0) {
-      rows.push([...pageCells, ...(includeFiles ? ['', '', '', '', '', ''] : ['', '', '', '', ''])].map(csvCell).join(','))
+      rows.push(
+        [...pageCells, ...(includeFiles ? ['', '', '', '', '', ''] : ['', '', '', '', ''])].map(csvCell).join(','),
+      )
       continue
     }
     for (const message of page.messages) {
@@ -368,14 +370,7 @@ export function toYearbookCsv(pages: YearbookExportPage[], options?: { includeLo
               message.photoFile ?? '',
               message.createdAt,
             ]
-          : [
-              ...pageCells,
-              message.id,
-              message.authorName,
-              message.body,
-              message.photoUrl,
-              message.createdAt,
-            ]
+          : [...pageCells, message.id, message.authorName, message.body, message.photoUrl, message.createdAt]
         )
           .map(csvCell)
           .join(','),
@@ -423,11 +418,7 @@ export function yearbookMessagePhotoFileName(
 
 /** Human-readable plain-text sheet for a single participant's page inside the designer ZIP dump. */
 export function formatYearbookPageText(page: YearbookExportPage): string {
-  const lines: string[] = [
-    page.name,
-    '='.repeat(Math.max(page.name.length, 12)),
-    `Member ID: ${page.memberId}`,
-  ]
+  const lines: string[] = [page.name, '='.repeat(Math.max(page.name.length, 12)), `Member ID: ${page.memberId}`]
   if (page.department) lines.push(`Department: ${page.department}`)
   if (page.quote) lines.push(`Quote: "${page.quote}"`)
   if (page.portraitFile) lines.push(`Portrait file: ${page.portraitFile}`)

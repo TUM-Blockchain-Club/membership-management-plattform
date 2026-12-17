@@ -27,7 +27,7 @@ const memberNameCollator = new Intl.Collator(undefined, { sensitivity: 'base' })
 export function useMembersDirectory(
   allMembers: DashboardMember[],
   canViewRemovedMembers: boolean,
-  { departmentFilter, roleFilter, searchQuery, statusFilter }: MembersDirectoryFilters
+  { departmentFilter, roleFilter, searchQuery, statusFilter }: MembersDirectoryFilters,
 ) {
   const membersVisibleByRole = useMemo(() => {
     if (canViewRemovedMembers) return allMembers
@@ -52,8 +52,9 @@ export function useMembersDirectory(
 
         if (!query) return true
 
-        return [member.Name, member.Department, member.Role, member['TBC Email']]
-          .some((value) => value?.toLowerCase().includes(query))
+        return [member.Name, member.Department, member.Role, member['TBC Email']].some((value) =>
+          value?.toLowerCase().includes(query),
+        )
       })
       .sort((a, b) => {
         const aOrder = roleOrder[a.Role || ''] || 99
@@ -121,15 +122,15 @@ export function useMembersDirectory(
 
   const uniqueStatuses = useMemo(
     () => [...new Set(membersVisibleByRole.map((m) => m.Status).filter((v): v is string => Boolean(v?.trim())))],
-    [membersVisibleByRole]
+    [membersVisibleByRole],
   )
   const uniqueDepartments = useMemo(
     () => [...new Set(membersVisibleByRole.map((m) => m.Department).filter((v): v is string => Boolean(v?.trim())))],
-    [membersVisibleByRole]
+    [membersVisibleByRole],
   )
   const uniqueRoles = useMemo(
     () => [...new Set(membersVisibleByRole.map((m) => m.Role).filter((v): v is string => Boolean(v?.trim())))],
-    [membersVisibleByRole]
+    [membersVisibleByRole],
   )
 
   return {

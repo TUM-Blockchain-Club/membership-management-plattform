@@ -19,15 +19,11 @@ type Props = {
 }
 
 const escapeAttribute = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 export const GrapesEditor = forwardRef<GrapesEditorHandle, Props>(function GrapesEditor(
   { onEditorReady, onChange },
-  ref
+  ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<Editor | null>(null)
@@ -60,7 +56,7 @@ export const GrapesEditor = forwardRef<GrapesEditorHandle, Props>(function Grape
       }
 
       editor.addComponents(
-        `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" style="display:block;max-width:100%;height:auto;margin:0 auto;" />`
+        `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" style="display:block;max-width:100%;height:auto;margin:0 auto;" />`,
       )
     },
     loadProjectData: (data) => editorRef.current?.loadProjectData(data),
@@ -74,18 +70,13 @@ export const GrapesEditor = forwardRef<GrapesEditorHandle, Props>(function Grape
     let unmounted = false
 
     const init = async () => {
-      const [gjsMod, presetMod] = await Promise.all([
-        import('grapesjs'),
-        import('grapesjs-preset-newsletter'),
-      ])
+      const [gjsMod, presetMod] = await Promise.all([import('grapesjs'), import('grapesjs-preset-newsletter')])
 
       type GrapesModule = { init(options: import('grapesjs').InitOptions): Editor }
       type NewsletterPreset = (ed: Editor, opts?: Record<string, unknown>) => void
       type PresetModule = { default?: NewsletterPreset } | NewsletterPreset
 
-      const grapesjs = (
-        'default' in gjsMod ? gjsMod.default : gjsMod
-      ) as GrapesModule
+      const grapesjs = ('default' in gjsMod ? gjsMod.default : gjsMod) as GrapesModule
       const presetModule = presetMod as PresetModule
       const preset = typeof presetModule === 'function' ? presetModule : presetModule.default
 
@@ -135,7 +126,10 @@ export const GrapesEditor = forwardRef<GrapesEditorHandle, Props>(function Grape
         content: `<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="height:32px;line-height:32px;font-size:1px;">&nbsp;</td></tr></table>`,
       })
 
-      if (unmounted) { editor.destroy(); return }
+      if (unmounted) {
+        editor.destroy()
+        return
+      }
 
       editorRef.current = editor
 
@@ -165,10 +159,7 @@ export const GrapesEditor = forwardRef<GrapesEditorHandle, Props>(function Grape
           <Spinner />
         </div>
       )}
-      <div
-        ref={containerRef}
-        style={{ height: '100%', width: '100%' }}
-      />
+      <div ref={containerRef} style={{ height: '100%', width: '100%' }} />
     </div>
   )
 })

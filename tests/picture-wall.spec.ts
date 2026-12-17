@@ -55,9 +55,13 @@ const wall: Backdrop = (x) => [229 - x / 400, 233, 216]
 const stripes: Backdrop = (x, y) => (((x >> 3) + (y >> 3)) % 2 ? [20, 20, 20] : [235, 235, 235])
 
 const png = (image: RawImage) =>
-  sharp(image.data, { raw: { width: image.w, height: image.h, channels: image.channels } }).png().toBuffer()
+  sharp(image.data, { raw: { width: image.w, height: image.h, channels: image.channels } })
+    .png()
+    .toBuffer()
 const jpeg = (image: RawImage) =>
-  sharp(image.data, { raw: { width: image.w, height: image.h, channels: image.channels } }).jpeg({ quality: 95 }).toBuffer()
+  sharp(image.data, { raw: { width: image.w, height: image.h, channels: image.channels } })
+    .jpeg({ quality: 95 })
+    .toBuffer()
 
 const COST = 0.033
 const answer = (image: RawImage) => async () => ({ png: await png(image), costUsd: COST })
@@ -69,7 +73,7 @@ test.describe('image maths', () => {
   const h = 17
   const random = () => {
     let seed = 7
-    return Float32Array.from({ length: w * h }, () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 256))
+    return Float32Array.from({ length: w * h }, () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 256)
   }
 
   test('min and max filters equal a brute-force window, including at the borders', () => {
@@ -150,7 +154,8 @@ test('the wall matte finds the person on a flat wall, even when hair touches the
   const size = 256
   const image = portrait(size, wall)
   // a wisp of hair running into the border strip must not be taken for wall
-  for (let y = 0; y < 8; y++) for (let x = 120; x < 124; x++) for (let c = 0; c < 3; c++) image.data[(y * size + x) * 3 + c] = 40
+  for (let y = 0; y < 8; y++)
+    for (let x = 120; x < 124; x++) for (let c = 0; c < 3; c++) image.data[(y * size + x) * 3 + c] = 40
   const { solid, coverage } = wallMatte(toPlanes(image.data, size, size))
   const at = (x: number, y: number) => y * size + x
   expect(solid[at(128, 96)]).toBe(1) // face
@@ -172,7 +177,9 @@ test.describe('member picture object names', () => {
   })
 
   test('rejects other hosts, other buckets, folders and traversal', () => {
-    expect(memberPictureObjectName('https://evil.example/storage/v1/object/public/member-pictures/1.jpg', base)).toBeNull()
+    expect(
+      memberPictureObjectName('https://evil.example/storage/v1/object/public/member-pictures/1.jpg', base),
+    ).toBeNull()
     expect(memberPictureObjectName(`${base}/storage/v1/object/public/other-bucket/1.jpg`, base)).toBeNull()
     expect(memberPictureObjectName(url('folder/1.jpg'), base)).toBeNull()
     expect(memberPictureObjectName(url('..%2F..%2Fsecret.jpg'), base)).toBeNull()
@@ -190,7 +197,10 @@ test.describe('member picture object names', () => {
 
 test.describe('OpenAI edit request', () => {
   const key = 'sk-proj-TESTKEY1234567890abcdef'
-  const okBody = { data: [{ b64_json: Buffer.from('PNGDATA').toString('base64') }], usage: { output_tokens: 1000, input_tokens_details: { image_tokens: 500, text_tokens: 100 } } }
+  const okBody = {
+    data: [{ b64_json: Buffer.from('PNGDATA').toString('base64') }],
+    usage: { output_tokens: 1000, input_tokens_details: { image_tokens: 500, text_tokens: 100 } },
+  }
   const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 
   test('sends the key as a bearer header and the fields the pipeline relies on, and prices the response', async () => {
@@ -218,7 +228,10 @@ test.describe('OpenAI edit request', () => {
     let calls = 0
     const waits: number[] = []
     const request = createWallEditRequest(key, {
-      fetch: (async () => (++calls < 3 ? reply(429, { error: { code: 'rate_limit_exceeded', message: 'slow down' } }) : reply(200, okBody))) as unknown as typeof fetch,
+      fetch: (async () =>
+        ++calls < 3
+          ? reply(429, { error: { code: 'rate_limit_exceeded', message: 'slow down' } })
+          : reply(200, okBody)) as unknown as typeof fetch,
       sleep: async (ms) => void waits.push(ms),
     })
     await request(new Uint8Array([1]))
@@ -228,7 +241,8 @@ test.describe('OpenAI edit request', () => {
 
   test('gives up after the retries, and says so without leaking the key', async () => {
     const request = createWallEditRequest(key, {
-      fetch: (async () => reply(500, { error: { code: 'server_error', message: `boom for ${key}` } })) as unknown as typeof fetch,
+      fetch: (async () =>
+        reply(500, { error: { code: 'server_error', message: `boom for ${key}` } })) as unknown as typeof fetch,
       sleep: async () => undefined,
       retries: 1,
     })
@@ -240,7 +254,10 @@ test.describe('OpenAI edit request', () => {
   test('an exhausted budget is its own error and is not retried', async () => {
     let calls = 0
     const request = createWallEditRequest(key, {
-      fetch: (async () => (calls++, reply(429, { error: { code: 'insufficient_quota', message: 'You exceeded your current quota' } }))) as unknown as typeof fetch,
+      fetch: (async () => (
+        calls++,
+        reply(429, { error: { code: 'insufficient_quota', message: 'You exceeded your current quota' } })
+      )) as unknown as typeof fetch,
       sleep: async () => undefined,
     })
     await expect(request(new Uint8Array([1]))).rejects.toBeInstanceOf(OpenAiSpendLimitError)
@@ -256,10 +273,28 @@ test.describe('OpenAI edit request', () => {
 // --- quality gates ---------------------------------------------------------------------------------------
 
 test('quality gates pass the observed range and name the first failed check', () => {
-  const good = { personShare: 0.45, innerShare: 0.34, drift: 5, mismatch: 0.01, innerChanged: 0.01, keptExactly: 0.85, wallClean: 1 }
+  const good = {
+    personShare: 0.45,
+    innerShare: 0.34,
+    drift: 5,
+    mismatch: 0.01,
+    innerChanged: 0.01,
+    keptExactly: 0.85,
+    wallClean: 1,
+  }
   expect(checkQualityGates(good)).toBeNull()
   // the extremes seen in the 126 pictures processed offline
-  expect(checkQualityGates({ ...good, personShare: 0.326, innerShare: 0.234, drift: 14.8, mismatch: 0.095, innerChanged: 0.36, keptExactly: 0.42 })).toBeNull()
+  expect(
+    checkQualityGates({
+      ...good,
+      personShare: 0.326,
+      innerShare: 0.234,
+      drift: 14.8,
+      mismatch: 0.095,
+      innerChanged: 0.36,
+      keptExactly: 0.42,
+    }),
+  ).toBeNull()
   expect(checkQualityGates({ ...good, personShare: 0.05 })).toBe('person-too-small')
   expect(checkQualityGates({ ...good, personShare: 0.95 })).toBe('person-too-large')
   expect(checkQualityGates({ ...good, innerShare: 0.01 })).toBe('no-inner-person')
@@ -294,7 +329,12 @@ test.describe('pipeline', () => {
     const px = (image: RawImage, x: number, y: number) => [0, 1, 2].map((c) => image.data[(y * image.w + x) * 3 + c])
     const near = (a: number[], b: number[], tolerance: number) => a.every((v, i) => Math.abs(v - b[i]) <= tolerance)
     // the face and the shirt are the member's own pixels (up to JPEG)
-    for (const [x, y] of [[300, 230], [300, 560], [300, 330]]) expect(near(px(out, x, y), px(photo, x, y), 8)).toBe(true)
+    for (const [x, y] of [
+      [300, 230],
+      [300, 560],
+      [300, 330],
+    ])
+      expect(near(px(out, x, y), px(photo, x, y), 8)).toBe(true)
     // the old room is gone: the corner is the shared wall
     const plate = wallPlateRgb()
     const plateCorner = [0, 1, 2].map((c) => plate[(1 * WALL_PLATE_SIZE + 1) * 3 + c])
@@ -310,7 +350,10 @@ test.describe('pipeline', () => {
       return [0, 1, 2].map((c) => plate[(py * WALL_PLATE_SIZE + px) * 3 + c]) as [number, number, number]
     })
     let calls = 0
-    const error = await renderWallPicture(await jpeg(onWall), async () => (calls++, { png: new Uint8Array(), costUsd: 1 })).catch((e) => e)
+    const error = await renderWallPicture(
+      await jpeg(onWall),
+      async () => (calls++, { png: new Uint8Array(), costUsd: 1 }),
+    ).catch((e) => e)
     expect(error).toBeInstanceOf(PictureSkippedError)
     expect(error.reason).toBe('already-on-wall')
     expect(calls).toBe(0)

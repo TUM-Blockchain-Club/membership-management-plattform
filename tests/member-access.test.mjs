@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import {
-  canEditDashboardMember,
-  canEditProfileField,
-  getEditableMemberPayload,
-} from '../lib/memberUtils.ts'
+import { canEditDashboardMember, canEditProfileField, getEditableMemberPayload } from '../lib/memberUtils.ts'
 
 test('board members can edit members from every department', () => {
   const boardMember = { id: 1 }
@@ -18,7 +14,7 @@ test('board members can edit members from every department', () => {
       hasSpecialAccess: false,
       isBoardMember: true,
     }),
-    true
+    true,
   )
 })
 
@@ -32,7 +28,7 @@ test('ordinary members keep self-only editing access', () => {
       hasSpecialAccess: false,
       isBoardMember: false,
     }),
-    true
+    true,
   )
   assert.equal(
     canEditDashboardMember({
@@ -41,7 +37,7 @@ test('ordinary members keep self-only editing access', () => {
       hasSpecialAccess: false,
       isBoardMember: false,
     }),
-    false
+    false,
   )
 })
 
@@ -53,7 +49,7 @@ test('special-access users retain access to other members', () => {
       hasSpecialAccess: true,
       isBoardMember: false,
     }),
-    true
+    true,
   )
 })
 
@@ -67,7 +63,7 @@ test('members can select their own department once when it is empty', () => {
       isBoardMember: false,
       targetHasSpecialAccess: false,
     }),
-    true
+    true,
   )
   assert.equal(
     canEditProfileField({
@@ -78,7 +74,7 @@ test('members can select their own department once when it is empty', () => {
       isBoardMember: false,
       targetHasSpecialAccess: false,
     }),
-    false
+    false,
   )
 })
 
@@ -92,7 +88,7 @@ test('members cannot use an empty department to edit another profile', () => {
       isBoardMember: false,
       targetHasSpecialAccess: false,
     }),
-    false
+    false,
   )
 })
 
@@ -106,7 +102,7 @@ test('members can add, change and clear their own university email', () => {
       isBoardMember: false,
       targetHasSpecialAccess: false,
     }),
-    true
+    true,
   )
   for (const value of ['you@tum.de', '']) {
     assert.deepEqual(getEditableMemberPayload({ 'University Email': value }), { 'University Email': value })

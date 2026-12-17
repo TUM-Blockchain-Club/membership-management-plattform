@@ -61,10 +61,14 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
           <CardContent className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs uppercase tracking-[0.18em] text-cyan-200/70">{hasMintedNft ? 'Minted NFT' : 'Saved Request'}</p>
+                <p className="text-xs uppercase tracking-[0.18em] text-cyan-200/70">
+                  {hasMintedNft ? 'Minted NFT' : 'Saved Request'}
+                </p>
                 <h4 className="mt-2 text-2xl font-semibold text-white">{existingRequest.display_name}</h4>
               </div>
-              <Badge variant="outline" className={statusCopy.badgeClass}>{statusCopy.label}</Badge>
+              <Badge variant="outline" className={statusCopy.badgeClass}>
+                {statusCopy.label}
+              </Badge>
             </div>
 
             <p className="mt-4 text-sm leading-6 text-white/70">{statusCopy.text}</p>
@@ -77,7 +81,7 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <SummaryCard label="Submitted">{formatSubmittedAt(existingRequest.created_at)}</SummaryCard>
-          <SummaryCard label={hasMintedNft ? "Custody" : "Mint destination"}>
+          <SummaryCard label={hasMintedNft ? 'Custody' : 'Mint destination'}>
             {(hasMintedNft ? existingRequest.custody_status : existingRequest.mint_destination) === 'member'
               ? 'Member wallet'
               : 'TBC club wallet'}
@@ -94,7 +98,9 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
         </SummaryCard>
 
         {existingRequest.review_note && (
-          <SummaryCard label="Admin Note" block>{existingRequest.review_note}</SummaryCard>
+          <SummaryCard label="Admin Note" block>
+            {existingRequest.review_note}
+          </SummaryCard>
         )}
 
         {hasMintedNft && (
@@ -102,7 +108,9 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
             <CardContent className="p-5">
               <Field>
                 <FieldLabel htmlFor="claim-wallet" className="text-white">
-                  {existingRequest.custody_status === 'member' ? 'Request wallet recovery' : 'Claim to your Solana wallet'}
+                  {existingRequest.custody_status === 'member'
+                    ? 'Request wallet recovery'
+                    : 'Claim to your Solana wallet'}
                 </FieldLabel>
                 <Input
                   id="claim-wallet"
@@ -128,7 +136,11 @@ export function NftRequestSummary({ state }: NftStatusSectionsProps) {
                   disabled={claiming || !claimWalletAddress.trim()}
                 >
                   {claiming && <Spinner data-icon="inline-start" />}
-                  {claiming ? 'Requesting...' : network === 'mainnet-beta' ? 'Request IT approval' : 'Request board approval'}
+                  {claiming
+                    ? 'Requesting...'
+                    : network === 'mainnet-beta'
+                      ? 'Request IT approval'
+                      : 'Request board approval'}
                 </Button>
               </Field>
             </CardContent>

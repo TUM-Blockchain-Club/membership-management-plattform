@@ -100,7 +100,11 @@ export async function blendWall(input: BlendInput): Promise<{ rgb: Uint8Array; m
   for (let i = 0; i < n; i++) {
     clean[i] =
       away[i] === 1 &&
-      Math.max(Math.abs(O[0][i] - wallMedian[0]), Math.abs(O[1][i] - wallMedian[1]), Math.abs(O[2][i] - wallMedian[2])) < 14
+      Math.max(
+        Math.abs(O[0][i] - wallMedian[0]),
+        Math.abs(O[1][i] - wallMedian[1]),
+        Math.abs(O[2][i] - wallMedian[2]),
+      ) < 14
         ? 1
         : 0
     cleanCount += clean[i]

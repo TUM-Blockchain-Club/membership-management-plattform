@@ -6,10 +6,7 @@ import {
   type ReconcileOptions,
   type ReconcileResult,
 } from '@/lib/server/access-provisioning/lifecycle'
-import {
-  createSupabaseMemberEventStore,
-  type MemberEventClient,
-} from '@/lib/server/access-provisioning/lifecycleStore'
+import { createSupabaseMemberEventStore, type MemberEventClient } from '@/lib/server/access-provisioning/lifecycleStore'
 import { ProvisioningRunError } from '@/lib/server/access-provisioning/orchestrator'
 import type { OverviewMember } from '@/lib/server/access-provisioning/overview'
 import { AccessOverviewError, OVERVIEW_MEMBER_COLUMNS, invalidateAccessChecks } from '@/lib/server/accessOverview'
@@ -67,7 +64,9 @@ export function hasCronSecret(request: Request, secret = process.env.CRON_SECRET
   const expected = secret?.trim()
   if (!expected) return false
   // Hashing first gives both sides the same length, which timingSafeEqual needs.
-  const given = createHash('sha256').update(request.headers.get('authorization') ?? '').digest()
+  const given = createHash('sha256')
+    .update(request.headers.get('authorization') ?? '')
+    .digest()
   const wanted = createHash('sha256').update(`Bearer ${expected}`).digest()
   return timingSafeEqual(given, wanted)
 }

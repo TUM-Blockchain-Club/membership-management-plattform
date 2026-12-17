@@ -12,13 +12,7 @@ import {
   updatePlugin,
   updateV2,
 } from '@metaplex-foundation/mpl-core'
-import {
-  base58,
-  createSignerFromKeypair,
-  generateSigner,
-  keypairIdentity,
-  publicKey,
-} from '@metaplex-foundation/umi'
+import { base58, createSignerFromKeypair, generateSigner, keypairIdentity, publicKey } from '@metaplex-foundation/umi'
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults'
 import { createClient } from '@supabase/supabase-js'
 
@@ -49,9 +43,7 @@ if (genesisPayload.result !== expectedGenesis) throw new Error('Configured RPC d
 
 const umi = createUmi(rpcUrl).use(mplCore())
 const secretValue = required('SOLANA_WALLET_PRIVATE_KEY')
-const secretKey = secretValue.startsWith('[')
-  ? Uint8Array.from(JSON.parse(secretValue))
-  : base58.serialize(secretValue)
+const secretKey = secretValue.startsWith('[') ? Uint8Array.from(JSON.parse(secretValue)) : base58.serialize(secretValue)
 const authority = createSignerFromKeypair(umi, umi.eddsa.createKeypairFromSecretKey(secretKey))
 umi.use(keypairIdentity(authority))
 
@@ -60,11 +52,9 @@ if (String(collection.updateAuthority) !== String(authority.publicKey)) {
   throw new Error('Configured wallet is not the collection update authority.')
 }
 
-const supabase = createClient(
-  required('NEXT_PUBLIC_SUPABASE_URL'),
-  required('SUPABASE_SERVICE_ROLE_KEY'),
-  { auth: { persistSession: false, autoRefreshToken: false } }
-)
+const supabase = createClient(required('NEXT_PUBLIC_SUPABASE_URL'), required('SUPABASE_SERVICE_ROLE_KEY'), {
+  auth: { persistSession: false, autoRefreshToken: false },
+})
 const runId = `${new Date().toISOString().replaceAll(':', '-')}-${randomUUID()}`
 const basePath = `prototypes/${runId}`
 const imagePath = `${basePath}/image.png`
@@ -133,17 +123,24 @@ try {
     authority,
     collection: collection.publicKey,
     plugin: { type: 'PermanentFreezeDelegate', frozen: false },
-  }).add(transferV1(umi, {
-    asset: asset.publicKey,
-    authority,
-    collection: collection.publicKey,
-    newOwner: recipient.publicKey,
-  })).add(updatePlugin(umi, {
-    asset: asset.publicKey,
-    authority,
-    collection: collection.publicKey,
-    plugin: { type: 'PermanentFreezeDelegate', frozen: true },
-  })).sendAndConfirm(umi)
+  })
+    .add(
+      transferV1(umi, {
+        asset: asset.publicKey,
+        authority,
+        collection: collection.publicKey,
+        newOwner: recipient.publicKey,
+      }),
+    )
+    .add(
+      updatePlugin(umi, {
+        asset: asset.publicKey,
+        authority,
+        collection: collection.publicKey,
+        plugin: { type: 'PermanentFreezeDelegate', frozen: true },
+      }),
+    )
+    .sendAndConfirm(umi)
   signatures.claim = signatureString(claim)
 
   const claimedAsset = await fetchAssetV1(umi, asset.publicKey)
@@ -154,27 +151,41 @@ try {
     authority,
     collection: collection.publicKey,
     plugin: { type: 'PermanentFreezeDelegate', frozen: false },
-  }).add(burnV1(umi, {
-    asset: asset.publicKey,
-    authority,
-    collection: collection.publicKey,
-  })).sendAndConfirm(umi)
+  })
+    .add(
+      burnV1(umi, {
+        asset: asset.publicKey,
+        authority,
+        collection: collection.publicKey,
+      }),
+    )
+    .sendAndConfirm(umi)
   signatures.burn = signatureString(burn)
   assetBurned = true
 
   let fetchAfterBurnFailed = false
-  try { await fetchAssetV1(umi, asset.publicKey) } catch { fetchAfterBurnFailed = true }
+  try {
+    await fetchAssetV1(umi, asset.publicKey)
+  } catch {
+    fetchAfterBurnFailed = true
+  }
   if (!fetchAfterBurnFailed) throw new Error('Burned asset is still fetchable.')
 
-  console.log(JSON.stringify({
-    network,
-    collectionAddress: String(collection.publicKey),
-    assetAddress: String(asset.publicKey),
-    recipientAddress: String(recipient.publicKey),
-    ownerVerifiedAfterClaim: true,
-    assetUnavailableAfterBurn: true,
-    signatures,
-  }, null, 2))
+  console.log(
+    JSON.stringify(
+      {
+        network,
+        collectionAddress: String(collection.publicKey),
+        assetAddress: String(asset.publicKey),
+        recipientAddress: String(recipient.publicKey),
+        ownerVerifiedAfterClaim: true,
+        assetUnavailableAfterBurn: true,
+        signatures,
+      },
+      null,
+      2,
+    ),
+  )
 } finally {
   if (assetCreated && !assetBurned) {
     try {
@@ -183,11 +194,15 @@ try {
         authority,
         collection: collection.publicKey,
         plugin: { type: 'PermanentFreezeDelegate', frozen: false },
-      }).add(burnV1(umi, {
-        asset: asset.publicKey,
-        authority,
-        collection: collection.publicKey,
-      })).sendAndConfirm(umi)
+      })
+        .add(
+          burnV1(umi, {
+            asset: asset.publicKey,
+            authority,
+            collection: collection.publicKey,
+          }),
+        )
+        .sendAndConfirm(umi)
     } catch {}
   }
   await supabase.storage.from('nft-public-assets').remove(storagePaths)

@@ -29,14 +29,7 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import { EventEditorDialog, type EventEditorDraft } from './EventEditorDialog'
 import { getResponsiveImageProps } from '@/lib/images'
@@ -164,7 +157,10 @@ export function EventsPage({
         event.event_type,
         event.external_status,
         event.format,
-      ].filter(Boolean).join(' ').toLowerCase()
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
 
       if (!showOlderPastEvents && Number.isFinite(eventEndMs) && eventEndMs < recentPastCutoffMs) return false
       if (normalizedSearch && !searchText.includes(normalizedSearch)) return false
@@ -322,7 +318,12 @@ export function EventsPage({
           </Button>
 
           {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 text-muted-foreground hover:text-foreground">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearFilters}
+              className="h-8 text-muted-foreground hover:text-foreground"
+            >
               <XIcon data-icon="inline-start" />
               Clear
             </Button>
@@ -430,7 +431,13 @@ export function EventsPage({
                     <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-semibold text-muted-foreground">
                       {pictureUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- getResponsiveImageProps already returns optimizer srcset props.
-                        <img {...getResponsiveImageProps(pictureUrl, 36)} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+                        <img
+                          {...getResponsiveImageProps(pictureUrl, 36)}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="size-full object-cover"
+                        />
                       ) : (
                         initial
                       )}
@@ -457,7 +464,9 @@ export function EventsPage({
         open={canManageEvents && !!editingEvent}
         saving={savingEvent}
         uploading={uploadingEventImage}
-        onOpenChange={(open) => { if (!open) setEditingEvent(null) }}
+        onOpenChange={(open) => {
+          if (!open) setEditingEvent(null)
+        }}
         onSave={handleSaveEvent}
         onUploadImage={handleUploadExternalEventImage}
       />
@@ -469,7 +478,9 @@ export function EventsPage({
         open={canManageEvents && creatingEvent}
         saving={savingEvent}
         uploading={uploadingEventImage}
-        onOpenChange={(open) => { if (!open) setCreatingEvent(false) }}
+        onOpenChange={(open) => {
+          if (!open) setCreatingEvent(false)
+        }}
         onSave={handleCreateEvent}
         onUploadImage={handleUploadExternalEventImage}
       />

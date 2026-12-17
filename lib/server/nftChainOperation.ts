@@ -33,7 +33,7 @@ export async function startNftChainOperation(
 export const confirmNftChainOperation = async (
   supabase: SupabaseServerClient,
   operationId: string,
-  result: { assetAddress?: string; signature?: string }
+  result: { assetAddress?: string; signature?: string },
 ) => {
   const { error } = await supabase
     .from('nft_chain_operations')
@@ -50,7 +50,7 @@ export const confirmNftChainOperation = async (
 export const failNftChainOperation = async (
   supabase: SupabaseServerClient,
   operationId: string,
-  errorMessage: string
+  errorMessage: string,
 ) => {
   await supabase
     .from('nft_chain_operations')

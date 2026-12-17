@@ -18,12 +18,15 @@ declare module 'grapesjs' {
       add(assets: { src: string; name: string } | Array<{ src: string; name: string }>): void
     }
     BlockManager: {
-      add(id: string, opts: {
-        label: string
-        category: string
-        attributes?: Record<string, string>
-        content: string
-      }): void
+      add(
+        id: string,
+        opts: {
+          label: string
+          category: string
+          attributes?: Record<string, string>
+          content: string
+        },
+      ): void
     }
   }
 
@@ -52,9 +55,6 @@ declare module 'grapesjs' {
 
 declare module 'grapesjs-preset-newsletter' {
   import type { Editor } from 'grapesjs'
-  function presetNewsletter(
-    editor: Editor,
-    options?: { modalTitleImport?: string; modalTitleExport?: string }
-  ): void
+  function presetNewsletter(editor: Editor, options?: { modalTitleImport?: string; modalTitleExport?: string }): void
   export default presetNewsletter
 }

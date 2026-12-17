@@ -27,14 +27,7 @@ type PickerProps = {
   className?: string
 }
 
-export function DatePicker({
-  id,
-  value,
-  onChange,
-  disabled,
-  placeholder = 'Pick a date',
-  className,
-}: PickerProps) {
+export function DatePicker({ id, value, onChange, disabled, placeholder = 'Pick a date', className }: PickerProps) {
   const selected = parseDateValue(value)
 
   return (
@@ -60,13 +53,7 @@ export function DatePicker({
         />
         {value ? (
           <div className="border-t p-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full"
-              onClick={() => onChange('')}
-            >
+            <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => onChange('')}>
               Clear date
             </Button>
           </div>
@@ -76,24 +63,20 @@ export function DatePicker({
   )
 }
 
-export function MonthPicker({
-  id,
-  value,
-  onChange,
-  disabled,
-  placeholder = 'Pick a month',
-  className,
-}: PickerProps) {
+export function MonthPicker({ id, value, onChange, disabled, placeholder = 'Pick a month', className }: PickerProps) {
   const selected = parseMonthValue(value)
   const [open, setOpen] = useState(false)
   const [year, setYear] = useState(() => selected?.getFullYear() ?? new Date().getFullYear())
   const initialMonthButton = useRef<HTMLButtonElement>(null)
 
   return (
-    <Popover open={open} onOpenChange={nextOpen => {
-      if (nextOpen) setYear(selected?.getFullYear() ?? new Date().getFullYear())
-      setOpen(nextOpen)
-    }}>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) setYear(selected?.getFullYear() ?? new Date().getFullYear())
+        setOpen(nextOpen)
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           id={id}
@@ -106,28 +89,60 @@ export function MonthPicker({
           {selected ? format(selected, 'MMMM yyyy') : placeholder}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-3" align="start" aria-label="Choose month" onOpenAutoFocus={event => {
-        event.preventDefault()
-        initialMonthButton.current?.focus()
-      }}>
+      <PopoverContent
+        className="w-72 p-3"
+        align="start"
+        aria-label="Choose month"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          initialMonthButton.current?.focus()
+        }}
+      >
         <div className="mb-3 flex items-center justify-between gap-2">
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Previous year" disabled={year <= 100} onClick={() => setYear(year - 1)}><ChevronLeftIcon /></Button>
-          <span className="text-sm font-semibold tabular-nums" aria-live="polite">{year}</span>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Next year" disabled={year >= 9999} onClick={() => setYear(year + 1)}><ChevronRightIcon /></Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Previous year"
+            disabled={year <= 100}
+            onClick={() => setYear(year - 1)}
+          >
+            <ChevronLeftIcon />
+          </Button>
+          <span className="text-sm font-semibold tabular-nums" aria-live="polite">
+            {year}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Next year"
+            disabled={year >= 9999}
+            onClick={() => setYear(year + 1)}
+          >
+            <ChevronRightIcon />
+          </Button>
         </div>
         <div className="grid grid-cols-3 gap-1" role="group" aria-label="Months">
           {Array.from({ length: 12 }, (_, month) => {
             const date = new Date(year, month, 1)
             const isSelected = selected?.getFullYear() === year && selected.getMonth() === month
-            return <Button
-              key={month}
-              ref={month === (selected?.getMonth() ?? 0) ? initialMonthButton : undefined}
-              type="button"
-              variant={isSelected ? 'default' : 'ghost'}
-              aria-label={format(date, 'MMMM yyyy')}
-              aria-pressed={isSelected}
-              onClick={() => { onChange(formatMonthValue(date)); setOpen(false) }}
-            >{format(date, 'MMM')}</Button>
+            return (
+              <Button
+                key={month}
+                ref={month === (selected?.getMonth() ?? 0) ? initialMonthButton : undefined}
+                type="button"
+                variant={isSelected ? 'default' : 'ghost'}
+                aria-label={format(date, 'MMMM yyyy')}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  onChange(formatMonthValue(date))
+                  setOpen(false)
+                }}
+              >
+                {format(date, 'MMM')}
+              </Button>
+            )
           })}
         </div>
       </PopoverContent>

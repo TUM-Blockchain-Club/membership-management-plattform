@@ -22,7 +22,11 @@ import {
 } from '@metaplex-foundation/umi'
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults'
 import type { SolanaNetwork } from '@/lib/nftLifecycle'
-import { assertAssetOnConfiguredNetwork, getConfiguredSolanaNetwork, getMainnetNftVaultConfig } from '@/lib/server/solanaNetwork'
+import {
+  assertAssetOnConfiguredNetwork,
+  getConfiguredSolanaNetwork,
+  getMainnetNftVaultConfig,
+} from '@/lib/server/solanaNetwork'
 
 type AssetOnNetwork = { assetAddress: string; network: SolanaNetwork }
 const requiredEnv = (key: string) => {
@@ -57,19 +61,19 @@ let networkAssertion: Promise<void> | null = null
 const assertConfiguredNetwork = async (rpcUrl: string, network: SolanaNetwork) => {
   if (networkAssertion) return networkAssertion
   networkAssertion = (async () => {
-  const response = await fetch(rpcUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getGenesisHash' }),
-    cache: 'no-store',
-  })
-  const payload = (await response.json()) as { result?: string; error?: { message?: string } }
-  if (!response.ok || !payload.result) {
-    throw new Error(payload.error?.message || 'Could not verify the configured Solana RPC network.')
-  }
-  if (payload.result !== GENESIS_HASHES[network]) {
-    throw new Error(`SOLANA_NETWORK ${network} does not match the configured RPC.`)
-  }
+    const response = await fetch(rpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getGenesisHash' }),
+      cache: 'no-store',
+    })
+    const payload = (await response.json()) as { result?: string; error?: { message?: string } }
+    if (!response.ok || !payload.result) {
+      throw new Error(payload.error?.message || 'Could not verify the configured Solana RPC network.')
+    }
+    if (payload.result !== GENESIS_HASHES[network]) {
+      throw new Error(`SOLANA_NETWORK ${network} does not match the configured RPC.`)
+    }
   })()
   try {
     await networkAssertion
@@ -85,7 +89,9 @@ const getSolanaMembershipConfig = () => {
   return {
     network,
     rpcUrl: requiredEnv(isMainnet ? 'SOLANA_MAINNET_RPC_URL' : 'SOLANA_RPC_URL'),
-    collectionAddress: publicKey(requiredEnv(isMainnet ? 'SOLANA_MAINNET_COLLECTION_ADDRESS' : 'SOLANA_COLLECTION_ADDRESS')),
+    collectionAddress: publicKey(
+      requiredEnv(isMainnet ? 'SOLANA_MAINNET_COLLECTION_ADDRESS' : 'SOLANA_COLLECTION_ADDRESS'),
+    ),
   }
 }
 
@@ -113,13 +119,13 @@ const createVaultSigner = (umi: Umi, address: PublicKey): Signer => {
         signal: AbortSignal.timeout(15_000),
       })
       if (!response.ok) throw new Error('The IT access vault could not sign the membership transaction.')
-      const { signature } = await response.json() as { signature?: unknown }
+      const { signature } = (await response.json()) as { signature?: unknown }
       if (typeof signature !== 'string') throw new Error('The access vault returned an invalid signature.')
       const bytes = Buffer.from(signature, 'base64')
       if (bytes.byteLength !== 64) throw new Error('The access vault returned an invalid signature.')
       return addTransactionSignature(transaction, bytes, address)
     },
-    signAllTransactions: (transactions) => Promise.all(transactions.map(tx => signer.signTransaction(tx))),
+    signAllTransactions: (transactions) => Promise.all(transactions.map((tx) => signer.signTransaction(tx))),
   }
   return signer
 }
@@ -129,7 +135,10 @@ const createSolanaMembershipClient = async () => {
   const isMainnet = config.network === 'mainnet-beta'
   const signer = isMainnet
     ? createVaultSigner(umi, publicKey(requiredEnv('SOLANA_MAINNET_IT_AUTHORITY')))
-    : createSignerFromKeypair(umi, umi.eddsa.createKeypairFromSecretKey(parseSecretKey(requiredEnv('SOLANA_WALLET_PRIVATE_KEY'))))
+    : createSignerFromKeypair(
+        umi,
+        umi.eddsa.createKeypairFromSecretKey(parseSecretKey(requiredEnv('SOLANA_WALLET_PRIVATE_KEY'))),
+      )
   const configuredPublicKey = isMainnet ? undefined : process.env.SOLANA_WALLET_PUBLIC_KEY?.trim()
 
   if (configuredPublicKey && signer.publicKey !== publicKey(configuredPublicKey)) {
@@ -140,10 +149,7 @@ const createSolanaMembershipClient = async () => {
   return { umi, signer, config }
 }
 
-const confirmedSignature = (result: {
-  signature: Uint8Array
-  result: { value: { err: unknown } }
-}) => {
+const confirmedSignature = (result: { signature: Uint8Array; result: { value: { err: unknown } } }) => {
   if (result.result.value.err) throw new Error(`Solana transaction failed: ${JSON.stringify(result.result.value.err)}`)
   return base58.deserialize(result.signature)[0]
 }
@@ -178,7 +184,9 @@ export const mintMembershipAsset = async ({
       { type: 'PermanentTransferDelegate', authority },
       { type: 'PermanentBurnDelegate', authority },
     ],
-  }).useLegacyVersion().sendAndConfirm(umi)
+  })
+    .useLegacyVersion()
+    .sendAndConfirm(umi)
 
   return {
     assetAddress: String(asset.publicKey),
@@ -206,7 +214,9 @@ export const updateMembershipAsset = async ({
     collection: config.collectionAddress,
     newName: name,
     newUri: uri,
-  }).useLegacyVersion().sendAndConfirm(umi)
+  })
+    .useLegacyVersion()
+    .sendAndConfirm(umi)
 
   return { signature: confirmedSignature(result), network: config.network }
 }
@@ -225,7 +235,9 @@ export const claimMembershipAsset = async ({
     authority: signer,
     collection: config.collectionAddress,
     newOwner: publicKey(recipientAddress),
-  }).useLegacyVersion().sendAndConfirm(umi)
+  })
+    .useLegacyVersion()
+    .sendAndConfirm(umi)
 
   return { signature: confirmedSignature(result), network: config.network }
 }
@@ -237,7 +249,9 @@ export const burnMembershipAsset = async ({ assetAddress, network }: AssetOnNetw
     asset: publicKey(assetAddress),
     authority: signer,
     collection: config.collectionAddress,
-  }).useLegacyVersion().sendAndConfirm(umi)
+  })
+    .useLegacyVersion()
+    .sendAndConfirm(umi)
 
   return { signature: confirmedSignature(result), network: config.network }
 }

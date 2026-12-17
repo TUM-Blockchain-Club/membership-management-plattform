@@ -8,7 +8,8 @@ import { member, mockPlatform, plain, rule } from './mock-platform.helper.mjs'
 const { createProvisioningOrchestrator } = loadProvisioningModule('orchestrator.ts')
 const { createMemoryRunStore } = loadProvisioningModule('runStore.ts')
 const { createMemoryMemberEventStore, TRACKED_MEMBER_COLUMNS } = loadProvisioningModule('lifecycleStore.ts')
-const { LIFECYCLE_CLAIM_EXPIRES_MS, LIFECYCLE_SETTLE_MS, createAccessReconciler } = loadProvisioningModule('lifecycle.ts')
+const { LIFECYCLE_CLAIM_EXPIRES_MS, LIFECYCLE_SETTLE_MS, createAccessReconciler } =
+  loadProvisioningModule('lifecycle.ts')
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
 
 const MINUTE = 60_000
@@ -50,7 +51,8 @@ function world({ platforms, members = [], rules, grants = [] }) {
       const before = { ...row }
       Object.assign(row, patch)
       const changed = TRACKED_MEMBER_COLUMNS.filter((column) => before[column] !== row[column])
-      if (changed.length > 0) events.record({ memberId: id, kind: 'update', changedColumns: changed, before, after: row })
+      if (changed.length > 0)
+        events.record({ memberId: id, kind: 'update', changedColumns: changed, before, after: row })
     },
     remove(id) {
       const row = db.members.find((m) => m.id === id)
@@ -58,7 +60,9 @@ function world({ platforms, members = [], rules, grants = [] }) {
       events.record({ memberId: id, kind: 'delete', before: row })
     },
   }
-  const advance = (ms) => { clock.now = new Date(clock.now.getTime() + ms) }
+  const advance = (ms) => {
+    clock.now = new Date(clock.now.getTime() + ms)
+  }
   const reconcileMembersOnly = (ids) => reconciler.reconcileMembers(ids, { trigger: 'manual', startedBy: MANAGER })
   const settle = () => advance(LIFECYCLE_SETTLE_MS)
   return { clock, advance, settle, runs, events, db, edit, orchestrator, reconciler, reconcileMembersOnly, hooks }
@@ -77,7 +81,9 @@ describe('lifecycle queue', () => {
     const result = await w.reconciler.processLifecycleQueue()
     assert.equal(result.run.trigger, 'lifecycle')
     assert.equal(result.run.started_by, null, 'a cron run has no starter')
-    assert.deepEqual(summary(actionsOf(w, result.run.id)), [['mock', 'grant', 'm1@tum-blockchain.com', 'auto', 'succeeded']])
+    assert.deepEqual(summary(actionsOf(w, result.run.id)), [
+      ['mock', 'grant', 'm1@tum-blockchain.com', 'auto', 'succeeded'],
+    ])
     assert.equal(result.execution.succeeded, 1)
     assert.deepEqual(plain(mock.state.writes), [{ kind: 'grant', identifier: 'm1@tum-blockchain.com', role: 'member' }])
     const [event] = w.events.events
@@ -87,7 +93,11 @@ describe('lifecycle queue', () => {
 
   test('Active → Left: the removals need approval and nothing runs', async () => {
     const mock = mockPlatform({ accounts: [{ account: 'm1@tum-blockchain.com', role: 'member' }] })
-    const github = mockPlatform({ id: 'github', identityKey: 'externalHandle', accounts: [{ account: 'm1-gh', role: 'member' }] })
+    const github = mockPlatform({
+      id: 'github',
+      identityKey: 'externalHandle',
+      accounts: [{ account: 'm1-gh', role: 'member' }],
+    })
     const w = world({
       platforms: [mock, github],
       members: [member(1)],
@@ -117,7 +127,10 @@ describe('lifecycle queue', () => {
     w.settle()
     const result = await w.reconciler.processLifecycleQueue()
     const [action] = actionsOf(w, result.run.id)
-    assert.deepEqual([action.action, action.previous_role, action.role, action.classification], ['update', 'member', 'admin', 'approval'])
+    assert.deepEqual(
+      [action.action, action.previous_role, action.role, action.classification],
+      ['update', 'member', 'admin', 'approval'],
+    )
     assert.ok(action.classification_reasons.includes('privileged_role'))
     assert.equal(mock.state.writes.length, 0)
   })
@@ -147,14 +160,25 @@ describe('lifecycle queue', () => {
     const old = w.runs.actions.find((a) => a.id === waiting.id)
     assert.deepEqual([old.status, old.error_code], ['cancelled', 'superseded'])
     assert.equal(w.runs.runs.find((r) => r.id === first.run.id).status, 'finished', 'the emptied run is closed')
-    assert.deepEqual(summary(actionsOf(w, second.run.id)), [['github', 'grant', 'm1-gh', 'approval', 'pending_approval']])
+    assert.deepEqual(summary(actionsOf(w, second.run.id)), [
+      ['github', 'grant', 'm1-gh', 'approval', 'pending_approval'],
+    ])
     assert.equal(actionsOf(w, second.run.id)[0].role, 'admin')
     assert.equal(w.events.events[0].superseded_by, second.run.id)
   })
 
   test('a deleted member: revokes come from the snapshot, which is cleared afterwards', async () => {
-    const mock = mockPlatform({ accounts: [{ account: 'm1@tum-blockchain.com', role: 'member' }, { account: 'm2@tum-blockchain.com', role: 'member' }] })
-    const github = mockPlatform({ id: 'github', identityKey: 'externalHandle', accounts: [{ account: 'm1-gh', role: 'member' }] })
+    const mock = mockPlatform({
+      accounts: [
+        { account: 'm1@tum-blockchain.com', role: 'member' },
+        { account: 'm2@tum-blockchain.com', role: 'member' },
+      ],
+    })
+    const github = mockPlatform({
+      id: 'github',
+      identityKey: 'externalHandle',
+      accounts: [{ account: 'm1-gh', role: 'member' }],
+    })
     const w = world({
       platforms: [mock, github],
       members: [member(1), member(2)],
@@ -168,9 +192,15 @@ describe('lifecycle queue', () => {
       ['mock', 'revoke', 'm1@tum-blockchain.com', 'approval', 'pending_approval'],
       ['github', 'revoke', 'm1-gh', 'approval', 'pending_approval'],
     ])
-    assert.ok(actionsOf(w, result.run.id).every((a) => a.member_id === 1), 'never anyone else')
+    assert.ok(
+      actionsOf(w, result.run.id).every((a) => a.member_id === 1),
+      'never anyone else',
+    )
     const [event] = w.events.events
-    assert.deepEqual([event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github], [null, null, null])
+    assert.deepEqual(
+      [event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github],
+      [null, null, null],
+    )
     assert.equal(event.run_id, result.run.id)
   })
 
@@ -186,13 +216,24 @@ describe('lifecycle queue', () => {
       ['mock', 'revoke', 'm1@tum-blockchain.com', 'approval', 'pending_approval'],
     ])
     assert.ok(actionsOf(w, result.run.id).every((a) => a.member_id === 1))
-    assert.deepEqual(plain(mock.state.writes), [{ kind: 'grant', identifier: 'renamed1@tum-blockchain.com', role: 'member' }], 'the removal waits for approval')
+    assert.deepEqual(
+      plain(mock.state.writes),
+      [{ kind: 'grant', identifier: 'renamed1@tum-blockchain.com', role: 'member' }],
+      'the removal waits for approval',
+    )
     const [event] = w.events.events
-    assert.deepEqual([event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github], [null, null, null])
+    assert.deepEqual(
+      [event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github],
+      [null, null, null],
+    )
   })
 
   test('a changed GitHub handle: removing the old one and adding the new one both need approval', async () => {
-    const github = mockPlatform({ id: 'github', identityKey: 'externalHandle', accounts: [{ account: 'm1-gh', role: 'member' }] })
+    const github = mockPlatform({
+      id: 'github',
+      identityKey: 'externalHandle',
+      accounts: [{ account: 'm1-gh', role: 'member' }],
+    })
     const w = world({ platforms: [github], members: [member(1)], rules: [rule('github', 'default', '*', 'member')] })
     w.edit.update(1, { GitHub: 'm1-renamed' })
     w.settle()
@@ -214,20 +255,33 @@ describe('lifecycle queue', () => {
     w.settle()
     const result = await w.reconciler.processLifecycleQueue()
     const identifiers = actionsOf(w, result.run.id).map((a) => [a.action, a.identifier])
-    assert.deepEqual(identifiers, [['grant', 'fixed1@tum-blockchain.com'], ['revoke', 'm1@tum-blockchain.com']])
+    assert.deepEqual(identifiers, [
+      ['grant', 'fixed1@tum-blockchain.com'],
+      ['revoke', 'm1@tum-blockchain.com'],
+    ])
   })
 
   test('an old address that now belongs to someone else is never removed', async () => {
     const mock = mockPlatform({
-      accounts: [{ account: 'm1@tum-blockchain.com', role: 'member' }, { account: 'm2@tum-blockchain.com', role: 'member' }],
+      accounts: [
+        { account: 'm1@tum-blockchain.com', role: 'member' },
+        { account: 'm2@tum-blockchain.com', role: 'member' },
+      ],
     })
-    const w = world({ platforms: [mock], members: [member(1), member(2)], rules: [rule('mock', 'default', '*', 'member')] })
+    const w = world({
+      platforms: [mock],
+      members: [member(1), member(2)],
+      rules: [rule('mock', 'default', '*', 'member')],
+    })
     // Member 1 moves to a new address, and member 2 takes over member 1's old one.
     w.edit.update(1, { 'TBC Email': 'new1@tum-blockchain.com' })
     w.edit.update(2, { 'TBC Email': 'm1@tum-blockchain.com' })
     // Only member 1, first: the old address is member 2's now, so it is not touched.
     const alone = await w.reconcileMembersOnly([1])
-    assert.deepEqual(actionsOf(w, alone.run.id).map((a) => [a.action, a.identifier]), [['grant', 'new1@tum-blockchain.com']])
+    assert.deepEqual(
+      actionsOf(w, alone.run.id).map((a) => [a.action, a.identifier]),
+      [['grant', 'new1@tum-blockchain.com']],
+    )
     w.settle()
     const both = await w.reconciler.processLifecycleQueue()
     assert.deepEqual(
@@ -239,8 +293,16 @@ describe('lifecycle queue', () => {
 
   test('manual platforms: an email change gives a removal task for the old address and an add task for the new one', async () => {
     // Plausible: a manual platform with rules of its own (Pitch now follows Google Workspace).
-    const plausible = mockPlatform({ id: 'plausible', mode: 'manual', roles: [{ id: 'member', label: 'M', privileged: false }] })
-    const w = world({ platforms: [plausible], members: [member(1)], rules: [rule('plausible', 'default', '*', 'member')] })
+    const plausible = mockPlatform({
+      id: 'plausible',
+      mode: 'manual',
+      roles: [{ id: 'member', label: 'M', privileged: false }],
+    })
+    const w = world({
+      platforms: [plausible],
+      members: [member(1)],
+      rules: [rule('plausible', 'default', '*', 'member')],
+    })
     w.edit.update(1, { 'TBC Email': 'new1@tum-blockchain.com' })
     w.settle()
     const result = await w.reconciler.processLifecycleQueue()
@@ -257,13 +319,19 @@ describe('lifecycle queue', () => {
     w.edit.insert(member(1))
     w.settle()
     const result = await w.reconciler.processLifecycleQueue()
-    assert.deepEqual(actionsOf(w, result.run.id).map((a) => a.member_id), [1])
+    assert.deepEqual(
+      actionsOf(w, result.run.id).map((a) => a.member_id),
+      [1],
+    )
   })
 
   test('processing the same changes again does nothing', async () => {
     const mock = mockPlatform()
     const github = mockPlatform({ id: 'github', identityKey: 'externalHandle' })
-    const w = world({ platforms: [mock, github], rules: [rule('mock', 'default', '*', 'member'), rule('github', 'default', '*', 'member')] })
+    const w = world({
+      platforms: [mock, github],
+      rules: [rule('mock', 'default', '*', 'member'), rule('github', 'default', '*', 'member')],
+    })
     w.edit.insert(member(1))
     w.settle()
     await w.reconciler.processLifecycleQueue()
@@ -291,11 +359,17 @@ describe('lifecycle queue', () => {
 
   test('a change merged in while it was being planned keeps the event queued for the next cycle', async () => {
     const mock = mockPlatform()
-    const w = world({ platforms: [mock], rules: [rule('mock', 'default', '*', 'member'), rule('mock', 'governance_role', 'board_member', 'admin')] })
+    const w = world({
+      platforms: [mock],
+      rules: [rule('mock', 'default', '*', 'member'), rule('mock', 'governance_role', 'board_member', 'admin')],
+    })
     w.edit.insert(member(1))
     w.settle()
     // Someone edits the member while the processor is reading.
-    w.hooks.beforeLoad = () => { w.advance(1000); w.edit.update(1, { Role: 'Board Member' }) }
+    w.hooks.beforeLoad = () => {
+      w.advance(1000)
+      w.edit.update(1, { Role: 'Board Member' })
+    }
     const first = await w.reconciler.processLifecycleQueue()
     assert.deepEqual(first.events, { processed: 0, requeued: 1 })
     assert.equal(w.events.events[0].processed_at, null, 'not marked processed over the newer change')
@@ -312,7 +386,10 @@ describe('lifecycle queue', () => {
 
   test('a change that lands after the plan read the members is planned next cycle', async () => {
     const github = mockPlatform({ id: 'github', identityKey: 'externalHandle' })
-    const w = world({ platforms: [github], rules: [rule('github', 'default', '*', 'member'), rule('github', 'governance_role', 'board_member', 'admin')] })
+    const w = world({
+      platforms: [github],
+      rules: [rule('github', 'default', '*', 'member'), rule('github', 'governance_role', 'board_member', 'admin')],
+    })
     w.edit.insert(member(1))
     w.settle()
     const plan = w.orchestrator.planRun
@@ -324,22 +401,37 @@ describe('lifecycle queue', () => {
     }
     const first = await w.reconciler.processLifecycleQueue()
     w.orchestrator.planRun = plan
-    assert.deepEqual(actionsOf(w, first.run.id).map((a) => a.role), ['member'])
+    assert.deepEqual(
+      actionsOf(w, first.run.id).map((a) => a.role),
+      ['member'],
+    )
     assert.deepEqual(first.events, { processed: 0, requeued: 1 })
     w.advance(LIFECYCLE_SETTLE_MS)
     const second = await w.reconciler.processLifecycleQueue()
     assert.equal(second.superseded, 1, 'the plan made from the older data is cancelled')
-    assert.deepEqual(actionsOf(w, second.run.id).map((a) => [a.action, a.role]), [['grant', 'admin']])
+    assert.deepEqual(
+      actionsOf(w, second.run.id).map((a) => [a.action, a.role]),
+      [['grant', 'admin']],
+    )
   })
 
   test('a platform that cannot be read keeps the change queued; next cycle plans only what is missing', async () => {
     const github = mockPlatform({ id: 'github', identityKey: 'externalHandle' })
     const flaky = mockPlatform({ id: 'flaky', failReads: true })
-    const w = world({ platforms: [github, flaky], rules: [rule('github', 'default', '*', 'member'), rule('flaky', 'default', '*', 'member')] })
+    const w = world({
+      platforms: [github, flaky],
+      rules: [rule('github', 'default', '*', 'member'), rule('flaky', 'default', '*', 'member')],
+    })
     w.edit.insert(member(1))
     w.settle()
     const first = await w.reconciler.processLifecycleQueue()
-    assert.deepEqual(first.platforms.map((p) => [p.platformId, p.status]), [['github', 'planned'], ['flaky', 'failed']])
+    assert.deepEqual(
+      first.platforms.map((p) => [p.platformId, p.status]),
+      [
+        ['github', 'planned'],
+        ['flaky', 'failed'],
+      ],
+    )
     assert.deepEqual(first.events, { processed: 0, requeued: 1 })
     // A manager rejects the GitHub change in the meantime.
     const [githubAction] = actionsOf(w, first.run.id)
@@ -348,7 +440,9 @@ describe('lifecycle queue', () => {
     flaky.state.failReads = false
     w.advance(LIFECYCLE_SETTLE_MS)
     const second = await w.reconciler.processLifecycleQueue()
-    assert.deepEqual(summary(actionsOf(w, second.run.id)), [['flaky', 'grant', 'm1@tum-blockchain.com', 'auto', 'succeeded']])
+    assert.deepEqual(summary(actionsOf(w, second.run.id)), [
+      ['flaky', 'grant', 'm1@tum-blockchain.com', 'auto', 'succeeded'],
+    ])
     assert.equal(second.superseded, 0, 'the first run planned the same change, so nothing is stale')
     assert.equal(w.events.events[0].run_id, second.run.id)
   })
@@ -365,12 +459,18 @@ describe('lifecycle queue', () => {
   })
 
   test('manual platforms: a joiner gets a grant task, a leaver a removal task, other edits none', async () => {
-    const whatsapp = mockPlatform({ id: 'whatsapp', mode: 'manual', roles: [{ id: 'member', label: 'M', privileged: false }] })
+    const whatsapp = mockPlatform({
+      id: 'whatsapp',
+      mode: 'manual',
+      roles: [{ id: 'member', label: 'M', privileged: false }],
+    })
     const w = world({ platforms: [whatsapp], rules: [rule('whatsapp', 'default', '*', 'member')] })
     w.edit.insert(member(1))
     w.settle()
     const joined = await w.reconciler.processLifecycleQueue()
-    assert.deepEqual(summary(actionsOf(w, joined.run.id)), [['whatsapp', 'grant', 'm1@tum-blockchain.com', 'manual', 'open']])
+    assert.deepEqual(summary(actionsOf(w, joined.run.id)), [
+      ['whatsapp', 'grant', 'm1@tum-blockchain.com', 'manual', 'open'],
+    ])
     await w.orchestrator.completeManualAction(w.runs.actions[0].id, { memberId: MANAGER })
 
     w.advance(MINUTE)
@@ -382,7 +482,9 @@ describe('lifecycle queue', () => {
     w.edit.update(1, { Status: 'Left' })
     w.settle()
     const left = await w.reconciler.processLifecycleQueue()
-    assert.deepEqual(summary(actionsOf(w, left.run.id)), [['whatsapp', 'revoke', 'm1@tum-blockchain.com', 'manual', 'open']])
+    assert.deepEqual(summary(actionsOf(w, left.run.id)), [
+      ['whatsapp', 'revoke', 'm1@tum-blockchain.com', 'manual', 'open'],
+    ])
     assert.equal(whatsapp.state.writes.length, 0)
   })
 
@@ -400,13 +502,26 @@ describe('lifecycle queue', () => {
 
 describe('Approve all for this member', () => {
   test('approves only that member’s removals, one by one', async () => {
-    const mock = mockPlatform({ accounts: [{ account: 'm1@tum-blockchain.com', role: 'member' }, { account: 'm2@tum-blockchain.com', role: 'member' }] })
-    const github = mockPlatform({ id: 'github', identityKey: 'externalHandle', accounts: [{ account: 'm1-gh', role: 'member' }] })
+    const mock = mockPlatform({
+      accounts: [
+        { account: 'm1@tum-blockchain.com', role: 'member' },
+        { account: 'm2@tum-blockchain.com', role: 'member' },
+      ],
+    })
+    const github = mockPlatform({
+      id: 'github',
+      identityKey: 'externalHandle',
+      accounts: [{ account: 'm1-gh', role: 'member' }],
+    })
     const other = mockPlatform({ id: 'other' })
     const w = world({
       platforms: [mock, github, other],
       members: [member(1), member(2)],
-      rules: [rule('mock', 'default', '*', 'member'), rule('github', 'default', '*', 'member'), rule('other', 'governance_role', 'board_member', 'admin')],
+      rules: [
+        rule('mock', 'default', '*', 'member'),
+        rule('github', 'default', '*', 'member'),
+        rule('other', 'governance_role', 'board_member', 'admin'),
+      ],
     })
     // Member 1 leaves; member 2 becomes a board member (a privileged grant) and also leaves "mock".
     w.edit.update(1, { Status: 'Left' })
@@ -415,7 +530,10 @@ describe('Approve all for this member', () => {
     await w.reconciler.processLifecycleQueue()
 
     const result = await w.orchestrator.approveMemberRevokes(1, decider(MANAGER))
-    assert.deepEqual(result.approved.map((a) => [a.platform_id, a.identifier]).sort(), [['github', 'm1-gh'], ['mock', 'm1@tum-blockchain.com']])
+    assert.deepEqual(result.approved.map((a) => [a.platform_id, a.identifier]).sort(), [
+      ['github', 'm1-gh'],
+      ['mock', 'm1@tum-blockchain.com'],
+    ])
     assert.deepEqual(result.refused, [])
     const othersStillWaiting = w.runs.actions.filter((a) => a.member_id === 2)
     assert.ok(othersStillWaiting.length > 0 && othersStillWaiting.every((a) => a.status === 'pending_approval'))
@@ -433,9 +551,15 @@ describe('Approve all for this member', () => {
     w.settle()
     await w.reconciler.processLifecycleQueue()
     const result = await w.orchestrator.approveMemberRevokes(2, decider(2))
-    assert.deepEqual(result.approved.map((a) => [a.platform_id, a.action]), [['stray', 'revoke']])
+    assert.deepEqual(
+      result.approved.map((a) => [a.platform_id, a.action]),
+      [['stray', 'revoke']],
+    )
     const promotion = w.runs.actions.find((a) => a.platform_id === 'other')
     assert.deepEqual([promotion.action, promotion.status], ['update', 'pending_approval'])
-    await assert.rejects(w.orchestrator.decideAction(promotion.id, 'approve', decider(2)), (e) => e.code === 'self_approval')
+    await assert.rejects(
+      w.orchestrator.decideAction(promotion.id, 'approve', decider(2)),
+      (e) => e.code === 'self_approval',
+    )
   })
 })

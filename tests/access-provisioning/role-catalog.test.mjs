@@ -88,7 +88,10 @@ const SEEDED_RULES = [
 
 // supabase/migrations/2026-12-16_08_access_provisioning_rule_hierarchy.sql narrows Mailgun to basic or admin and
 // Tally to member; the rules as they are after it.
-const MIGRATED_ROLES = { mailgun: { developer: 'basic', support: 'basic', billing: 'basic' }, tally: { admin: 'member' } }
+const MIGRATED_ROLES = {
+  mailgun: { developer: 'basic', support: 'basic', billing: 'basic' },
+  tally: { admin: 'member' },
+}
 const CURRENT_RULES = SEEDED_RULES.map(([platform, subjectType, subjectValue, targetRole]) => [
   platform,
   subjectType,
@@ -125,12 +128,18 @@ test('every seeded platform has a catalog and leadership roles are marked privil
   // Owner-level roles are protected by the adapters, so rules must not be able to assign them:
   // one may only be listed disabled, to show it is not available.
   for (const adapter of defaultAdapterRegistry.list()) {
-    assert.ok(!adapter.roles.some((role) => /^owner$/i.test(role.id) && !role.disabled), `${adapter.id} lists an owner role`)
+    assert.ok(
+      !adapter.roles.some((role) => /^owner$/i.test(role.id) && !role.disabled),
+      `${adapter.id} lists an owner role`,
+    )
   }
 })
 
 test('the fixture matches the seed in supabase/migrations/2026-12-16_03_access_provisioning_rules.sql', () => {
-  const sql = readFileSync(path.join(REPO_ROOT, 'supabase/migrations/2026-12-16_03_access_provisioning_rules.sql'), 'utf8').replace(/\r\n/g, '\n')
+  const sql = readFileSync(
+    path.join(REPO_ROOT, 'supabase/migrations/2026-12-16_03_access_provisioning_rules.sql'),
+    'utf8',
+  ).replace(/\r\n/g, '\n')
   const start = sql.indexOf('with seeded as (')
   const end = sql.indexOf('on conflict (platform_id, subject_type, subject_value) do nothing', start)
   assert.ok(start > 0 && end > start, 'seed statement not found')
@@ -162,16 +171,38 @@ test('admin-level flags, cautionary labels and the manual-platform roles are as 
   ]) {
     assert.equal(role(platform, id).privileged, true, `${platform} ${id} must be privileged`)
   }
-  for (const [platform, id] of [['ghost', 'contributor'], ['ghost', 'editor'], ['plausible', 'editor']]) {
+  for (const [platform, id] of [
+    ['ghost', 'contributor'],
+    ['ghost', 'editor'],
+    ['plausible', 'editor'],
+  ]) {
     assert.equal(role(platform, id).privileged, false, `${platform} ${id} is not admin-level`)
   }
   // Member or Super admin, plus Suspended account for the Left and Kicked out rows.
-  assert.deepEqual(defaultAdapterRegistry.require('google-workspace').roles.map((item) => item.id), ['MEMBER', 'SUPER_ADMIN', 'SUSPENDED'])
+  assert.deepEqual(
+    defaultAdapterRegistry.require('google-workspace').roles.map((item) => item.id),
+    ['MEMBER', 'SUPER_ADMIN', 'SUSPENDED'],
+  )
   assert.equal(role('google-workspace', 'SUSPENDED').privileged, false)
-  assert.deepEqual(defaultAdapterRegistry.require('mailgun').roles.map((item) => item.id), ['basic', 'admin'])
-  assert.deepEqual(defaultAdapterRegistry.require('tally').roles.map((item) => [item.id, item.disabled === true]), [['member', false], ['owner', true]])
+  assert.deepEqual(
+    defaultAdapterRegistry.require('mailgun').roles.map((item) => item.id),
+    ['basic', 'admin'],
+  )
+  assert.deepEqual(
+    defaultAdapterRegistry.require('tally').roles.map((item) => [item.id, item.disabled === true]),
+    [
+      ['member', false],
+      ['owner', true],
+    ],
+  )
   assert.match(role('tally', 'owner').note, /not owned by the club/)
   assert.equal(role('github', 'admin').label, 'admin / owner (removal is manual)')
-  assert.deepEqual(defaultAdapterRegistry.require('ghost').roles.map((item) => item.id), ['contributor', 'author', 'editor', 'admin'])
-  assert.deepEqual(defaultAdapterRegistry.require('plausible').roles.map((item) => item.id), ['viewer', 'editor', 'admin'])
+  assert.deepEqual(
+    defaultAdapterRegistry.require('ghost').roles.map((item) => item.id),
+    ['contributor', 'author', 'editor', 'admin'],
+  )
+  assert.deepEqual(
+    defaultAdapterRegistry.require('plausible').roles.map((item) => item.id),
+    ['viewer', 'editor', 'admin'],
+  )
 })

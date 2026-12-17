@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
 
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const secretsMod = loadProvisioningModule('secrets.ts')
 const vercelMod = loadProvisioningModule('adapters/vercel/index.ts')
@@ -72,9 +69,7 @@ function createCombinedMock({
   const state = {
     vaultwardenMembers: vaultwardenMembers.map((m) => ({
       ...m,
-      collections: Array.isArray(m.collections)
-        ? m.collections.map((c) => ({ ...c }))
-        : [],
+      collections: Array.isArray(m.collections) ? m.collections.map((c) => ({ ...c })) : [],
     })),
     vaultwardenCollections: vaultwardenCollections.map((c) => ({ ...c })),
     vercelTeamMembers: vercelTeamMembers.map((m) => ({ ...m })),
@@ -144,9 +139,7 @@ function createCombinedMock({
             ...state.vaultwardenMembers[idx],
             type: body.type,
             accessAll: Boolean(body.accessAll),
-            collections: Array.isArray(body.collections)
-              ? body.collections
-              : [],
+            collections: Array.isArray(body.collections) ? body.collections : [],
           }
           state.vaultwardenMembers[idx] = updated
           return jsonResponse(updated)
@@ -162,15 +155,9 @@ function createCombinedMock({
     // Vercel endpoints (read-only audit ONLY!)
     if (parsed.host === 'api.vercel.com') {
       if (vercelAuthFail) {
-        return jsonResponse(
-          { error: { message: 'Invalid token' } },
-          { status: 401 },
-        )
+        return jsonResponse({ error: { message: 'Invalid token' } }, { status: 401 })
       }
-      if (
-        method === 'GET' &&
-        parsed.pathname === '/v3/teams/team_tbc_prod/members'
-      ) {
+      if (method === 'GET' && parsed.pathname === '/v3/teams/team_tbc_prod/members') {
         return jsonResponse({
           members: state.vercelTeamMembers,
           pagination: {
@@ -182,10 +169,7 @@ function createCombinedMock({
       }
     }
 
-    return jsonResponse(
-      { error: { message: `Unhandled ${method} ${url}` } },
-      { status: 404 },
-    )
+    return jsonResponse({ error: { message: `Unhandled ${method} ${url}` } }, { status: 404 })
   }
 
   return { fetchFn, requests, state }
@@ -304,24 +288,16 @@ runAdapterContractTests({
   sampleDesired: contractSampleDesired,
   assertNoMutations: () => {
     const mutations = latestContractRequests.filter(
-      (req) =>
-        req.pathname !== '/identity/connect/token' && req.method !== 'GET',
+      (req) => req.pathname !== '/identity/connect/token' && req.method !== 'GET',
     )
-    assert.deepEqual(
-      mutations,
-      [],
-      'dryRunDiff must not perform mutating Vaultwarden or Vercel API calls',
-    )
+    assert.deepEqual(mutations, [], 'dryRunDiff must not perform mutating Vaultwarden or Vercel API calls')
   },
 })
 
 describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
   test('vercelAdapter metadata and secrets reflect Vaultwarden-backed shared seat + optional audit', () => {
     assert.equal(vercelAdapter.id, 'vercel')
-    assert.equal(
-      vercelAdapter.displayName,
-      'Vercel (via Vaultwarden Shared Seat)',
-    )
+    assert.equal(vercelAdapter.displayName, 'Vercel (via Vaultwarden Shared Seat)')
     assert.equal(vercelAdapter.mode, 'automated')
     assert.equal(vercelAdapter.identityKey, 'email')
 
@@ -412,29 +388,21 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
 
     // Assert ZERO calls were made to api.vercel.com (especially NEVER POST /v2/teams/.../members)
     const vercelCalls = mock.requests.filter((r) => r.host === 'api.vercel.com')
-    assert.deepEqual(
-      vercelCalls,
-      [],
-      'grantAccess must NEVER call Vercel Team API or invite a $20/mo seat',
-    )
+    assert.deepEqual(vercelCalls, [], 'grantAccess must NEVER call Vercel Team API or invite a $20/mo seat')
     assert.equal(
       mock.requests.some((r) => /\/v2\/teams\/.*\/members/.test(r.pathname)),
       false,
     )
 
     // Verify Alice received col_vercel while keeping col_finance and col_mailgun
-    const aliceAfterGrant = mock.state.vaultwardenMembers.find(
-      (m) => m.email === 'alice@tum-blockchain.com',
-    )
+    const aliceAfterGrant = mock.state.vaultwardenMembers.find((m) => m.email === 'alice@tum-blockchain.com')
     assert.deepEqual(
       aliceAfterGrant.collections.map((c) => c.id),
       ['col_finance', 'col_mailgun', VERCEL_COLLECTION_ID],
     )
 
     // Verify Carol was invited to Vaultwarden with ONLY col_vercel
-    const carolAfterGrant = mock.state.vaultwardenMembers.find(
-      (m) => m.email === 'carol@tum-blockchain.com',
-    )
+    const carolAfterGrant = mock.state.vaultwardenMembers.find((m) => m.email === 'carol@tum-blockchain.com')
     assert.ok(carolAfterGrant)
     assert.deepEqual(
       carolAfterGrant.collections.map((c) => c.id),
@@ -445,11 +413,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
     const afterGrantList = await adapter.listAccess(ctx)
     assert.deepEqual(
       afterGrantList.map((r) => r.email),
-      [
-        'it@tum-blockchain.com',
-        'alice@tum-blockchain.com',
-        'carol@tum-blockchain.com',
-      ],
+      ['it@tum-blockchain.com', 'alice@tum-blockchain.com', 'carol@tum-blockchain.com'],
     )
   })
 
@@ -539,9 +503,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
     )
 
     // Alice still has col_finance and col_mailgun, and lost ONLY VERCEL_COLLECTION_ID
-    const alice = mock.state.vaultwardenMembers.find(
-      (m) => m.id === 'mem_alice',
-    )
+    const alice = mock.state.vaultwardenMembers.find((m) => m.id === 'mem_alice')
     assert.ok(alice)
     assert.deepEqual(alice.collections, [
       {
@@ -565,14 +527,8 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
     // Compliant 1-seat team
     const compliantFetch = async (url, init = {}) => {
       assert.equal(init.method, 'GET')
-      assert.equal(
-        init.headers?.Authorization,
-        'Bearer vcp_readonly_audit_token',
-      )
-      assert.equal(
-        url,
-        'https://api.vercel.com/v3/teams/team_tbc_prod/members?limit=100',
-      )
+      assert.equal(init.headers?.Authorization, 'Bearer vcp_readonly_audit_token')
+      assert.equal(url, 'https://api.vercel.com/v3/teams/team_tbc_prod/members?limit=100')
       return jsonResponse({
         members: [
           {
@@ -663,9 +619,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
     const adapterMissingCol = createVercelAdapter({
       fetchFn: mockMissingCol.fetchFn,
     })
-    const resMissingCol = await adapterMissingCol.healthCheck(
-      createTestContext(),
-    )
+    const resMissingCol = await adapterMissingCol.healthCheck(createTestContext())
     assert.equal(resMissingCol.ok, false)
     assert.match(resMissingCol.details ?? '', /not found/i)
 
@@ -674,9 +628,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
     const adapterCompliant = createVercelAdapter({
       fetchFn: mockCompliant.fetchFn,
     })
-    const resCompliant = await adapterCompliant.healthCheck(
-      createTestContext({ secrets: AUDIT_SECRETS }),
-    )
+    const resCompliant = await adapterCompliant.healthCheck(createTestContext({ secrets: AUDIT_SECRETS }))
     assert.equal(resCompliant.ok, true)
     assert.match(resCompliant.details ?? '', /1-seat/i)
 
@@ -698,9 +650,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
       ],
     })
     const adapterDrifted = createVercelAdapter({ fetchFn: mockDrifted.fetchFn })
-    const resDrifted = await adapterDrifted.healthCheck(
-      createTestContext({ secrets: AUDIT_SECRETS }),
-    )
+    const resDrifted = await adapterDrifted.healthCheck(createTestContext({ secrets: AUDIT_SECRETS }))
     assert.equal(resDrifted.ok, false)
     assert.match(resDrifted.details ?? '', /unauthorized@tum-blockchain\.com/)
 
@@ -709,9 +659,7 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
     const adapterAuthFail = createVercelAdapter({
       fetchFn: mockAuthFail.fetchFn,
     })
-    const resAuthFail = await adapterAuthFail.healthCheck(
-      createTestContext({ secrets: AUDIT_SECRETS }),
-    )
+    const resAuthFail = await adapterAuthFail.healthCheck(createTestContext({ secrets: AUDIT_SECRETS }))
     assert.equal(resAuthFail.ok, false)
     assert.match(resAuthFail.details ?? '', /401/)
   })
@@ -774,26 +722,15 @@ describe('Vercel (via Vaultwarden Shared Seat) Adapter — unit tests', () => {
       if (init.headers?.Authorization !== 'Bearer native_tok') {
         return jsonResponse({ message: 'Unauthorized' }, { status: 401 })
       }
-      if (
-        method === 'GET' &&
-        parsed.pathname === `/api/organizations/${nativeOrgId}/collections`
-      ) {
+      if (method === 'GET' && parsed.pathname === `/api/organizations/${nativeOrgId}/collections`) {
         return jsonResponse({
-          data: [
-            { id: nativeVercelColId, organizationId: nativeOrgId, name: '2.enc' },
-          ],
+          data: [{ id: nativeVercelColId, organizationId: nativeOrgId, name: '2.enc' }],
         })
       }
-      if (
-        method === 'GET' &&
-        parsed.pathname === `/api/organizations/${nativeOrgId}/users`
-      ) {
+      if (method === 'GET' && parsed.pathname === `/api/organizations/${nativeOrgId}/users`) {
         return jsonResponse({ data: nativeMembers })
       }
-      if (
-        method === 'PUT' &&
-        parsed.pathname === `/api/organizations/${nativeOrgId}/users/mem_dev`
-      ) {
+      if (method === 'PUT' && parsed.pathname === `/api/organizations/${nativeOrgId}/users/mem_dev`) {
         const body = JSON.parse(bodyText ?? '{}')
         nativeMembers[2].collections = body.collections
         nativeMembers[2].groups = body.groups
@@ -896,7 +833,13 @@ describe('Vercel and Vaultwarden share one organization (regression)', () => {
     expires_at: null,
   })
   const members = [
-    { id: 1, 'TBC Email': 'carol@tum-blockchain.com', Status: 'Active', Role: 'Core Member', Department: 'IT & Development' },
+    {
+      id: 1,
+      'TBC Email': 'carol@tum-blockchain.com',
+      Status: 'Active',
+      Role: 'Core Member',
+      Department: 'IT & Development',
+    },
     { id: 2, 'TBC Email': 'dave@tum-blockchain.com', Status: 'Active', Role: 'Core Member', Department: 'Marketing' },
   ]
   // Carol has Vercel only; Dave has Vaultwarden only.
@@ -930,14 +873,25 @@ describe('Vercel and Vaultwarden share one organization (regression)', () => {
     // 1. Vercel: Carol is invited into the organization with the Vercel collection.
     const vercelDesired = resolveDesiredEntitlements(members, state, vercel)
     const vercelDiff = await vercel.dryRunDiff(vercelDesired, { ...ctx, dryRun: true })
-    assert.deepEqual(vercelDiff.toGrant.map((i) => i.identifier), ['carol@tum-blockchain.com'])
+    assert.deepEqual(
+      vercelDiff.toGrant.map((i) => i.identifier),
+      ['carol@tum-blockchain.com'],
+    )
     const granted = await vercel.grantAccess(vercelDiff.toGrant, ctx)
-    assert.deepEqual(granted.map((r) => r.outcome), ['applied'])
+    assert.deepEqual(
+      granted.map((r) => r.outcome),
+      ['applied'],
+    )
 
     // Without the dependency, Vaultwarden would remove Carol again: this was the bug.
-    const ownOnly = evaluateEntitlementsFromStoredRules(members, state.rules, state.grants, 'vaultwarden', { identityKey: 'email' })
+    const ownOnly = evaluateEntitlementsFromStoredRules(members, state.rules, state.grants, 'vaultwarden', {
+      identityKey: 'email',
+    })
     const buggyDiff = await vaultwarden.dryRunDiff(ownOnly, { ...ctx, dryRun: true })
-    assert.deepEqual(buggyDiff.toRevoke.map((i) => i.identifier), ['carol@tum-blockchain.com'])
+    assert.deepEqual(
+      buggyDiff.toRevoke.map((i) => i.identifier),
+      ['carol@tum-blockchain.com'],
+    )
 
     // 2. Vaultwarden: Carol is wanted as a plain user, so nothing of hers is revoked or changed.
     const vaultDesired = resolveDesiredEntitlements(members, state, vaultwarden)
@@ -947,22 +901,37 @@ describe('Vercel and Vaultwarden share one organization (regression)', () => {
     const vaultDiff = await vaultwarden.dryRunDiff(vaultDesired, { ...ctx, dryRun: true })
     assert.deepEqual(vaultDiff.toRevoke, [])
     assert.deepEqual(vaultDiff.toUpdate, [])
-    assert.deepEqual(vaultDiff.toGrant.map((i) => i.identifier), ['dave@tum-blockchain.com'])
+    assert.deepEqual(
+      vaultDiff.toGrant.map((i) => i.identifier),
+      ['dave@tum-blockchain.com'],
+    )
     await vaultwarden.grantAccess(vaultDiff.toGrant, ctx)
     await vaultwarden.revokeAccess(vaultDiff.toRevoke, ctx)
 
     // 3. Vercel again: Carol still holds the collection, so there is nothing to do.
     const after = await vercel.dryRunDiff(vercelDesired, { ...ctx, dryRun: true })
     assert.deepEqual([...after.toGrant, ...after.toRevoke, ...after.toUpdate], [])
-    assert.ok(mock.requests.every((r) => r.method !== 'DELETE'), 'no organization member was deleted')
+    assert.ok(
+      mock.requests.every((r) => r.method !== 'DELETE'),
+      'no organization member was deleted',
+    )
   })
 
   test('a member wanted on both platforms keeps the Vaultwarden rule role', () => {
     const both = { ...state, grants: [...state.grants, grant(1, 'vaultwarden')] }
-    const desired = resolveDesiredEntitlements(members, {
-      ...both,
-      rules: both.rules.map((r) => (r.platform_id === 'vaultwarden' && r.subject_type === 'explicit_grant' ? { ...r, target_role: 'manager' } : r)),
-    }, { id: 'vaultwarden', identityKey: 'email' })
-    assert.deepEqual(plain(desired.map((e) => [e.memberId, e.targetRole]).sort()), [[1, 'manager'], [2, 'manager']])
+    const desired = resolveDesiredEntitlements(
+      members,
+      {
+        ...both,
+        rules: both.rules.map((r) =>
+          r.platform_id === 'vaultwarden' && r.subject_type === 'explicit_grant' ? { ...r, target_role: 'manager' } : r,
+        ),
+      },
+      { id: 'vaultwarden', identityKey: 'email' },
+    )
+    assert.deepEqual(plain(desired.map((e) => [e.memberId, e.targetRole]).sort()), [
+      [1, 'manager'],
+      [2, 'manager'],
+    ])
   })
 })

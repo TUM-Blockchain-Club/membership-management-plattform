@@ -107,10 +107,7 @@ export function AttendanceCalendar({ attendance, emptyMessage }: Props) {
         {days.map((day) => {
           const entries = byDay.get(toDayKey(day)) ?? []
           return (
-            <div
-              key={`cells-${day.toISOString()}`}
-              className="min-h-[120px] p-2 space-y-2 align-top"
-            >
+            <div key={`cells-${day.toISOString()}`} className="min-h-[120px] p-2 space-y-2 align-top">
               {entries.length === 0 ? (
                 <div className="h-full" />
               ) : (
@@ -120,17 +117,15 @@ export function AttendanceCalendar({ attendance, emptyMessage }: Props) {
                     kind === 'core'
                       ? 'bg-blue-500/20 border-blue-400/40 text-blue-100'
                       : kind === 'side'
-                      ? 'bg-purple-500/20 border-purple-400/40 text-purple-100'
-                      : 'bg-white/10 border-white/20 text-white/80'
+                        ? 'bg-purple-500/20 border-purple-400/40 text-purple-100'
+                        : 'bg-white/10 border-white/20 text-white/80'
                   return (
                     <div
                       key={entry.id}
                       className={`rounded-md border px-2 py-1.5 ${baseColor}`}
                       title={`Checked in ${formatHourMinute(entry.checked_in_at)}`}
                     >
-                      <div className="text-xs font-medium truncate">
-                        {entry.lecture?.title ?? 'Untitled'}
-                      </div>
+                      <div className="text-xs font-medium truncate">{entry.lecture?.title ?? 'Untitled'}</div>
                       <div className="text-[10px] opacity-70 truncate">
                         {formatHourMinute(entry.lecture?.scheduled_at ?? entry.checked_in_at)}
                         {entry.lecture?.location ? ` · ${entry.lecture.location}` : ''}

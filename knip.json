@@ -1,25 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": [
-    "scripts/*.mjs",
-    "tests/**/*.{mjs,mts,cjs,ts}",
-    "e2e/**/*.ts",
-    "playwright*.config.ts"
-  ],
-  "project": [
-    "**/*.{ts,tsx,mjs,mts}"
-  ],
+  "entry": ["scripts/*.mjs", "tests/**/*.{mjs,mts,cjs,ts}", "e2e/**/*.ts", "playwright*.config.ts"],
+  "project": ["**/*.{ts,tsx,mjs,mts}"],
   "ignore": [
     "components/ui/**",
     "supabase/functions/**",
     "lib/server/access-provisioning/adapters/_template/**",
     "lib/types/**"
   ],
-  "ignoreDependencies": [
-    "tailwindcss",
-    "tw-animate-css",
-    "shadcn",
-    "postcss",
-    "baseline-browser-mapping"
-  ]
+  "ignoreDependencies": ["tailwindcss", "tw-animate-css", "shadcn", "postcss", "baseline-browser-mapping"]
 }

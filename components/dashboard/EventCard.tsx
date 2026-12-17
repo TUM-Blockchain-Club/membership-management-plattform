@@ -17,15 +17,7 @@ import { isOptimizableImageUrl } from '@/lib/images'
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
 
@@ -67,13 +59,7 @@ type ExternalEventCardProps = {
   onViewInterestedMembers?: () => void
 }
 
-function DetailRow({
-  icon: Icon,
-  children,
-}: {
-  icon: LucideIcon
-  children: ReactNode
-}) {
+function DetailRow({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
       <Icon className="size-4 shrink-0" />
@@ -199,7 +185,14 @@ export function ExternalEventCard({
   const image = imageUrl ? (
     <div className="relative h-full min-h-52 w-full overflow-hidden bg-muted">
       {/* The backdrop is blurred, so a tiny optimized copy looks identical. */}
-      <Image src={imageUrl} alt="" fill sizes="48px" className="scale-110 object-cover opacity-25 blur-xl" unoptimized={!isOptimizableImageUrl(imageUrl)} />
+      <Image
+        src={imageUrl}
+        alt=""
+        fill
+        sizes="48px"
+        className="scale-110 object-cover opacity-25 blur-xl"
+        unoptimized={!isOptimizableImageUrl(imageUrl)}
+      />
       <Image
         src={imageUrl}
         alt=""
@@ -213,15 +206,24 @@ export function ExternalEventCard({
 
   return (
     <div className={cn('h-full rounded-xl', frameClass)}>
-      <Card className={cn('grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] grid-rows-[auto_1fr_auto] items-start gap-x-0 gap-y-3 p-0 has-data-[slot=card-footer]:pb-0', frameClass && 'ring-0')}>
-        <div className="col-start-1 row-start-1 row-span-3 h-full self-stretch border-r border-border/50">
-        {imageLinkUrl && image ? (
-          <a href={imageLinkUrl} target="_blank" rel="noreferrer" className="block h-full">
-            {image}
-          </a>
-        ) : (
-          image || <div className="flex h-full min-h-52 items-center justify-center bg-muted"><CalendarDaysIcon className="size-8 text-muted-foreground" /></div>
+      <Card
+        className={cn(
+          'grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] grid-rows-[auto_1fr_auto] items-start gap-x-0 gap-y-3 p-0 has-data-[slot=card-footer]:pb-0',
+          frameClass && 'ring-0',
         )}
+      >
+        <div className="col-start-1 row-start-1 row-span-3 h-full self-stretch border-r border-border/50">
+          {imageLinkUrl && image ? (
+            <a href={imageLinkUrl} target="_blank" rel="noreferrer" className="block h-full">
+              {image}
+            </a>
+          ) : (
+            image || (
+              <div className="flex h-full min-h-52 items-center justify-center bg-muted">
+                <CalendarDaysIcon className="size-8 text-muted-foreground" />
+              </div>
+            )
+          )}
         </div>
 
         <CardHeader className="col-start-2 min-w-0 px-3 pt-4 sm:px-4">
@@ -254,12 +256,24 @@ export function ExternalEventCard({
 
         <CardContent className="col-start-2 min-w-0 flex flex-col gap-3 px-3 sm:px-4">
           <div className="flex flex-wrap gap-1.5">
-            {eventType?.split(',').map((type) => type.trim()).filter(Boolean).map((type) => (
-              <Badge key={type} variant="secondary" className={cn(
-                type.toLowerCase() === 'conference' && 'bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-500/20',
-                type.toLowerCase() === 'hackathon' && 'bg-blue-500/15 text-blue-300 ring-1 ring-inset ring-blue-500/20',
-              )}>{type}</Badge>
-            ))}
+            {eventType
+              ?.split(',')
+              .map((type) => type.trim())
+              .filter(Boolean)
+              .map((type) => (
+                <Badge
+                  key={type}
+                  variant="secondary"
+                  className={cn(
+                    type.toLowerCase() === 'conference' &&
+                      'bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-500/20',
+                    type.toLowerCase() === 'hackathon' &&
+                      'bg-blue-500/15 text-blue-300 ring-1 ring-inset ring-blue-500/20',
+                  )}
+                >
+                  {type}
+                </Badge>
+              ))}
             {status && <Badge variant="outline">{status}</Badge>}
             {format && <Badge variant="outline">{format}</Badge>}
           </div>
@@ -300,10 +314,7 @@ export function ExternalEventCard({
                 aria-pressed={isInterested}
                 className="ml-auto w-40 shrink-0"
               >
-                <StarIcon
-                  data-icon="inline-start"
-                  className={cn('size-4', isInterested && 'fill-current')}
-                />
+                <StarIcon data-icon="inline-start" className={cn('size-4', isInterested && 'fill-current')} />
                 {isInterested ? 'Interested' : "I'm Interested"}
               </Button>
             )}

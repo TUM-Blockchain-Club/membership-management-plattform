@@ -1,9 +1,5 @@
 import { NextResponse } from 'next/server'
-import {
-  AttendanceAuthError,
-  requireAttendanceMember,
-  requireBoardMember,
-} from '@/lib/server/attendanceAuth'
+import { AttendanceAuthError, requireAttendanceMember, requireBoardMember } from '@/lib/server/attendanceAuth'
 import { isLectureWindowActive } from '@/lib/server/lectureCodes'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -34,10 +30,7 @@ export async function GET() {
       .order('scheduled_at', { ascending: false })
 
     if (error) {
-      return NextResponse.json(
-        { error: error.message || 'Could not load lectures.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error.message || 'Could not load lectures.' }, { status: 500 })
     }
 
     const lectures = ((data ?? []) as LectureRow[]).map((row) => ({
@@ -96,10 +89,7 @@ export async function POST(request: Request) {
       .single()
 
     if (error || !data) {
-      return NextResponse.json(
-        { error: error?.message || 'Could not create lecture.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error?.message || 'Could not create lecture.' }, { status: 500 })
     }
 
     return NextResponse.json({ lecture: data })

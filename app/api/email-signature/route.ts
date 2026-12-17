@@ -1,9 +1,6 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
-import {
-  GMAIL_PROVIDER_TOKEN_COOKIE,
-  GMAIL_PROVIDER_TOKEN_COOKIE_PATH,
-} from '@/lib/email-signature/constants'
+import { GMAIL_PROVIDER_TOKEN_COOKIE, GMAIL_PROVIDER_TOKEN_COOKIE_PATH } from '@/lib/email-signature/constants'
 import { GmailSettingsError, updateGmailSignature } from '@/lib/email-signature/gmail'
 import { parseSignatureInput, SignatureValidationError } from '@/lib/email-signature/signature'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -18,8 +15,7 @@ const clearProviderToken = (response: NextResponse) => {
   return response
 }
 
-const json = (body: object, status: number) =>
-  clearProviderToken(NextResponse.json(body, { status }))
+const json = (body: object, status: number) => clearProviderToken(NextResponse.json(body, { status }))
 
 export async function POST(request: Request) {
   const origin = request.headers.get('origin')

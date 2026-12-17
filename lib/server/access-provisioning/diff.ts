@@ -8,7 +8,7 @@ import type {
   DesiredEntitlement,
   IdentityKey,
   UnmappedIdentity,
-} from "./types"
+} from './types'
 
 export const DEFAULT_BULK_REVOKE_APPROVAL_THRESHOLD = 5
 
@@ -29,28 +29,20 @@ export function normalizeIdentifier(value: string): string {
   return value.trim().toLowerCase()
 }
 
-function extractDesiredIdentifier(
-  entry: DesiredEntitlement,
-  identityKey: IdentityKey,
-): string {
-  const raw = identityKey === "email" ? entry.email : entry.externalHandle
-  return typeof raw === "string" ? normalizeIdentifier(raw) : ""
+function extractDesiredIdentifier(entry: DesiredEntitlement, identityKey: IdentityKey): string {
+  const raw = identityKey === 'email' ? entry.email : entry.externalHandle
+  return typeof raw === 'string' ? normalizeIdentifier(raw) : ''
 }
 
-function extractActualIdentifier(
-  record: ActualAccessRecord,
-  identityKey: IdentityKey,
-): string {
-  const raw = identityKey === "email" ? record.email : record.externalHandle
-  if (typeof raw === "string") {
+function extractActualIdentifier(record: ActualAccessRecord, identityKey: IdentityKey): string {
+  const raw = identityKey === 'email' ? record.email : record.externalHandle
+  if (typeof raw === 'string') {
     const normalized = normalizeIdentifier(raw)
     if (normalized) {
       return normalized
     }
   }
-  return typeof record.externalId === "string"
-    ? normalizeIdentifier(record.externalId)
-    : ""
+  return typeof record.externalId === 'string' ? normalizeIdentifier(record.externalId) : ''
 }
 
 function applyApprovalFlag(
@@ -58,22 +50,17 @@ function applyApprovalFlag(
   predicate?: (item: AccessDiffItem) => boolean,
   forceApproval = false,
 ): AccessDiffItem {
-  const needsApproval = Boolean(
-    forceApproval || item.requiresApproval || predicate?.(item),
-  )
+  const needsApproval = Boolean(forceApproval || item.requiresApproval || predicate?.(item))
   if (needsApproval) {
     return { ...item, requiresApproval: true }
   }
   return item
 }
 
-function toManualTask(
-  item: AccessDiffItem,
-  predicate?: (item: AccessDiffItem) => boolean,
-): AccessDiffItem {
+function toManualTask(item: AccessDiffItem, predicate?: (item: AccessDiffItem) => boolean): AccessDiffItem {
   const converted: AccessDiffItem = {
     ...item,
-    action: "manual_task",
+    action: 'manual_task',
     metadata: {
       ...(item.metadata ?? {}),
       originalAction: item.action,
@@ -82,9 +69,7 @@ function toManualTask(
   return applyApprovalFlag(converted, predicate, Boolean(item.requiresApproval))
 }
 
-export function computeAccessDiff(
-  options: ComputeAccessDiffOptions,
-): AccessDiff {
+export function computeAccessDiff(options: ComputeAccessDiffOptions): AccessDiff {
   const {
     adapterId,
     identityKey,
@@ -98,12 +83,8 @@ export function computeAccessDiff(
     now = () => new Date(),
   } = options
 
-  const protectedIdSet = new Set(
-    protectedIdentifiers.map(normalizeIdentifier).filter(Boolean),
-  )
-  const protectedRoleSet = new Set(
-    protectedRoles.map(normalizeIdentifier).filter(Boolean),
-  )
+  const protectedIdSet = new Set(protectedIdentifiers.map(normalizeIdentifier).filter(Boolean))
+  const protectedRoleSet = new Set(protectedRoles.map(normalizeIdentifier).filter(Boolean))
 
   const desiredById = new Map<string, DesiredEntitlement>()
   const unmappedIdentities: UnmappedIdentity[] = []
@@ -124,7 +105,7 @@ export function computeAccessDiff(
 
   const activeActualById = new Map<string, ActualAccessRecord>()
   for (const record of actual) {
-    if (record.status === "inactive") {
+    if (record.status === 'inactive') {
       continue
     }
     const identifier = extractActualIdentifier(record, identityKey)
@@ -141,23 +122,14 @@ export function computeAccessDiff(
   const protectedSkippedSet = new Set<string>()
   let unchangedCount = 0
 
-  const isProtectedRecord = (
-    identifier: string,
-    record: ActualAccessRecord,
-  ): boolean => {
+  const isProtectedRecord = (identifier: string, record: ActualAccessRecord): boolean => {
     if (protectedIdSet.has(identifier)) {
       return true
     }
-    if (
-      typeof record.email === "string" &&
-      protectedIdSet.has(normalizeIdentifier(record.email))
-    ) {
+    if (typeof record.email === 'string' && protectedIdSet.has(normalizeIdentifier(record.email))) {
       return true
     }
-    if (
-      typeof record.externalHandle === "string" &&
-      protectedIdSet.has(normalizeIdentifier(record.externalHandle))
-    ) {
+    if (typeof record.externalHandle === 'string' && protectedIdSet.has(normalizeIdentifier(record.externalHandle))) {
       return true
     }
     if (protectedRoleSet.has(normalizeIdentifier(record.role))) {
@@ -177,7 +149,7 @@ export function computeAccessDiff(
     const actualRecord = activeActualById.get(identifier)
     if (!actualRecord) {
       const grantItem: AccessDiffItem = {
-        action: "grant",
+        action: 'grant',
         memberId: desiredEntry.memberId,
         identifier,
         desiredRole: desiredEntry.targetRole,
@@ -204,7 +176,7 @@ export function computeAccessDiff(
     }
 
     const updateItem: AccessDiffItem = {
-      action: "update",
+      action: 'update',
       memberId: desiredEntry.memberId,
       identifier,
       externalId: actualRecord.externalId,
@@ -227,7 +199,7 @@ export function computeAccessDiff(
     }
 
     rawRevokes.push({
-      action: "revoke",
+      action: 'revoke',
       identifier,
       externalId: actualRecord.externalId,
       currentRole: actualRecord.role,
@@ -235,11 +207,8 @@ export function computeAccessDiff(
     })
   }
 
-  const exceedsBulkRevokeThreshold =
-    rawRevokes.length > bulkRevokeApprovalThreshold
-  const finalRevokes = rawRevokes.map((item) =>
-    applyApprovalFlag(item, requiresApproval, exceedsBulkRevokeThreshold),
-  )
+  const exceedsBulkRevokeThreshold = rawRevokes.length > bulkRevokeApprovalThreshold
+  const finalRevokes = rawRevokes.map((item) => applyApprovalFlag(item, requiresApproval, exceedsBulkRevokeThreshold))
 
   if (manualOnly) {
     const manualTasks = [

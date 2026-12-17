@@ -1,14 +1,11 @@
 'use client'
 
-import { useCallback,useContext,useEffect,useMemo,useState,useTransition } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { DashboardContext } from '@/app/(dashboard)/_shell/DashboardContext'
-import {
-isCoffeeChatsDemoClient,
-runPairing
-} from '@/lib/coffeeChats'
-import { MemberInfo,SignupItem,PairItem,RoundDetails,DraftPair } from './coffeeChatRoundTypes'
+import { isCoffeeChatsDemoClient, runPairing } from '@/lib/coffeeChats'
+import { MemberInfo, SignupItem, PairItem, RoundDetails, DraftPair } from './coffeeChatRoundTypes'
 
 export function useCoffeeChatRound(roundId: string) {
   const router = useRouter()
@@ -56,13 +53,55 @@ export function useCoffeeChatRound(roundId: string) {
       }
 
       const mockMembers: MemberInfo[] = [
-        { id: 1, name: 'Yesi Demo', department: 'Web3 Talents', email: 'yesi.demo@tum-blockchain.com', interests: ['Blockchain', 'DeFi'] },
-        { id: 2, name: 'Alex Morgan', department: 'IT & Development', email: 'alex.morgan@tum-blockchain.com', interests: ['Software Dev', 'AI'] },
-        { id: 3, name: 'Mina Bauer', department: 'Research', email: 'mina.bauer@tum-blockchain.com', interests: ['Cryptography', 'ZK'] },
-        { id: 4, name: 'Jonas Keller', department: 'Industry', email: 'jonas.keller@tum-blockchain.com', interests: ['Ventures', 'FinTech'] },
-        { id: 5, name: 'Elena Rost', department: 'Events', email: 'elena.rost@tum-blockchain.com', interests: ['Marketing', 'Events'] },
-        { id: 6, name: 'Lucas Meyer', department: 'Education', email: 'lucas.meyer@tum-blockchain.com', interests: ['Education', 'Solidity'] },
-        { id: 7, name: 'Sophie Weber', department: 'IT & Development', email: 'sophie.weber@tum-blockchain.com', interests: ['Frontend', 'UI/UX'] },
+        {
+          id: 1,
+          name: 'Yesi Demo',
+          department: 'Web3 Talents',
+          email: 'yesi.demo@tum-blockchain.com',
+          interests: ['Blockchain', 'DeFi'],
+        },
+        {
+          id: 2,
+          name: 'Alex Morgan',
+          department: 'IT & Development',
+          email: 'alex.morgan@tum-blockchain.com',
+          interests: ['Software Dev', 'AI'],
+        },
+        {
+          id: 3,
+          name: 'Mina Bauer',
+          department: 'Research',
+          email: 'mina.bauer@tum-blockchain.com',
+          interests: ['Cryptography', 'ZK'],
+        },
+        {
+          id: 4,
+          name: 'Jonas Keller',
+          department: 'Industry',
+          email: 'jonas.keller@tum-blockchain.com',
+          interests: ['Ventures', 'FinTech'],
+        },
+        {
+          id: 5,
+          name: 'Elena Rost',
+          department: 'Events',
+          email: 'elena.rost@tum-blockchain.com',
+          interests: ['Marketing', 'Events'],
+        },
+        {
+          id: 6,
+          name: 'Lucas Meyer',
+          department: 'Education',
+          email: 'lucas.meyer@tum-blockchain.com',
+          interests: ['Education', 'Solidity'],
+        },
+        {
+          id: 7,
+          name: 'Sophie Weber',
+          department: 'IT & Development',
+          email: 'sophie.weber@tum-blockchain.com',
+          interests: ['Frontend', 'UI/UX'],
+        },
       ]
 
       const mockSignups: SignupItem[] = mockMembers.map((m, idx) => ({
@@ -234,19 +273,21 @@ export function useCoffeeChatRound(roundId: string) {
       try {
         let results: Array<Omit<DraftPair, 'id'>>
         if (isCoffeeChatsDemoClient()) {
-          results = runPairing(signups.map((s) => ({
-            id: s.memberId,
-            interests: s.interests,
-            alreadyKnow: [],
-            priorPartners: [],
-          })))
+          results = runPairing(
+            signups.map((s) => ({
+              id: s.memberId,
+              interests: s.interests,
+              alreadyKnow: [],
+              priorPartners: [],
+            })),
+          )
         } else {
           const response = await fetch('/api/coffee-chats/run-pairing', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ roundId, preview: true }),
           })
-          const data = await response.json() as {
+          const data = (await response.json()) as {
             ok?: boolean
             pairs?: Array<Omit<DraftPair, 'id'>>
             error?: string
@@ -270,11 +311,15 @@ export function useCoffeeChatRound(roundId: string) {
   function handleCommitPairing(custom = false) {
     startTransition(async () => {
       if (isCoffeeChatsDemoClient()) {
-        const demoPairs: PairItem[] = (custom && draftPairs.length > 0 ? draftPairs : [
-          { id: 'dp-1', person1Id: 1, person2Id: 2, person3Id: null },
-          { id: 'dp-2', person1Id: 3, person2Id: 4, person3Id: null },
-          { id: 'dp-3', person1Id: 5, person2Id: 6, person3Id: null },
-        ]).map((dp, idx) => {
+        const demoPairs: PairItem[] = (
+          custom && draftPairs.length > 0
+            ? draftPairs
+            : [
+                { id: 'dp-1', person1Id: 1, person2Id: 2, person3Id: null },
+                { id: 'dp-2', person1Id: 3, person2Id: 4, person3Id: null },
+                { id: 'dp-3', person1Id: 5, person2Id: 6, person3Id: null },
+              ]
+        ).map((dp, idx) => {
           const m1 = allMembers.find((m) => m.id === dp.person1Id)!
           const m2 = allMembers.find((m) => m.id === dp.person2Id)!
           const m3 = dp.person3Id ? allMembers.find((m) => m.id === dp.person3Id) : null
@@ -309,9 +354,7 @@ export function useCoffeeChatRound(roundId: string) {
         return
       }
 
-      const bodyPayload = custom && draftPairs.length > 0
-        ? { roundId, customPairs: draftPairs }
-        : { roundId }
+      const bodyPayload = custom && draftPairs.length > 0 ? { roundId, customPairs: draftPairs } : { roundId }
 
       const res = await fetch('/api/coffee-chats/run-pairing', {
         method: 'POST',
@@ -395,5 +438,34 @@ export function useCoffeeChatRound(roundId: string) {
     })
   }
 
-  return { loading, isPending, round, signups, pairs, leftoutMembers, allMembers, draftPairs, setDraftPairs, selectedPerson1, setSelectedPerson1, selectedPerson2, setSelectedPerson2, selectedPerson3, setSelectedPerson3, showPerson3, setShowPerson3, replaceTarget, setReplaceTarget, newReplacementMemberId, setNewReplacementMemberId, availableSignupsForDraft, draftLeftoutSignups, handleAddDraftPair, handleRemoveDraftPair, handleAutoDraftPairs, handleCommitPairing, handleReplaceMember }
+  return {
+    loading,
+    isPending,
+    round,
+    signups,
+    pairs,
+    leftoutMembers,
+    allMembers,
+    draftPairs,
+    setDraftPairs,
+    selectedPerson1,
+    setSelectedPerson1,
+    selectedPerson2,
+    setSelectedPerson2,
+    selectedPerson3,
+    setSelectedPerson3,
+    showPerson3,
+    setShowPerson3,
+    replaceTarget,
+    setReplaceTarget,
+    newReplacementMemberId,
+    setNewReplacementMemberId,
+    availableSignupsForDraft,
+    draftLeftoutSignups,
+    handleAddDraftPair,
+    handleRemoveDraftPair,
+    handleAutoDraftPairs,
+    handleCommitPairing,
+    handleReplaceMember,
+  }
 }

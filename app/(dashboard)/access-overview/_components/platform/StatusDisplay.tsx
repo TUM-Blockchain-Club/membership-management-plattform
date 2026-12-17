@@ -18,11 +18,36 @@ import type { MemberCellStatus, PersonRow } from './accessViews'
 type Display = { label: string; icon: LucideIcon; className: string }
 
 export const CONNECTION_DISPLAY: Record<ConnectionStatus, Display & { hint: string }> = {
-  connected: { label: 'Connected', hint: 'The platform accepted our credentials just now.', icon: CircleCheckIcon, className: 'text-success' },
-  automatic: { label: 'Automatic (Google Sign-In)', hint: 'Members get access automatically when they sign in with their TBC Gmail. No separate access management is needed.', icon: MailCheckIcon, className: 'text-primary' },
-  failed: { label: 'Connection failed', hint: 'Credentials are stored, but the platform did not accept them or did not answer.', icon: CircleAlertIcon, className: 'text-destructive' },
-  setup_needed: { label: 'Not finished', hint: 'The adapter is written, but its credentials are missing, so it cannot connect yet.', icon: CircleDashedIcon, className: 'text-warning' },
-  manual: { label: 'Manual checklist', hint: 'No automatic connection. Access is checked by hand.', icon: ClipboardListIcon, className: 'text-muted-foreground' },
+  connected: {
+    label: 'Connected',
+    hint: 'The platform accepted our credentials just now.',
+    icon: CircleCheckIcon,
+    className: 'text-success',
+  },
+  automatic: {
+    label: 'Automatic (Google Sign-In)',
+    hint: 'Members get access automatically when they sign in with their TBC Gmail. No separate access management is needed.',
+    icon: MailCheckIcon,
+    className: 'text-primary',
+  },
+  failed: {
+    label: 'Connection failed',
+    hint: 'Credentials are stored, but the platform did not accept them or did not answer.',
+    icon: CircleAlertIcon,
+    className: 'text-destructive',
+  },
+  setup_needed: {
+    label: 'Not finished',
+    hint: 'The adapter is written, but its credentials are missing, so it cannot connect yet.',
+    icon: CircleDashedIcon,
+    className: 'text-warning',
+  },
+  manual: {
+    label: 'Manual checklist',
+    hint: 'No automatic connection. Access is checked by hand.',
+    icon: ClipboardListIcon,
+    className: 'text-muted-foreground',
+  },
 }
 
 export const CELL_DISPLAY: Record<MemberCellStatus, Display> = {
@@ -41,9 +66,12 @@ const formatRole = (role: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-export function describeRole(entry: Pick<AccessOverviewEntry, 'currentRole' | 'expectedRole' | 'missingField'> | PersonRow) {
+export function describeRole(
+  entry: Pick<AccessOverviewEntry, 'currentRole' | 'expectedRole' | 'missingField'> | PersonRow,
+) {
   if (entry.missingField) return `${entry.missingField} missing`
-  if (entry.currentRole && entry.expectedRole) return `${formatRole(entry.currentRole)} → ${formatRole(entry.expectedRole)}`
+  if (entry.currentRole && entry.expectedRole)
+    return `${formatRole(entry.currentRole)} → ${formatRole(entry.expectedRole)}`
   const role = entry.expectedRole ?? entry.currentRole
   return role ? formatRole(role) : null
 }

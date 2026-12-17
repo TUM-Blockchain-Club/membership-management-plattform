@@ -56,9 +56,7 @@ export type AccessOverviewSummary = {
 }
 
 export type AccessOverviewResult =
-  | AccessOverviewSummary
-  | { status: 'not_connected' }
-  | { status: 'failed'; reason: 'timeout' | 'error' }
+  AccessOverviewSummary | { status: 'not_connected' } | { status: 'failed'; reason: 'timeout' | 'error' }
 
 export type ConnectionStatus = 'connected' | 'failed' | 'setup_needed' | 'manual' | 'automatic'
 

@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server'
-import {
-  AttendanceAuthError,
-  requireAttendanceMember,
-} from '@/lib/server/attendanceAuth'
+import { AttendanceAuthError, requireAttendanceMember } from '@/lib/server/attendanceAuth'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type AttendanceRow = {
@@ -25,24 +22,19 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from('attendance')
-      .select(
-        'id, lecture_id, checked_in_at, lectures(id, title, kind, scheduled_at, location)'
-      )
+      .select('id, lecture_id, checked_in_at, lectures(id, title, kind, scheduled_at, location)')
       .eq('member_id', member.id)
       .order('checked_in_at', { ascending: false })
 
     if (error) {
-      return NextResponse.json(
-        { error: error.message || 'Could not load your attendance.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error.message || 'Could not load your attendance.' }, { status: 500 })
     }
 
-    const rows = ((data ?? []) as unknown) as AttendanceRow[]
+    const rows = (data ?? []) as unknown as AttendanceRow[]
 
     const attendance = rows.map((row) => {
       const lectureRaw = row.lectures
-      const lecture = Array.isArray(lectureRaw) ? lectureRaw[0] ?? null : lectureRaw
+      const lecture = Array.isArray(lectureRaw) ? (lectureRaw[0] ?? null) : lectureRaw
       return {
         id: row.id,
         lecture_id: row.lecture_id,
@@ -59,9 +51,7 @@ export async function GET() {
       }
     })
 
-    const { count: totalLecturesCount } = await supabase
-      .from('lectures')
-      .select('id', { count: 'exact', head: true })
+    const { count: totalLecturesCount } = await supabase.from('lectures').select('id', { count: 'exact', head: true })
 
     return NextResponse.json({
       member: { id: member.id, name: member.name },

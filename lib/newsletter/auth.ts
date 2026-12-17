@@ -106,8 +106,7 @@ const validateBearerToken = async (accessToken: string) => {
   return { user, error: null }
 }
 
-const getDebugId = (request?: Request) =>
-  request?.headers.get('x-newsletter-request-id') ?? crypto.randomUUID()
+const getDebugId = (request?: Request) => request?.headers.get('x-newsletter-request-id') ?? crypto.randomUUID()
 
 const getRequestHost = (request?: Request) => {
   if (!request) return null
@@ -119,10 +118,7 @@ const getRequestHost = (request?: Request) => {
   }
 }
 
-export async function requireNewsletterAccess(
-  supabase: SupabaseClient,
-  request?: Request
-): Promise<AuthResult> {
+export async function requireNewsletterAccess(supabase: SupabaseClient, request?: Request): Promise<AuthResult> {
   const debugId = getDebugId(request)
   const bearerToken = getBearerToken(request)
   const cookieHeader = request?.headers.get('cookie') ?? ''

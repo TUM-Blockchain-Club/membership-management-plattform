@@ -1,7 +1,15 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { BanIcon, ChevronRightIcon, ChevronsDownUpIcon, ChevronsUpDownIcon, InfoIcon, SearchIcon, ShieldIcon } from 'lucide-react'
+import {
+  BanIcon,
+  ChevronRightIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
+  InfoIcon,
+  SearchIcon,
+  ShieldIcon,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
@@ -35,8 +43,17 @@ const DIFFERS_CELL = 'bg-amber-500/10 ring-1 ring-inset ring-amber-500/60'
 const describeMembers = (count: number) => (count === 1 ? '1 member' : `${count} members`)
 
 /** The rule's own value when it decides; otherwise the inherited value, shown muted. */
-function CellValue({ platform, rule, cell }: { platform: RulebookPlatform; rule: RulebookRule | undefined; cell: RulebookCell | undefined }) {
-  const own = rule?.enabled && (rule.targetRole !== null || rule.noAccess || rule.subjectType === 'member') ? rule : undefined
+function CellValue({
+  platform,
+  rule,
+  cell,
+}: {
+  platform: RulebookPlatform
+  rule: RulebookRule | undefined
+  cell: RulebookCell | undefined
+}) {
+  const own =
+    rule?.enabled && (rule.targetRole !== null || rule.noAccess || rule.subjectType === 'member') ? rule : undefined
   const summary: AccessSummary | undefined = own ? cell?.effective : cell?.inherited
   const inherited = !own
 
@@ -44,7 +61,9 @@ function CellValue({ platform, rule, cell }: { platform: RulebookPlatform; rule:
     return (
       <Badge variant="outline" className={cn('max-w-32', DISABLED_BADGE)}>
         <span className="truncate">{roleLabel(platform, rule.targetRole)}</span>
-        <span className="sr-only">, rule disabled; inherits {summary?.role ? roleLabel(platform, summary.role) : NO_ACCESS_LABEL}</span>
+        <span className="sr-only">
+          , rule disabled; inherits {summary?.role ? roleLabel(platform, summary.role) : NO_ACCESS_LABEL}
+        </span>
       </Badge>
     )
   }
@@ -59,7 +78,9 @@ function CellValue({ platform, rule, cell }: { platform: RulebookPlatform; rule:
   if (!summary?.role) {
     return (
       <>
-        <span aria-hidden="true" className="text-muted-foreground">—</span>
+        <span aria-hidden="true" className="text-muted-foreground">
+          —
+        </span>
         <span className="sr-only">{inherited ? `${NOT_SET_LABEL}, no access` : NO_ACCESS_LABEL}</span>
       </>
     )
@@ -87,18 +108,32 @@ function CellValue({ platform, rule, cell }: { platform: RulebookPlatform; rule:
 function Legend() {
   return (
     <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-      <li className="flex items-center gap-1.5"><Badge variant="secondary">Role</Badge>Set on this row</li>
       <li className="flex items-center gap-1.5">
-        <Badge variant="outline" className="border-transparent font-normal text-muted-foreground">Role</Badge>Inherited
+        <Badge variant="secondary">Role</Badge>Set on this row
       </li>
       <li className="flex items-center gap-1.5">
-        <Badge><ShieldIcon data-icon="inline-start" aria-hidden="true" />Role</Badge>Admin-level role
+        <Badge variant="outline" className="border-transparent font-normal text-muted-foreground">
+          Role
+        </Badge>
+        Inherited
       </li>
       <li className="flex items-center gap-1.5">
-        <Badge variant="outline"><BanIcon data-icon="inline-start" aria-hidden="true" />{NO_ACCESS_LABEL}</Badge>Blocks inherited access
+        <Badge>
+          <ShieldIcon data-icon="inline-start" aria-hidden="true" />
+          Role
+        </Badge>
+        Admin-level role
       </li>
       <li className="flex items-center gap-1.5">
-        <span className={cn('inline-block size-4 rounded-sm', DIFFERS_CELL)} aria-hidden="true" />Differs from what it would inherit
+        <Badge variant="outline">
+          <BanIcon data-icon="inline-start" aria-hidden="true" />
+          {NO_ACCESS_LABEL}
+        </Badge>
+        Blocks inherited access
+      </li>
+      <li className="flex items-center gap-1.5">
+        <span className={cn('inline-block size-4 rounded-sm', DIFFERS_CELL)} aria-hidden="true" />
+        Differs from what it would inherit
       </li>
       <li className="flex items-center gap-1.5">
         <span aria-hidden="true">—</span>
@@ -125,20 +160,32 @@ function matchingRows(rows: readonly RulebookRow[], query: string) {
   const keep = new Set<string>()
   for (const row of rows) {
     if (!`${row.label} ${row.description ?? ''}`.toLowerCase().includes(text)) continue
-    for (let current: RulebookRow | undefined = row; current; current = current.parentId ? byId.get(current.parentId) : undefined) {
+    for (
+      let current: RulebookRow | undefined = row;
+      current;
+      current = current.parentId ? byId.get(current.parentId) : undefined
+    ) {
       keep.add(current.id)
     }
   }
   return keep
 }
 
-export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; onEdit: (cell: CellKey, opener: HTMLElement) => void }) {
+export function RulesMatrix({
+  rulebook,
+  onEdit,
+}: {
+  rulebook: AccessRulebook
+  onEdit: (cell: CellKey, opener: HTMLElement) => void
+}) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const [query, setQuery] = useState('')
   const ruleFor = useMemo(() => indexRules(rulebook.rules), [rulebook.rules])
   const matches = useMemo(() => matchingRows(rulebook.rows, query), [rulebook.rows, query])
-  const columnGroups = MODES.map((mode) => ({ mode, platforms: rulebook.platforms.filter((platform) => platform.mode === mode) }))
-    .filter((group) => group.platforms.length > 0)
+  const columnGroups = MODES.map((mode) => ({
+    mode,
+    platforms: rulebook.platforms.filter((platform) => platform.mode === mode),
+  })).filter((group) => group.platforms.length > 0)
   const platforms = columnGroups.flatMap((group) => group.platforms)
   const groupStarts = new Set(columnGroups.map((group) => group.platforms[0].id))
   const expandable = rulebook.rows.filter((row) => row.childCount > 0)
@@ -165,7 +212,9 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
         <Legend />
         <div className="flex items-center gap-2">
           <InputGroup className="w-full lg:w-64">
-            <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+            <InputGroupAddon>
+              <SearchIcon aria-hidden="true" />
+            </InputGroupAddon>
             <InputGroupInput
               type="search"
               placeholder="Find a member or row"
@@ -180,7 +229,11 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
             disabled={Boolean(matches)}
             onClick={() => setExpanded(expanded.size ? new Set() : new Set(expandable.map((row) => row.id)))}
           >
-            {expanded.size ? <ChevronsDownUpIcon data-icon="inline-start" /> : <ChevronsUpDownIcon data-icon="inline-start" />}
+            {expanded.size ? (
+              <ChevronsDownUpIcon data-icon="inline-start" />
+            ) : (
+              <ChevronsUpDownIcon data-icon="inline-start" />
+            )}
             {expanded.size ? 'Collapse all' : 'Expand all'}
           </Button>
         </div>
@@ -190,7 +243,8 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
         className="border-separate border-spacing-0 [&_td]:border-b [&_td]:border-border [&_th]:border-b [&_th]:border-border"
       >
         <TableCaption className="sr-only">
-          Role per platform for each group of members. Expand a row to see its members or seats. Select a cell to edit its rule.
+          Role per platform for each group of members. Expand a row to see its members or seats. Select a cell to edit
+          its rule.
         </TableCaption>
         <TableHeader className="sticky top-0 z-20">
           <TableRow className="hover:bg-transparent">
@@ -231,7 +285,9 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
                 <TableRow className="hover:bg-transparent">
                   <TableHead scope="rowgroup" className="sticky left-0 z-10 bg-card bg-linear-to-r from-muted to-muted">
                     <span className="font-semibold">{RULEBOOK_GROUP_LABELS[groupId]}</span>
-                    <span className="ml-2 text-xs font-normal text-muted-foreground">{describeMembers(group.memberCount)}</span>
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      {describeMembers(group.memberCount)}
+                    </span>
                   </TableHead>
                   <TableCell colSpan={platforms.length} className="bg-muted" />
                 </TableRow>
@@ -241,7 +297,10 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
                 const isMember = row.subjectType === 'member'
                 return (
                   <TableRow key={row.id} className="hover:bg-transparent">
-                    <TableHead scope="row" className="sticky left-0 z-10 h-auto min-w-56 bg-card py-2 whitespace-normal">
+                    <TableHead
+                      scope="row"
+                      className="sticky left-0 z-10 h-auto min-w-56 bg-card py-2 whitespace-normal"
+                    >
                       <div className="flex items-start gap-1" style={{ paddingLeft: `${row.depth * 1.25}rem` }}>
                         {row.childCount > 0 ? (
                           <Button
@@ -256,7 +315,9 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
                               aria-hidden="true"
                               className={cn('transition-transform duration-100', open && 'rotate-90')}
                             />
-                            <span className="sr-only">{open ? 'Collapse' : 'Expand'} {row.label}</span>
+                            <span className="sr-only">
+                              {open ? 'Collapse' : 'Expand'} {row.label}
+                            </span>
                           </Button>
                         ) : (
                           <span className="size-5 shrink-0" aria-hidden="true" />
@@ -264,13 +325,19 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
                         <div className="min-w-0">
                           <span className={cn('block', isMember ? 'font-normal' : 'font-medium')}>{row.label}</span>
                           <span className="block text-xs font-normal text-muted-foreground">
-                            {[row.description, !isMember && describeMembers(row.memberCount)].filter(Boolean).join(' · ')}
+                            {[row.description, !isMember && describeMembers(row.memberCount)]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </span>
                         </div>
                       </div>
                     </TableHead>
                     {platforms.map((platform) => {
-                      const key = { platformId: platform.id, subjectType: row.subjectType, subjectValue: row.subjectValue }
+                      const key = {
+                        platformId: platform.id,
+                        subjectType: row.subjectType,
+                        subjectValue: row.subjectValue,
+                      }
                       const cell = rulebook.cells[row.subjectKey]?.[platform.id]
                       const differs = cell?.differs === true
                       const baseline = cell?.withoutGrant ?? cell?.inherited
@@ -278,22 +345,38 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
                       // Pitch follows Google Workspace; Access Management takes only its seats and single members.
                       // Neither cell opens the editor; both show what the row gets.
                       const readOnlyNote = platform.derivedFrom
-                        ? DERIVED_ACCESS_NOTES[platform.id]?.cell ?? `${platform.name} follows another platform and has no rules of its own.`
+                        ? (DERIVED_ACCESS_NOTES[platform.id]?.cell ??
+                          `${platform.name} follows another platform and has no rules of its own.`)
                         : !ruleSubjectAllowed(platform, row.subjectType, row.subjectValue)
                           ? `${platform.name} can only be set for its seats or a single member.`
                           : null
                       if (readOnlyNote) {
                         return (
-                          <TableCell key={platform.id} className={cn('p-1 text-center', groupStarts.has(platform.id) && 'border-l')}>
-                            <div title={readOnlyNote} className="inline-flex min-h-9 w-full items-center justify-center px-1.5 opacity-60">
-                              <span className="sr-only">{platform.name}, {row.label}, not editable: </span>
-                              <CellValue platform={platform} rule={undefined} cell={cell && { ...cell, inherited: cell.effective }} />
+                          <TableCell
+                            key={platform.id}
+                            className={cn('p-1 text-center', groupStarts.has(platform.id) && 'border-l')}
+                          >
+                            <div
+                              title={readOnlyNote}
+                              className="inline-flex min-h-9 w-full items-center justify-center px-1.5 opacity-60"
+                            >
+                              <span className="sr-only">
+                                {platform.name}, {row.label}, not editable:{' '}
+                              </span>
+                              <CellValue
+                                platform={platform}
+                                rule={undefined}
+                                cell={cell && { ...cell, inherited: cell.effective }}
+                              />
                             </div>
                           </TableCell>
                         )
                       }
                       return (
-                        <TableCell key={platform.id} className={cn('p-1 text-center', groupStarts.has(platform.id) && 'border-l')}>
+                        <TableCell
+                          key={platform.id}
+                          className={cn('p-1 text-center', groupStarts.has(platform.id) && 'border-l')}
+                        >
                           <button
                             type="button"
                             aria-haspopup="dialog"
@@ -303,11 +386,15 @@ export function RulesMatrix({ rulebook, onEdit }: { rulebook: AccessRulebook; on
                               differs && DIFFERS_CELL,
                             )}
                           >
-                            <span className="sr-only">{platform.name}, {row.label}: </span>
+                            <span className="sr-only">
+                              {platform.name}, {row.label}:{' '}
+                            </span>
                             <CellValue platform={platform} rule={ruleFor(key)} cell={cell} />
                             {differs && (
                               <span className="sr-only">
-                                {cell.withoutGrant ? '. A personal grant differs from the rules, which give ' : '. Differs from the inherited '}
+                                {cell.withoutGrant
+                                  ? '. A personal grant differs from the rules, which give '
+                                  : '. Differs from the inherited '}
                                 {baseline?.role ? roleLabel(platform, baseline.role) : NO_ACCESS_LABEL.toLowerCase()}
                               </span>
                             )}

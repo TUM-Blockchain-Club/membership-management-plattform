@@ -34,7 +34,9 @@ export function AccessOverviewPage() {
   const [visitedTabs, setVisitedTabs] = useState<readonly string[]>([])
   if (dashboard?.showAccessOverviewTab !== true) return null
 
-  const tabs = TABS.filter((tab) => (tab.section === 'admin' ? dashboard.showAdminAccess : dashboard.showPlatformAccess))
+  const tabs = TABS.filter((tab) =>
+    tab.section === 'admin' ? dashboard.showAdminAccess : dashboard.showPlatformAccess,
+  )
   const activeTab = hash === null ? undefined : (tabs.find((tab) => tab.value === hash)?.value ?? tabs[0]?.value)
   if (activeTab && !visitedTabs.includes(activeTab)) setVisitedTabs([...visitedTabs, activeTab])
   // A tab mounts when first opened and then stays mounted while hidden, so returning to
@@ -64,14 +66,17 @@ export function AccessOverviewPage() {
           <TabsContent value="platform-access" {...keepMounted('platform-access')}>
             <section aria-labelledby="platform-access-heading" className="flex flex-col gap-6">
               <header className="flex flex-col gap-2">
-                <h3 id="platform-access-heading" className="text-xl font-semibold tracking-tight">Platform Access</h3>
+                <h3 id="platform-access-heading" className="text-xl font-semibold tracking-tight">
+                  Platform Access
+                </h3>
                 <p className="text-sm text-muted-foreground">
-                  Compares who should have access to each platform with who has it now. Comparing only reads. Plan changes records
-                  what a platform needs without changing it; a change runs only when a manager runs it and the server allows writes.
+                  Compares who should have access to each platform with who has it now. Comparing only reads. Plan
+                  changes records what a platform needs without changing it; a change runs only when a manager runs it
+                  and the server allows writes.
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Checks run when you open this tab. A result is reused for up to 2 minutes, so opening the tab again does not
-                  ask every platform again; Refresh always asks. There is no automatic schedule yet.
+                  Checks run when you open this tab. A result is reused for up to 2 minutes, so opening the tab again
+                  does not ask every platform again; Refresh always asks. There is no automatic schedule yet.
                 </p>
               </header>
               <PlatformAccessSection />

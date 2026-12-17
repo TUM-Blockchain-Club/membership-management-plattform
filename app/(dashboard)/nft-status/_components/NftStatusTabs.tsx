@@ -26,7 +26,9 @@ export function NftStatusTabs({ status }: { status: ReactNode }) {
   return (
     <Tabs value={tab} onValueChange={selectTab} activationMode="manual" className="mx-auto max-w-7xl gap-6">
       <TabsList aria-label="NFT Status" className="self-start">
-        <TabsTrigger value="status" className="px-3">My NFT</TabsTrigger>
+        <TabsTrigger value="status" className="px-3">
+          My NFT
+        </TabsTrigger>
         <TabsTrigger value="approvals" className="px-3">
           Approvals
           {hasPendingApproval && (

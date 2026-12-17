@@ -1,4 +1,4 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next'
 
 // Member, event and newsletter images live in public Supabase Storage buckets.
 // Allowlisting them lets `/_next/image` serve resized WebP copies (see lib/images.ts).
@@ -45,10 +45,17 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
       ...(supabaseHostname
-        ? [{ protocol: 'https' as const, hostname: supabaseHostname, port: '', pathname: '/storage/v1/object/public/**' }]
+        ? [
+            {
+              protocol: 'https' as const,
+              hostname: supabaseHostname,
+              port: '',
+              pathname: '/storage/v1/object/public/**',
+            },
+          ]
         : []),
     ],
   },
-};
+}
 
-export default nextConfig;
+export default nextConfig

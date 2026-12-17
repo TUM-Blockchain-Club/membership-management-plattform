@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server'
-import {
-  LinkAnalyticsAdminError,
-  requireLinkAnalyticsAdmin,
-} from '@/lib/server/linkAnalyticsAdmin'
+import { LinkAnalyticsAdminError, requireLinkAnalyticsAdmin } from '@/lib/server/linkAnalyticsAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type RouteContext = {
@@ -65,10 +62,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       .single()
 
     if (currentError || !currentDefinition) {
-      return NextResponse.json(
-        { error: currentError?.message || 'Could not load link metadata.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: currentError?.message || 'Could not load link metadata.' }, { status: 500 })
     }
 
     const updates = {
@@ -90,10 +84,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       .single()
 
     if (error || !data) {
-      return NextResponse.json(
-        { error: error?.message || 'Could not update link metadata.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error?.message || 'Could not update link metadata.' }, { status: 500 })
     }
 
     return NextResponse.json({ definition: data })

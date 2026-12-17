@@ -10,9 +10,11 @@ const createUnavailableClient = () => {
     {},
     {
       get() {
-        throw new Error('Supabase client is unavailable: missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY')
+        throw new Error(
+          'Supabase client is unavailable: missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY',
+        )
       },
-    }
+    },
   ) as ReturnType<typeof createBrowserClient>
 }
 
@@ -32,5 +34,4 @@ export const getSupabaseBrowserClient = () => {
   return browserClient
 }
 
-export const supabase =
-  typeof window === 'undefined' ? createUnavailableClient() : getSupabaseBrowserClient()
+export const supabase = typeof window === 'undefined' ? createUnavailableClient() : getSupabaseBrowserClient()

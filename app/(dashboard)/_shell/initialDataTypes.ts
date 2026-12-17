@@ -1,8 +1,4 @@
-import type {
-  DashboardEvent,
-  DashboardMember,
-  DashboardMessage,
-} from '@/components/dashboard/types'
+import type { DashboardEvent, DashboardMember, DashboardMessage } from '@/components/dashboard/types'
 
 export type DashboardInitialData = {
   allMembers: DashboardMember[]

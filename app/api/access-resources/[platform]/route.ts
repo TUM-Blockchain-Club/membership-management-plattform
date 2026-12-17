@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server'
 import { requireAccessOverviewSession } from '@/lib/server/accessOverview'
-import { describeAccessResourcesError, loadAccessResources, refreshAccessResources, renameAccessResource } from '@/lib/server/accessResources'
+import {
+  describeAccessResourcesError,
+  loadAccessResources,
+  refreshAccessResources,
+  renameAccessResource,
+} from '@/lib/server/accessResources'
 
 export const maxDuration = 60
 

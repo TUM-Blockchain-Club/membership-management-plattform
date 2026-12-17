@@ -33,7 +33,10 @@ import { createZipStream, type ZipEntry } from '@/lib/server/zipStream'
 type AdminClient = SupabaseClient<any, 'public', any>
 
 export class YearbookError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
     super(message)
   }
 }
@@ -58,7 +61,13 @@ function editionLoadError(error: { code?: string }): YearbookError {
 const PHOTO_URL_SECONDS = 60 * 60
 const EXPORT_PHOTO_URL_SECONDS = 7 * 24 * 60 * 60
 
-type EditionRow = { id: string; title: string; status: YearbookEditionStatus; closes_at: string | null; created_at: string }
+type EditionRow = {
+  id: string
+  title: string
+  status: YearbookEditionStatus
+  closes_at: string | null
+  created_at: string
+}
 type ParticipantRow = { member_id: number; quote: string | null; portrait_path: string | null; joined_at: string }
 type EntryRow = {
   id: string
@@ -69,7 +78,13 @@ type EntryRow = {
   created_at: string
   updated_at: string
 }
-type DirectoryRow = { id: number; Name: string | null; Department: string | null; Picture: unknown; Status: string | null }
+type DirectoryRow = {
+  id: number
+  Name: string | null
+  Department: string | null
+  Picture: unknown
+  Status: string | null
+}
 
 export const EDITION_COLUMNS = 'id, title, status, closes_at, created_at'
 const ENTRY_COLUMNS = 'id, author_id, subject_id, body, photo_path, created_at, updated_at'
@@ -249,26 +264,28 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
   }
   if (!edition) return base
 
-  const [participantsResult, writtenResult, receivedResult, directory, allResult, allMembersResult] = await Promise.all([
-    admin.from('yb_participants').select('member_id, quote, portrait_path, joined_at').eq('edition_id', edition.id),
-    admin.from('yb_entries').select(ENTRY_COLUMNS).eq('edition_id', edition.id).eq('author_id', viewer.memberId),
-    admin
-      .from('yb_entries')
-      .select(ENTRY_COLUMNS)
-      .eq('edition_id', edition.id)
-      .eq('subject_id', viewer.memberId)
-      .order('created_at', { ascending: true }),
-    loadDirectory(admin),
-    // Admin-only: every message of the edition, plus names of members who have since left.
-    viewer.canManage
-      ? admin
-          .from('yb_entries')
-          .select(ENTRY_COLUMNS)
-          .eq('edition_id', edition.id)
-          .order('created_at', { ascending: true })
-      : null,
-    viewer.canManage ? admin.from('members_main').select('id, Name, Picture') : null,
-  ])
+  const [participantsResult, writtenResult, receivedResult, directory, allResult, allMembersResult] = await Promise.all(
+    [
+      admin.from('yb_participants').select('member_id, quote, portrait_path, joined_at').eq('edition_id', edition.id),
+      admin.from('yb_entries').select(ENTRY_COLUMNS).eq('edition_id', edition.id).eq('author_id', viewer.memberId),
+      admin
+        .from('yb_entries')
+        .select(ENTRY_COLUMNS)
+        .eq('edition_id', edition.id)
+        .eq('subject_id', viewer.memberId)
+        .order('created_at', { ascending: true }),
+      loadDirectory(admin),
+      // Admin-only: every message of the edition, plus names of members who have since left.
+      viewer.canManage
+        ? admin
+            .from('yb_entries')
+            .select(ENTRY_COLUMNS)
+            .eq('edition_id', edition.id)
+            .order('created_at', { ascending: true })
+        : null,
+      viewer.canManage ? admin.from('members_main').select('id, Name, Picture') : null,
+    ],
+  )
   if (
     participantsResult.error ||
     writtenResult.error ||
@@ -299,7 +316,7 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
     ...received.map((entry) => entry.photo_path),
     ...(allEntries ?? []).map((entry) => entry.photo_path),
   ])
-  const signedUrl = (path: string | null) => (path ? signed.get(path) ?? null : null)
+  const signedUrl = (path: string | null) => (path ? (signed.get(path) ?? null) : null)
   const memberRef = (id: number) => {
     const row = allMembersById.get(id)
     return {
@@ -407,7 +424,11 @@ export async function loadYearbookAdminData(admin: AdminClient, editionId?: stri
 
   const [participantsResult, entriesResult, directory] = await Promise.all([
     admin.from('yb_participants').select('member_id, quote, portrait_path, joined_at').eq('edition_id', selected.id),
-    admin.from('yb_entries').select(ENTRY_COLUMNS).eq('edition_id', selected.id).order('updated_at', { ascending: false }),
+    admin
+      .from('yb_entries')
+      .select(ENTRY_COLUMNS)
+      .eq('edition_id', selected.id)
+      .order('updated_at', { ascending: false }),
     admin.from('members_main').select('id, Name, Department'),
   ])
   if (participantsResult.error || entriesResult.error || directory.error) {
@@ -452,7 +473,8 @@ export async function loadYearbookAdminData(admin: AdminClient, editionId?: stri
       participants: participants.length,
       entries: entries.length,
       printableEntries: entries.filter(isPrintable).length,
-      photos: entries.filter((entry) => entry.photo_path).length + participants.filter((row) => row.portrait_path).length,
+      photos:
+        entries.filter((entry) => entry.photo_path).length + participants.filter((row) => row.portrait_path).length,
     },
   }
 }
@@ -522,7 +544,11 @@ async function loadYearbookExportRaw(
   editionId: string,
   expiresIn = EXPORT_PHOTO_URL_SECONDS,
 ): Promise<ExportRawData | null> {
-  const { data: editionRow, error } = await admin.from('yb_editions').select(EDITION_COLUMNS).eq('id', editionId).maybeSingle()
+  const { data: editionRow, error } = await admin
+    .from('yb_editions')
+    .select(EDITION_COLUMNS)
+    .eq('id', editionId)
+    .maybeSingle()
   if (error) throw editionLoadError(error)
   if (!editionRow) return null
   const edition = toEdition(editionRow as EditionRow)
@@ -547,7 +573,9 @@ async function loadYearbookExportRaw(
   )
 
   const participantIds = new Set(memberIds)
-  const printable = entries.filter((entry) => participantIds.has(entry.author_id) && participantIds.has(entry.subject_id))
+  const printable = entries.filter(
+    (entry) => participantIds.has(entry.author_id) && participantIds.has(entry.subject_id),
+  )
   const signed = await signPhotoPaths(
     admin,
     [...participants.map((row) => row.portrait_path), ...printable.map((entry) => entry.photo_path)],
@@ -586,7 +614,7 @@ async function loadYearbookExportRaw(
       authorId: entry.author_id,
       subjectId: entry.subject_id,
       body: entry.body,
-      photoUrl: entry.photo_path ? signed.get(entry.photo_path) ?? null : null,
+      photoUrl: entry.photo_path ? (signed.get(entry.photo_path) ?? null) : null,
       createdAt: entry.created_at,
       updatedAt: entry.updated_at,
     })),
@@ -679,7 +707,9 @@ export async function createYearbookZipStream(
             messagePhotoCount++
             yield { name: photoFile, data: bytes, modifiedAt: now }
           } else {
-            skipped.push(`Photo on message ${message.id} (${message.authorName} -> ${page.name}): storage file unavailable`)
+            skipped.push(
+              `Photo on message ${message.id} (${message.authorName} -> ${page.name}): storage file unavailable`,
+            )
           }
         }
         bundledMessages.push({ ...message, photoFile })

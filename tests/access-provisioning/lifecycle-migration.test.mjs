@@ -60,15 +60,27 @@ const pending = async (db) =>
   (await db.query(`select * from public.access_provisioning_member_events where processed_at is null`)).rows
 
 const addMember = async (db, values = {}) => {
-  const row = { Name: 'Test Member', Status: 'Active', Department: 'Research', 'TBC Email': 'test@tum-blockchain.com', 'University Email': 'test@tum.de', GitHub: 'test-gh', Phone: '+49 1', ...values }
+  const row = {
+    Name: 'Test Member',
+    Status: 'Active',
+    Department: 'Research',
+    'TBC Email': 'test@tum-blockchain.com',
+    'University Email': 'test@tum.de',
+    GitHub: 'test-gh',
+    Phone: '+49 1',
+    ...values,
+  }
   const columns = Object.keys(row)
-  const { rows: [{ id }] } = await db.query(
+  const {
+    rows: [{ id }],
+  } = await db.query(
     `insert into public.members_main (${columns.map((c) => `"${c}"`).join(', ')}) values (${columns.map((_, i) => `$${i + 1}`).join(', ')}) returning id`,
     Object.values(row),
   )
   return Number(id)
 }
-const markProcessed = (db) => db.exec(`update public.access_provisioning_member_events set processed_at = now() where processed_at is null`)
+const markProcessed = (db) =>
+  db.exec(`update public.access_provisioning_member_events set processed_at = now() where processed_at is null`)
 
 describe('lifecycle queue migration', () => {
   let db
@@ -81,12 +93,16 @@ describe('lifecycle queue migration', () => {
     const { rows: triggers } = await db.query(`
       select tgname, tgenabled from pg_trigger where tgrelid = 'public.members_main'::regclass and not tgisinternal`)
     assert.deepEqual(triggers, [{ tgname: 'access_provisioning_member_events_queue', tgenabled: 'O' }])
-    const { rows: tables } = await db.query(`select tablename, rowsecurity from pg_tables where schemaname = 'public' order by 1`)
+    const { rows: tables } = await db.query(
+      `select tablename, rowsecurity from pg_tables where schemaname = 'public' order by 1`,
+    )
     assert.deepEqual(tables, [
       { tablename: 'access_provisioning_member_events', rowsecurity: true },
       { tablename: 'members_main', rowsecurity: false },
     ])
-    const { rows: [fn] } = await db.query(`
+    const {
+      rows: [fn],
+    } = await db.query(`
       select prosecdef, proconfig from pg_proc where proname = 'queue_access_provisioning_member_event'`)
     assert.deepEqual(fn, { prosecdef: true, proconfig: ['search_path=""'] })
   })
@@ -97,7 +113,10 @@ describe('lifecycle queue migration', () => {
     assert.equal(Number(event.member_id), id)
     assert.equal(event.kind, 'insert')
     assert.deepEqual(event.changed_columns, ['Status', 'Role', 'Department', 'TBC Email', 'University Email'])
-    assert.deepEqual([event.old_status, event.new_status, event.new_role, event.new_department], [null, 'Active', 'Core Member', 'Research'])
+    assert.deepEqual(
+      [event.old_status, event.new_status, event.new_role, event.new_department],
+      [null, 'Active', 'Core Member', 'Research'],
+    )
     assert.equal(event.snapshot_tbc_email, null)
     assert.equal(event.change_count, 1)
   })
@@ -113,7 +132,10 @@ describe('lifecycle queue migration', () => {
     const [event] = queued
     assert.equal(event.kind, 'update')
     assert.deepEqual(event.changed_columns, ['Role', 'Status'])
-    assert.deepEqual([event.old_status, event.new_status, event.old_role, event.new_role], ['Active', 'Left', 'Core Member', 'Ex-Core'])
+    assert.deepEqual(
+      [event.old_status, event.new_status, event.old_role, event.new_role],
+      ['Active', 'Left', 'Core Member', 'Ex-Core'],
+    )
     assert.equal(event.change_count, 2)
     assert.equal((await events(db)).length, 2, 'the processed insert stays as it was')
   })
@@ -122,7 +144,10 @@ describe('lifecycle queue migration', () => {
     const id = await addMember(db)
     await db.query(`update public.members_main set "Department" = 'Industry' where id = $1`, [id])
     const [event] = await pending(db)
-    assert.deepEqual([event.kind, event.old_department, event.new_department, event.change_count], ['insert', null, 'Industry', 2])
+    assert.deepEqual(
+      [event.kind, event.old_department, event.new_department, event.change_count],
+      ['insert', null, 'Industry', 2],
+    )
   })
 
   test('changing an unrelated column, or setting a tracked one to the same value, queues nothing', async () => {
@@ -140,7 +165,13 @@ describe('lifecycle queue migration', () => {
     const [event] = await pending(db)
     assert.equal(event.kind, 'delete')
     assert.deepEqual(
-      [event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github, event.old_status, event.new_status],
+      [
+        event.snapshot_tbc_email,
+        event.snapshot_university_email,
+        event.snapshot_github,
+        event.old_status,
+        event.new_status,
+      ],
       ['test@tum-blockchain.com', 'test@tum.de', 'test-gh', 'Left', null],
     )
   })
@@ -151,7 +182,10 @@ describe('lifecycle queue migration', () => {
     await db.query(`update public.members_main set "Status" = 'Left' where id = $1`, [id])
     await db.query(`delete from public.members_main where id = $1`, [id])
     const [event] = await pending(db)
-    assert.deepEqual([event.kind, event.old_status, event.snapshot_tbc_email, event.change_count], ['delete', 'Active', 'test@tum-blockchain.com', 2])
+    assert.deepEqual(
+      [event.kind, event.old_status, event.snapshot_tbc_email, event.change_count],
+      ['delete', 'Active', 'test@tum-blockchain.com', 2],
+    )
   })
 
   test('an identifier change stores the old value; other changes store none', async () => {
@@ -159,31 +193,58 @@ describe('lifecycle queue migration', () => {
     await markProcessed(db)
     await db.query(`update public.members_main set "Status" = 'Passive' where id = $1`, [id])
     let [event] = await pending(db)
-    assert.deepEqual([event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github], [null, null, null])
+    assert.deepEqual(
+      [event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github],
+      [null, null, null],
+    )
     await markProcessed(db)
 
-    await db.query(`update public.members_main set "TBC Email" = 'new@tum-blockchain.com' where id = $1`, [id]);
-    [event] = await pending(db)
+    await db.query(`update public.members_main set "TBC Email" = 'new@tum-blockchain.com' where id = $1`, [id])
+    ;[event] = await pending(db)
     assert.deepEqual(
-      [event.kind, event.changed_columns, event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github],
+      [
+        event.kind,
+        event.changed_columns,
+        event.snapshot_tbc_email,
+        event.snapshot_university_email,
+        event.snapshot_github,
+      ],
       ['update', ['TBC Email'], 'test@tum-blockchain.com', null, null],
     )
     await markProcessed(db)
 
-    await db.query(`update public.members_main set "University Email" = 'new@tum.de', "GitHub" = 'new-gh' where id = $1`, [id]);
-    [event] = await pending(db)
-    assert.deepEqual([event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github], [null, 'test@tum.de', 'test-gh'])
+    await db.query(
+      `update public.members_main set "University Email" = 'new@tum.de', "GitHub" = 'new-gh' where id = $1`,
+      [id],
+    )
+    ;[event] = await pending(db)
+    assert.deepEqual(
+      [event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github],
+      [null, 'test@tum.de', 'test-gh'],
+    )
   })
 
   test('two changes in a row keep the ORIGINAL old value, not the intermediate one', async () => {
     const id = await addMember(db, { GitHub: null })
     await markProcessed(db)
     await db.query(`update public.members_main set "Status" = 'Passive' where id = $1`, [id])
-    await db.query(`update public.members_main set "TBC Email" = 'second@tum-blockchain.com', "GitHub" = 'first-gh' where id = $1`, [id])
-    await db.query(`update public.members_main set "TBC Email" = 'third@tum-blockchain.com', "GitHub" = 'second-gh' where id = $1`, [id])
+    await db.query(
+      `update public.members_main set "TBC Email" = 'second@tum-blockchain.com', "GitHub" = 'first-gh' where id = $1`,
+      [id],
+    )
+    await db.query(
+      `update public.members_main set "TBC Email" = 'third@tum-blockchain.com', "GitHub" = 'second-gh' where id = $1`,
+      [id],
+    )
     const [event] = await pending(db)
     assert.deepEqual(
-      [event.change_count, event.changed_columns, event.snapshot_tbc_email, event.snapshot_github, event.snapshot_university_email],
+      [
+        event.change_count,
+        event.changed_columns,
+        event.snapshot_tbc_email,
+        event.snapshot_github,
+        event.snapshot_university_email,
+      ],
       [3, ['GitHub', 'Status', 'TBC Email'], 'test@tum-blockchain.com', null, null],
       'GitHub had no value before the first change, so there is no old account',
     )
@@ -206,9 +267,13 @@ describe('lifecycle queue migration', () => {
     await db.query(`update public.members_main set "TBC Email" = 'fixed@tum-blockchain.com' where id = $1`, [id])
     let [event] = await pending(db)
     assert.deepEqual([event.kind, event.snapshot_tbc_email], ['insert', null])
-    await db.query(`delete from public.members_main where id = $1`, [id]);
-    [event] = await pending(db)
-    assert.deepEqual([event.kind, event.snapshot_tbc_email, event.snapshot_github], ['delete', 'fixed@tum-blockchain.com', 'test-gh'], 'its last identifiers')
+    await db.query(`delete from public.members_main where id = $1`, [id])
+    ;[event] = await pending(db)
+    assert.deepEqual(
+      [event.kind, event.snapshot_tbc_email, event.snapshot_github],
+      ['delete', 'fixed@tum-blockchain.com', 'test-gh'],
+      'its last identifiers',
+    )
   })
 
   test('a member editing their own row queues through the definer function without any grant on the queue', async () => {
@@ -237,13 +302,22 @@ describe('lifecycle queue migration', () => {
     `)
     const id = await db.transaction(async (tx) => {
       await tx.exec(`set local role member_writer`)
-      const { rows: [{ id: newId }] } = await tx.query(`insert into public.members_main ("Name", "Status", "TBC Email") values ('A', 'Active', 'a@tum-blockchain.com') returning id`)
+      const {
+        rows: [{ id: newId }],
+      } = await tx.query(
+        `insert into public.members_main ("Name", "Status", "TBC Email") values ('A', 'Active', 'a@tum-blockchain.com') returning id`,
+      )
       await tx.query(`update public.members_main set "Status" = 'Left' where id = $1`, [newId])
-      await tx.query(`update public.members_main set "TBC Email" = 'a2@tum-blockchain.com', "GitHub" = 'a-gh' where id = $1`, [newId])
+      await tx.query(
+        `update public.members_main set "TBC Email" = 'a2@tum-blockchain.com', "GitHub" = 'a-gh' where id = $1`,
+        [newId],
+      )
       return Number(newId)
     })
-    const { rows: [saved] } = await db.query(`select "Status", "TBC Email" from public.members_main where id = $1`, [id])
-    assert.deepEqual([saved.Status, saved["TBC Email"]], ['Left', 'a2@tum-blockchain.com'], 'the updates committed')
+    const {
+      rows: [saved],
+    } = await db.query(`select "Status", "TBC Email" from public.members_main where id = $1`, [id])
+    assert.deepEqual([saved.Status, saved['TBC Email']], ['Left', 'a2@tum-blockchain.com'], 'the updates committed')
     assert.deepEqual(await events(db), [], 'nothing was queued')
 
     // Owned again by the table owner (as in production, where both belong to postgres),
@@ -269,25 +343,53 @@ describe('lifecycle queue migration', () => {
         await tx.exec(`set local role ${role}`)
         return tx.query(sql)
       })
-    assert.equal((await as('authenticated', { manager: true }, `select id from public.access_provisioning_member_events`)).rows.length, 1)
-    assert.equal((await as('authenticated', { manager: false }, `select id from public.access_provisioning_member_events`)).rows.length, 0)
+    assert.equal(
+      (await as('authenticated', { manager: true }, `select id from public.access_provisioning_member_events`)).rows
+        .length,
+      1,
+    )
+    assert.equal(
+      (await as('authenticated', { manager: false }, `select id from public.access_provisioning_member_events`)).rows
+        .length,
+      0,
+    )
     const denied = (promise) => assert.rejects(promise, (e) => e.code === '42501')
     await denied(as('anon', null, `select id from public.access_provisioning_member_events`))
-    await denied(as('authenticated', { manager: true }, `update public.access_provisioning_member_events set processed_at = now()`))
+    await denied(
+      as(
+        'authenticated',
+        { manager: true },
+        `update public.access_provisioning_member_events set processed_at = now()`,
+      ),
+    )
     await denied(as('authenticated', { manager: true }, `delete from public.access_provisioning_member_events`))
-    await denied(as('service_role', null, `insert into public.access_provisioning_member_events (member_id, kind) values (1, 'update')`))
+    await denied(
+      as(
+        'service_role',
+        null,
+        `insert into public.access_provisioning_member_events (member_id, kind) values (1, 'update')`,
+      ),
+    )
     await denied(as('service_role', null, `delete from public.access_provisioning_member_events`))
-    const { rows } = await as('service_role', null, `update public.access_provisioning_member_events set processed_at = now() returning id`)
+    const { rows } = await as(
+      'service_role',
+      null,
+      `update public.access_provisioning_member_events set processed_at = now() returning id`,
+    )
     assert.equal(rows.length, 1)
     await denied(as('authenticated', { manager: true }, `select public.queue_access_provisioning_member_event()`))
   })
 
   test('an event of a new member never holds old identifiers', async () => {
     await assert.rejects(
-      db.query(`insert into public.access_provisioning_member_events (member_id, kind, snapshot_tbc_email) values (1, 'insert', 'x@tum-blockchain.com')`),
+      db.query(
+        `insert into public.access_provisioning_member_events (member_id, kind, snapshot_tbc_email) values (1, 'insert', 'x@tum-blockchain.com')`,
+      ),
       (e) => e.code === '23514',
     )
-    await db.query(`insert into public.access_provisioning_member_events (member_id, kind, snapshot_tbc_email) values (2, 'update', 'x@tum-blockchain.com')`)
+    await db.query(
+      `insert into public.access_provisioning_member_events (member_id, kind, snapshot_tbc_email) values (2, 'update', 'x@tum-blockchain.com')`,
+    )
   })
 })
 
@@ -353,11 +455,22 @@ describe('applying the migration', () => {
     // Exactly two statements inside one transaction: no trigger, table, grant or members_main change.
     const body = productionUpgrade.replace(/--[^\n]*/g, '')
     assert.equal((body.match(/^do \$\$/gm) ?? []).length, 1)
-    assert.equal((body.match(/^create or replace function public\.queue_access_provisioning_member_event\(\)/gm) ?? []).length, 1)
-    assert.doesNotMatch(body, /\btrigger access_provisioning|members_main|\bgrant\b|\brevoke\b|create table|create (unique )?index|policy/i)
+    assert.equal(
+      (body.match(/^create or replace function public\.queue_access_provisioning_member_event\(\)/gm) ?? []).length,
+      1,
+    )
+    assert.doesNotMatch(
+      body,
+      /\btrigger access_provisioning|members_main|\bgrant\b|\brevoke\b|create table|create (unique )?index|policy/i,
+    )
     assert.deepEqual(
-      [...body.matchAll(/alter table public\.access_provisioning_member_events\s+(add|drop) constraint (\w+)/g)].map((m) => [m[1], m[2]]),
-      [['add', 'access_provisioning_member_events_snapshot_not_insert'], ['drop', 'access_provisioning_member_events_snapshot_delete_only']],
+      [...body.matchAll(/alter table public\.access_provisioning_member_events\s+(add|drop) constraint (\w+)/g)].map(
+        (m) => [m[1], m[2]],
+      ),
+      [
+        ['add', 'access_provisioning_member_events_snapshot_not_insert'],
+        ['drop', 'access_provisioning_member_events_snapshot_delete_only'],
+      ],
     )
 
     const db = await freshDatabase()
@@ -372,7 +485,10 @@ describe('applying the migration', () => {
     // The upgraded function stores old identifiers, merging into the event the first version wrote.
     await db.query(`update public.members_main set "TBC Email" = 'kept2@tum-blockchain.com' where id = $1`, [kept])
     const event = (await pending(db)).find((row) => Number(row.member_id) === kept)
-    assert.deepEqual([event.kind, event.change_count, event.snapshot_tbc_email], ['update', 2, 'kept@tum-blockchain.com'])
+    assert.deepEqual(
+      [event.kind, event.change_count, event.snapshot_tbc_email],
+      ['update', 2, 'kept@tum-blockchain.com'],
+    )
   })
 
   test('stops before changing anything when a prerequisite is missing', async () => {

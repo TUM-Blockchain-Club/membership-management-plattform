@@ -21,7 +21,10 @@ export async function POST(request: Request) {
     if (intent === 'join') {
       const { error } = await admin
         .from('yb_participants')
-        .upsert({ edition_id: edition.id, member_id: memberId }, { onConflict: 'edition_id,member_id', ignoreDuplicates: true })
+        .upsert(
+          { edition_id: edition.id, member_id: memberId },
+          { onConflict: 'edition_id,member_id', ignoreDuplicates: true },
+        )
       if (error) return Response.json({ error: 'Could not join the yearbook. Please try again.' }, { status: 500 })
       return Response.json({ ok: true, joined: true })
     }
@@ -35,7 +38,10 @@ export async function POST(request: Request) {
       .eq('member_id', memberId)
       .select('portrait_path')
     if (error) return Response.json({ error: 'Could not leave the yearbook. Please try again.' }, { status: 500 })
-    await removeYearbookPhotos(admin, (removed ?? []).map((row) => row.portrait_path as string | null))
+    await removeYearbookPhotos(
+      admin,
+      (removed ?? []).map((row) => row.portrait_path as string | null),
+    )
     return Response.json({ ok: true, joined: false })
   } catch (error) {
     return yearbookErrorResponse(error, 'Could not update your yearbook participation.')

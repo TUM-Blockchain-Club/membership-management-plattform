@@ -5,7 +5,11 @@ import { YEARBOOK_MAX_UPLOAD_BYTES } from '@/lib/yearbook'
 
 function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not prepare the photo.'))), 'image/jpeg', quality)
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Could not prepare the photo.'))),
+      'image/jpeg',
+      quality,
+    )
   })
 }
 

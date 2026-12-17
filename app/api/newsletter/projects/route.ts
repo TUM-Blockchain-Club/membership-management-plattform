@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: auth.error }, { status: auth.status })
     }
 
-    const body = await request.json() as {
+    const body = (await request.json()) as {
       id?: string
       name?: string
       subject?: string

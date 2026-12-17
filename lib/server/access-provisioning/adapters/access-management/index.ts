@@ -9,20 +9,20 @@ import type {
   AdapterCapabilities,
   AdapterHealthCheckResult,
   ProvisioningResult,
-} from "../../types"
+} from '../../types'
 
-export const ACCESS_MANAGEMENT_ADAPTER_ID = "access-management"
-export const ACCESS_MANAGEMENT_MANAGER_ROLE = "manager"
+export const ACCESS_MANAGEMENT_ADAPTER_ID = 'access-management'
+export const ACCESS_MANAGEMENT_MANAGER_ROLE = 'manager'
 
 /**
  * The seats whose rule may give Access Management. Everyone else gets it only through a
  * member rule. Keep in step with public.access_management_allows() in
  * supabase/migrations/2026-12-16_09_access_management_permission.sql, which decides who can open the page.
  */
-export const ACCESS_MANAGEMENT_SEATS = ["president", "vice_president", "head_of_it"] as const
+export const ACCESS_MANAGEMENT_SEATS = ['president', 'vice_president', 'head_of_it'] as const
 
 const ACCESS_MANAGEMENT_ROLES: readonly AdapterRole[] = [
-  { id: ACCESS_MANAGEMENT_MANAGER_ROLE, label: "Manager", privileged: true },
+  { id: ACCESS_MANAGEMENT_MANAGER_ROLE, label: 'Manager', privileged: true },
 ]
 
 const CAPABILITIES: AdapterCapabilities = {
@@ -34,7 +34,7 @@ const CAPABILITIES: AdapterCapabilities = {
 }
 
 const NOTE =
-  "Access Management is this page. A rule takes effect as soon as it is saved: the database decides who can open the page from these rules, so there is nothing to provision."
+  'Access Management is this page. A rule takes effect as soon as it is saved: the database decides who can open the page from these rules, so there is nothing to provision.'
 
 /**
  * The Access Management page itself. Its rules decide who can open the page and manage
@@ -47,15 +47,15 @@ export function createAccessManagementAdapter(): AccessAdapter {
       adapterId: ACCESS_MANAGEMENT_ADAPTER_ID,
       action: item.action,
       identifier: item.identifier,
-      outcome: "skipped",
+      outcome: 'skipped',
       details: NOTE,
     }))
 
   return {
     id: ACCESS_MANAGEMENT_ADAPTER_ID,
-    displayName: "Access Management",
-    mode: "automated",
-    identityKey: "email",
+    displayName: 'Access Management',
+    mode: 'automated',
+    identityKey: 'email',
     requiredSecrets: [],
     roles: ACCESS_MANAGEMENT_ROLES,
     ruleSeats: ACCESS_MANAGEMENT_SEATS,

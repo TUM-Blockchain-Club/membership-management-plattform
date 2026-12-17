@@ -7,11 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import {
-  sendRunRequest,
-  type ExecuteResponse,
-  type PlanResponse,
-} from '@/lib/accessProvisioningRuns'
+import { sendRunRequest, type ExecuteResponse, type PlanResponse } from '@/lib/accessProvisioningRuns'
 import {
   ChangePerson,
   ClassificationBadge,
@@ -24,11 +20,15 @@ import { showTab } from '../showTab'
 
 function PlanOutcome({ plan, name }: { plan: PlanResponse; name: string }) {
   const [platform] = plan.platforms
-  if (platform?.status === 'not_connected') return <p className="text-sm text-muted-foreground">{name} is not connected, so nothing was planned.</p>
+  if (platform?.status === 'not_connected')
+    return <p className="text-sm text-muted-foreground">{name} is not connected, so nothing was planned.</p>
   if (platform?.status === 'failed') {
     return (
       <Alert variant="destructive">
-        <AlertDescription>{platform.reason === 'timeout' ? `${name} took too long to answer.` : `${name} could not be read.`} Nothing was planned.</AlertDescription>
+        <AlertDescription>
+          {platform.reason === 'timeout' ? `${name} took too long to answer.` : `${name} could not be read.`} Nothing
+          was planned.
+        </AlertDescription>
       </Alert>
     )
   }
@@ -45,18 +45,35 @@ function PlanOutcome({ plan, name }: { plan: PlanResponse; name: string }) {
  * Plans changes for one platform: the server reads the platform again and records
  * what it needs. Nothing changes on the platform until someone runs the plan.
  */
-export function PlanChangesPanel({ platformId, name, members }: { platformId: string; name: string; members: MemberNames }) {
+export function PlanChangesPanel({
+  platformId,
+  name,
+  members,
+}: {
+  platformId: string
+  name: string
+  members: MemberNames
+}) {
   const [plan, setPlan] = useState<PlanResponse | null>(null)
   const [busy, setBusy] = useState<'plan' | 'run' | null>(null)
 
-  useEffect(() => subscribeClosedRuns((closedRunIds) => {
-    setPlan((prev) => (prev?.run && closedRunIds.has(prev.run.id) ? null : prev))
-  }), [])
+  useEffect(
+    () =>
+      subscribeClosedRuns((closedRunIds) => {
+        setPlan((prev) => (prev?.run && closedRunIds.has(prev.run.id) ? null : prev))
+      }),
+    [],
+  )
 
   const planChanges = async () => {
     setBusy('plan')
     try {
-      setPlan(await sendRunRequest<PlanResponse>('/api/access-provisioning/runs', { method: 'POST', body: { platformIds: [platformId] } }))
+      setPlan(
+        await sendRunRequest<PlanResponse>('/api/access-provisioning/runs', {
+          method: 'POST',
+          body: { platformIds: [platformId] },
+        }),
+      )
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not plan changes.')
     } finally {
@@ -69,7 +86,9 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
     if (!run) return
     setBusy('run')
     try {
-      const result = await sendRunRequest<ExecuteResponse>(`/api/access-provisioning/runs/${run.id}/execute`, { method: 'POST' })
+      const result = await sendRunRequest<ExecuteResponse>(`/api/access-provisioning/runs/${run.id}/execute`, {
+        method: 'POST',
+      })
       if (result.run) notifyRunsLoaded([result.run])
       toast.success(`${name}: ${result.succeeded} done, ${result.failed} failed, ${result.skipped} skipped.`)
       setPlan(null)
@@ -86,7 +105,13 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
         <p className="text-sm text-muted-foreground">
           Reads {name} again and records the changes it needs. Nothing changes on {name} yet.
         </p>
-        <Button variant="outline" size="sm" disabled={busy !== null} onClick={planChanges} className="self-start sm:self-auto">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy !== null}
+          onClick={planChanges}
+          className="self-start sm:self-auto"
+        >
           {busy === 'plan' ? <Spinner data-icon="inline-start" /> : <ListChecksIcon aria-hidden />}
           Plan changes
           <span className="sr-only"> on {name}</span>
@@ -98,7 +123,8 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
       {run && (
         <div className="flex flex-col gap-3">
           <p className="text-sm">
-            Planned {plan?.actions.length} {plan?.actions.length === 1 ? 'change' : 'changes'}: {run.auto_count} safe, {run.approval_count} need approval, {run.manual_count} manual.
+            Planned {plan?.actions.length} {plan?.actions.length === 1 ? 'change' : 'changes'}: {run.auto_count} safe,{' '}
+            {run.approval_count} need approval, {run.manual_count} manual.
           </p>
           <Table className="min-w-[36rem]" containerClassName="max-h-[24rem] rounded-md border">
             <TableHeader className="sticky top-0 z-10 bg-card">
@@ -111,12 +137,16 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
             <TableBody>
               {plan?.actions.map((action) => (
                 <TableRow key={action.id}>
-                  <TableCell className="whitespace-normal"><ChangePerson action={action} members={members} /></TableCell>
+                  <TableCell className="whitespace-normal">
+                    <ChangePerson action={action} members={members} />
+                  </TableCell>
                   <TableCell className="whitespace-normal text-muted-foreground">{describeChange(action)}</TableCell>
                   <TableCell className="whitespace-normal">
                     <div className="flex flex-col items-start gap-1">
                       <ClassificationBadge action={action} />
-                      {action.classification !== 'auto' && <span className="text-xs text-muted-foreground">{describeReasons(action)}</span>}
+                      {action.classification !== 'auto' && (
+                        <span className="text-xs text-muted-foreground">{describeReasons(action)}</span>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -124,18 +154,17 @@ export function PlanChangesPanel({ platformId, name, members }: { platformId: st
             </TableBody>
           </Table>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button
-              size="sm"
-              disabled={busy !== null}
-              onClick={runSafeChanges}
-            >
+            <Button size="sm" disabled={busy !== null} onClick={runSafeChanges}>
               {busy === 'run' ? <Spinner data-icon="inline-start" /> : <PlayIcon aria-hidden />}
               Run safe changes
             </Button>
-            <Button variant="outline" size="sm" onClick={() => showTab('changes')}>Open Changes</Button>
+            <Button variant="outline" size="sm" onClick={() => showTab('changes')}>
+              Open Changes
+            </Button>
           </div>
           <p className="text-sm text-muted-foreground">
-            Runs the safe changes and any already approved, one at a time. Changes that need approval wait in the Changes tab.
+            Runs the safe changes and any already approved, one at a time. Changes that need approval wait in the
+            Changes tab.
           </p>
         </div>
       )}

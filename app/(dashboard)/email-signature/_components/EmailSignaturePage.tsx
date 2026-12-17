@@ -4,23 +4,13 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2Icon, InfoIcon, MailCheckIcon, ShieldCheckIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import type { DashboardMember } from '@/components/dashboard/types'
 import { auth } from '@/lib/auth'
-import {
-  parseSignatureInput,
-  renderEmailSignature,
-  type SignatureInput,
-} from '@/lib/email-signature/signature'
+import { parseSignatureInput, renderEmailSignature, type SignatureInput } from '@/lib/email-signature/signature'
 
 type UpdateStatus =
   | { state: 'idle' }
@@ -45,7 +35,7 @@ const defaultSignature = (member: DashboardMember | null): SignatureInput => ({
 })
 
 const readResponse = async (response: Response) => {
-  const body = await response.json().catch(() => null) as { email?: string; error?: string } | null
+  const body = (await response.json().catch(() => null)) as { email?: string; error?: string } | null
   if (!response.ok || !body?.email) {
     throw new Error(body?.error || 'Could not update your signature. Please try again.')
   }
@@ -147,9 +137,7 @@ export function EmailSignaturePage({ member }: { member: DashboardMember | null 
             <MailCheckIcon className="size-4" />
             Gmail settings
           </div>
-          <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            Email signature
-          </h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Email signature</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             Create the official club signature from your member profile and install it directly in Gmail.
           </p>
@@ -190,60 +178,60 @@ export function EmailSignaturePage({ member }: { member: DashboardMember | null 
             <form onSubmit={handleSubmit}>
               <fieldset disabled={status.state !== 'authorized'} className="disabled:opacity-60">
                 <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="signature-full-name">Full name</FieldLabel>
-                  <Input
-                    id="signature-full-name"
-                    name="fullName"
-                    autoComplete="name"
-                    maxLength={120}
-                    required
-                    value={form.fullName}
-                    onChange={(event) => setField('fullName', event.target.value)}
-                  />
-                  <FieldDescription>Use your full name as it should appear in business emails.</FieldDescription>
-                </Field>
+                  <Field>
+                    <FieldLabel htmlFor="signature-full-name">Full name</FieldLabel>
+                    <Input
+                      id="signature-full-name"
+                      name="fullName"
+                      autoComplete="name"
+                      maxLength={120}
+                      required
+                      value={form.fullName}
+                      onChange={(event) => setField('fullName', event.target.value)}
+                    />
+                    <FieldDescription>Use your full name as it should appear in business emails.</FieldDescription>
+                  </Field>
 
-                <Field>
-                  <FieldLabel htmlFor="signature-job-description">Role and department</FieldLabel>
-                  <Input
-                    id="signature-job-description"
-                    name="jobDescription"
-                    maxLength={180}
-                    required
-                    value={form.jobDescription}
-                    onChange={(event) => setField('jobDescription', event.target.value)}
-                  />
-                </Field>
+                  <Field>
+                    <FieldLabel htmlFor="signature-job-description">Role and department</FieldLabel>
+                    <Input
+                      id="signature-job-description"
+                      name="jobDescription"
+                      maxLength={180}
+                      required
+                      value={form.jobDescription}
+                      onChange={(event) => setField('jobDescription', event.target.value)}
+                    />
+                  </Field>
 
-                <Field>
-                  <FieldLabel htmlFor="signature-linkedin">LinkedIn profile URL</FieldLabel>
-                  <Input
-                    id="signature-linkedin"
-                    name="linkedinUrl"
-                    type="url"
-                    inputMode="url"
-                    maxLength={300}
-                    placeholder="https://www.linkedin.com/in/..."
-                    value={form.linkedinUrl}
-                    onChange={(event) => setField('linkedinUrl', event.target.value)}
-                  />
-                </Field>
+                  <Field>
+                    <FieldLabel htmlFor="signature-linkedin">LinkedIn profile URL</FieldLabel>
+                    <Input
+                      id="signature-linkedin"
+                      name="linkedinUrl"
+                      type="url"
+                      inputMode="url"
+                      maxLength={300}
+                      placeholder="https://www.linkedin.com/in/..."
+                      value={form.linkedinUrl}
+                      onChange={(event) => setField('linkedinUrl', event.target.value)}
+                    />
+                  </Field>
 
-                <Field>
-                  <FieldLabel htmlFor="signature-mobile">Mobile number</FieldLabel>
-                  <Input
-                    id="signature-mobile"
-                    name="mobileNumber"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    maxLength={40}
-                    placeholder="+49 123 4567890"
-                    value={form.mobileNumber}
-                    onChange={(event) => setField('mobileNumber', event.target.value)}
-                  />
-                </Field>
+                  <Field>
+                    <FieldLabel htmlFor="signature-mobile">Mobile number</FieldLabel>
+                    <Input
+                      id="signature-mobile"
+                      name="mobileNumber"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      maxLength={40}
+                      placeholder="+49 123 4567890"
+                      value={form.mobileNumber}
+                      onChange={(event) => setField('mobileNumber', event.target.value)}
+                    />
+                  </Field>
 
                   <Button type="submit" size="lg" disabled={busy || !member} className="w-full">
                     {status.state === 'updating' && <Spinner data-icon="inline-start" />}
@@ -258,7 +246,8 @@ export function EmailSignaturePage({ member }: { member: DashboardMember | null 
                     <InfoIcon />
                     <AlertTitle>Connect Gmail first</AlertTitle>
                     <AlertDescription>
-                      Google checks the Gmail settings permission before the form is unlocked. Your form details are not stored during the redirect.
+                      Google checks the Gmail settings permission before the form is unlocked. Your form details are not
+                      stored during the redirect.
                     </AlertDescription>
                   </Alert>
                   <Button
@@ -290,9 +279,7 @@ export function EmailSignaturePage({ member }: { member: DashboardMember | null 
         <Card className="h-fit border-border/80 bg-card/90 lg:sticky lg:top-36">
           <CardHeader>
             <CardTitle>Preview</CardTitle>
-            <CardDescription>
-              Gmail may apply small spacing differences when composing a message.
-            </CardDescription>
+            <CardDescription>Gmail may apply small spacing differences when composing a message.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="overflow-hidden rounded-lg border border-border bg-white">

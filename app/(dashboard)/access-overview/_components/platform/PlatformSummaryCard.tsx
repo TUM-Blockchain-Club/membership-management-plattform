@@ -28,7 +28,11 @@ function ConnectionCell({ access, id }: { access: PlatformAccess; id: CheckedPla
   const { data, loading, failure } = access.connections
   const status = data?.statuses[id]
   if (!status) {
-    return loading ? <Skeleton className="h-4 w-20" /> : <span className="text-muted-foreground">{failure ? 'Unknown' : '—'}</span>
+    return loading ? (
+      <Skeleton className="h-4 w-20" />
+    ) : (
+      <span className="text-muted-foreground">{failure ? 'Unknown' : '—'}</span>
+    )
   }
   const { label, icon: Icon, className } = CONNECTION_DISPLAY[status]
   return (
@@ -46,31 +50,47 @@ function CountCells({ access, id }: { access: PlatformAccess; id: CheckedPlatfor
   if (data?.status === 'checked') {
     const counts = countPeople(data)
     return COUNT_COLUMNS.map(({ key, tone }) => (
-      <TableCell key={key} className={cn('text-right tabular-nums', counts[key] > 0 ? cn('font-medium', tone) : 'text-muted-foreground')}>
+      <TableCell
+        key={key}
+        className={cn('text-right tabular-nums', counts[key] > 0 ? cn('font-medium', tone) : 'text-muted-foreground')}
+      >
         {counts[key]}
       </TableCell>
     ))
   }
   if (loading) {
     return COUNT_COLUMNS.map(({ key }) => (
-      <TableCell key={key}><Skeleton className="ml-auto h-4 w-6" /></TableCell>
+      <TableCell key={key}>
+        <Skeleton className="ml-auto h-4 w-6" />
+      </TableCell>
     ))
   }
   return (
-    <TableCell colSpan={span} className={cn('whitespace-normal', failure ? 'text-destructive' : 'text-muted-foreground')}>
+    <TableCell
+      colSpan={span}
+      className={cn('whitespace-normal', failure ? 'text-destructive' : 'text-muted-foreground')}
+    >
       {failure ? 'Check failed' : 'Not connected'}
     </TableCell>
   )
 }
 
-export function PlatformSummaryCard({ access, onOpen }: { access: PlatformAccess; onOpen: (id: CheckedPlatformId) => void }) {
+export function PlatformSummaryCard({
+  access,
+  onOpen,
+}: {
+  access: PlatformAccess
+  onOpen: (id: CheckedPlatformId) => void
+}) {
   const busy = access.connections.loading || CHECKED_PLATFORMS.some(({ id }) => access.platforms[id].loading)
 
   return (
     <Card aria-busy={busy}>
       <CardHeader>
         <CardTitle>Summary</CardTitle>
-        <CardDescription>People per platform. Each row fills in when its platform answers; select one to see who.</CardDescription>
+        <CardDescription>
+          People per platform. Each row fills in when its platform answers; select one to see who.
+        </CardDescription>
         <CardAction>
           <Button variant="outline" size="sm" disabled={busy} onClick={access.refreshAll}>
             <RefreshCwIcon aria-hidden className={busy ? 'animate-spin' : undefined} />
@@ -82,9 +102,15 @@ export function PlatformSummaryCard({ access, onOpen }: { access: PlatformAccess
         <Table className="min-w-[40rem]">
           <TableHeader>
             <TableRow>
-              <TableHead scope="col" className={STICKY}>Platform</TableHead>
+              <TableHead scope="col" className={STICKY}>
+                Platform
+              </TableHead>
               <TableHead>Connection</TableHead>
-              {COUNT_COLUMNS.map(({ key, label }) => <TableHead key={key} className="text-right">{label}</TableHead>)}
+              {COUNT_COLUMNS.map(({ key, label }) => (
+                <TableHead key={key} className="text-right">
+                  {label}
+                </TableHead>
+              ))}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -97,7 +123,9 @@ export function PlatformSummaryCard({ access, onOpen }: { access: PlatformAccess
                     <span className="sr-only">, show details</span>
                   </Button>
                 </TableHead>
-                <TableCell><ConnectionCell access={access} id={id} /></TableCell>
+                <TableCell>
+                  <ConnectionCell access={access} id={id} />
+                </TableCell>
                 <CountCells access={access} id={id} />
               </TableRow>
             ))}

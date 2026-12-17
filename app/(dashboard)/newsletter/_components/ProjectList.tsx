@@ -1,23 +1,14 @@
 'use client'
 
-import {
-FilePlus2Icon,Trash2Icon
-} from 'lucide-react'
+import { FilePlus2Icon, Trash2Icon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-Empty,
-EmptyDescription,
-EmptyHeader,
-EmptyMedia,
-EmptyTitle,
-} from '@/components/ui/empty'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Spinner } from '@/components/ui/spinner'
 import type { NewsletterProject } from './types'
 import 'grapesjs/dist/css/grapes.min.css'
 import './grapesDark.css'
 import { formatUpdatedAt } from './newsletterFormat'
-
 
 export function ProjectList({
   currentProjectId,

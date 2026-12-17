@@ -8,29 +8,63 @@ const platforms = load('lib/accessOverview.ts')
 const shared = load('lib/accessProvisioningRuns.ts')
 
 class AccessOverviewError extends Error {
-  constructor(message, status) { super(message); this.status = status }
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
 }
 class ProvisioningRunError extends Error {
-  constructor(message, status, code) { super(message); this.status = status; this.code = code }
+  constructor(message, status, code) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
 }
 class RunStoreError extends Error {
-  constructor(code, table) { super('store'); this.code = code; this.table = table }
+  constructor(code, table) {
+    super('store')
+    this.code = code
+    this.table = table
+  }
 }
 
 let session, adminTouched, vaultTouched, calls, failWith
 const sessionClient = { from: () => ({ select: async () => ({ data: [], error: null }) }) }
 const fakeOrchestrator = {
-  planRun: async (input) => { calls.push(['plan', input]); if (failWith) throw failWith; return { run: { id: 'r' }, actions: [], platforms: [] } },
-  executeRun: async (id, by) => { calls.push(['execute', id, by]); if (failWith) throw failWith; return { run: { platform_ids: ['github'] } } },
-  cancelRun: async (id, by) => { calls.push(['cancel', id, by]); return { run: {}, cancelledActions: 0 } },
-  decideAction: async (id, decision, decider) => { calls.push(['decide', id, decision, decider]); return { id } },
+  planRun: async (input) => {
+    calls.push(['plan', input])
+    if (failWith) throw failWith
+    return { run: { id: 'r' }, actions: [], platforms: [] }
+  },
+  executeRun: async (id, by) => {
+    calls.push(['execute', id, by])
+    if (failWith) throw failWith
+    return { run: { platform_ids: ['github'] } }
+  },
+  cancelRun: async (id, by) => {
+    calls.push(['cancel', id, by])
+    return { run: {}, cancelledActions: 0 }
+  },
+  decideAction: async (id, decision, decider) => {
+    calls.push(['decide', id, decision, decider])
+    return { id }
+  },
   decideActions: async (ids, decision, decider) => {
     calls.push(['decide-batch', ids, decision, decider])
     return { decided: ids.map((id) => ({ id })), refused: [] }
   },
-  completeManualAction: async (id, by) => { calls.push(['done', id, by]); return { id } },
-  listActions: async (statuses, options) => { calls.push(['actions', statuses, options]); return [{ id: 'a', status: 'pending_approval' }] },
-  listRuns: async () => [{ id: 'r1', status: 'executing' }, { id: 'r2', status: 'planned' }],
+  completeManualAction: async (id, by) => {
+    calls.push(['done', id, by])
+    return { id }
+  },
+  listActions: async (statuses, options) => {
+    calls.push(['actions', statuses, options])
+    return [{ id: 'a', status: 'pending_approval' }]
+  },
+  listRuns: async () => [
+    { id: 'r1', status: 'executing' },
+    { id: 'r2', status: 'planned' },
+  ],
   isOwnPrivilegedChange: () => true,
   isStuck: (run) => run.id === 'r1',
 }
@@ -43,17 +77,34 @@ const server = load('lib/server/accessProvisioningRuns.ts', {
   '@/lib/server/access-provisioning': {
     createInMemorySecretProvider: () => ({}),
     defaultAdapterRegistry: {},
-    getAccessVaultAdminClient: () => { vaultTouched = true; return null },
+    getAccessVaultAdminClient: () => {
+      vaultTouched = true
+      return null
+    },
   },
   '@/lib/server/access-provisioning/policy': { normalizeGitHubHandle: (value) => value?.replace(/^@/, '') },
   '@/lib/server/access-provisioning/desired': { loadDesiredAccessState: async () => ({ rules: [], grants: [] }) },
   '@/lib/server/access-provisioning/orchestrator': {
     ProvisioningRunError,
-    createProvisioningOrchestrator: (deps) => { calls.push(['create', Boolean(deps.store)]); return fakeOrchestrator },
+    createProvisioningOrchestrator: (deps) => {
+      calls.push(['create', Boolean(deps.store)])
+      return fakeOrchestrator
+    },
   },
   '@/lib/server/access-provisioning/overview': {},
   '@/lib/server/access-provisioning/runStore': {
-    ACTION_STATUSES: ['pending_approval', 'approved', 'rejected', 'executing', 'succeeded', 'failed', 'skipped', 'open', 'done', 'cancelled'],
+    ACTION_STATUSES: [
+      'pending_approval',
+      'approved',
+      'rejected',
+      'executing',
+      'succeeded',
+      'failed',
+      'skipped',
+      'open',
+      'done',
+      'cancelled',
+    ],
     RunStoreError,
     createSupabaseRunStore: (client) => ({ client }),
   },
@@ -63,14 +114,20 @@ const server = load('lib/server/accessProvisioningRuns.ts', {
     createVaultSecrets: () => ({}),
     invalidateAccessChecks: (id) => calls.push(['invalidate', id]),
     requireAccessOverviewSession: async () => {
-      if (session.denied) throw new AccessOverviewError('Only the Head of IT, President and Vice President can open this page.', 403)
+      if (session.denied)
+        throw new AccessOverviewError('Only the Head of IT, President and Vice President can open this page.', 403)
       return { client: sessionClient, signedIn: session.signedIn }
     },
   },
   '@/lib/server/requestMember': {
     getRequestMember: async () => ({ member: session.member }),
   },
-  '@/lib/server/supabaseAdmin': { getSupabaseAdminClient: () => { adminTouched = true; return session.noAdmin ? null : { admin: true } } },
+  '@/lib/server/supabaseAdmin': {
+    getSupabaseAdminClient: () => {
+      adminTouched = true
+      return session.noAdmin ? null : { admin: true }
+    },
+  },
 })
 
 const route = (file) => load(file, { '@/lib/server/accessProvisioningRuns': server })
@@ -85,7 +142,12 @@ const done = route('app/api/access-provisioning/actions/[id]/done/route.ts')
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const ID2 = '1f8fad5b-d9cb-469f-a165-70867728950e'
 const ctx = (id = ID) => ({ params: Promise.resolve({ id }) })
-const post = (body) => new Request('http://localhost/api/access-provisioning/runs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+const post = (body) =>
+  new Request('http://localhost/api/access-provisioning/runs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 const MEMBER = { id: 145, 'TBC Email': 'me@tum-blockchain.com', 'University Email': 'me@tum.de', GitHub: '@me-gh' }
 
 const everyWrite = () => [
@@ -131,14 +193,28 @@ test('writes use the service-role store after the check and record the signed-in
   assert.equal(response.headers.get('cache-control'), 'private, no-store')
   assert.equal(adminTouched, true)
   const plan = calls.find(([name]) => name === 'plan')[1]
-  assert.deepEqual(JSON.parse(JSON.stringify(plan)), { platformIds: ['google-workspace'], trigger: 'manual', startedBy: 145 })
+  assert.deepEqual(JSON.parse(JSON.stringify(plan)), {
+    platformIds: ['google-workspace'],
+    trigger: 'manual',
+    startedBy: 145,
+  })
 })
 
 test('plans only known platforms and valid member lists', async () => {
-  for (const body of [{}, { platformIds: [] }, { platformIds: ['strapi'] }, { platformIds: 'github' }, { platformIds: ['github'], memberIds: [0] }, { platformIds: ['github'], memberIds: ['1'] }]) {
+  for (const body of [
+    {},
+    { platformIds: [] },
+    { platformIds: ['strapi'] },
+    { platformIds: 'github' },
+    { platformIds: ['github'], memberIds: [0] },
+    { platformIds: ['github'], memberIds: ['1'] },
+  ]) {
     assert.equal((await runs.POST(post(body))).status, 400)
   }
-  assert.equal(calls.some(([name]) => name === 'plan'), false)
+  assert.equal(
+    calls.some(([name]) => name === 'plan'),
+    false,
+  )
 })
 
 test('ids must be UUIDs; decisions must be approve or reject', async () => {
@@ -146,12 +222,18 @@ test('ids must be UUIDs; decisions must be approve or reject', async () => {
   assert.equal((await decision.POST(post({ decision: 'maybe' }), ctx())).status, 400)
   assert.equal((await decision.POST(post({ decision: 'approve' }), ctx())).status, 200)
   const [, , , decider] = calls.find(([name]) => name === 'decide')
-  assert.deepEqual(JSON.parse(JSON.stringify(decider)), { memberId: 145, identifiers: ['me@tum-blockchain.com', 'me@tum.de', 'me-gh'] })
+  assert.deepEqual(JSON.parse(JSON.stringify(decider)), {
+    memberId: 145,
+    identifiers: ['me@tum-blockchain.com', 'me@tum.de', 'me-gh'],
+  })
 })
 
 test('executing a run refreshes the overview of its platforms', async () => {
   assert.equal((await execute.POST(post({}), ctx())).status, 200)
-  assert.deepEqual(calls.filter(([name]) => name === 'invalidate'), [['invalidate', 'github']])
+  assert.deepEqual(
+    calls.filter(([name]) => name === 'invalidate'),
+    [['invalidate', 'github']],
+  )
 })
 
 test('known errors keep their status; unknown errors hide their details', async () => {
@@ -176,12 +258,21 @@ test('a missing service-role key fails closed', async () => {
   session.noAdmin = true
   const response = await runs.POST(post({ platformIds: ['github'] }))
   assert.equal(response.status, 503)
-  assert.equal(calls.some(([name]) => name === 'plan'), false)
+  assert.equal(
+    calls.some(([name]) => name === 'plan'),
+    false,
+  )
 })
 
 test('runs say whether they are stuck, so a stopped run can be cancelled', async () => {
   const body = await (await runs.GET()).json()
-  assert.deepEqual(body.runs.map((run) => [run.id, run.stuck]), [['r1', true], ['r2', false]])
+  assert.deepEqual(
+    body.runs.map((run) => [run.id, run.stuck]),
+    [
+      ['r1', true],
+      ['r2', false],
+    ],
+  )
 })
 
 test('interrupted changes can be listed, newest first', async () => {
@@ -189,14 +280,25 @@ test('interrupted changes can be listed, newest first', async () => {
   const response = await actions.GET(new Request('http://localhost/x?status=failed&errorCode=interrupted'))
   assert.equal(response.status, 200)
   const [, statuses, options] = calls.find(([name]) => name === 'actions')
-  assert.deepEqual(JSON.parse(JSON.stringify([statuses, options])), [['failed'], { errorCode: 'interrupted', newestFirst: true, limit: 50 }])
+  assert.deepEqual(JSON.parse(JSON.stringify([statuses, options])), [
+    ['failed'],
+    { errorCode: 'interrupted', newestFirst: true, limit: 50 },
+  ])
 })
 
 test('batch decisions validate ids and decisions, deduplicate, and format outcomes', async () => {
-  for (const body of [{}, { actionIds: [], decision: 'approve' }, { actionIds: ['not-a-uuid'], decision: 'approve' }, { actionIds: [ID], decision: 'maybe' }]) {
+  for (const body of [
+    {},
+    { actionIds: [], decision: 'approve' },
+    { actionIds: ['not-a-uuid'], decision: 'approve' },
+    { actionIds: [ID], decision: 'maybe' },
+  ]) {
     assert.equal((await batchDecision.POST(post(body))).status, 400)
   }
-  assert.equal(calls.some(([name]) => name === 'decide-batch'), false)
+  assert.equal(
+    calls.some(([name]) => name === 'decide-batch'),
+    false,
+  )
 
   const response = await batchDecision.POST(post({ actionIds: [ID.toUpperCase(), ID2, ID], decision: 'approve' }))
   assert.equal(response.status, 200)
@@ -204,25 +306,53 @@ test('batch decisions validate ids and decisions, deduplicate, and format outcom
   const [, ids, chosen, decider] = calls.find(([name]) => name === 'decide-batch')
   assert.deepEqual(JSON.parse(JSON.stringify([ids, chosen, decider.memberId])), [[ID, ID2], 'approve', 145])
 
-  assert.deepEqual(JSON.parse(JSON.stringify(shared.describeBatchDecisionResult('approve', 2, { decidedIds: [ID, ID2], refused: [] }))), {
-    ok: true,
-    message: '2 changes approved.',
-  })
-  assert.deepEqual(JSON.parse(JSON.stringify(shared.describeBatchDecisionResult('approve', 3, { decidedIds: [ID, ID2], refused: [{ id: 'x', code: 'self_approval' }] }))), {
-    ok: true,
-    message: '2 of 3 changes approved; 1 other could not be approved.',
-  })
-  assert.deepEqual(JSON.parse(JSON.stringify(shared.describeBatchDecisionResult('approve', 1, { decidedIds: [], refused: [{ id: ID, code: 'not_pending' }] }))), {
-    ok: false,
-    message: 'None of the selected changes could be approved.',
-  })
+  assert.deepEqual(
+    JSON.parse(
+      JSON.stringify(shared.describeBatchDecisionResult('approve', 2, { decidedIds: [ID, ID2], refused: [] })),
+    ),
+    {
+      ok: true,
+      message: '2 changes approved.',
+    },
+  )
+  assert.deepEqual(
+    JSON.parse(
+      JSON.stringify(
+        shared.describeBatchDecisionResult('approve', 3, {
+          decidedIds: [ID, ID2],
+          refused: [{ id: 'x', code: 'self_approval' }],
+        }),
+      ),
+    ),
+    {
+      ok: true,
+      message: '2 of 3 changes approved; 1 other could not be approved.',
+    },
+  )
+  assert.deepEqual(
+    JSON.parse(
+      JSON.stringify(
+        shared.describeBatchDecisionResult('approve', 1, {
+          decidedIds: [],
+          refused: [{ id: ID, code: 'not_pending' }],
+        }),
+      ),
+    ),
+    {
+      ok: false,
+      message: 'None of the selected changes could be approved.',
+    },
+  )
 })
 
 test('runEvents notifies subscribers only for finished or cancelled runs', () => {
   const runEvents = load('app/(dashboard)/access-overview/_components/runEvents.ts')
   const seen = []
   const unsubscribe = runEvents.subscribeClosedRuns((ids) => seen.push([...ids]))
-  runEvents.notifyRunsLoaded([{ id: 'r-planned', status: 'planned' }, { id: 'r-exec', status: 'executing' }])
+  runEvents.notifyRunsLoaded([
+    { id: 'r-planned', status: 'planned' },
+    { id: 'r-exec', status: 'executing' },
+  ])
   assert.deepEqual(seen, [])
   runEvents.notifyRunsLoaded([
     { id: 'r-planned', status: 'planned' },

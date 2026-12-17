@@ -39,7 +39,11 @@ function fitWall(image: RgbPlanes, usable: Uint8Array): [Plane, Plane, Plane] {
   for (let i = 0; i < n; i++) {
     keep[i] =
       usable[i] &&
-      Math.max(Math.abs(planes[0][i] - medians[0]), Math.abs(planes[1][i] - medians[1]), Math.abs(planes[2][i] - medians[2])) < 20
+      Math.max(
+        Math.abs(planes[0][i] - medians[0]),
+        Math.abs(planes[1][i] - medians[1]),
+        Math.abs(planes[2][i] - medians[2]),
+      ) < 20
         ? 1
         : 0
   }
@@ -47,7 +51,15 @@ function fitWall(image: RgbPlanes, usable: Uint8Array): [Plane, Plane, Plane] {
   for (let round = 0; round < 4; round++) {
     for (let c = 0; c < 3; c++) {
       // Normal equations for [1, x, y]; x and y are centred on the image so the system stays well conditioned.
-      let s1 = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, t = 0, tx = 0, ty = 0
+      let s1 = 0,
+        sx = 0,
+        sy = 0,
+        sxx = 0,
+        sxy = 0,
+        syy = 0,
+        t = 0,
+        tx = 0,
+        ty = 0
       for (let y = 0; y < h; y++) {
         const yn = y / h - 0.5
         for (let x = 0; x < w; x++) {
@@ -112,7 +124,11 @@ export function wallMatte(image: RgbPlanes, threshold = MATTE_THRESHOLD): Matte 
   const wall = fitWall(image, border)
   const distance = new Float32Array(n)
   for (let i = 0; i < n; i++) {
-    distance[i] = Math.max(Math.abs(planes[0][i] - wall[0][i]), Math.abs(planes[1][i] - wall[1][i]), Math.abs(planes[2][i] - wall[2][i]))
+    distance[i] = Math.max(
+      Math.abs(planes[0][i] - wall[0][i]),
+      Math.abs(planes[1][i] - wall[1][i]),
+      Math.abs(planes[2][i] - wall[2][i]),
+    )
   }
   const smooth = blur(distance, w, h, 1.2)
   const person = new Uint8Array(n)

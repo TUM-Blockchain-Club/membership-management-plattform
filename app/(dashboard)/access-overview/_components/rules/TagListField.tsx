@@ -83,8 +83,13 @@ export function TagListField({
             const text = displayValue(value)
             return (
               <li key={`inherited-${value}`}>
-                <Badge variant="outline" className="h-auto max-w-full py-0.5 font-normal whitespace-normal text-muted-foreground">
-                  <span className="break-all" title={text !== value ? value : undefined}>{text}</span>
+                <Badge
+                  variant="outline"
+                  className="h-auto max-w-full py-0.5 font-normal whitespace-normal text-muted-foreground"
+                >
+                  <span className="break-all" title={text !== value ? value : undefined}>
+                    {text}
+                  </span>
                   <span className="sr-only">, inherited</span>
                 </Badge>
               </li>
@@ -95,7 +100,9 @@ export function TagListField({
             return (
               <li key={value}>
                 <Badge variant="secondary" className="h-auto max-w-full gap-0.5 py-0.5 pr-0.5 whitespace-normal">
-                  <span className="break-all" title={text !== value ? value : undefined}>{text}</span>
+                  <span className="break-all" title={text !== value ? value : undefined}>
+                    {text}
+                  </span>
                   <Button
                     type="button"
                     variant="ghost"
@@ -117,7 +124,13 @@ export function TagListField({
       {options ? (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button id={inputId} type="button" variant="outline" aria-label={`Add ${item} to ${label.toLowerCase()}`} className="w-full justify-start font-normal text-muted-foreground">
+            <Button
+              id={inputId}
+              type="button"
+              variant="outline"
+              aria-label={`Add ${item} to ${label.toLowerCase()}`}
+              className="w-full justify-start font-normal text-muted-foreground"
+            >
               <PlusIcon data-icon="inline-start" aria-hidden="true" />
               Add {item}
             </Button>

@@ -33,7 +33,9 @@ export function YearbookAllMessages({ messages }: { messages: YearbookAllMessage
     return (
       <Empty className="border border-dashed border-border bg-card/40">
         <EmptyHeader>
-          <EmptyMedia variant="icon"><MessagesSquareIcon /></EmptyMedia>
+          <EmptyMedia variant="icon">
+            <MessagesSquareIcon />
+          </EmptyMedia>
           <EmptyTitle>No messages yet</EmptyTitle>
           <EmptyDescription>Messages members write to each other show up here for yearbook admins.</EmptyDescription>
         </EmptyHeader>
@@ -46,7 +48,9 @@ export function YearbookAllMessages({ messages }: { messages: YearbookAllMessage
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <InputGroup className="h-8 w-full sm:w-64">
-            <InputGroupAddon align="inline-start"><SearchIcon /></InputGroupAddon>
+            <InputGroupAddon align="inline-start">
+              <SearchIcon />
+            </InputGroupAddon>
             <InputGroupInput
               type="search"
               value={query}
@@ -63,9 +67,15 @@ export function YearbookAllMessages({ messages }: { messages: YearbookAllMessage
             onValueChange={(value) => value && setFilter(value as Filter)}
             aria-label="Filter messages"
           >
-            <ToggleGroupItem value="all" className={FILTER_ITEM_CLASS}>All</ToggleGroupItem>
-            <ToggleGroupItem value="printed" className={FILTER_ITEM_CLASS}>Printed</ToggleGroupItem>
-            <ToggleGroupItem value="not-printed" className={FILTER_ITEM_CLASS}>Not printed</ToggleGroupItem>
+            <ToggleGroupItem value="all" className={FILTER_ITEM_CLASS}>
+              All
+            </ToggleGroupItem>
+            <ToggleGroupItem value="printed" className={FILTER_ITEM_CLASS}>
+              Printed
+            </ToggleGroupItem>
+            <ToggleGroupItem value="not-printed" className={FILTER_ITEM_CLASS}>
+              Not printed
+            </ToggleGroupItem>
           </ToggleGroup>
         </div>
         <p className="text-sm text-muted-foreground">
@@ -79,9 +89,17 @@ export function YearbookAllMessages({ messages }: { messages: YearbookAllMessage
         </p>
       ) : (
         groups.map((group) => (
-          <section key={group.subject.id} className="flex flex-col gap-3" aria-label={`Messages to ${group.subject.name}`}>
+          <section
+            key={group.subject.id}
+            className="flex flex-col gap-3"
+            aria-label={`Messages to ${group.subject.name}`}
+          >
             <div className="flex items-center gap-3">
-              <YearbookMemberPhoto name={group.subject.name} src={group.subject.pictureUrl} className="size-8 text-xs" />
+              <YearbookMemberPhoto
+                name={group.subject.name}
+                src={group.subject.pictureUrl}
+                className="size-8 text-xs"
+              />
               <h2 className="text-base font-semibold tracking-tight text-foreground">To {group.subject.name}</h2>
               <Badge variant="secondary">{group.messages.length}</Badge>
             </div>

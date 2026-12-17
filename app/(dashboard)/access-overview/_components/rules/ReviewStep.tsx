@@ -1,18 +1,19 @@
 'use client'
 
 import { type RefObject } from 'react'
-import { InfoIcon,ShieldIcon,TriangleAlertIcon } from 'lucide-react'
-import { Accordion,AccordionContent,AccordionItem,AccordionTrigger } from '@/components/ui/accordion'
-import { Alert,AlertDescription,AlertTitle } from '@/components/ui/alert'
+import { InfoIcon, ShieldIcon, TriangleAlertIcon } from 'lucide-react'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import {
-SHARED_ORGANIZATION_NOTES,
-DERIVED_ACCESS_NOTES,
-ACCESS_MANAGEMENT_RULE_NOTE,type RulePreview,
-type RulePreviewEntry,type RulebookPlatform
+  SHARED_ORGANIZATION_NOTES,
+  DERIVED_ACCESS_NOTES,
+  ACCESS_MANAGEMENT_RULE_NOTE,
+  type RulePreview,
+  type RulePreviewEntry,
+  type RulebookPlatform,
 } from '@/lib/accessRules'
 import { roleLabel } from './rulebookCells'
-
 
 export function ReviewStep({
   focusRef,
@@ -38,8 +39,16 @@ export function ReviewStep({
   ]
 
   return (
-    <div ref={focusRef} role="group" tabIndex={-1} aria-labelledby="rule-review-heading" className="flex flex-col gap-4 outline-none">
-      <h4 id="rule-review-heading" className="text-sm font-medium">Review the change</h4>
+    <div
+      ref={focusRef}
+      role="group"
+      tabIndex={-1}
+      aria-labelledby="rule-review-heading"
+      className="flex flex-col gap-4 outline-none"
+    >
+      <h4 id="rule-review-heading" className="text-sm font-medium">
+        Review the change
+      </h4>
       <p className="text-sm text-muted-foreground">
         How saving changes who should have access to {platform.name}. The Platform access tab then shows who needs
         changing on {platform.name} itself.
@@ -55,7 +64,9 @@ export function ReviewStep({
         <Alert key={follower.id}>
           <InfoIcon aria-hidden="true" />
           <AlertTitle>Also changes {follower.name}</AlertTitle>
-          <AlertDescription>{DERIVED_ACCESS_NOTES[follower.id]?.source ?? `${follower.name} follows ${platform.name}.`}</AlertDescription>
+          <AlertDescription>
+            {DERIVED_ACCESS_NOTES[follower.id]?.source ?? `${follower.name} follows ${platform.name}.`}
+          </AlertDescription>
         </Alert>
       ))}
       {SHARED_ORGANIZATION_NOTES[platform.id] && (
@@ -69,7 +80,9 @@ export function ReviewStep({
         <Alert>
           <ShieldIcon aria-hidden="true" />
           <AlertTitle>{privilegedRole} is an admin-level role</AlertTitle>
-          <AlertDescription>Everyone this rule covers can manage {platform.name}, including other people&apos;s access.</AlertDescription>
+          <AlertDescription>
+            Everyone this rule covers can manage {platform.name}, including other people&apos;s access.
+          </AlertDescription>
         </Alert>
       )}
       {removesAccess && (
@@ -78,9 +91,13 @@ export function ReviewStep({
           <AlertTitle>This change removes access</AlertTitle>
           <AlertDescription>
             {[
-              counts.lose > 0 && `${counts.lose} ${counts.lose === 1 ? 'member loses' : 'members lose'} access to ${platform.name}.`,
-              losingItems > 0 && `${losingItems} ${losingItems === 1 ? 'member loses' : 'members lose'} groups, teams or collections.`,
-            ].filter(Boolean).join(' ')}
+              counts.lose > 0 &&
+                `${counts.lose} ${counts.lose === 1 ? 'member loses' : 'members lose'} access to ${platform.name}.`,
+              losingItems > 0 &&
+                `${losingItems} ${losingItems === 1 ? 'member loses' : 'members lose'} groups, teams or collections.`,
+            ]
+              .filter(Boolean)
+              .join(' ')}
           </AlertDescription>
         </Alert>
       )}
@@ -95,7 +112,9 @@ export function ReviewStep({
       </dl>
 
       {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No member&apos;s access changes. The rule is still saved and versioned.</p>
+        <p className="text-sm text-muted-foreground">
+          No member&apos;s access changes. The rule is still saved and versioned.
+        </p>
       ) : (
         <Accordion type="single" collapsible>
           <AccordionItem value="members">
@@ -128,10 +147,14 @@ function PreviewEntry({ platform, entry }: { platform: RulebookPlatform; entry: 
         </span>
       </div>
       {entry.added.length > 0 && (
-        <p className="text-xs break-all text-muted-foreground"><span className="font-medium text-foreground">Adds</span> {entry.added.join(', ')}</p>
+        <p className="text-xs break-all text-muted-foreground">
+          <span className="font-medium text-foreground">Adds</span> {entry.added.join(', ')}
+        </p>
       )}
       {entry.removed.length > 0 && (
-        <p className="text-xs break-all text-muted-foreground"><span className="font-medium text-destructive">Removes</span> {entry.removed.join(', ')}</p>
+        <p className="text-xs break-all text-muted-foreground">
+          <span className="font-medium text-destructive">Removes</span> {entry.removed.join(', ')}
+        </p>
       )}
     </li>
   )

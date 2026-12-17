@@ -1,14 +1,14 @@
 import 'server-only'
 
-import type { PolicyMember } from "./policy"
+import type { PolicyMember } from './policy'
 import {
   evaluateEntitlementsFromStoredRules,
   loadAccessProvisioningState,
   type AccessProvisioningState,
   type SupabaseRulesClient,
-} from "./rulesStore"
-import { PITCH_ADAPTER_ID, PITCH_DERIVED_FROM } from "./adapters/pitch"
-import type { AccessAdapter, AdapterId, DerivedAccess, DesiredEntitlement } from "./types"
+} from './rulesStore'
+import { PITCH_ADAPTER_ID, PITCH_DERIVED_FROM } from './adapters/pitch'
+import type { AccessAdapter, AdapterId, DerivedAccess, DesiredEntitlement } from './types'
 
 interface DesiredAccessDependency {
   /** The platform whose access lives inside the host platform's account. */
@@ -23,10 +23,8 @@ interface DesiredAccessDependency {
  * organization: the Vaultwarden diff treats them as wanted with role `user`
  * and never removes them.
  */
-export const DESIRED_ACCESS_DEPENDENCIES: Readonly<
-  Record<AdapterId, readonly DesiredAccessDependency[]>
-> = {
-  vaultwarden: [{ platformId: "vercel", role: "user" }],
+export const DESIRED_ACCESS_DEPENDENCIES: Readonly<Record<AdapterId, readonly DesiredAccessDependency[]>> = {
+  vaultwarden: [{ platformId: 'vercel', role: 'user' }],
 }
 
 /**
@@ -41,10 +39,7 @@ export const DERIVED_ACCESS: Readonly<Record<AdapterId, DerivedAccess>> = {
 export function platformsDecidingDesired(platformId: AdapterId): AdapterId[] {
   const derived = DERIVED_ACCESS[platformId]
   if (derived) return [platformId, derived.platformId]
-  return [
-    platformId,
-    ...(DESIRED_ACCESS_DEPENDENCIES[platformId] ?? []).map((d) => d.platformId),
-  ]
+  return [platformId, ...(DESIRED_ACCESS_DEPENDENCIES[platformId] ?? []).map((d) => d.platformId)]
 }
 
 /** Platforms whose desired access changes when `platformId`'s rules change. */
@@ -67,17 +62,14 @@ export function platformsAffectedByRules(platformId: AdapterId): AdapterId[] {
 export function resolveDesiredEntitlements(
   members: readonly PolicyMember[],
   state: AccessProvisioningState,
-  adapter: Pick<AccessAdapter, "id" | "identityKey">,
+  adapter: Pick<AccessAdapter, 'id' | 'identityKey'>,
   options: { now?: () => Date } = {},
 ): DesiredEntitlement[] {
   const evaluate = (platformId: AdapterId) =>
-    evaluateEntitlementsFromStoredRules(
-      members,
-      state.rules,
-      state.grants,
-      platformId,
-      { identityKey: adapter.identityKey, now: options.now },
-    )
+    evaluateEntitlementsFromStoredRules(members, state.rules, state.grants, platformId, {
+      identityKey: adapter.identityKey,
+      now: options.now,
+    })
 
   // A derived platform ignores its own rules and grants: it follows its source.
   const derived = DERIVED_ACCESS[adapter.id]
@@ -86,12 +78,12 @@ export function resolveDesiredEntitlements(
     return evaluate(derived.platformId)
       .filter((entry) => !excepted.has(entry.targetRole.trim().toUpperCase()))
       .map((entry) => ({
-      memberId: entry.memberId,
-      email: entry.email,
-      ...(entry.externalHandle ? { externalHandle: entry.externalHandle } : {}),
-      targetRole: derived.role,
-      metadata: { derivedFrom: derived.platformId },
-    }))
+        memberId: entry.memberId,
+        email: entry.email,
+        ...(entry.externalHandle ? { externalHandle: entry.externalHandle } : {}),
+        targetRole: derived.role,
+        metadata: { derivedFrom: derived.platformId },
+      }))
   }
 
   const desired = evaluate(adapter.id)
@@ -123,9 +115,7 @@ export async function loadDesiredAccessState(
   platformId: AdapterId,
 ): Promise<AccessProvisioningState> {
   const states = await Promise.all(
-    platformsDecidingDesired(platformId).map((id) =>
-      loadAccessProvisioningState(client, id),
-    ),
+    platformsDecidingDesired(platformId).map((id) => loadAccessProvisioningState(client, id)),
   )
   return {
     rules: states.flatMap((state) => state.rules),

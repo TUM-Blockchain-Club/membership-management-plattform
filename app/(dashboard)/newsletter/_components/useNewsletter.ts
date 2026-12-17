@@ -114,26 +114,29 @@ export function useNewsletter(editorRef: RefObject<GrapesEditorHandle | null>) {
     }
   }, [])
 
-  const loadProject = useCallback((project: NewsletterProject) => {
-    setCurrentProjectId(project.id)
-    setCampaignName(project.name)
-    setSubject(project.subject ?? '')
-    setFromName(project.from_name ?? 'TUM Blockchain Club')
-    setFromEmail(project.from_email ?? 'newsletter@mg.tum-blockchain.com')
-    setToAddress(project.to_address ?? '')
+  const loadProject = useCallback(
+    (project: NewsletterProject) => {
+      setCurrentProjectId(project.id)
+      setCampaignName(project.name)
+      setSubject(project.subject ?? '')
+      setFromName(project.from_name ?? 'TUM Blockchain Club')
+      setFromEmail(project.from_email ?? 'newsletter@mg.tum-blockchain.com')
+      setToAddress(project.to_address ?? '')
 
-    try {
-      if (project.gjs_data) {
-        editorRef.current?.loadProjectData(project.gjs_data)
-      } else if (project.html) {
-        editorRef.current?.setComponents(project.html)
+      try {
+        if (project.gjs_data) {
+          editorRef.current?.loadProjectData(project.gjs_data)
+        } else if (project.html) {
+          editorRef.current?.setComponents(project.html)
+        }
+        setDirty(false)
+        toast.success(`Loaded "${project.name}"`)
+      } catch {
+        toast.error('Could not load project into the editor.')
       }
-      setDirty(false)
-      toast.success(`Loaded "${project.name}"`)
-    } catch {
-      toast.error('Could not load project into the editor.')
-    }
-  }, [editorRef])
+    },
+    [editorRef],
+  )
 
   const newProject = useCallback(() => {
     setCurrentProjectId(null)
@@ -145,12 +148,15 @@ export function useNewsletter(editorRef: RefObject<GrapesEditorHandle | null>) {
     editorRef.current?.setComponents('')
   }, [editorRef])
 
-  const loadTemplate = useCallback((html: string, label: string) => {
-    editorRef.current?.setComponents(html)
-    setDirty(true)
-    setTestSent(false)
-    toast.success(`Loaded "${label}"`)
-  }, [editorRef])
+  const loadTemplate = useCallback(
+    (html: string, label: string) => {
+      editorRef.current?.setComponents(html)
+      setDirty(true)
+      setTestSent(false)
+      toast.success(`Loaded "${label}"`)
+    },
+    [editorRef],
+  )
 
   const saveProject = useCallback(async () => {
     if (!editorRef.current) {
@@ -196,22 +202,25 @@ export function useNewsletter(editorRef: RefObject<GrapesEditorHandle | null>) {
     }
   }, [campaignName, currentProjectId, editorRef, fetchProjects, fromEmail, fromName, getEmailHtml, subject, toAddress])
 
-  const deleteProject = useCallback(async (project: NewsletterProject) => {
-    const response = await newsletterFetch(`/api/newsletter/projects/${project.id}`, { method: 'DELETE' })
+  const deleteProject = useCallback(
+    async (project: NewsletterProject) => {
+      const response = await newsletterFetch(`/api/newsletter/projects/${project.id}`, { method: 'DELETE' })
 
-    if (!response.ok) {
-      const data = await readApiResponse<{ error?: string }>(response)
-      toast.error(data.error ?? 'Could not delete project.')
-      return
-    }
+      if (!response.ok) {
+        const data = await readApiResponse<{ error?: string }>(response)
+        toast.error(data.error ?? 'Could not delete project.')
+        return
+      }
 
-    if (currentProjectId === project.id) {
-      newProject()
-    }
+      if (currentProjectId === project.id) {
+        newProject()
+      }
 
-    await fetchProjects()
-    toast.success(`Deleted "${project.name}"`)
-  }, [currentProjectId, fetchProjects, newProject])
+      await fetchProjects()
+      toast.success(`Deleted "${project.name}"`)
+    },
+    [currentProjectId, fetchProjects, newProject],
+  )
 
   const openPreview = useCallback(async () => {
     try {
@@ -301,12 +310,15 @@ export function useNewsletter(editorRef: RefObject<GrapesEditorHandle | null>) {
     toast.success('Image deleted.')
   }, [])
 
-  const insertAsset = useCallback((asset: NewsletterAsset) => {
-    editorRef.current?.insertImage(asset.src, asset.name)
-    setDirty(true)
-    setTestSent(false)
-    toast.success('Image inserted into the newsletter.')
-  }, [editorRef])
+  const insertAsset = useCallback(
+    (asset: NewsletterAsset) => {
+      editorRef.current?.insertImage(asset.src, asset.name)
+      setDirty(true)
+      setTestSent(false)
+      toast.success('Image inserted into the newsletter.')
+    },
+    [editorRef],
+  )
 
   const fetchDeliveries = useCallback(async () => {
     setLoadingDeliveries(true)
@@ -326,51 +338,59 @@ export function useNewsletter(editorRef: RefObject<GrapesEditorHandle | null>) {
     }
   }, [])
 
-  const refreshDelivery = useCallback(async (delivery: NewsletterDelivery) => {
-    if (!delivery.mailgun_message_id) {
-      toast.error('This delivery has no Mailgun message id.')
-      return
-    }
-
-    setLoadingDeliveries(true)
-    try {
-      const response = await newsletterFetch(`/api/newsletter/delivery-status?${new URLSearchParams({
-        messageId: delivery.mailgun_message_id,
-      })}`)
-      const data = await readApiResponse<{ error?: string }>(response)
-
-      if (!response.ok) {
-        throw new Error(data.error ?? 'Could not refresh delivery status.')
+  const refreshDelivery = useCallback(
+    async (delivery: NewsletterDelivery) => {
+      if (!delivery.mailgun_message_id) {
+        toast.error('This delivery has no Mailgun message id.')
+        return
       }
 
-      await fetchDeliveries()
-      toast.success('Delivery status refreshed.')
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not refresh delivery status.')
-    } finally {
-      setLoadingDeliveries(false)
-    }
-  }, [fetchDeliveries])
+      setLoadingDeliveries(true)
+      try {
+        const response = await newsletterFetch(
+          `/api/newsletter/delivery-status?${new URLSearchParams({
+            messageId: delivery.mailgun_message_id,
+          })}`,
+        )
+        const data = await readApiResponse<{ error?: string }>(response)
 
-  const send = useCallback(async (payload: { testEmail?: string; toAddress?: string }) => {
-    const html = await getEmailHtml()
-    const response = await newsletterFetch('/api/newsletter/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fromName, fromEmail, projectId: currentProjectId, subject, html, ...payload }),
-    })
-    const data = await readApiResponse<{ error?: string; trackingError?: string }>(response)
+        if (!response.ok) {
+          throw new Error(data.error ?? 'Could not refresh delivery status.')
+        }
 
-    if (!response.ok) {
-      throw new Error(data.error ?? 'Could not send newsletter.')
-    }
+        await fetchDeliveries()
+        toast.success('Delivery status refreshed.')
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Could not refresh delivery status.')
+      } finally {
+        setLoadingDeliveries(false)
+      }
+    },
+    [fetchDeliveries],
+  )
 
-    if (data.trackingError) {
-      toast.error(`Email sent, but tracking was not stored: ${data.trackingError}`)
-    } else {
-      await fetchDeliveries()
-    }
-  }, [currentProjectId, fetchDeliveries, fromEmail, fromName, getEmailHtml, subject])
+  const send = useCallback(
+    async (payload: { testEmail?: string; toAddress?: string }) => {
+      const html = await getEmailHtml()
+      const response = await newsletterFetch('/api/newsletter/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fromName, fromEmail, projectId: currentProjectId, subject, html, ...payload }),
+      })
+      const data = await readApiResponse<{ error?: string; trackingError?: string }>(response)
+
+      if (!response.ok) {
+        throw new Error(data.error ?? 'Could not send newsletter.')
+      }
+
+      if (data.trackingError) {
+        toast.error(`Email sent, but tracking was not stored: ${data.trackingError}`)
+      } else {
+        await fetchDeliveries()
+      }
+    },
+    [currentProjectId, fetchDeliveries, fromEmail, fromName, getEmailHtml, subject],
+  )
 
   const sendTest = useCallback(async () => {
     if (!testEmail.trim()) {

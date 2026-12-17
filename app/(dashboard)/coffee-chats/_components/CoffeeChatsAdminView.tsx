@@ -43,7 +43,7 @@ export function CoffeeChatsAdminView() {
   const [pairCounts, setPairCounts] = useState<Record<string, number>>({})
 
   const [selectedRoundId, setSelectedRoundId] = useState<string | null>(null)
-  const selectedRound = rounds.find(round => round.id === selectedRoundId)
+  const selectedRound = rounds.find((round) => round.id === selectedRoundId)
 
   // Delete round dialog
   const [roundToDelete, setRoundToDelete] = useState<Round | null>(null)
@@ -85,7 +85,8 @@ export function CoffeeChatsAdminView() {
         return
       }
 
-      const { data: roundsData } = await supabase.from('cc_rounds')
+      const { data: roundsData } = await supabase
+        .from('cc_rounds')
         .select('id, month, status, signup_deadline, meet_deadline, created_at')
         .order('created_at', { ascending: false })
       const allRounds = (roundsData ?? []) as Round[]
@@ -205,7 +206,7 @@ export function CoffeeChatsAdminView() {
         const message = `Paired ${json.memberCount} members into ${json.pairsCreated} groups. ${emailSummary}`
         if (json.emailsFailed) toast.warning(message)
         else toast.success(message)
-        setPairCounts(current => ({ ...current, [roundId]: json.pairsCreated ?? current[roundId] ?? 0 }))
+        setPairCounts((current) => ({ ...current, [roundId]: json.pairsCreated ?? current[roundId] ?? 0 }))
         setRounds((prev) => prev.map((r) => (r.id === roundId ? { ...r, status: 'paired' } : r)))
       } catch {
         toast.error('Pairing could not be completed. Please retry.')
@@ -369,12 +370,18 @@ export function CoffeeChatsAdminView() {
                     <UsersIcon className="inline size-4" /> Signups
                   </TableHead>
                   <TableHead className="text-center">Pairs</TableHead>
-                  <TableHead className="text-right"><span className="sr-only">Details</span></TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">Details</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rounds.map((round) => (
-                  <TableRow key={round.id} className="group cursor-pointer border-border hover:bg-muted/60" onClick={() => setSelectedRoundId(round.id)}>
+                  <TableRow
+                    key={round.id}
+                    className="group cursor-pointer border-border hover:bg-muted/60"
+                    onClick={() => setSelectedRoundId(round.id)}
+                  >
                     <TableCell className="font-medium">
                       <Link
                         href={`/coffee-chats/admin/rounds/${round.id}`}
@@ -388,15 +395,25 @@ export function CoffeeChatsAdminView() {
                     <TableCell>
                       <Badge variant={statusVariant(round.status)}>{round.status}</Badge>
                     </TableCell>
-                    <TableCell className="text-center text-muted-foreground">
-                      {signupCounts[round.id] ?? 0}
-                    </TableCell>
-                    <TableCell className="text-center text-muted-foreground">
-                      {pairCounts[round.id] ?? 0}
-                    </TableCell>
+                    <TableCell className="text-center text-muted-foreground">{signupCounts[round.id] ?? 0}</TableCell>
+                    <TableCell className="text-center text-muted-foreground">{pairCounts[round.id] ?? 0}</TableCell>
                     <TableCell className="text-right">
-                      <Button id={`coffee-round-${round.id}`} size="sm" variant="ghost" aria-label={`View round ${round.month}`} aria-haspopup="dialog" onClick={(event) => { event.stopPropagation(); setSelectedRoundId(round.id) }}>
-                        View round<ChevronRightIcon data-icon="inline-end" className="transition-transform group-hover:translate-x-0.5" />
+                      <Button
+                        id={`coffee-round-${round.id}`}
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`View round ${round.month}`}
+                        aria-haspopup="dialog"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setSelectedRoundId(round.id)
+                        }}
+                      >
+                        View round
+                        <ChevronRightIcon
+                          data-icon="inline-end"
+                          className="transition-transform group-hover:translate-x-0.5"
+                        />
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -407,12 +424,19 @@ export function CoffeeChatsAdminView() {
         </CardContent>
       </Card>
 
-      {selectedRound && <CoffeeChatRoundDialog key={selectedRound.id} round={selectedRound} busy={isPending}
-        onClose={() => setSelectedRoundId(null)}
-        onUpdated={(updated) => setRounds(current => current.map(round => round.id === updated.id ? updated : round))}
-        onPair={() => handleRunPairing(selectedRound.id)}
-        onDelete={() => setRoundToDelete(selectedRound)}
-      />}
+      {selectedRound && (
+        <CoffeeChatRoundDialog
+          key={selectedRound.id}
+          round={selectedRound}
+          busy={isPending}
+          onClose={() => setSelectedRoundId(null)}
+          onUpdated={(updated) =>
+            setRounds((current) => current.map((round) => (round.id === updated.id ? updated : round)))
+          }
+          onPair={() => handleRunPairing(selectedRound.id)}
+          onDelete={() => setRoundToDelete(selectedRound)}
+        />
+      )}
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={roundToDelete !== null} onOpenChange={(open) => !open && setRoundToDelete(null)}>
@@ -420,7 +444,8 @@ export function CoffeeChatsAdminView() {
           <DialogHeader>
             <DialogTitle>Delete {roundToDelete?.month} round?</DialogTitle>
             <DialogDescription>
-              This will permanently delete the round, all member signups for this month, and all generated pairings. Any uploaded selfies will also be removed.
+              This will permanently delete the round, all member signups for this month, and all generated pairings. Any
+              uploaded selfies will also be removed.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter showCloseButton={false}>

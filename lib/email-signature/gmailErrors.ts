@@ -37,8 +37,8 @@ export const classifyGmailFailure = (status: number, body: unknown): GmailFailur
       : status === 401
         ? 'unauthenticated'
         : status === 403
-          // A bare 403 without a recognised reason is most often a missing grant.
-          ? 'insufficient_scope'
+          ? // A bare 403 without a recognised reason is most often a missing grant.
+            'insufficient_scope'
           : 'other'
 
   return { kind, status, reasons: [...new Set(reasons)] }
@@ -51,8 +51,7 @@ export const GMAIL_FAILURE_RESPONSES: Record<GmailFailureKind, { message: string
     status: 503,
   },
   insufficient_scope: {
-    message:
-      'Gmail permission is missing. Authorize Google again and select the Gmail settings permission.',
+    message: 'Gmail permission is missing. Authorize Google again and select the Gmail settings permission.',
     status: 403,
   },
   unauthenticated: {

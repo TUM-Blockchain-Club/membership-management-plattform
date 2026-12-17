@@ -6,8 +6,7 @@ export function useDashboardStatistics(membersVisibleByRole: DashboardMember[]):
     const deptSet = new Set<string>()
     membersVisibleByRole.forEach((m) => {
       if (m.Department) {
-        m.Department
-          .split(',')
+        m.Department.split(',')
           .map((d) => d.trim())
           .filter(Boolean)
           .forEach((d) => deptSet.add(d))

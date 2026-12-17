@@ -7,7 +7,13 @@ test('member social links accept expected hosts and safe handles only', () => {
   expect(memberSocialLink('Twitter', 'https://x.com/example')).toBe('https://x.com/example')
   expect(memberSocialLink('Discord', '123456789012345678')).toBe('https://discord.com/users/123456789012345678')
   expect(memberSocialLink('Discord', 'member.username')).toBeNull()
-  for (const bad of ['javascript:alert(1)', 'https://x.com.evil.invalid/member', 'https://user:password@x.com/member', 'data:text/html,hi']) expect(memberSocialLink('Twitter', bad)).toBeNull()
+  for (const bad of [
+    'javascript:alert(1)',
+    'https://x.com.evil.invalid/member',
+    'https://user:password@x.com/member',
+    'data:text/html,hi',
+  ])
+    expect(memberSocialLink('Twitter', bad)).toBeNull()
 })
 test('GitHub handles and URLs normalize cleanly and reject invalid inputs', () => {
   const maxLenHandle = 'a'.repeat(39)

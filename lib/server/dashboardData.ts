@@ -37,13 +37,13 @@ type EventInterestRow = {
   member_id: number
 }
 
-
 const EVENTS_FETCH_LIMIT = 500
-const EVENT_COLUMNS = 'id, title, description, start_at, end_at, location, organizer_department, capacity_total, event_kind, event_type, priority, external_status, city, format, image_url, event_link_url, tally_url, whatsapp_url, is_hackathon, attending_names, all_day'
+const EVENT_COLUMNS =
+  'id, title, description, start_at, end_at, location, organizer_department, capacity_total, event_kind, event_type, priority, external_status, city, format, image_url, event_link_url, tally_url, whatsapp_url, is_hackathon, attending_names, all_day'
 export const loadDashboardEvents = async (
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   memberId: number,
-  limit = EVENTS_FETCH_LIMIT
+  limit = EVENTS_FETCH_LIMIT,
 ): Promise<DashboardEvent[]> => {
   const { data: eventsData, error: eventsError } = await supabase
     .from('events')
@@ -63,14 +63,8 @@ export const loadDashboardEvents = async (
   const eventIds = typedEventsData.map((event) => event.id)
 
   const [registrationsResult, interestResult] = await Promise.all([
-    supabase
-      .from('event_registrations')
-      .select('event_id, member_id')
-      .in('event_id', eventIds),
-    supabase
-      .from('event_interest')
-      .select('event_id, member_id')
-      .in('event_id', eventIds),
+    supabase.from('event_registrations').select('event_id, member_id').in('event_id', eventIds),
+    supabase.from('event_interest').select('event_id, member_id').in('event_id', eventIds),
   ])
 
   if (registrationsResult.error) {
@@ -120,13 +114,16 @@ export const loadDashboardEvents = async (
   })
 }
 
-
 export async function loadHomeEvents(): Promise<DashboardEvent[]> {
   const { member, dataClient } = await getRequestMember()
   if (!member) return []
-  const { data, error } = await dataClient.from('events').select(EVENT_COLUMNS)
+  const { data, error } = await dataClient
+    .from('events')
+    .select(EVENT_COLUMNS)
     .in('priority', ['P1', 'P2'])
-    .gte('end_at', new Date().toISOString()).order('start_at', { ascending: true }).limit(2)
+    .gte('end_at', new Date().toISOString())
+    .order('start_at', { ascending: true })
+    .limit(2)
   if (error) throw error
   return (data ?? []) as DashboardEvent[]
 }

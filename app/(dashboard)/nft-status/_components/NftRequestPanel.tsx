@@ -15,7 +15,11 @@ export function NftRequestPanel({ state }: NftStatusSectionsProps) {
     <Card className="border-white/10 bg-white/5">
       <CardHeader>
         <h1 className="text-xl font-bold text-white">
-          {existingRequest ? (hasMintedNft ? 'Your Minted Membership NFT' : 'Your NFT Request Summary') : 'NFT Application Form'}
+          {existingRequest
+            ? hasMintedNft
+              ? 'Your Minted Membership NFT'
+              : 'Your NFT Request Summary'
+            : 'NFT Application Form'}
         </h1>
         <SolanaNetworkNotice network={network} className="mt-2" />
       </CardHeader>
@@ -34,7 +38,8 @@ export function NftRequestPanel({ state }: NftStatusSectionsProps) {
                 <div>
                   <h3 className="mb-2 text-lg font-semibold text-white">Request a profile update</h3>
                   <p className="mb-5 text-sm text-white/55">
-                    Submit a new portrait or public profile details. A board member reviews the update before Solana changes.
+                    Submit a new portrait or public profile details. A board member reviews the update before Solana
+                    changes.
                   </p>
                   <NftApplicationForm state={state} />
                 </div>
@@ -63,9 +68,10 @@ function NftStatusMessages({ state }: NftStatusSectionsProps) {
       {submissionMessage && (
         <Alert
           variant={submissionMessage.type === 'success' ? 'default' : 'destructive'}
-          className={`mb-6 ${submissionMessage.type === 'success'
-            ? 'border-green-500/30 bg-green-500/10 text-green-300'
-            : 'border-red-500/30 bg-red-500/10 text-red-300'
+          className={`mb-6 ${
+            submissionMessage.type === 'success'
+              ? 'border-green-500/30 bg-green-500/10 text-green-300'
+              : 'border-red-500/30 bg-red-500/10 text-red-300'
           }`}
         >
           <AlertDescription className="text-current">{submissionMessage.text}</AlertDescription>

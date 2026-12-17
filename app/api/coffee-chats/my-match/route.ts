@@ -6,7 +6,10 @@ export async function GET() {
   try {
     const supabase = await createSupabaseServerClient()
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
     if (authError || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -57,8 +60,9 @@ export async function GET() {
     const pairRound = Array.isArray(pair.cc_rounds) ? pair.cc_rounds[0] : pair.cc_rounds
 
     // Load partner info
-    const partnerIds = [pair.person1_id, pair.person2_id, pair.person3_id]
-      .filter((id): id is number => id !== null && id !== memberId)
+    const partnerIds = [pair.person1_id, pair.person2_id, pair.person3_id].filter(
+      (id): id is number => id !== null && id !== memberId,
+    )
 
     const { data: partners } = await admin
       .from('members_main')

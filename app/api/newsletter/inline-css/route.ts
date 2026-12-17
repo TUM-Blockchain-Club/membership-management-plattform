@@ -11,7 +11,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: auth.error }, { status: auth.status })
     }
 
-    const { html, css } = await request.json() as { html?: string; css?: string }
+    const { html, css } = (await request.json()) as { html?: string; css?: string }
     if (!html) {
       return NextResponse.json({ error: 'html is required' }, { status: 400 })
     }

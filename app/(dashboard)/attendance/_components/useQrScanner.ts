@@ -18,12 +18,7 @@ declare global {
 
 type ScannerStatus = 'idle' | 'starting' | 'scanning' | 'error'
 
-export type ScannerError =
-  | 'permission-denied'
-  | 'no-camera'
-  | 'insecure-context'
-  | 'unsupported'
-  | 'unknown'
+export type ScannerError = 'permission-denied' | 'no-camera' | 'insecure-context' | 'unsupported' | 'unknown'
 
 type Options = {
   active: boolean
@@ -64,13 +59,16 @@ export function useQrScanner({ active, onDecode }: Options) {
     detectorRef.current = null
   }, [])
 
-  const emit = useCallback((value: string) => {
-    if (decodedRef.current) return
-    decodedRef.current = true
-    stop()
-    setStatus('idle')
-    onDecodeRef.current(value)
-  }, [stop])
+  const emit = useCallback(
+    (value: string) => {
+      if (decodedRef.current) return
+      decodedRef.current = true
+      stop()
+      setStatus('idle')
+      onDecodeRef.current(value)
+    },
+    [stop],
+  )
 
   // Decode a single frame; returns true when a QR is found.
   const scanFrame = useCallback(async () => {

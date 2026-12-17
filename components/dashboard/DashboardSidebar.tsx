@@ -159,11 +159,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
       <SidebarHeader className="p-3 pb-2 group-data-[collapsible=icon]:p-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              tooltip="TBC Member Portal"
-              onClick={onTitleClick}
-            >
+            <SidebarMenuButton size="lg" tooltip="TBC Member Portal" onClick={onTitleClick}>
               <Image
                 src="/images/brand/tbc-logo.png"
                 alt=""
@@ -188,10 +184,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
             if (visibleItems.length === 0) return null
 
             return (
-              <SidebarGroup
-                key={group.label}
-                className="px-3 py-1 group-data-[collapsible=icon]:px-2"
-              >
+              <SidebarGroup key={group.label} className="px-3 py-1 group-data-[collapsible=icon]:px-2">
                 <SidebarGroupLabel className="mb-1 px-3 text-[0.6875rem] tracking-wide text-sidebar-foreground/50">
                   {group.label}
                 </SidebarGroupLabel>
@@ -211,7 +204,9 @@ export const DashboardSidebar = memo(function DashboardSidebar({
                           >
                             <Link
                               href={TAB_ROUTES[item.key]}
-                              onNavigate={() => { if (isMobile) setOpenMobile(false) }}
+                              onNavigate={() => {
+                                if (isMobile) setOpenMobile(false)
+                              }}
                               onPointerEnter={() => onPrefetchTab(item.key)}
                               onFocus={() => onPrefetchTab(item.key)}
                             >
@@ -252,12 +247,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
                   <ChevronsUpDownIcon className="ml-auto" />
                 </DropdownMenuTrigger>
               </SidebarMenuButton>
-              <DropdownMenuContent
-                side={isMobile ? 'top' : 'right'}
-                align="end"
-                sideOffset={8}
-                className="min-w-56"
-              >
+              <DropdownMenuContent side={isMobile ? 'top' : 'right'} align="end" sideOffset={8} className="min-w-56">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>
                     <span className="flex min-w-0 flex-col gap-0.5">

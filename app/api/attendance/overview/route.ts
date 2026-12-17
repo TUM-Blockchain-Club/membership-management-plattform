@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server'
-import {
-  AttendanceAuthError,
-  requireBoardMember,
-} from '@/lib/server/attendanceAuth'
+import { AttendanceAuthError, requireBoardMember } from '@/lib/server/attendanceAuth'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type AttendanceRow = {
@@ -35,7 +32,7 @@ export async function GET(request: Request) {
     let query = supabase
       .from('attendance')
       .select(
-        'id, lecture_id, member_id, checked_in_at, members_main(id, Name, Department, Role), lectures(id, title, kind, scheduled_at)'
+        'id, lecture_id, member_id, checked_in_at, members_main(id, Name, Department, Role), lectures(id, title, kind, scheduled_at)',
       )
       .order('checked_in_at', { ascending: false })
 
@@ -46,30 +43,23 @@ export async function GET(request: Request) {
     const { data, error } = await query
 
     if (error) {
-      return NextResponse.json(
-        { error: error.message || 'Could not load attendance.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error.message || 'Could not load attendance.' }, { status: 500 })
     }
 
-    const rows = ((data ?? []) as unknown) as AttendanceRow[]
+    const rows = (data ?? []) as unknown as AttendanceRow[]
 
     const attendance = rows.map((row) => {
       const memberRaw = row.members_main
       const lectureRaw = row.lectures
-      const m = Array.isArray(memberRaw) ? memberRaw[0] ?? null : memberRaw
-      const l = Array.isArray(lectureRaw) ? lectureRaw[0] ?? null : lectureRaw
+      const m = Array.isArray(memberRaw) ? (memberRaw[0] ?? null) : memberRaw
+      const l = Array.isArray(lectureRaw) ? (lectureRaw[0] ?? null) : lectureRaw
       return {
         id: row.id,
         lecture_id: row.lecture_id,
         member_id: row.member_id,
         checked_in_at: row.checked_in_at,
-        member: m
-          ? { id: m.id, name: m.Name, department: m.Department, role: m.Role }
-          : null,
-        lecture: l
-          ? { id: l.id, title: l.title, kind: l.kind, scheduled_at: l.scheduled_at }
-          : null,
+        member: m ? { id: m.id, name: m.Name, department: m.Department, role: m.Role } : null,
+        lecture: l ? { id: l.id, title: l.title, kind: l.kind, scheduled_at: l.scheduled_at } : null,
       }
     })
 

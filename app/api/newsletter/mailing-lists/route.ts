@@ -15,8 +15,7 @@ type MailgunListsResponse = {
   message?: string
 }
 
-const shouldLogMailgunInfo = () =>
-  process.env.NODE_ENV !== 'production' || process.env.NEWSLETTER_DEBUG_LOGS === 'true'
+const shouldLogMailgunInfo = () => process.env.NODE_ENV !== 'production' || process.env.NEWSLETTER_DEBUG_LOGS === 'true'
 
 const logMailgunInfo = (event: string, data: Record<string, unknown>) => {
   if (!shouldLogMailgunInfo()) return

@@ -13,8 +13,7 @@ async function readMailgunResponse(response: Response) {
   }
 }
 
-const shouldLogMailgunInfo = () =>
-  process.env.NODE_ENV !== 'production' || process.env.NEWSLETTER_DEBUG_LOGS === 'true'
+const shouldLogMailgunInfo = () => process.env.NODE_ENV !== 'production' || process.env.NEWSLETTER_DEBUG_LOGS === 'true'
 
 const logMailgunInfo = (event: string, data: Record<string, unknown>) => {
   if (!shouldLogMailgunInfo()) return
@@ -36,7 +35,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: auth.error }, { status: auth.status })
     }
 
-    const { fromName, fromEmail, toAddress, subject, html, testEmail, projectId } = await request.json() as {
+    const { fromName, fromEmail, toAddress, subject, html, testEmail, projectId } = (await request.json()) as {
       fromName?: string
       fromEmail?: string
       toAddress?: string
@@ -47,7 +46,8 @@ export async function POST(request: Request) {
     }
 
     const sanitize = (s: string | undefined) => s?.replace(/[\r\n]/g, '') ?? ''
-    const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
+    const emailRegex =
+      /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
 
     const cleanFromName = sanitize(fromName)
     const cleanFromEmail = sanitize(fromEmail)

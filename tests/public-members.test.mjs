@@ -18,8 +18,7 @@ const EXPECTED_COLUMNS = [
   'twitter',
   'instagram',
 ]
-const VALID_PICTURE_URL =
-  'https://example.supabase.co/storage/v1/object/public/member-pictures/1-avatar.png'
+const VALID_PICTURE_URL = 'https://example.supabase.co/storage/v1/object/public/member-pictures/1-avatar.png'
 const VALID_PICTURE_URL_WITH_QUERY =
   'https://example.supabase.co/storage/v1/object/public/member-pictures/2-avatar.jpg?t=1700000000'
 
@@ -199,7 +198,7 @@ test('public_members exposes only the expected public columns and no private col
   `)
   assert.deepEqual(
     rows.map((r) => r.column_name),
-    EXPECTED_COLUMNS
+    EXPECTED_COLUMNS,
   )
 })
 
@@ -219,7 +218,7 @@ test('anon can select visible members with expected group, title, department, pi
       ['Alumni Former Board', 'alumni', null, 'Legal & Finance'],
       ['Advisor Member', 'advisor', null, 'Industry'],
       ['Honorary Member', 'honorary', null, 'External Relations'],
-    ]
+    ],
   )
 
   const byName = Object.fromEntries(rows.map((r) => [r.name, r]))
@@ -265,16 +264,13 @@ test('hidden statuses never appear in public_members', async () => {
 test('anon cannot select from or write to members_main', async () => {
   await assert.rejects(
     queryAsRole('anon', 'select id from public.members_main limit 1'),
-    (error) => error.code === '42501'
+    (error) => error.code === '42501',
   )
   await assert.rejects(
     queryAsRole('anon', `insert into public.members_main ("Name") values ('Unauthorized')`),
-    (error) => error.code === '42501'
+    (error) => error.code === '42501',
   )
-  await assert.rejects(
-    queryAsRole('anon', `delete from public.members_main`),
-    (error) => error.code === '42501'
-  )
+  await assert.rejects(queryAsRole('anon', `delete from public.members_main`), (error) => error.code === '42501')
 
   const { rows } = await db.query(`
     select

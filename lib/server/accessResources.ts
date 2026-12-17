@@ -28,7 +28,10 @@ type StoredResource = {
 }
 
 class ResourceStoreError extends Error {
-  constructor(readonly table: string, readonly code?: string) {
+  constructor(
+    readonly table: string,
+    readonly code?: string,
+  ) {
     super(`Could not use ${table}.`)
     this.name = 'ResourceStoreError'
   }
@@ -49,7 +52,11 @@ async function readStored(client: Client, platformId: string, kind: string) {
       .select('resource_key, name, description, member_count, hidden, missing_since')
       .eq('platform_id', platformId)
       .eq('kind', kind),
-    client.from('access_provisioning_resource_settings').select('baseline_read_at').eq('platform_id', platformId).eq('kind', kind),
+    client
+      .from('access_provisioning_resource_settings')
+      .select('baseline_read_at')
+      .eq('platform_id', platformId)
+      .eq('kind', kind),
     client
       .from('access_provisioning_resource_memberships')
       .select('resource_key, member_id')
@@ -59,7 +66,8 @@ async function readStored(client: Client, platformId: string, kind: string) {
   ])
   if (resources.error) throw new ResourceStoreError('access_provisioning_resources', resources.error.code)
   if (settings.error) throw new ResourceStoreError('access_provisioning_resource_settings', settings.error.code)
-  if (memberships.error) throw new ResourceStoreError('access_provisioning_resource_memberships', memberships.error.code)
+  if (memberships.error)
+    throw new ResourceStoreError('access_provisioning_resource_memberships', memberships.error.code)
   const readAt = (settings.data?.[0] as { baseline_read_at?: string | null } | undefined)?.baseline_read_at ?? null
   return {
     resources: (resources.data ?? []) as StoredResource[],
@@ -68,7 +76,11 @@ async function readStored(client: Client, platformId: string, kind: string) {
   }
 }
 
-function toList(platformId: string, kind: AccessResourceList['kind'], stored: Awaited<ReturnType<typeof readStored>>): AccessResourceList {
+function toList(
+  platformId: string,
+  kind: AccessResourceList['kind'],
+  stored: Awaited<ReturnType<typeof readStored>>,
+): AccessResourceList {
   const resources: AccessResource[] = stored.resources
     .filter((resource) => !resource.hidden && !resource.missing_since)
     .map((resource) => ({
@@ -105,12 +117,12 @@ export async function refreshAccessResources(platformId: string, signal?: AbortS
 
   let snapshot: AdapterResourceSnapshot
   try {
-    snapshot = await adapter.listResources!(
-      { secrets: createVaultSecrets(vault), signal },
-      { includeMembers: true },
-    )
+    snapshot = await adapter.listResources!({ secrets: createVaultSecrets(vault), signal }, { includeMembers: true })
   } catch (error) {
-    console.error('Access resources read failed', { platformId, error: error instanceof Error ? error.name : 'Unknown' })
+    console.error('Access resources read failed', {
+      platformId,
+      error: error instanceof Error ? error.name : 'Unknown',
+    })
     const stored = toList(platformId, kind, await readStored(client, platformId, kind))
     return { ...stored, error: `Could not read ${adapter.displayName}. The list below is the last one stored.` }
   }
@@ -143,9 +155,16 @@ export async function refreshAccessResources(platformId: string, signal?: AbortS
     if (error) throw new ResourceStoreError(table, error.code)
   }
   if (rows.length) {
-    await write('access_provisioning_resources', store.from('access_provisioning_resources').upsert(rows as never, { onConflict: 'platform_id,kind,resource_key' }))
+    await write(
+      'access_provisioning_resources',
+      store
+        .from('access_provisioning_resources')
+        .upsert(rows as never, { onConflict: 'platform_id,kind,resource_key' }),
+    )
   }
-  const gone = before.resources.filter((resource) => !seen.has(resource.resource_key.toLowerCase()) && !resource.missing_since)
+  const gone = before.resources.filter(
+    (resource) => !seen.has(resource.resource_key.toLowerCase()) && !resource.missing_since,
+  )
   for (const resource of gone) {
     await write(
       'access_provisioning_resources',
@@ -163,7 +182,8 @@ export async function refreshAccessResources(platformId: string, signal?: AbortS
   if (members.error) throw new ResourceStoreError('members_main', members.error.code)
   const memberIds = new Map<string, number>()
   for (const member of (members.data ?? []) as { id: number; 'TBC Email'?: string | null; GitHub?: string | null }[]) {
-    const identifier = kind === 'team' ? normalizeGitHubHandle(member.GitHub)?.toLowerCase() : member['TBC Email']?.trim().toLowerCase()
+    const identifier =
+      kind === 'team' ? normalizeGitHubHandle(member.GitHub)?.toLowerCase() : member['TBC Email']?.trim().toLowerCase()
     if (identifier) memberIds.set(identifier, member.id)
   }
   for (const [index, resource] of snapshot.resources.entries()) {
@@ -171,7 +191,12 @@ export async function refreshAccessResources(platformId: string, signal?: AbortS
     const key = rows[index].resource_key
     await write(
       'access_provisioning_resource_memberships',
-      store.from('access_provisioning_resource_memberships').delete().eq('platform_id', platformId).eq('kind', kind).eq('resource_key', key),
+      store
+        .from('access_provisioning_resource_memberships')
+        .delete()
+        .eq('platform_id', platformId)
+        .eq('kind', kind)
+        .eq('resource_key', key),
     )
     const unique = new Map(resource.members.map((member) => [member.identifier.trim().toLowerCase(), member]))
     const membershipRows = [...unique.entries()].map(([identifier, member]) => ({
@@ -184,14 +209,19 @@ export async function refreshAccessResources(platformId: string, signal?: AbortS
       observed_at: now,
     }))
     if (membershipRows.length) {
-      await write('access_provisioning_resource_memberships', store.from('access_provisioning_resource_memberships').insert(membershipRows as never))
+      await write(
+        'access_provisioning_resource_memberships',
+        store.from('access_provisioning_resource_memberships').insert(membershipRows as never),
+      )
     }
   }
   await write(
     'access_provisioning_resource_settings',
     store
       .from('access_provisioning_resource_settings')
-      .upsert({ platform_id: platformId, kind, baseline_read_at: before.readAt ?? now } as never, { onConflict: 'platform_id,kind' }),
+      .upsert({ platform_id: platformId, kind, baseline_read_at: before.readAt ?? now } as never, {
+        onConflict: 'platform_id,kind',
+      }),
   )
 
   return toList(platformId, kind, await readStored(client, platformId, kind))

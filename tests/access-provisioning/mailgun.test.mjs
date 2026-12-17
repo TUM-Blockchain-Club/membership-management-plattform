@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
-const { createInMemorySecretProvider, MissingSecretError } =
-  loadProvisioningModule('secrets.ts')
+const { createInMemorySecretProvider, MissingSecretError } = loadProvisioningModule('secrets.ts')
 
 const {
   MAILGUN_ACCOUNT_ROLES,
@@ -132,12 +128,8 @@ describe('Mailgun adapter — metadata, region & auth', () => {
       supportsDryRun: true,
     })
 
-    const apiKeySecret = mailgunAdapter.requiredSecrets.find(
-      (s) => s.name === MAILGUN_API_KEY_SECRET_NAME,
-    )
-    const regionSecret = mailgunAdapter.requiredSecrets.find(
-      (s) => s.name === MAILGUN_REGION_SECRET_NAME,
-    )
+    const apiKeySecret = mailgunAdapter.requiredSecrets.find((s) => s.name === MAILGUN_API_KEY_SECRET_NAME)
+    const regionSecret = mailgunAdapter.requiredSecrets.find((s) => s.name === MAILGUN_REGION_SECRET_NAME)
 
     assert.ok(apiKeySecret)
     assert.equal(apiKeySecret.envVar, MAILGUN_API_KEY_ENV_VAR)
@@ -147,13 +139,7 @@ describe('Mailgun adapter — metadata, region & auth', () => {
     assert.equal(regionSecret.envVar, MAILGUN_REGION_ENV_VAR)
     assert.equal(regionSecret.required, false)
 
-    assert.deepEqual(MAILGUN_ACCOUNT_ROLES, [
-      'admin',
-      'developer',
-      'support',
-      'billing',
-      'basic',
-    ])
+    assert.deepEqual(MAILGUN_ACCOUNT_ROLES, ['admin', 'developer', 'support', 'billing', 'basic'])
   })
 
   test('defaults to EU base URL (https://api.eu.mailgun.net) and supports US override', async () => {

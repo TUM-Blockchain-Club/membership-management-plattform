@@ -24,9 +24,12 @@ export function ProfilePhotoPicker({
   const [opening, setOpening] = useState(false)
 
   // Release the local object URL once the photo is replaced, cropped or dismissed.
-  useEffect(() => () => {
-    if (chosen) URL.revokeObjectURL(chosen.url)
-  }, [chosen])
+  useEffect(
+    () => () => {
+      if (chosen) URL.revokeObjectURL(chosen.url)
+    },
+    [chosen],
+  )
 
   async function choose(file: File) {
     setOpening(true)
@@ -59,10 +62,7 @@ export function ProfilePhotoPicker({
         onClick={() => inputRef.current?.click()}
         className="text-xs"
       >
-        {opening
-          ? <Spinner data-icon="inline-start" />
-          : <CameraIcon data-icon="inline-start" />
-        }
+        {opening ? <Spinner data-icon="inline-start" /> : <CameraIcon data-icon="inline-start" />}
         {opening ? 'Opening…' : 'Change photo'}
       </Button>
       <input
@@ -81,12 +81,7 @@ export function ProfilePhotoPicker({
         }}
       />
       {chosen && (
-        <PhotoCropDialog
-          file={chosen.file}
-          imageUrl={chosen.url}
-          onCancel={() => setChosen(null)}
-          onCropped={finish}
-        />
+        <PhotoCropDialog file={chosen.file} imageUrl={chosen.url} onCancel={() => setChosen(null)} onCropped={finish} />
       )}
     </>
   )

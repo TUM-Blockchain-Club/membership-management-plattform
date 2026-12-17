@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
 
@@ -48,9 +45,7 @@ describe('WhatsApp Community & Groups adapter', () => {
     assert.equal(WHATSAPP_DISPLAY_NAME, 'WhatsApp Community & Groups')
     assert.equal(whatsappAdapter.displayName, 'WhatsApp Community & Groups')
     assert.equal(WHATSAPP_DEFAULT_OWNER_ROLE, 'Board / Department Heads')
-    assert.deepEqual(WHATSAPP_DEFAULT_PROTECTED_IDENTIFIERS, [
-      'it@tum-blockchain.com',
-    ])
+    assert.deepEqual(WHATSAPP_DEFAULT_PROTECTED_IDENTIFIERS, ['it@tum-blockchain.com'])
 
     assert.equal(whatsappAdapter.mode, 'manual')
     assert.equal(whatsappAdapter.identityKey, 'email')
@@ -215,9 +210,6 @@ describe('WhatsApp Community & Groups adapter', () => {
     assert.equal(results.length, 1)
     assert.equal(results[0].outcome, 'queued_manual')
     assert.match(results[0].details, /Community Operations Lead/)
-    assert.match(
-      results[0].details,
-      /https:\/\/docs\.tum-blockchain\.com\/runbooks\/whatsapp/,
-    )
+    assert.match(results[0].details, /https:\/\/docs\.tum-blockchain\.com\/runbooks\/whatsapp/)
   })
 })

@@ -1,13 +1,15 @@
 import {
-RULE_METADATA_LIST_KEYS,NO_ACCESS_LABEL,type AccessSummary,
-type RuleChange,
-type RuleMetadataListKey,type RulebookCell,
-type RulebookPlatform,
-type RulebookRow,
-type RulebookRule
+  RULE_METADATA_LIST_KEYS,
+  NO_ACCESS_LABEL,
+  type AccessSummary,
+  type RuleChange,
+  type RuleMetadataListKey,
+  type RulebookCell,
+  type RulebookPlatform,
+  type RulebookRow,
+  type RulebookRule,
 } from '@/lib/accessRules'
 import { roleLabel } from './rulebookCells'
-
 
 export const NOT_SET = '__not_set__'
 export const NO_ACCESS = '__no_access__'
@@ -60,11 +62,16 @@ export const formatDate = (value: string) =>
 export function describeSummary(platform: RulebookPlatform, summary: AccessSummary, nameOf?: (key: string) => string) {
   const value = summary.role ? roleLabel(platform, summary.role) : NO_ACCESS_LABEL
   if (!summary.source) return summary.role ? value : `${NO_ACCESS_LABEL}, as no rule applies`
-  const lists = Object.values(summary.lists).flat().map((item) => nameOf?.(item) ?? item)
+  const lists = Object.values(summary.lists)
+    .flat()
+    .map((item) => nameOf?.(item) ?? item)
   return `${value}, from ${summary.source}${lists.length ? ` (${lists.join(', ')})` : ''}`
 }
 
-export async function sendRuleChange<T>(method: 'POST' | 'PUT', change: RuleChange): Promise<{ data: T } | { error: RequestError }> {
+export async function sendRuleChange<T>(
+  method: 'POST' | 'PUT',
+  change: RuleChange,
+): Promise<{ data: T } | { error: RequestError }> {
   const url = method === 'POST' ? '/api/access-rules/preview' : '/api/access-rules'
   try {
     const response = await fetch(url, {

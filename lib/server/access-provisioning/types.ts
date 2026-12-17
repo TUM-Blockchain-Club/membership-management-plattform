@@ -5,12 +5,12 @@ export type AdapterId = string
 export const ADAPTER_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/
 
 export function isValidAdapterId(id: string): boolean {
-  return typeof id === "string" && ADAPTER_ID_PATTERN.test(id)
+  return typeof id === 'string' && ADAPTER_ID_PATTERN.test(id)
 }
 
-export type AdapterMode = "automated" | "hybrid" | "manual"
+export type AdapterMode = 'automated' | 'hybrid' | 'manual'
 
-export type IdentityKey = "email" | "externalHandle"
+export type IdentityKey = 'email' | 'externalHandle'
 
 export interface SecretRequirement {
   name: string
@@ -35,7 +35,7 @@ export interface DesiredEntitlement {
   metadata?: Record<string, unknown>
 }
 
-export type ActualAccessStatus = "active" | "pending_invite" | "inactive"
+export type ActualAccessStatus = 'active' | 'pending_invite' | 'inactive'
 
 export interface ActualAccessRecord {
   externalId: string
@@ -46,7 +46,7 @@ export interface ActualAccessRecord {
   raw?: Record<string, unknown>
 }
 
-export type AccessDiffAction = "grant" | "revoke" | "update" | "manual_task"
+export type AccessDiffAction = 'grant' | 'revoke' | 'update' | 'manual_task'
 
 export interface AccessDiffItem {
   action: AccessDiffAction
@@ -79,21 +79,13 @@ export interface AccessDiff {
   protectedSkipped: string[]
 }
 
-export type ProvisioningOutcome =
-  | "applied"
-  | "queued_manual"
-  | "skipped"
-  | "failed"
+export type ProvisioningOutcome = 'applied' | 'queued_manual' | 'skipped' | 'failed'
 
 /**
  * Machine-readable reason for a `skipped` or `failed` outcome. The run log stores
  * only this code, never `details`, which can contain API response text.
  */
-export type ProvisioningResultCode =
-  | "absent"
-  | "protected"
-  | "protected_list_missing"
-  | "timeout"
+export type ProvisioningResultCode = 'absent' | 'protected' | 'protected_list_missing' | 'timeout'
 
 export interface ProvisioningResult {
   adapterId: AdapterId
@@ -147,7 +139,7 @@ export interface AdapterRole {
 }
 
 /** Metadata arrays that rules can set and that an adapter reads. */
-export type RuleMetadataListKey = "groups" | "teams" | "collections" | "teamspaces"
+export type RuleMetadataListKey = 'groups' | 'teams' | 'collections' | 'teamspaces'
 
 export interface AdapterResource {
   key: string
@@ -159,7 +151,7 @@ export interface AdapterResource {
 }
 
 export interface AdapterResourceSnapshot {
-  kind: "group" | "team" | "collection" | "teamspace"
+  kind: 'group' | 'team' | 'collection' | 'teamspace'
   resources: AdapterResource[]
 }
 
@@ -219,17 +211,8 @@ export interface AccessAdapter {
    */
   isPrivilegedItem?(item: AccessDiffItem): boolean
   listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]>
-  dryRunDiff(
-    desired: DesiredEntitlement[],
-    ctx: AdapterContext,
-  ): Promise<AccessDiff>
-  grantAccess(
-    items: AccessDiffItem[],
-    ctx: AdapterContext,
-  ): Promise<ProvisioningResult[]>
-  revokeAccess(
-    items: AccessDiffItem[],
-    ctx: AdapterContext,
-  ): Promise<ProvisioningResult[]>
+  dryRunDiff(desired: DesiredEntitlement[], ctx: AdapterContext): Promise<AccessDiff>
+  grantAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]>
+  revokeAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]>
   healthCheck?(ctx: AdapterContext): Promise<AdapterHealthCheckResult>
 }

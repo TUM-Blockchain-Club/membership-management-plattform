@@ -35,6 +35,8 @@ test('a photo the browser can open is used as it is', async () => {
 })
 
 test('an unreadable file that is not HEIC is rejected', async () => {
-  globalThis.createImageBitmap = (async () => { throw new Error('decode') }) as unknown as typeof createImageBitmap
+  globalThis.createImageBitmap = (async () => {
+    throw new Error('decode')
+  }) as unknown as typeof createImageBitmap
   await expect(openPhoto(new File(['nope'], 'notes.jpg'))).rejects.toThrow("can't read this photo format")
 })

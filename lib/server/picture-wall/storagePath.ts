@@ -8,7 +8,10 @@ export const MEMBER_PICTURES_BUCKET = 'member-pictures'
  * The object name behind a stored picture URL, or null when the URL is not one of ours.
  * Only plain file names are accepted (no folders, no dot segments): the result is fed to Storage.
  */
-export function memberPictureObjectName(url: string | null | undefined, supabaseUrl: string | null | undefined): string | null {
+export function memberPictureObjectName(
+  url: string | null | undefined,
+  supabaseUrl: string | null | undefined,
+): string | null {
   if (!url || !supabaseUrl) return null
   const prefix = `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${MEMBER_PICTURES_BUCKET}/`
   const trimmed = url.trim()

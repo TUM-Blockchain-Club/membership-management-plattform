@@ -1,24 +1,14 @@
 'use client'
 
-import {
-MailIcon,
-RefreshCwIcon
-} from 'lucide-react'
+import { MailIcon, RefreshCwIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-Empty,
-EmptyDescription,
-EmptyHeader,
-EmptyMedia,
-EmptyTitle,
-} from '@/components/ui/empty'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Spinner } from '@/components/ui/spinner'
 import type { NewsletterDelivery } from './types'
 import 'grapesjs/dist/css/grapes.min.css'
 import './grapesDark.css'
 import { formatUpdatedAt } from './newsletterFormat'
-
 
 function DeliveryBadge({ status }: { status: NewsletterDelivery['status'] }) {
   if (status === 'failed') return <Badge variant="destructive">Failed</Badge>

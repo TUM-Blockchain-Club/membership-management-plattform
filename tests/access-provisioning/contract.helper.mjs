@@ -13,10 +13,7 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 export const REPO_ROOT = path.resolve(__dirname, '../..')
-export const PROVISIONING_ROOT = path.join(
-  REPO_ROOT,
-  'lib/server/access-provisioning',
-)
+export const PROVISIONING_ROOT = path.join(REPO_ROOT, 'lib/server/access-provisioning')
 
 const VALID_MODES = new Set(['automated', 'hybrid', 'manual'])
 const VALID_IDENTITY_KEYS = new Set(['email', 'externalHandle'])
@@ -59,9 +56,7 @@ function resolveEntryPath(relPath) {
     if (resolved) return resolved
   }
 
-  const fromProvisioningRoot = resolveCandidateFile(
-    path.resolve(PROVISIONING_ROOT, relPath),
-  )
+  const fromProvisioningRoot = resolveCandidateFile(path.resolve(PROVISIONING_ROOT, relPath))
   if (fromProvisioningRoot) {
     return fromProvisioningRoot
   }
@@ -71,9 +66,7 @@ function resolveEntryPath(relPath) {
     return fromRepoRoot
   }
 
-  throw new Error(
-    `Unable to locate provisioning module "${relPath}" under ${PROVISIONING_ROOT} or ${REPO_ROOT}`,
-  )
+  throw new Error(`Unable to locate provisioning module "${relPath}" under ${PROVISIONING_ROOT} or ${REPO_ROOT}`)
 }
 
 function lookupExtraDep(extraDeps, keys) {
@@ -101,9 +94,7 @@ export function loadProvisioningModule(relPath, extraDeps = {}) {
   const moduleCache = new Map()
 
   const injectedGlobals = {
-    ...(extraDeps && typeof extraDeps.globals === 'object' && extraDeps.globals
-      ? extraDeps.globals
-      : {}),
+    ...(extraDeps && typeof extraDeps.globals === 'object' && extraDeps.globals ? extraDeps.globals : {}),
   }
   if (typeof extraDeps.fetch === 'function' && !('fetch' in injectedGlobals)) {
     injectedGlobals.fetch = extraDeps.fetch
@@ -144,8 +135,7 @@ export function loadProvisioningModule(relPath, extraDeps = {}) {
       }
 
       const isAlias = specifier.startsWith('@/')
-      const isRelative =
-        specifier.startsWith('./') || specifier.startsWith('../')
+      const isRelative = specifier.startsWith('./') || specifier.startsWith('../')
 
       if (isAlias || isRelative) {
         const basePath = isAlias
@@ -155,23 +145,10 @@ export function loadProvisioningModule(relPath, extraDeps = {}) {
 
         const candidateMockKeys = []
         if (resolved) {
-          const repoRel = path
-            .relative(REPO_ROOT, resolved)
-            .split(path.sep)
-            .join('/')
+          const repoRel = path.relative(REPO_ROOT, resolved).split(path.sep).join('/')
           const repoRelNoExt = repoRel.replace(/\.[^.]+$/, '')
-          const provRel = path
-            .relative(PROVISIONING_ROOT, resolved)
-            .split(path.sep)
-            .join('/')
-          candidateMockKeys.push(
-            resolved,
-            repoRel,
-            repoRelNoExt,
-            `@/${repoRel}`,
-            `@/${repoRelNoExt}`,
-            provRel,
-          )
+          const provRel = path.relative(PROVISIONING_ROOT, resolved).split(path.sep).join('/')
+          candidateMockKeys.push(resolved, repoRel, repoRelNoExt, `@/${repoRel}`, `@/${repoRelNoExt}`, provRel)
         }
 
         const resolvedMock = lookupExtraDep(extraDeps, candidateMockKeys)
@@ -180,9 +157,7 @@ export function loadProvisioningModule(relPath, extraDeps = {}) {
         }
 
         if (!resolved) {
-          throw new Error(
-            `Cannot resolve module "${specifier}" imported from "${normalizedPath}"`,
-          )
+          throw new Error(`Cannot resolve module "${specifier}" imported from "${normalizedPath}"`)
         }
 
         return loadFile(resolved)
@@ -193,14 +168,7 @@ export function loadProvisioningModule(relPath, extraDeps = {}) {
       return require(specifier)
     }
 
-    const paramList = [
-      'exports',
-      'require',
-      'module',
-      '__filename',
-      '__dirname',
-      ...extraGlobalNames,
-    ].join(', ')
+    const paramList = ['exports', 'require', 'module', '__filename', '__dirname', ...extraGlobalNames].join(', ')
 
     const wrapper = `(function(${paramList}) {\n${transpiled}\n})`
     const compiledFn = vm.runInThisContext(wrapper, {
@@ -223,40 +191,18 @@ export function loadProvisioningModule(relPath, extraDeps = {}) {
 }
 
 function assertValidActualAccessRecord(record, index) {
-  assert.equal(
-    typeof record,
-    'object',
-    `ActualAccessRecord[${index}] must be an object`,
-  )
+  assert.equal(typeof record, 'object', `ActualAccessRecord[${index}] must be an object`)
   assert.notEqual(record, null, `ActualAccessRecord[${index}] must not be null`)
-  assert.equal(
-    typeof record.externalId,
-    'string',
-    `ActualAccessRecord[${index}].externalId must be a string`,
-  )
-  assert.ok(
-    record.externalId.trim().length > 0,
-    `ActualAccessRecord[${index}].externalId must be non-empty`,
-  )
-  assert.equal(
-    typeof record.role,
-    'string',
-    `ActualAccessRecord[${index}].role must be a string`,
-  )
-  assert.ok(
-    record.role.trim().length > 0,
-    `ActualAccessRecord[${index}].role must be non-empty`,
-  )
+  assert.equal(typeof record.externalId, 'string', `ActualAccessRecord[${index}].externalId must be a string`)
+  assert.ok(record.externalId.trim().length > 0, `ActualAccessRecord[${index}].externalId must be non-empty`)
+  assert.equal(typeof record.role, 'string', `ActualAccessRecord[${index}].role must be a string`)
+  assert.ok(record.role.trim().length > 0, `ActualAccessRecord[${index}].role must be non-empty`)
   assert.ok(
     VALID_STATUSES.has(record.status),
     `ActualAccessRecord[${index}].status "${record.status}" must be active | pending_invite | inactive`,
   )
   if (record.email !== undefined) {
-    assert.equal(
-      typeof record.email,
-      'string',
-      `ActualAccessRecord[${index}].email must be a string when defined`,
-    )
+    assert.equal(typeof record.email, 'string', `ActualAccessRecord[${index}].email must be a string when defined`)
   }
   if (record.externalHandle !== undefined) {
     assert.equal(
@@ -271,29 +217,11 @@ function assertValidDiffItems(items, expectedAction, bucketName) {
   assert.ok(Array.isArray(items), `diff.${bucketName} must be an array`)
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i]
-    assert.equal(
-      item.action,
-      expectedAction,
-      `diff.${bucketName}[${i}].action must be "${expectedAction}"`,
-    )
-    assert.equal(
-      typeof item.identifier,
-      'string',
-      `diff.${bucketName}[${i}].identifier must be a string`,
-    )
-    assert.ok(
-      item.identifier.trim().length > 0,
-      `diff.${bucketName}[${i}].identifier must be non-empty`,
-    )
-    assert.equal(
-      typeof item.reason,
-      'string',
-      `diff.${bucketName}[${i}].reason must be a string`,
-    )
-    assert.ok(
-      item.reason.trim().length > 0,
-      `diff.${bucketName}[${i}].reason must be non-empty`,
-    )
+    assert.equal(item.action, expectedAction, `diff.${bucketName}[${i}].action must be "${expectedAction}"`)
+    assert.equal(typeof item.identifier, 'string', `diff.${bucketName}[${i}].identifier must be a string`)
+    assert.ok(item.identifier.trim().length > 0, `diff.${bucketName}[${i}].identifier must be non-empty`)
+    assert.equal(typeof item.reason, 'string', `diff.${bucketName}[${i}].reason must be a string`)
+    assert.ok(item.reason.trim().length > 0, `diff.${bucketName}[${i}].reason must be non-empty`)
   }
 }
 
@@ -312,14 +240,8 @@ function assertValidAccessDiff(diff, expectedAdapterId) {
   assertValidDiffItems(diff.manualTasks, 'manual_task', 'manualTasks')
   assert.equal(typeof diff.unchangedCount, 'number')
   assert.ok(diff.unchangedCount >= 0, 'diff.unchangedCount must be >= 0')
-  assert.ok(
-    Array.isArray(diff.unmappedIdentities),
-    'diff.unmappedIdentities must be an array',
-  )
-  assert.ok(
-    Array.isArray(diff.protectedSkipped),
-    'diff.protectedSkipped must be an array',
-  )
+  assert.ok(Array.isArray(diff.unmappedIdentities), 'diff.unmappedIdentities must be an array')
+  assert.ok(Array.isArray(diff.protectedSkipped), 'diff.protectedSkipped must be an array')
 }
 
 function buildMatchingDesired(actualRecords, identityKey) {
@@ -331,10 +253,10 @@ function buildMatchingDesired(actualRecords, identityKey) {
       continue
     }
     const rawId =
-      identityKey === 'email'
-        ? (record.email ?? record.externalId)
-        : (record.externalHandle ?? record.externalId)
-    const normalized = String(rawId ?? '').trim().toLowerCase()
+      identityKey === 'email' ? (record.email ?? record.externalId) : (record.externalHandle ?? record.externalId)
+    const normalized = String(rawId ?? '')
+      .trim()
+      .toLowerCase()
     if (!normalized || seen.has(normalized)) {
       continue
     }
@@ -370,44 +292,24 @@ export function runAdapterContractTests({
   assertNoMutations,
 }) {
   assert.equal(typeof name, 'string', 'name must be a string')
-  assert.equal(
-    typeof createAdapter,
-    'function',
-    'createAdapter must be a function',
-  )
-  assert.equal(
-    typeof createContext,
-    'function',
-    'createContext must be a function',
-  )
+  assert.equal(typeof createAdapter, 'function', 'createAdapter must be a function')
+  assert.equal(typeof createContext, 'function', 'createContext must be a function')
 
   describe(`${name} — AccessAdapter contract`, () => {
     test('exposes valid metadata, slug id, mode, identityKey, secrets, and capabilities', async () => {
       const adapter = await createAdapter()
 
       assert.equal(typeof adapter.id, 'string')
-      assert.ok(
-        ADAPTER_ID_REGEX.test(adapter.id),
-        `adapter.id "${adapter.id}" must match ${ADAPTER_ID_REGEX.source}`,
-      )
+      assert.ok(ADAPTER_ID_REGEX.test(adapter.id), `adapter.id "${adapter.id}" must match ${ADAPTER_ID_REGEX.source}`)
       assert.equal(typeof adapter.displayName, 'string')
-      assert.ok(
-        adapter.displayName.trim().length > 0,
-        'adapter.displayName must be non-empty',
-      )
-      assert.ok(
-        VALID_MODES.has(adapter.mode),
-        `adapter.mode "${adapter.mode}" must be automated | hybrid | manual`,
-      )
+      assert.ok(adapter.displayName.trim().length > 0, 'adapter.displayName must be non-empty')
+      assert.ok(VALID_MODES.has(adapter.mode), `adapter.mode "${adapter.mode}" must be automated | hybrid | manual`)
       assert.ok(
         VALID_IDENTITY_KEYS.has(adapter.identityKey),
         `adapter.identityKey "${adapter.identityKey}" must be email | externalHandle`,
       )
 
-      assert.ok(
-        Array.isArray(adapter.requiredSecrets),
-        'adapter.requiredSecrets must be an array',
-      )
+      assert.ok(Array.isArray(adapter.requiredSecrets), 'adapter.requiredSecrets must be an array')
       for (const secret of adapter.requiredSecrets) {
         assert.ok(
           SECRET_NAME_REGEX.test(secret.name),
@@ -419,24 +321,10 @@ export function runAdapterContractTests({
 
       assert.equal(typeof adapter.capabilities, 'object')
       assert.notEqual(adapter.capabilities, null)
-      for (const flag of [
-        'canList',
-        'canGrant',
-        'canRevoke',
-        'canUpdateRole',
-        'supportsDryRun',
-      ]) {
-        assert.equal(
-          typeof adapter.capabilities[flag],
-          'boolean',
-          `adapter.capabilities.${flag} must be a boolean`,
-        )
+      for (const flag of ['canList', 'canGrant', 'canRevoke', 'canUpdateRole', 'supportsDryRun']) {
+        assert.equal(typeof adapter.capabilities[flag], 'boolean', `adapter.capabilities.${flag} must be a boolean`)
       }
-      assert.equal(
-        adapter.capabilities.supportsDryRun,
-        true,
-        'all adapters must support dryRun',
-      )
+      assert.equal(adapter.capabilities.supportsDryRun, true, 'all adapters must support dryRun')
 
       assert.ok(Array.isArray(adapter.roles), 'adapter.roles must be an array')
       const roleIds = new Set()
@@ -471,9 +359,7 @@ export function runAdapterContractTests({
       const records = await adapter.listAccess(ctx)
 
       assert.ok(Array.isArray(records), 'listAccess must resolve to an array')
-      records.forEach((record, index) =>
-        assertValidActualAccessRecord(record, index),
-      )
+      records.forEach((record, index) => assertValidActualAccessRecord(record, index))
 
       if (adapter.capabilities.canList && Array.isArray(sampleActual)) {
         assert.equal(records.length, sampleActual.length)
@@ -489,11 +375,7 @@ export function runAdapterContractTests({
       const after = await adapter.listAccess(ctx)
 
       assertValidAccessDiff(diff, adapter.id)
-      assert.deepEqual(
-        after,
-        before,
-        'dryRunDiff must not mutate external state observable via listAccess',
-      )
+      assert.deepEqual(after, before, 'dryRunDiff must not mutate external state observable via listAccess')
 
       if (expectManualOnly) {
         assert.equal(diff.toGrant.length, 0)
@@ -510,10 +392,7 @@ export function runAdapterContractTests({
       const adapter = await createAdapter()
       const ctx = await createContext({ actual: sampleActual, dryRun: true })
       const currentActual = await adapter.listAccess(ctx)
-      const matchingDesired = buildMatchingDesired(
-        currentActual,
-        adapter.identityKey,
-      )
+      const matchingDesired = buildMatchingDesired(currentActual, adapter.identityKey)
 
       const diff = await adapter.dryRunDiff(matchingDesired, ctx)
 

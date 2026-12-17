@@ -14,6 +14,10 @@ const between = (sql, start, end) => {
 export function upgradeStatements(migrationSql) {
   const sql = migrationSql.replace(/\r\n/g, '\n')
   const constraintSwap = between(sql, '-- Upgrade from the first version', '\nend\n$$;')
-  const triggerFunction = between(sql, 'create or replace function public.queue_access_provisioning_member_event()', '\n$$;')
+  const triggerFunction = between(
+    sql,
+    'create or replace function public.queue_access_provisioning_member_event()',
+    '\n$$;',
+  )
   return `begin;\n\n${constraintSwap}\n\n${triggerFunction}\n\ncommit;\n`
 }

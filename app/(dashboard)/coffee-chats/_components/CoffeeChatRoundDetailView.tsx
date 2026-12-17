@@ -2,50 +2,70 @@
 
 import Link from 'next/link'
 import {
-ArrowLeftIcon,
-CalendarIcon,
-CheckCircle2Icon,
-HelpCircleIcon,
-PlayIcon,
-RefreshCwIcon,
-SparklesIcon,
-Trash2Icon,
-UserCheckIcon,
-UserMinusIcon,
-UserPlusIcon,
-UsersIcon,
+  ArrowLeftIcon,
+  CalendarIcon,
+  CheckCircle2Icon,
+  HelpCircleIcon,
+  PlayIcon,
+  RefreshCwIcon,
+  SparklesIcon,
+  Trash2Icon,
+  UserCheckIcon,
+  UserMinusIcon,
+  UserPlusIcon,
+  UsersIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card,CardContent,CardDescription,CardHeader,CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { Empty,EmptyDescription,EmptyHeader,EmptyMedia,EmptyTitle } from '@/components/ui/empty'
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from '@/components/ui/table'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
-Dialog,
-DialogClose,
-DialogContent,
-DialogDescription,
-DialogFooter,
-DialogHeader,
-DialogTitle,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from '@/components/ui/dialog'
-import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from '@/components/ui/select'
-import {
-formatCoffeeChatDate,
-formatCoffeeChatMonth
-} from '@/lib/coffeeChats'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatCoffeeChatDate, formatCoffeeChatMonth } from '@/lib/coffeeChats'
 import { useCoffeeChatRound } from './useCoffeeChatRound'
 
 export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
-  const { loading, isPending, round, signups, pairs, leftoutMembers, allMembers, draftPairs, setDraftPairs, selectedPerson1, setSelectedPerson1, selectedPerson2, setSelectedPerson2, selectedPerson3, setSelectedPerson3, showPerson3, setShowPerson3, replaceTarget, setReplaceTarget, newReplacementMemberId, setNewReplacementMemberId, availableSignupsForDraft, draftLeftoutSignups, handleAddDraftPair, handleRemoveDraftPair, handleAutoDraftPairs, handleCommitPairing, handleReplaceMember } = useCoffeeChatRound(roundId)
+  const {
+    loading,
+    isPending,
+    round,
+    signups,
+    pairs,
+    leftoutMembers,
+    allMembers,
+    draftPairs,
+    setDraftPairs,
+    selectedPerson1,
+    setSelectedPerson1,
+    selectedPerson2,
+    setSelectedPerson2,
+    selectedPerson3,
+    setSelectedPerson3,
+    showPerson3,
+    setShowPerson3,
+    replaceTarget,
+    setReplaceTarget,
+    newReplacementMemberId,
+    setNewReplacementMemberId,
+    availableSignupsForDraft,
+    draftLeftoutSignups,
+    handleAddDraftPair,
+    handleRemoveDraftPair,
+    handleAutoDraftPairs,
+    handleCommitPairing,
+    handleReplaceMember,
+  } = useCoffeeChatRound(roundId)
 
   function statusVariant(status: string): 'default' | 'secondary' | 'outline' {
     if (status === 'open') return 'secondary'
@@ -112,11 +132,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                 <SparklesIcon className="size-4 mr-1.5" />
                 Auto-suggest Pairs
               </Button>
-              <Button
-                size="sm"
-                onClick={() => handleCommitPairing(false)}
-                disabled={isPending || signups.length < 2}
-              >
+              <Button size="sm" onClick={() => handleCommitPairing(false)} disabled={isPending || signups.length < 2}>
                 {isPending ? <Spinner data-icon="inline-start" /> : <PlayIcon data-icon="inline-start" />}
                 Run Automatic Pairing
               </Button>
@@ -139,9 +155,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
               <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
                 Round Creation Date
               </span>
-              <span className="text-sm font-semibold text-foreground">
-                {formatCoffeeChatDate(round.createdAt)}
-              </span>
+              <span className="text-sm font-semibold text-foreground">{formatCoffeeChatDate(round.createdAt)}</span>
             </div>
             <div className="flex flex-col gap-1 p-3 rounded-lg border border-border bg-card/40">
               <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
@@ -152,9 +166,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
               </span>
             </div>
             <div className="flex flex-col gap-1 p-3 rounded-lg border border-border bg-card/40">
-              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
-                Pairing Date
-              </span>
+              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Pairing Date</span>
               <span className="text-sm font-semibold text-foreground">
                 {round.pairingDate ? (
                   formatCoffeeChatDate(round.pairingDate)
@@ -181,7 +193,8 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                   Leftout Member (Odd number of registrations)
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">
-                  The following member was not assigned to a 2-person pair. You can replace an existing pair spot with this member below.
+                  The following member was not assigned to a 2-person pair. You can replace an existing pair spot with
+                  this member below.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -195,9 +208,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                       {member.department && (
                         <span className="text-xs text-muted-foreground">({member.department})</span>
                       )}
-                      {member.email && (
-                        <span className="text-xs text-muted-foreground">&bull; {member.email}</span>
-                      )}
+                      {member.email && <span className="text-xs text-muted-foreground">&bull; {member.email}</span>}
                     </div>
                   ))}
                 </div>
@@ -233,7 +244,10 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                   <Card key={pair.id} className="border-border bg-background/50 overflow-hidden">
                     <div className="flex items-center justify-between px-4 py-2.5 bg-muted/30 border-b border-border text-xs">
                       <span className="font-semibold text-foreground">Pair #{index + 1}</span>
-                      <Badge variant={pair.status === 'met' ? 'default' : 'secondary'} className="text-[10px] py-0 px-2">
+                      <Badge
+                        variant={pair.status === 'met' ? 'default' : 'secondary'}
+                        className="text-[10px] py-0 px-2"
+                      >
                         {pair.status === 'met' ? 'Met' : 'Pending'}
                       </Badge>
                     </div>
@@ -361,7 +375,8 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                   <CardDescription className="text-xs mt-1">
                     {isOddSignups ? (
                       <span className="text-amber-500 font-medium">
-                        Odd number of registered members ({signups.length}). One person will be left out or placed in a 3-person group.
+                        Odd number of registered members ({signups.length}). One person will be left out or placed in a
+                        3-person group.
                       </span>
                     ) : (
                       'All members who have signed up for this round.'
@@ -400,9 +415,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                             <span className="text-xs text-muted-foreground">{signup.email}</span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {signup.department ?? '—'}
-                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{signup.department ?? '—'}</TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1 max-w-xs">
                             {signup.interests.slice(0, 3).map((int) => (
@@ -438,7 +451,8 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                     Manual Pair Selection (Pre-pairing)
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
-                    Manually build or adjust pairs before running the pairing. You can also use &quot;Auto-suggest Pairs&quot; to prefill.
+                    Manually build or adjust pairs before running the pairing. You can also use &quot;Auto-suggest
+                    Pairs&quot; to prefill.
                   </CardDescription>
                 </div>
               </div>
@@ -460,7 +474,9 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                       </SelectTrigger>
                       <SelectContent>
                         {availableSignupsForDraft
-                          .filter((s) => String(s.memberId) !== selectedPerson2 && String(s.memberId) !== selectedPerson3)
+                          .filter(
+                            (s) => String(s.memberId) !== selectedPerson2 && String(s.memberId) !== selectedPerson3,
+                          )
                           .map((s) => (
                             <SelectItem key={s.memberId} value={String(s.memberId)}>
                               {s.name} {s.department ? `(${s.department})` : ''}
@@ -479,7 +495,9 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                       </SelectTrigger>
                       <SelectContent>
                         {availableSignupsForDraft
-                          .filter((s) => String(s.memberId) !== selectedPerson1 && String(s.memberId) !== selectedPerson3)
+                          .filter(
+                            (s) => String(s.memberId) !== selectedPerson1 && String(s.memberId) !== selectedPerson3,
+                          )
                           .map((s) => (
                             <SelectItem key={s.memberId} value={String(s.memberId)}>
                               {s.name} {s.department ? `(${s.department})` : ''}
@@ -511,7 +529,9 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                         </SelectTrigger>
                         <SelectContent>
                           {availableSignupsForDraft
-                            .filter((s) => String(s.memberId) !== selectedPerson1 && String(s.memberId) !== selectedPerson2)
+                            .filter(
+                              (s) => String(s.memberId) !== selectedPerson1 && String(s.memberId) !== selectedPerson2,
+                            )
                             .map((s) => (
                               <SelectItem key={s.memberId} value={String(s.memberId)}>
                                 {s.name} {s.department ? `(${s.department})` : ''}
@@ -536,11 +556,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                 </div>
 
                 <div className="flex justify-end">
-                  <Button
-                    size="sm"
-                    onClick={handleAddDraftPair}
-                    disabled={!selectedPerson1 || !selectedPerson2}
-                  >
+                  <Button size="sm" onClick={handleAddDraftPair} disabled={!selectedPerson1 || !selectedPerson2}>
                     <UserPlusIcon className="size-4 mr-1.5" />
                     Add Pair to Draft
                   </Button>
@@ -550,9 +566,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
               {/* Draft pairs list */}
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-semibold text-foreground">
-                    Drafted Pairs ({draftPairs.length})
-                  </h4>
+                  <h4 className="text-sm font-semibold text-foreground">Drafted Pairs ({draftPairs.length})</h4>
                   {draftPairs.length > 0 && (
                     <Button
                       variant="ghost"
@@ -607,9 +621,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                 {draftLeftoutSignups.length > 0 && (
                   <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-xs">
                     <span className="font-semibold text-amber-500">Unpaired / Leftout registered members: </span>
-                    <span className="text-muted-foreground">
-                      {draftLeftoutSignups.map((s) => s.name).join(', ')}
-                    </span>
+                    <span className="text-muted-foreground">{draftLeftoutSignups.map((s) => s.name).join(', ')}</span>
                   </div>
                 )}
               </div>
@@ -617,11 +629,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
               {/* Commit Pairings action */}
               {draftPairs.length > 0 && (
                 <div className="pt-3 border-t border-border flex justify-end">
-                  <Button
-                    onClick={() => handleCommitPairing(true)}
-                    disabled={isPending}
-                    className="w-full sm:w-auto"
-                  >
+                  <Button onClick={() => handleCommitPairing(true)} disabled={isPending} className="w-full sm:w-auto">
                     {isPending ? <Spinner data-icon="inline-start" /> : <CheckCircle2Icon data-icon="inline-start" />}
                     Confirm &amp; Run Pairing ({draftPairs.length} pairs)
                   </Button>
@@ -635,17 +643,13 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
       {/* ========================================================================= */}
       {/* 3. REPLACE MEMBER MODAL (AFTER PAIRING)                                   */}
       {/* ========================================================================= */}
-      <Dialog
-        open={replaceTarget !== null}
-        onOpenChange={(open) => !open && setReplaceTarget(null)}
-      >
+      <Dialog open={replaceTarget !== null} onOpenChange={(open) => !open && setReplaceTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              Replace Member in Pair #{replaceTarget?.pairNumber}
-            </DialogTitle>
+            <DialogTitle>Replace Member in Pair #{replaceTarget?.pairNumber}</DialogTitle>
             <DialogDescription>
-              Currently matched with <strong className="text-foreground">{replaceTarget?.partnerName}</strong>. Select another member to take this spot.
+              Currently matched with <strong className="text-foreground">{replaceTarget?.partnerName}</strong>. Select
+              another member to take this spot.
             </DialogDescription>
           </DialogHeader>
 
@@ -659,9 +663,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
             </div>
 
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-medium text-foreground">
-                Choose Replacement Member
-              </label>
+              <label className="text-xs font-medium text-foreground">Choose Replacement Member</label>
               <Select value={newReplacementMemberId} onValueChange={setNewReplacementMemberId}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Choose a member…" />
@@ -702,7 +704,8 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                 </SelectContent>
               </Select>
               <p className="text-[11px] text-muted-foreground mt-1">
-                ⚠️ Confirming will update the pair spot and immediately trigger a match email to the newly replaced member.
+                ⚠️ Confirming will update the pair spot and immediately trigger a match email to the newly replaced
+                member.
               </p>
             </div>
           </div>
@@ -713,10 +716,7 @@ export function CoffeeChatRoundDetailView({ roundId }: { roundId: string }) {
                 Cancel
               </Button>
             </DialogClose>
-            <Button
-              onClick={handleReplaceMember}
-              disabled={isPending || !newReplacementMemberId}
-            >
+            <Button onClick={handleReplaceMember} disabled={isPending || !newReplacementMemberId}>
               {isPending ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
               {isPending ? 'Replacing…' : 'Replace & Send Email'}
             </Button>

@@ -17,22 +17,28 @@ const validInput = {
 }
 
 test('validates and normalizes signature details', () => {
-  expect(parseSignatureInput({
-    ...validInput,
-    fullName: '  Nikolas Hack  ',
-  })).toEqual(validInput)
+  expect(
+    parseSignatureInput({
+      ...validInput,
+      fullName: '  Nikolas Hack  ',
+    }),
+  ).toEqual(validInput)
 })
 
 test('rejects non-LinkedIn and malformed mobile values', () => {
-  expect(() => parseSignatureInput({
-    ...validInput,
-    linkedinUrl: 'https://example.com/profile',
-  })).toThrow(SignatureValidationError)
+  expect(() =>
+    parseSignatureInput({
+      ...validInput,
+      linkedinUrl: 'https://example.com/profile',
+    }),
+  ).toThrow(SignatureValidationError)
 
-  expect(() => parseSignatureInput({
-    ...validInput,
-    mobileNumber: 'call me',
-  })).toThrow(SignatureValidationError)
+  expect(() =>
+    parseSignatureInput({
+      ...validInput,
+      mobileNumber: 'call me',
+    }),
+  ).toThrow(SignatureValidationError)
 })
 
 test('allows optional contact fields and omits their signature markup', () => {
@@ -51,11 +57,14 @@ test('allows optional contact fields and omits their signature markup', () => {
 })
 
 test('escapes member-controlled content in generated HTML', () => {
-  const html = renderEmailSignature({
-    ...validInput,
-    fullName: '<img src=x onerror=alert(1)>',
-    jobDescription: 'IT & Development',
-  }, 'nikolas.hack@tum-blockchain.com')
+  const html = renderEmailSignature(
+    {
+      ...validInput,
+      fullName: '<img src=x onerror=alert(1)>',
+      jobDescription: 'IT & Development',
+    },
+    'nikolas.hack@tum-blockchain.com',
+  )
 
   expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
   expect(html).toContain('IT &amp; Development')
@@ -74,18 +83,17 @@ test('only selects the Gmail alias matching the signed-in platform account', () 
 })
 
 test('does not persist signature form data in browser storage', () => {
-  const source = readFileSync(
-    'app/(dashboard)/email-signature/_components/EmailSignaturePage.tsx',
-    'utf8',
-  )
+  const source = readFileSync('app/(dashboard)/email-signature/_components/EmailSignaturePage.tsx', 'utf8')
 
   expect(source).not.toContain('sessionStorage')
   expect(source).not.toContain('localStorage')
 })
 
 test('detects whether Google granted the Gmail settings scope', () => {
-  const granted = 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.settings.basic'
-  const unticked = 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile'
+  const granted =
+    'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.settings.basic'
+  const unticked =
+    'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile'
 
   expect(scopeListIncludesGmailSettings(granted)).toBe(true)
   expect(scopeListIncludesGmailSettings(unticked)).toBe(false)

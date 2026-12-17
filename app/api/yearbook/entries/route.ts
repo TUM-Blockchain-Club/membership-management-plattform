@@ -74,7 +74,11 @@ export async function POST(request: Request) {
       await removeYearbookPhotos(admin, [uploadedPath])
       const duplicate = result.error.code === '23505'
       return Response.json(
-        { error: duplicate ? 'You already wrote a message for this member. Reload and edit it instead.' : 'Could not save your message.' },
+        {
+          error: duplicate
+            ? 'You already wrote a message for this member. Reload and edit it instead.'
+            : 'Could not save your message.',
+        },
         { status: duplicate ? 409 : 500 },
       )
     }

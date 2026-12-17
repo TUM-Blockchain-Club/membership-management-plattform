@@ -8,11 +8,23 @@ const ts = require('typescript')
 // `server-only` is stubbed by default: it throws outside a Next.js server build.
 export function load(file, deps = {}) {
   deps = { 'server-only': {}, ...deps }
-  const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const code = ts.transpileModule(readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText
   const exports = {}
-  vm.runInNewContext(code, { exports, require: id => {
-    if (!(id in deps)) throw new Error(`Unexpected dependency: ${id}`)
-    return deps[id]
-  }, Response, Request, URL, Buffer, console, process, Error })
+  vm.runInNewContext(code, {
+    exports,
+    require: (id) => {
+      if (!(id in deps)) throw new Error(`Unexpected dependency: ${id}`)
+      return deps[id]
+    },
+    Response,
+    Request,
+    URL,
+    Buffer,
+    console,
+    process,
+    Error,
+  })
   return exports
 }

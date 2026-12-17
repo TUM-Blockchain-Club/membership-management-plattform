@@ -103,13 +103,21 @@ export async function planAccessRun(body: unknown) {
   const { client, decider } = await requireManager({ write: true })
   const input = asObject(body)
   const platformIds = input.platformIds
-  if (!Array.isArray(platformIds) || platformIds.length === 0 || platformIds.length > PLATFORM_IDS.size
-    || !platformIds.every((id) => typeof id === 'string' && PLATFORM_IDS.has(id))) {
+  if (
+    !Array.isArray(platformIds) ||
+    platformIds.length === 0 ||
+    platformIds.length > PLATFORM_IDS.size ||
+    !platformIds.every((id) => typeof id === 'string' && PLATFORM_IDS.has(id))
+  ) {
     throw new ProvisioningRunError('Choose platforms from the list.', 400, 'invalid_platforms')
   }
   const memberIds = input.memberIds
-  if (memberIds !== undefined && (!Array.isArray(memberIds) || memberIds.length > 500
-    || !memberIds.every((id) => Number.isSafeInteger(id) && (id as number) > 0))) {
+  if (
+    memberIds !== undefined &&
+    (!Array.isArray(memberIds) ||
+      memberIds.length > 500 ||
+      !memberIds.every((id) => Number.isSafeInteger(id) && (id as number) > 0))
+  ) {
     throw new ProvisioningRunError('Invalid member list.', 400, 'invalid_members')
   }
   return orchestratorFor(client, { write: true }).planRun({
@@ -146,9 +154,10 @@ export async function listAccessActions(statusParam: string | null, errorCodePar
   return {
     actions: actions.map((action: ActionRow) => ({
       ...action,
-      approvalBlocked: action.status === 'pending_approval' && orchestrator.isOwnPrivilegedChange(action, decider)
-        ? 'self_approval' as const
-        : null,
+      approvalBlocked:
+        action.status === 'pending_approval' && orchestrator.isOwnPrivilegedChange(action, decider)
+          ? ('self_approval' as const)
+          : null,
     })),
   }
 }
@@ -190,10 +199,10 @@ export async function decideAccessActions(body: unknown) {
   }
   const rawIds = input.actionIds
   if (
-    !Array.isArray(rawIds)
-    || rawIds.length === 0
-    || rawIds.length > MAX_BATCH_DECISIONS
-    || !rawIds.every((id) => typeof id === 'string' && RUN_ID_PATTERN.test(id))
+    !Array.isArray(rawIds) ||
+    rawIds.length === 0 ||
+    rawIds.length > MAX_BATCH_DECISIONS ||
+    !rawIds.every((id) => typeof id === 'string' && RUN_ID_PATTERN.test(id))
   ) {
     throw new ProvisioningRunError('Choose changes from the list.', 400, 'invalid_action_ids')
   }
@@ -205,7 +214,9 @@ export async function decideAccessActions(body: unknown) {
 export async function completeAccessAction(id: string) {
   const actionId = parseId(id)
   const { client, decider } = await requireManager({ write: true })
-  const action = await orchestratorFor(client, { write: true }).completeManualAction(actionId, { memberId: decider.memberId })
+  const action = await orchestratorFor(client, { write: true }).completeManualAction(actionId, {
+    memberId: decider.memberId,
+  })
   return { action }
 }
 
@@ -216,9 +227,13 @@ function describeAccessRunError(error: unknown, action: string) {
   }
   console.error('Access run request failed', {
     action,
-    error: error instanceof RunStoreError ? `${error.code}:${error.table}` : error instanceof Error ? error.name : 'Unknown',
+    error:
+      error instanceof RunStoreError ? `${error.code}:${error.table}` : error instanceof Error ? error.name : 'Unknown',
   })
-  return { status: 500, body: { error: 'The request failed. Reload the Changes tab to see what was recorded before trying again.' } }
+  return {
+    status: 500,
+    body: { error: 'The request failed. Reload the Changes tab to see what was recorded before trying again.' },
+  }
 }
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' }

@@ -122,10 +122,7 @@ function pickRandom<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)]
 }
 
-export function getQuestionsForPair(
-  person1Interests: string[],
-  person2Interests: string[],
-): [string, string, string] {
+export function getQuestionsForPair(person1Interests: string[], person2Interests: string[]): [string, string, string] {
   const categories = new Set(
     [...person1Interests, ...person2Interests]
       .map(interestToCategory)

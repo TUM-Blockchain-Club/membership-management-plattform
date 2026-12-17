@@ -1,29 +1,17 @@
 'use client'
 
-import { useState,useTransition } from 'react'
-import {
-PencilIcon,SaveIcon
-} from 'lucide-react'
+import { useState, useTransition } from 'react'
+import { PencilIcon, SaveIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { DatePicker } from '@/components/shared/DatePicker'
 import { Button } from '@/components/ui/button'
-import {
-Card,
-CardContent,CardHeader,
-CardTitle
-} from '@/components/ui/card'
-import {
-Field,
-FieldDescription,
-FieldGroup,
-FieldLabel,
-} from '@/components/ui/field'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import type { LinkAnalyticsSummary } from '@/lib/server/linkAnalytics'
-import { MetadataFormState,toFormState } from './linkAnalyticsUtils'
-
+import { MetadataFormState, toFormState } from './linkAnalyticsUtils'
 
 export function MetadataEditor({
   link,
@@ -83,9 +71,7 @@ export function MetadataEditor({
               onChange={(event) => updateForm('display_label', event.target.value)}
               placeholder={link.definition.label}
             />
-            <FieldDescription>
-              Manual dashboard name. Leave empty to use the synced label.
-            </FieldDescription>
+            <FieldDescription>Manual dashboard name. Leave empty to use the synced label.</FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="target_url">Destination URL</FieldLabel>
@@ -96,7 +82,8 @@ export function MetadataEditor({
               placeholder="https://conference26.tum-blockchain.com/"
             />
             <FieldDescription>
-              Hardlinks keep redirecting to the hardcoded destination until `pnpm promote:links` is run in the redirect repo.
+              Hardlinks keep redirecting to the hardcoded destination until `pnpm promote:links` is run in the redirect
+              repo.
             </FieldDescription>
           </Field>
           <Field>
@@ -134,9 +121,7 @@ export function MetadataEditor({
               placeholder="Where this QR code was placed, how many prints, who deployed it..."
               rows={5}
             />
-            <FieldDescription>
-              Keep this about the campaign placement, not individual visitors.
-            </FieldDescription>
+            <FieldDescription>Keep this about the campaign placement, not individual visitors.</FieldDescription>
           </Field>
           <Button type="button" onClick={save} disabled={isPending}>
             {isPending ? <Spinner data-icon="inline-start" /> : <SaveIcon data-icon="inline-start" />}

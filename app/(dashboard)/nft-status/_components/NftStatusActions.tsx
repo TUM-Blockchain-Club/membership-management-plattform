@@ -10,11 +10,21 @@ export function NftRequestActions({
   handleDeleteRequest,
   hasMintedNft,
   setDeleteConfirmationArmed,
-}: Pick<NftStatusController, 'canDeleteExistingRequest' | 'deleteConfirmationArmed' | 'deleting' | 'handleDeleteRequest' | 'hasMintedNft' | 'setDeleteConfirmationArmed'>) {
+}: Pick<
+  NftStatusController,
+  | 'canDeleteExistingRequest'
+  | 'deleteConfirmationArmed'
+  | 'deleting'
+  | 'handleDeleteRequest'
+  | 'hasMintedNft'
+  | 'setDeleteConfirmationArmed'
+>) {
   if (!canDeleteExistingRequest) {
     return (
       <p className="text-sm text-white/55">
-        {hasMintedNft ? 'Minted requests stay on record and can be tracked on-chain from this page.' : 'Minted requests stay on record and cannot be deleted from this page.'}
+        {hasMintedNft
+          ? 'Minted requests stay on record and can be tracked on-chain from this page.'
+          : 'Minted requests stay on record and cannot be deleted from this page.'}
       </p>
     )
   }
@@ -26,9 +36,10 @@ export function NftRequestActions({
         variant="outline"
         onClick={handleDeleteRequest}
         disabled={deleting}
-        className={deleteConfirmationArmed
-          ? 'border-rose-500/35 bg-rose-950/40 text-rose-100 hover:bg-rose-950/55 disabled:border-rose-500/20 disabled:text-rose-200/60'
-          : 'border-rose-400/40 text-rose-200 hover:bg-rose-500/10 disabled:border-rose-400/20 disabled:text-rose-200/60'
+        className={
+          deleteConfirmationArmed
+            ? 'border-rose-500/35 bg-rose-950/40 text-rose-100 hover:bg-rose-950/55 disabled:border-rose-500/20 disabled:text-rose-200/60'
+            : 'border-rose-400/40 text-rose-200 hover:bg-rose-500/10 disabled:border-rose-400/20 disabled:text-rose-200/60'
         }
       >
         {deleting && <Spinner data-icon="inline-start" />}
@@ -49,9 +60,21 @@ export function NftRequestActions({
   )
 }
 
-export function OnChainButton({ className = '', href, label = 'Check On-Chain' }: { className?: string; href: string; label?: string }) {
+export function OnChainButton({
+  className = '',
+  href,
+  label = 'Check On-Chain',
+}: {
+  className?: string
+  href: string
+  label?: string
+}) {
   return (
-    <Button asChild variant="outline" className={`border-cyan-400/35 bg-cyan-500/10 text-cyan-100 hover:border-cyan-300/50 hover:bg-cyan-400/15 hover:text-cyan-50 ${className}`}>
+    <Button
+      asChild
+      variant="outline"
+      className={`border-cyan-400/35 bg-cyan-500/10 text-cyan-100 hover:border-cyan-300/50 hover:bg-cyan-400/15 hover:text-cyan-50 ${className}`}
+    >
       <a href={href} target="_blank" rel="noreferrer">
         <ExternalLinkIcon data-icon="inline-start" />
         {label}

@@ -3,25 +3,11 @@
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  ArrowRightIcon,
-  CalendarClockIcon,
-  CheckIcon,
-  CoffeeIcon,
-  Settings2Icon,
-  SparklesIcon,
-} from 'lucide-react'
+import { ArrowRightIcon, CalendarClockIcon, CheckIcon, CoffeeIcon, Settings2Icon, SparklesIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
@@ -37,8 +23,9 @@ import {
 
 function formatMonth(value: string): string {
   const [year, month] = value.split('-').map(Number)
-  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
-    .format(new Date(Date.UTC(year, month - 1, 1)))
+  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(
+    new Date(Date.UTC(year, month - 1, 1)),
+  )
 }
 
 function formatDate(value: string): string {
@@ -63,9 +50,7 @@ export function CoffeeChatCurrentRound({
   const [isPending, startTransition] = useTransition()
   const [isSignedUp, setIsSignedUp] = useState(initialData.isSignedUp)
   const [demoScenario, setDemoScenario] = useState<DemoScenario>('matched')
-  const profileIsComplete = demoMode
-    ? demoScenario !== 'preferences'
-    : initialData.isProfileComplete
+  const profileIsComplete = demoMode ? demoScenario !== 'preferences' : initialData.isProfileComplete
   const effectiveSignedUp = demoMode
     ? demoScenario === 'waiting' || demoScenario === 'matched' || demoScenario === 'completed'
     : isSignedUp
@@ -80,13 +65,10 @@ export function CoffeeChatCurrentRound({
         }
       : null
     : initialData.match
-  const activeMatch = match && (
-    match.pair.status !== 'met' ||
-    !initialData.openRound ||
-    match.round.month >= initialData.openRound.month
-  )
-    ? match
-    : null
+  const activeMatch =
+    match && (match.pair.status !== 'met' || !initialData.openRound || match.round.month >= initialData.openRound.month)
+      ? match
+      : null
   const nextStep = getCoffeeChatNextStep({
     hasMatch: Boolean(activeMatch),
     isProfileComplete: profileIsComplete,
@@ -161,23 +143,16 @@ export function CoffeeChatCurrentRound({
 
       <Card>
         <CardHeader>
-          <CardTitle>
-            {displayRound ? `${formatMonth(displayRound.month)} round` : 'Current round'}
-          </CardTitle>
+          <CardTitle>{displayRound ? `${formatMonth(displayRound.month)} round` : 'Current round'}</CardTitle>
           <CardDescription>
             {initialData.firstName ? `${initialData.firstName}, here is` : 'Here is'} your next Coffee Chat step.
           </CardDescription>
           <CardAction>
-            <Badge variant={nextStep.kind === 'completed' ? 'default' : 'secondary'}>
-              {nextStep.label}
-            </Badge>
+            <Badge variant={nextStep.kind === 'completed' ? 'default' : 'secondary'}>{nextStep.label}</Badge>
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <Progress
-            value={completedSteps * 25}
-            aria-label={`${completedSteps} of 4 Coffee Chat steps completed`}
-          />
+          <Progress value={completedSteps * 25} aria-label={`${completedSteps} of 4 Coffee Chat steps completed`} />
           <ol className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {['Preferences', 'Joined', 'Matched', 'Met'].map((label, index) => {
               const isComplete = index < completedSteps
@@ -205,7 +180,15 @@ export function CoffeeChatCurrentRound({
         </CardContent>
       </Card>
 
-      {nextRound && <CoffeeChatNextRoundNotice round={nextRound} isSignedUp={effectiveSignedUp} profileIsComplete={profileIsComplete} onJoin={handleSignup} pending={isPending} />}
+      {nextRound && (
+        <CoffeeChatNextRoundNotice
+          round={nextRound}
+          isSignedUp={effectiveSignedUp}
+          profileIsComplete={profileIsComplete}
+          onJoin={handleSignup}
+          pending={isPending}
+        />
+      )}
 
       {nextStep.kind === 'preferences' && (
         <Card>
@@ -273,7 +256,9 @@ export function CoffeeChatCurrentRound({
       {nextStep.kind === 'idle' && (
         <Empty className="border">
           <EmptyHeader>
-            <EmptyMedia variant="icon"><CoffeeIcon /></EmptyMedia>
+            <EmptyMedia variant="icon">
+              <CoffeeIcon />
+            </EmptyMedia>
             <EmptyTitle>No round is open</EmptyTitle>
             <EmptyDescription>
               Your preferences are ready. The next Coffee Chat round normally opens at the start of the month.

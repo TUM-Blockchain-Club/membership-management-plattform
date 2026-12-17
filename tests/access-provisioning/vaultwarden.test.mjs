@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
 
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const secretsMod = loadProvisioningModule('secrets.ts')
 const vaultwardenMod = loadProvisioningModule('adapters/vaultwarden/index.ts')
@@ -64,9 +61,7 @@ function createStatefulVaultwardenMock({
   const state = {
     members: members.map((m) => ({
       ...m,
-      collections: Array.isArray(m.collections)
-        ? m.collections.map((c) => ({ ...c }))
-        : [],
+      collections: Array.isArray(m.collections) ? m.collections.map((c) => ({ ...c })) : [],
     })),
     collections: collections.map((c) => ({ ...c })),
     nextInviteSeq: 1,
@@ -85,8 +80,7 @@ function createStatefulVaultwardenMock({
       bodyText,
       bodyJson:
         bodyText &&
-        (init.headers?.['Content-Type'] === 'application/json' ||
-          init.headers?.['content-type'] === 'application/json')
+        (init.headers?.['Content-Type'] === 'application/json' || init.headers?.['content-type'] === 'application/json')
           ? JSON.parse(bodyText)
           : undefined,
     })
@@ -97,8 +91,7 @@ function createStatefulVaultwardenMock({
         form.get('grant_type') !== 'client_credentials' ||
         form.get('scope') !== 'api.organization' ||
         form.get('client_id') !== DEFAULT_SECRETS['vaultwarden.client_id'] ||
-        form.get('client_secret') !==
-          DEFAULT_SECRETS['vaultwarden.client_secret']
+        form.get('client_secret') !== DEFAULT_SECRETS['vaultwarden.client_secret']
       ) {
         return jsonResponse(
           {
@@ -174,10 +167,7 @@ function createStatefulVaultwardenMock({
       }
     }
 
-    return jsonResponse(
-      { message: `Unhandled ${method} ${parsed.pathname}` },
-      { status: 404 },
-    )
+    return jsonResponse({ message: `Unhandled ${method} ${parsed.pathname}` }, { status: 404 })
   }
 
   return { fetchFn, requests, state }
@@ -267,24 +257,16 @@ runAdapterContractTests({
   sampleDesired: contractSampleDesired,
   assertNoMutations: () => {
     const mutations = latestContractRequests.filter(
-      (req) =>
-        req.pathname !== '/identity/connect/token' && req.method !== 'GET',
+      (req) => req.pathname !== '/identity/connect/token' && req.method !== 'GET',
     )
-    assert.deepEqual(
-      mutations,
-      [],
-      'dryRunDiff must not perform mutating Vaultwarden Public API calls',
-    )
+    assert.deepEqual(mutations, [], 'dryRunDiff must not perform mutating Vaultwarden Public API calls')
   },
 })
 
 describe('Vaultwarden Adapter — unit tests', () => {
   test('default vaultwardenAdapter exposes expected metadata and required secrets', () => {
     assert.equal(vaultwardenAdapter.id, 'vaultwarden')
-    assert.equal(
-      vaultwardenAdapter.displayName,
-      'Vaultwarden (Role-Scoped Collections)',
-    )
+    assert.equal(vaultwardenAdapter.displayName, 'Vaultwarden (Role-Scoped Collections)')
     assert.equal(vaultwardenAdapter.mode, 'automated')
     assert.equal(vaultwardenAdapter.identityKey, 'email')
     assert.deepEqual(
@@ -413,14 +395,9 @@ describe('Vaultwarden Adapter — unit tests', () => {
     )
 
     // Verify form-encoded token request
-    const tokenReqs1 = mock.requests.filter(
-      (r) => r.pathname === '/identity/connect/token',
-    )
+    const tokenReqs1 = mock.requests.filter((r) => r.pathname === '/identity/connect/token')
     assert.equal(tokenReqs1.length, 1)
-    assert.equal(
-      tokenReqs1[0].headers['Content-Type'],
-      'application/x-www-form-urlencoded',
-    )
+    assert.equal(tokenReqs1[0].headers['Content-Type'], 'application/x-www-form-urlencoded')
     const tokenParams = new URLSearchParams(tokenReqs1[0].bodyText)
     assert.equal(tokenParams.get('grant_type'), 'client_credentials')
     assert.equal(tokenParams.get('scope'), 'api.organization')
@@ -429,20 +406,12 @@ describe('Vaultwarden Adapter — unit tests', () => {
 
     // Second call within token TTL reuses cached token
     await adapter.listAccess(ctx)
-    assert.equal(
-      mock.requests.filter((r) => r.pathname === '/identity/connect/token')
-        .length,
-      1,
-    )
+    assert.equal(mock.requests.filter((r) => r.pathname === '/identity/connect/token').length, 1)
 
     // Advancing clock past TTL refreshes token
     currentTime += 310_000
     await adapter.listAccess(ctx)
-    assert.equal(
-      mock.requests.filter((r) => r.pathname === '/identity/connect/token')
-        .length,
-      2,
-    )
+    assert.equal(mock.requests.filter((r) => r.pathname === '/identity/connect/token').length, 2)
 
     // Standalone listCollections helper
     const collections = await listCollections(ctx, { fetchFn: mock.fetchFn })
@@ -506,9 +475,7 @@ describe('Vaultwarden Adapter — unit tests', () => {
     )
 
     // Alice keeps col_finance & col_domains AND gains col_vercel
-    const alice = mock.state.members.find(
-      (m) => m.email === 'alice@tum-blockchain.com',
-    )
+    const alice = mock.state.members.find((m) => m.email === 'alice@tum-blockchain.com')
     assert.deepEqual(alice.collections, [
       {
         id: 'col_finance',
@@ -531,9 +498,7 @@ describe('Vaultwarden Adapter — unit tests', () => {
     ])
 
     // New member was invited via POST /public/members with col_vercel (readOnly: true)
-    const invited = mock.state.members.find(
-      (m) => m.email === 'new-dev@tum-blockchain.com',
-    )
+    const invited = mock.state.members.find((m) => m.email === 'new-dev@tum-blockchain.com')
     assert.ok(invited)
     assert.equal(invited.type, 2)
     assert.equal(invited.accessAll, false)
@@ -772,10 +737,7 @@ describe('Vaultwarden Adapter — unit tests', () => {
     const ctx = createTestContext()
 
     const diff = await adapter.dryRunDiff([], ctx)
-    assert.deepEqual(diff.protectedSkipped.sort(), [
-      'it@tum-blockchain.com',
-      'president@tum-blockchain.com',
-    ])
+    assert.deepEqual(diff.protectedSkipped.sort(), ['it@tum-blockchain.com', 'president@tum-blockchain.com'])
     assert.deepEqual(
       diff.toRevoke.map((i) => i.identifier),
       ['departed@tum-blockchain.com'],
@@ -913,10 +875,7 @@ describe('Vaultwarden Adapter — unit tests', () => {
       if (method === 'POST' && parsed.pathname === '/public/members') {
         const body = JSON.parse(init.body ?? '{}')
         if (body.email === 'rl@tum-blockchain.com') {
-          return jsonResponse(
-            { message: 'Too many requests' },
-            { status: 429, headers: { 'retry-after': '30' } },
-          )
+          return jsonResponse({ message: 'Too many requests' }, { status: 429, headers: { 'retry-after': '30' } })
         }
         return jsonResponse({ id: 'mem_ok', email: body.email, type: 2, status: 0 })
       }
@@ -987,9 +946,7 @@ function createStatefulNativeVaultwardenMock({
     { id: 'col_vercel', organizationId: NATIVE_ORG_ID, name: '2.enc_vercel' },
     { id: 'col_finance', organizationId: NATIVE_ORG_ID, name: '2.enc_finance' },
   ],
-  profileOrganizations = [
-    { id: NATIVE_ORG_ID, name: 'TUM Blockchain Club', type: 0, status: 2 },
-  ],
+  profileOrganizations = [{ id: NATIVE_ORG_ID, name: 'TUM Blockchain Club', type: 0, status: 2 }],
   accessToken = 'vw_native_access_token',
   expiresIn = 3600,
 } = {}) {
@@ -997,9 +954,7 @@ function createStatefulNativeVaultwardenMock({
     members: members.map((m) => ({
       ...m,
       groups: Array.isArray(m.groups) ? [...m.groups] : [],
-      collections: Array.isArray(m.collections)
-        ? m.collections.map((c) => ({ ...c }))
-        : [],
+      collections: Array.isArray(m.collections) ? m.collections.map((c) => ({ ...c })) : [],
     })),
     collections: collections.map((c) => ({ ...c })),
     nextInviteSeq: 1,
@@ -1019,8 +974,7 @@ function createStatefulNativeVaultwardenMock({
       bodyText,
       bodyJson:
         bodyText &&
-        (init.headers?.['Content-Type'] === 'application/json' ||
-          init.headers?.['content-type'] === 'application/json')
+        (init.headers?.['Content-Type'] === 'application/json' || init.headers?.['content-type'] === 'application/json')
           ? JSON.parse(bodyText)
           : undefined,
     })
@@ -1031,8 +985,7 @@ function createStatefulNativeVaultwardenMock({
         form.get('grant_type') !== 'client_credentials' ||
         form.get('scope') !== 'api' ||
         form.get('client_id') !== NATIVE_SECRETS['vaultwarden.client_id'] ||
-        form.get('client_secret') !==
-          NATIVE_SECRETS['vaultwarden.client_secret'] ||
+        form.get('client_secret') !== NATIVE_SECRETS['vaultwarden.client_secret'] ||
         !form.get('deviceIdentifier') ||
         !form.get('deviceName') ||
         !form.get('deviceType')
@@ -1068,8 +1021,7 @@ function createStatefulNativeVaultwardenMock({
     const orgPrefix = `/api/organizations/${NATIVE_ORG_ID}`
 
     if (method === 'GET' && parsed.pathname === `${orgPrefix}/users`) {
-      const includeCollections =
-        parsed.searchParams.get('includeCollections') === 'true'
+      const includeCollections = parsed.searchParams.get('includeCollections') === 'true'
       return jsonResponse({
         object: 'list',
         data: state.members.map((m) => ({
@@ -1113,9 +1065,7 @@ function createStatefulNativeVaultwardenMock({
       return new Response(null, { status: 200 })
     }
 
-    const memberMatch = parsed.pathname.match(
-      new RegExp(`^${orgPrefix}/users/([^/]+)$`),
-    )
+    const memberMatch = parsed.pathname.match(new RegExp(`^${orgPrefix}/users/([^/]+)$`))
     if (memberMatch) {
       const memberId = decodeURIComponent(memberMatch[1])
       const idx = state.members.findIndex((m) => m.id === memberId)
@@ -1142,10 +1092,7 @@ function createStatefulNativeVaultwardenMock({
       }
     }
 
-    return jsonResponse(
-      { message: `Unhandled ${method} ${parsed.pathname}` },
-      { status: 404 },
-    )
+    return jsonResponse({ message: `Unhandled ${method} ${parsed.pathname}` }, { status: 404 })
   }
 
   return { fetchFn, requests, state }
@@ -1213,14 +1160,9 @@ runAdapterContractTests({
   ],
   assertNoMutations: () => {
     const mutations = latestNativeContractRequests.filter(
-      (req) =>
-        req.pathname !== '/identity/connect/token' && req.method !== 'GET',
+      (req) => req.pathname !== '/identity/connect/token' && req.method !== 'GET',
     )
-    assert.deepEqual(
-      mutations,
-      [],
-      'dryRunDiff must not perform mutating native Vaultwarden API calls',
-    )
+    assert.deepEqual(mutations, [], 'dryRunDiff must not perform mutating native Vaultwarden API calls')
   },
 })
 
@@ -1235,10 +1177,7 @@ describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () =
     const id3 = deriveVaultwardenDeviceIdentifier('user.def-456')
     assert.equal(id1, id2)
     assert.notEqual(id1, id3)
-    assert.match(
-      id1,
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/,
-    )
+    assert.match(id1, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/)
   })
 
   test('authenticates with Personal API Key (scope=api), auto-discovers org ID, and manages members + collections natively', async () => {
@@ -1278,9 +1217,7 @@ describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () =
     assert.match(health.details ?? '', /3 collection/)
 
     // Verify token exchange sent scope=api + device metadata
-    const tokenReq = mock.requests.find(
-      (r) => r.pathname === '/identity/connect/token',
-    )
+    const tokenReq = mock.requests.find((r) => r.pathname === '/identity/connect/token')
     const tokenParams = new URLSearchParams(tokenReq.bodyText)
     assert.equal(tokenParams.get('scope'), 'api')
     assert.equal(tokenParams.get('deviceType'), '21')
@@ -1293,14 +1230,8 @@ describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () =
     // Profile was called once to auto-discover the org ID and cached thereafter
     const listed = await adapter.listAccess(ctx)
     assert.equal(listed.length, 2)
-    assert.equal(
-      mock.requests.filter((r) => r.pathname === '/api/accounts/profile')
-        .length,
-      1,
-    )
-    const usersReq = mock.requests.find(
-      (r) => r.pathname === `/api/organizations/${NATIVE_ORG_ID}/users`,
-    )
+    assert.equal(mock.requests.filter((r) => r.pathname === '/api/accounts/profile').length, 1)
+    const usersReq = mock.requests.find((r) => r.pathname === `/api/organizations/${NATIVE_ORG_ID}/users`)
     assert.equal(usersReq.search, '?includeCollections=true')
 
     // Grant: update Alice (adds col_vercel while preserving col_finance + grp_it) and invite Bob
@@ -1328,18 +1259,14 @@ describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () =
       ['applied', 'applied'],
     )
 
-    const alice = mock.state.members.find(
-      (m) => m.email === 'alice@tum-blockchain.com',
-    )
+    const alice = mock.state.members.find((m) => m.email === 'alice@tum-blockchain.com')
     assert.deepEqual(alice.groups, ['grp_it'])
     assert.deepEqual(
       alice.collections.map((c) => c.id),
       ['col_finance', 'col_vercel'],
     )
 
-    const bob = mock.state.members.find(
-      (m) => m.email === 'bob@tum-blockchain.com',
-    )
+    const bob = mock.state.members.find((m) => m.email === 'bob@tum-blockchain.com')
     assert.ok(bob)
     assert.equal(bob.type, 1)
     assert.equal(bob.status, 0)
@@ -1355,14 +1282,11 @@ describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () =
       secrets: { 'vaultwarden.vercel_collection_id': 'col_vercel' },
     })
     const colMembers = await vercelColAdapter.listAccess(colCtx)
-    assert.deepEqual(
-      colMembers.map((m) => m.email).sort(),
-      [
-        'alice@tum-blockchain.com',
-        'bob@tum-blockchain.com',
-        'it@tum-blockchain.com',
-      ],
-    )
+    assert.deepEqual(colMembers.map((m) => m.email).sort(), [
+      'alice@tum-blockchain.com',
+      'bob@tum-blockchain.com',
+      'it@tum-blockchain.com',
+    ])
 
     // Revoke Alice's Vercel collection -> removes only col_vercel, keeps col_finance + grp_it
     const colRevokeRes = await vercelColAdapter.revokeAccess(
@@ -1378,9 +1302,7 @@ describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () =
     )
     assert.equal(colRevokeRes[0].outcome, 'applied')
     assert.deepEqual(
-      mock.state.members
-        .find((m) => m.id === 'mem_alice')
-        .collections.map((c) => c.id),
+      mock.state.members.find((m) => m.id === 'mem_alice').collections.map((c) => c.id),
       ['col_finance'],
     )
 
@@ -1418,20 +1340,14 @@ describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () =
     assert.match(ambiguousHealth.details ?? '', /vaultwarden\.organization_id/)
 
     // With explicit vaultwarden.organization_id -> skips /api/accounts/profile and succeeds
-    const explicitRequestsBefore = mock.requests.filter(
-      (r) => r.pathname === '/api/accounts/profile',
-    ).length
+    const explicitRequestsBefore = mock.requests.filter((r) => r.pathname === '/api/accounts/profile').length
     const explicitHealth = await adapter.healthCheck(
       createNativeTestContext({
         secrets: { 'vaultwarden.organization_id': NATIVE_ORG_ID },
       }),
     )
     assert.equal(explicitHealth.ok, true)
-    assert.equal(
-      mock.requests.filter((r) => r.pathname === '/api/accounts/profile')
-        .length,
-      explicitRequestsBefore,
-    )
+    assert.equal(mock.requests.filter((r) => r.pathname === '/api/accounts/profile').length, explicitRequestsBefore)
   })
 })
 
@@ -1446,12 +1362,24 @@ describe('Vaultwarden revoke idempotency and cancellation (Step 4)', () => {
     const results = await adapter.revokeAccess(
       [
         { action: 'revoke', identifier: 'never-joined@tum-blockchain.com', currentRole: 'user', reason: 'Offboard' },
-        { action: 'revoke', identifier: 'gone@tum-blockchain.com', externalId: 'mem_deleted', currentRole: 'user', reason: 'Offboard' },
+        {
+          action: 'revoke',
+          identifier: 'gone@tum-blockchain.com',
+          externalId: 'mem_deleted',
+          currentRole: 'user',
+          reason: 'Offboard',
+        },
       ],
       createTestContext(),
     )
-    assert.deepEqual(results.map((r) => r.outcome), ['skipped', 'skipped'])
-    assert.deepEqual(results.map((r) => r.code), ['absent', 'absent'])
+    assert.deepEqual(
+      results.map((r) => r.outcome),
+      ['skipped', 'skipped'],
+    )
+    assert.deepEqual(
+      results.map((r) => r.code),
+      ['absent', 'absent'],
+    )
   })
 
   test('a collection revoke for someone outside the organization is skipped as absent', async () => {
@@ -1512,7 +1440,16 @@ describe('Vaultwarden owner protection on role changes', () => {
     const mock = createStatefulVaultwardenMock({ members: [owner()] })
     const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
     const [result] = await adapter.grantAccess(
-      [{ action: 'update', identifier: 'president@tum-blockchain.com', externalId: 'mem_owner', currentRole: 'admin', desiredRole: 'user', reason: 'Demote' }],
+      [
+        {
+          action: 'update',
+          identifier: 'president@tum-blockchain.com',
+          externalId: 'mem_owner',
+          currentRole: 'admin',
+          desiredRole: 'user',
+          reason: 'Demote',
+        },
+      ],
       createTestContext(),
     )
     assert.equal(result.outcome, 'skipped')
@@ -1528,13 +1465,28 @@ describe('Vaultwarden owner protection on role changes', () => {
     const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
     const results = await adapter.grantAccess(
       [
-        { action: 'update', identifier: 'IT@tum-blockchain.com', currentRole: 'user', desiredRole: 'manager', reason: 'Promote' },
+        {
+          action: 'update',
+          identifier: 'IT@tum-blockchain.com',
+          currentRole: 'user',
+          desiredRole: 'manager',
+          reason: 'Promote',
+        },
         { action: 'grant', identifier: 'president@tum-blockchain.com', desiredRole: 'user', reason: 'Stale grant' },
       ],
       createTestContext(),
     )
-    assert.deepEqual(results.map((r) => [r.outcome, r.code]), [['skipped', 'protected'], ['skipped', 'protected']])
-    assert.deepEqual(mock.state.members.map((m) => m.type), [2, 0])
+    assert.deepEqual(
+      results.map((r) => [r.outcome, r.code]),
+      [
+        ['skipped', 'protected'],
+        ['skipped', 'protected'],
+      ],
+    )
+    assert.deepEqual(
+      mock.state.members.map((m) => m.type),
+      [2, 0],
+    )
     assert.deepEqual(mutations(mock), [])
   })
 
@@ -1542,18 +1494,34 @@ describe('Vaultwarden owner protection on role changes', () => {
     const mock = createStatefulVaultwardenMock({ members: [user()] })
     const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
     const [result] = await adapter.grantAccess(
-      [{ action: 'update', identifier: 'member@tum-blockchain.com', currentRole: 'user', desiredRole: 'manager', reason: 'Promote' }],
+      [
+        {
+          action: 'update',
+          identifier: 'member@tum-blockchain.com',
+          currentRole: 'user',
+          desiredRole: 'manager',
+          reason: 'Promote',
+        },
+      ],
       createTestContext(),
     )
     assert.equal(result.outcome, 'applied')
     assert.equal(mock.state.members[0].type, 3)
   })
 
-  test('grantCollectionAccess refuses to change a protected owner\'s access to the collection', async () => {
+  test("grantCollectionAccess refuses to change a protected owner's access to the collection", async () => {
     const mock = createStatefulVaultwardenMock({ members: [owner()] })
     const [result] = await grantCollectionAccess(
       'col_vercel',
-      [{ action: 'update', identifier: 'president@tum-blockchain.com', currentRole: 'manage', desiredRole: 'read_only', reason: 'Demote' }],
+      [
+        {
+          action: 'update',
+          identifier: 'president@tum-blockchain.com',
+          currentRole: 'manage',
+          desiredRole: 'read_only',
+          reason: 'Demote',
+        },
+      ],
       createTestContext(),
       { fetchFn: mock.fetchFn },
     )

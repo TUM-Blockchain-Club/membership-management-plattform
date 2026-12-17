@@ -1,11 +1,8 @@
 import 'server-only'
 
-import { createSign } from "node:crypto"
+import { createSign } from 'node:crypto'
 
-export type GoogleWorkspaceFetchLike = (
-  input: string,
-  init?: RequestInit,
-) => Promise<Response>
+export type GoogleWorkspaceFetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 export interface GoogleServiceAccountCredentials {
   serviceAccountEmail: string
@@ -24,7 +21,7 @@ export interface GoogleWorkspaceClientOptions {
   pageSize?: number
 }
 
-export type GoogleGroupMemberRole = "MEMBER" | "MANAGER" | "OWNER"
+export type GoogleGroupMemberRole = 'MEMBER' | 'MANAGER' | 'OWNER'
 
 export interface GoogleDirectoryGroup {
   id?: string
@@ -69,15 +66,8 @@ export interface GoogleWorkspaceClient {
   getUser(userKey: string): Promise<GoogleDirectoryUser | null>
   listGroupMembers(groupKey: string): Promise<GoogleDirectoryGroupMember[]>
   /** The live membership, or null when the address is not in the group (HTTP 404). */
-  getGroupMember(
-    groupKey: string,
-    memberKey: string,
-  ): Promise<GoogleDirectoryGroupMember | null>
-  addGroupMember(
-    groupKey: string,
-    email: string,
-    role?: GoogleGroupMemberRole,
-  ): Promise<GoogleDirectoryGroupMember>
+  getGroupMember(groupKey: string, memberKey: string): Promise<GoogleDirectoryGroupMember | null>
+  addGroupMember(groupKey: string, email: string, role?: GoogleGroupMemberRole): Promise<GoogleDirectoryGroupMember>
   updateGroupMember(
     groupKey: string,
     memberKey: string,
@@ -91,29 +81,26 @@ export interface GoogleWorkspaceClient {
   suspendUser(userKey: string): Promise<GoogleDirectoryUser>
 }
 
-export const DEFAULT_GOOGLE_DIRECTORY_API_BASE_URL =
-  "https://admin.googleapis.com/admin/directory/v1"
-export const DEFAULT_GOOGLE_OAUTH_TOKEN_URL =
-  "https://oauth2.googleapis.com/token"
-export const GOOGLE_JWT_BEARER_GRANT_TYPE =
-  "urn:ietf:params:oauth:grant-type:jwt-bearer"
+export const DEFAULT_GOOGLE_DIRECTORY_API_BASE_URL = 'https://admin.googleapis.com/admin/directory/v1'
+export const DEFAULT_GOOGLE_OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token'
+export const GOOGLE_JWT_BEARER_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:jwt-bearer'
 export const DEFAULT_GOOGLE_WORKSPACE_SCOPES = [
-  "https://www.googleapis.com/auth/admin.directory.group.readonly",
-  "https://www.googleapis.com/auth/admin.directory.group.member",
-  "https://www.googleapis.com/auth/admin.directory.user.readonly",
+  'https://www.googleapis.com/auth/admin.directory.group.readonly',
+  'https://www.googleapis.com/auth/admin.directory.group.member',
+  'https://www.googleapis.com/auth/admin.directory.user.readonly',
 ] as const
 /**
  * Changes user accounts. Requested only by the client that suspends an account, so every
  * read keeps the read-only user scope. Must be authorised in domain-wide delegation.
  */
-export const GOOGLE_WORKSPACE_USER_WRITE_SCOPE = "https://www.googleapis.com/auth/admin.directory.user"
+export const GOOGLE_WORKSPACE_USER_WRITE_SCOPE = 'https://www.googleapis.com/auth/admin.directory.user'
 export const DEFAULT_GOOGLE_JWT_TTL_SECONDS = 3600
 
 const DEFAULT_MAX_PAGES = 100
 const DEFAULT_PAGE_SIZE = 200
 const TOKEN_REFRESH_BUFFER_MS = 60_000
 const DEFAULT_TOKEN_LIFETIME_MS = 55 * 60_000
-const USER_AGENT = "tbc-membership-access-provisioning"
+const USER_AGENT = 'tbc-membership-access-provisioning'
 
 export class GoogleWorkspaceApiError extends Error {
   readonly status: number
@@ -129,7 +116,7 @@ export class GoogleWorkspaceApiError extends Error {
     },
   ) {
     super(message)
-    this.name = "GoogleWorkspaceApiError"
+    this.name = 'GoogleWorkspaceApiError'
     this.status = details.status
     this.reason = details.reason
     this.responseBody = details.responseBody
@@ -138,7 +125,7 @@ export class GoogleWorkspaceApiError extends Error {
 }
 
 export function normalizePrivateKeyPem(privateKey: string): string {
-  return privateKey.replace(/\\n/g, "\n").trim()
+  return privateKey.replace(/\\n/g, '\n').trim()
 }
 
 export interface SignGoogleServiceAccountJwtInput {
@@ -151,40 +138,29 @@ export interface SignGoogleServiceAccountJwtInput {
   ttlSeconds?: number
 }
 
-export function signGoogleServiceAccountJwt(
-  input: SignGoogleServiceAccountJwtInput,
-): string {
+export function signGoogleServiceAccountJwt(input: SignGoogleServiceAccountJwtInput): string {
   const serviceAccountEmail = input.serviceAccountEmail.trim()
   if (!serviceAccountEmail) {
-    throw new Error(
-      "Google Service Account email is required to sign a domain-wide delegation JWT.",
-    )
+    throw new Error('Google Service Account email is required to sign a domain-wide delegation JWT.')
   }
 
   const delegatedAdminEmail = input.delegatedAdminEmail.trim()
   if (!delegatedAdminEmail) {
-    throw new Error(
-      "Google delegated admin email (sub) is required to sign a domain-wide delegation JWT.",
-    )
+    throw new Error('Google delegated admin email (sub) is required to sign a domain-wide delegation JWT.')
   }
 
   const normalizedKey = normalizePrivateKeyPem(input.privateKey)
   if (!normalizedKey) {
-    throw new Error(
-      "Google Service Account private key is required to sign a domain-wide delegation JWT.",
-    )
+    throw new Error('Google Service Account private key is required to sign a domain-wide delegation JWT.')
   }
 
-  const scopes =
-    input.scopes && input.scopes.length > 0
-      ? input.scopes
-      : DEFAULT_GOOGLE_WORKSPACE_SCOPES
+  const scopes = input.scopes && input.scopes.length > 0 ? input.scopes : DEFAULT_GOOGLE_WORKSPACE_SCOPES
   const scopeStr = scopes
     .map((scope) => scope.trim())
     .filter(Boolean)
-    .join(" ")
+    .join(' ')
   if (!scopeStr) {
-    throw new Error("At least one Google OAuth scope is required.")
+    throw new Error('At least one Google OAuth scope is required.')
   }
 
   const audience = (input.tokenUrl ?? DEFAULT_GOOGLE_OAUTH_TOKEN_URL).trim()
@@ -193,10 +169,7 @@ export function signGoogleServiceAccountJwt(
   const iat = Math.floor(nowMs / 1000)
   const exp = iat + ttlSeconds
 
-  const encodedHeader = Buffer.from(
-    JSON.stringify({ alg: "RS256", typ: "JWT" }),
-    "utf8",
-  ).toString("base64url")
+  const encodedHeader = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' }), 'utf8').toString('base64url')
   const encodedPayload = Buffer.from(
     JSON.stringify({
       iss: serviceAccountEmail,
@@ -206,14 +179,14 @@ export function signGoogleServiceAccountJwt(
       iat,
       exp,
     }),
-    "utf8",
-  ).toString("base64url")
+    'utf8',
+  ).toString('base64url')
 
   const signingInput = `${encodedHeader}.${encodedPayload}`
-  const signer = createSign("RSA-SHA256")
+  const signer = createSign('RSA-SHA256')
   signer.update(signingInput)
   signer.end()
-  const signature = signer.sign(normalizedKey, "base64url")
+  const signature = signer.sign(normalizedKey, 'base64url')
 
   return `${signingInput}.${signature}`
 }
@@ -222,14 +195,11 @@ async function readResponseTextSafe(response: Response): Promise<string> {
   try {
     return await response.text()
   } catch {
-    return ""
+    return ''
   }
 }
 
-function parseGoogleErrorBody(
-  bodyText: string,
-  fallback: string,
-): { message: string; reason?: string } {
+function parseGoogleErrorBody(bodyText: string, fallback: string): { message: string; reason?: string } {
   const trimmed = bodyText.trim()
   if (!trimmed) {
     return { message: fallback }
@@ -247,33 +217,28 @@ function parseGoogleErrorBody(
       message?: unknown
     }
 
-    if (parsed.error && typeof parsed.error === "object") {
-      const firstError = Array.isArray(parsed.error.errors)
-        ? parsed.error.errors[0]
-        : undefined
+    if (parsed.error && typeof parsed.error === 'object') {
+      const firstError = Array.isArray(parsed.error.errors) ? parsed.error.errors[0] : undefined
       const reason =
-        typeof firstError?.reason === "string" && firstError.reason.trim()
-          ? firstError.reason.trim()
-          : undefined
+        typeof firstError?.reason === 'string' && firstError.reason.trim() ? firstError.reason.trim() : undefined
       const message =
-        typeof parsed.error.message === "string" && parsed.error.message.trim()
+        typeof parsed.error.message === 'string' && parsed.error.message.trim()
           ? parsed.error.message.trim()
-          : typeof firstError?.message === "string" && firstError.message.trim()
+          : typeof firstError?.message === 'string' && firstError.message.trim()
             ? firstError.message.trim()
             : fallback
       return { message, reason }
     }
 
-    if (typeof parsed.error === "string" && parsed.error.trim()) {
+    if (typeof parsed.error === 'string' && parsed.error.trim()) {
       const desc =
-        typeof parsed.error_description === "string" &&
-        parsed.error_description.trim()
+        typeof parsed.error_description === 'string' && parsed.error_description.trim()
           ? `${parsed.error.trim()}: ${parsed.error_description.trim()}`
           : parsed.error.trim()
       return { message: desc, reason: parsed.error.trim() }
     }
 
-    if (typeof parsed.message === "string" && parsed.message.trim()) {
+    if (typeof parsed.message === 'string' && parsed.message.trim()) {
       return { message: parsed.message.trim() }
     }
   } catch {
@@ -289,10 +254,7 @@ function buildGoogleApiError(
   response: Response,
   bodyText: string,
 ): GoogleWorkspaceApiError {
-  const { message, reason } = parseGoogleErrorBody(
-    bodyText,
-    response.statusText || `HTTP ${response.status}`,
-  )
+  const { message, reason } = parseGoogleErrorBody(bodyText, response.statusText || `HTTP ${response.status}`)
   return new GoogleWorkspaceApiError(
     `Google Workspace API ${method} ${url} failed with HTTP ${response.status}: ${message}`,
     {
@@ -307,14 +269,9 @@ export function createGoogleWorkspaceClient(
   credentials: GoogleServiceAccountCredentials,
   options: GoogleWorkspaceClientOptions = {},
 ): GoogleWorkspaceClient {
-  const fetchFn: GoogleWorkspaceFetchLike =
-    options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
-  const directoryApiBaseUrl = (
-    options.directoryApiBaseUrl ?? DEFAULT_GOOGLE_DIRECTORY_API_BASE_URL
-  ).replace(/\/+$/, "")
-  const tokenUrl = (
-    options.tokenUrl ?? DEFAULT_GOOGLE_OAUTH_TOKEN_URL
-  ).trim()
+  const fetchFn: GoogleWorkspaceFetchLike = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
+  const directoryApiBaseUrl = (options.directoryApiBaseUrl ?? DEFAULT_GOOGLE_DIRECTORY_API_BASE_URL).replace(/\/+$/, '')
+  const tokenUrl = (options.tokenUrl ?? DEFAULT_GOOGLE_OAUTH_TOKEN_URL).trim()
   const scopes = options.scopes ?? DEFAULT_GOOGLE_WORKSPACE_SCOPES
   const now = options.now ?? (() => Date.now())
   const jwtTtlSeconds = options.jwtTtlSeconds ?? DEFAULT_GOOGLE_JWT_TTL_SECONDS
@@ -330,10 +287,7 @@ export function createGoogleWorkspaceClient(
 
   const getAccessToken = async (): Promise<GoogleAccessToken> => {
     const currentMs = now()
-    if (
-      cachedToken &&
-      cachedToken.expiresAtMs - TOKEN_REFRESH_BUFFER_MS > currentMs
-    ) {
+    if (cachedToken && cachedToken.expiresAtMs - TOKEN_REFRESH_BUFFER_MS > currentMs) {
       return {
         accessToken: cachedToken.accessToken,
         expiresAt: cachedToken.expiresAt,
@@ -361,18 +315,18 @@ export function createGoogleWorkspaceClient(
       }).toString()
 
       const response = await fetchFn(tokenUrl, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Accept: "application/json",
-          "User-Agent": USER_AGENT,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json',
+          'User-Agent': USER_AGENT,
         },
         body: formBody,
       })
 
       if (!response.ok) {
         const bodyText = await readResponseTextSafe(response)
-        throw buildGoogleApiError("POST", tokenUrl, response, bodyText)
+        throw buildGoogleApiError('POST', tokenUrl, response, bodyText)
       }
 
       const data = (await response.json()) as {
@@ -380,16 +334,12 @@ export function createGoogleWorkspaceClient(
         expires_in?: unknown
       }
 
-      if (typeof data.access_token !== "string" || !data.access_token.trim()) {
-        throw new Error(
-          "Google OAuth token response did not include a valid access_token.",
-        )
+      if (typeof data.access_token !== 'string' || !data.access_token.trim()) {
+        throw new Error('Google OAuth token response did not include a valid access_token.')
       }
 
       const expiresInSeconds =
-        typeof data.expires_in === "number" &&
-        Number.isFinite(data.expires_in) &&
-        data.expires_in > 0
+        typeof data.expires_in === 'number' && Number.isFinite(data.expires_in) && data.expires_in > 0
           ? data.expires_in
           : DEFAULT_TOKEN_LIFETIME_MS / 1000
       const expiresAtMs = now() + expiresInSeconds * 1000
@@ -414,20 +364,16 @@ export function createGoogleWorkspaceClient(
     }
   }
 
-  const requestWithToken = async (
-    method: string,
-    url: string,
-    body?: unknown,
-  ): Promise<Response> => {
+  const requestWithToken = async (method: string, url: string, body?: unknown): Promise<Response> => {
     const { accessToken } = await getAccessToken()
     const hasBody = body !== undefined
     const response = await fetchFn(url, {
       method,
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        Accept: "application/json",
-        "User-Agent": USER_AGENT,
-        ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        Accept: 'application/json',
+        'User-Agent': USER_AGENT,
+        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       },
       ...(hasBody ? { body: JSON.stringify(body) } : {}),
     })
@@ -446,7 +392,7 @@ export function createGoogleWorkspaceClient(
     async getGroup(groupKey: string): Promise<GoogleDirectoryGroup> {
       const encodedGroup = encodeURIComponent(groupKey.trim().toLowerCase())
       const url = `${directoryApiBaseUrl}/groups/${encodedGroup}`
-      const response = await requestWithToken("GET", url)
+      const response = await requestWithToken('GET', url)
       return (await response.json()) as GoogleDirectoryGroup
     },
 
@@ -456,16 +402,18 @@ export function createGoogleWorkspaceClient(
       let pageCount = 0
       do {
         if (pageCount >= maxPages) {
-          throw new Error(`Google Directory pagination exceeded maximum page limit (${maxPages}) for groups of "${domain}"`)
+          throw new Error(
+            `Google Directory pagination exceeded maximum page limit (${maxPages}) for groups of "${domain}"`,
+          )
         }
         pageCount += 1
         const params = new URLSearchParams({ domain: domain.trim().toLowerCase(), maxResults: String(pageSize) })
-        if (pageToken) params.set("pageToken", pageToken)
-        const response = await requestWithToken("GET", `${directoryApiBaseUrl}/groups?${params.toString()}`)
+        if (pageToken) params.set('pageToken', pageToken)
+        const response = await requestWithToken('GET', `${directoryApiBaseUrl}/groups?${params.toString()}`)
         const payload = (await response.json()) as { groups?: unknown; nextPageToken?: unknown }
         if (Array.isArray(payload.groups)) groups.push(...(payload.groups as GoogleDirectoryGroup[]))
         pageToken =
-          typeof payload.nextPageToken === "string" && payload.nextPageToken.trim()
+          typeof payload.nextPageToken === 'string' && payload.nextPageToken.trim()
             ? payload.nextPageToken.trim()
             : undefined
       } while (pageToken)
@@ -478,20 +426,22 @@ export function createGoogleWorkspaceClient(
       let pageCount = 0
       do {
         if (pageCount >= maxPages) {
-          throw new Error(`Google Directory pagination exceeded maximum page limit (${maxPages}) for users of "${domain}"`)
+          throw new Error(
+            `Google Directory pagination exceeded maximum page limit (${maxPages}) for users of "${domain}"`,
+          )
         }
         pageCount += 1
         const params = new URLSearchParams({
           domain: domain.trim().toLowerCase(),
           maxResults: String(pageSize),
-          fields: "users(primaryEmail,suspended,isAdmin,isDelegatedAdmin),nextPageToken",
+          fields: 'users(primaryEmail,suspended,isAdmin,isDelegatedAdmin),nextPageToken',
         })
-        if (pageToken) params.set("pageToken", pageToken)
-        const response = await requestWithToken("GET", `${directoryApiBaseUrl}/users?${params.toString()}`)
+        if (pageToken) params.set('pageToken', pageToken)
+        const response = await requestWithToken('GET', `${directoryApiBaseUrl}/users?${params.toString()}`)
         const payload = (await response.json()) as { users?: unknown; nextPageToken?: unknown }
         if (Array.isArray(payload.users)) users.push(...(payload.users as GoogleDirectoryUser[]))
         pageToken =
-          typeof payload.nextPageToken === "string" && payload.nextPageToken.trim()
+          typeof payload.nextPageToken === 'string' && payload.nextPageToken.trim()
             ? payload.nextPageToken.trim()
             : undefined
       } while (pageToken)
@@ -501,7 +451,7 @@ export function createGoogleWorkspaceClient(
     async getUser(userKey: string): Promise<GoogleDirectoryUser | null> {
       const url = `${directoryApiBaseUrl}/users/${encodeURIComponent(userKey.trim().toLowerCase())}`
       try {
-        const response = await requestWithToken("GET", url)
+        const response = await requestWithToken('GET', url)
         return (await response.json()) as GoogleDirectoryUser
       } catch (err) {
         if (err instanceof GoogleWorkspaceApiError && err.status === 404) return null
@@ -509,9 +459,7 @@ export function createGoogleWorkspaceClient(
       }
     },
 
-    async listGroupMembers(
-      groupKey: string,
-    ): Promise<GoogleDirectoryGroupMember[]> {
+    async listGroupMembers(groupKey: string): Promise<GoogleDirectoryGroupMember[]> {
       const encodedGroup = encodeURIComponent(groupKey.trim().toLowerCase())
       const members: GoogleDirectoryGroupMember[] = []
       let pageToken: string | undefined
@@ -529,11 +477,11 @@ export function createGoogleWorkspaceClient(
           maxResults: String(pageSize),
         })
         if (pageToken) {
-          params.set("pageToken", pageToken)
+          params.set('pageToken', pageToken)
         }
 
         const url = `${directoryApiBaseUrl}/groups/${encodedGroup}/members?${params.toString()}`
-        const response = await requestWithToken("GET", url)
+        const response = await requestWithToken('GET', url)
         const payload = (await response.json()) as {
           members?: unknown
           nextPageToken?: unknown
@@ -544,8 +492,7 @@ export function createGoogleWorkspaceClient(
         }
 
         pageToken =
-          typeof payload.nextPageToken === "string" &&
-          payload.nextPageToken.trim()
+          typeof payload.nextPageToken === 'string' && payload.nextPageToken.trim()
             ? payload.nextPageToken.trim()
             : undefined
       } while (pageToken)
@@ -556,11 +503,11 @@ export function createGoogleWorkspaceClient(
     async addGroupMember(
       groupKey: string,
       email: string,
-      role: GoogleGroupMemberRole = "MEMBER",
+      role: GoogleGroupMemberRole = 'MEMBER',
     ): Promise<GoogleDirectoryGroupMember> {
       const encodedGroup = encodeURIComponent(groupKey.trim().toLowerCase())
       const url = `${directoryApiBaseUrl}/groups/${encodedGroup}/members`
-      const response = await requestWithToken("POST", url, {
+      const response = await requestWithToken('POST', url, {
         email: email.trim().toLowerCase(),
         role,
       })
@@ -575,24 +522,21 @@ export function createGoogleWorkspaceClient(
       const encodedGroup = encodeURIComponent(groupKey.trim().toLowerCase())
       const encodedMember = encodeURIComponent(memberKey.trim().toLowerCase())
       const url = `${directoryApiBaseUrl}/groups/${encodedGroup}/members/${encodedMember}`
-      const response = await requestWithToken("PUT", url, { role })
+      const response = await requestWithToken('PUT', url, { role })
       return (await response.json()) as GoogleDirectoryGroupMember
     },
 
-    async getGroupMember(
-      groupKey: string,
-      memberKey: string,
-    ): Promise<GoogleDirectoryGroupMember | null> {
+    async getGroupMember(groupKey: string, memberKey: string): Promise<GoogleDirectoryGroupMember | null> {
       const encodedGroup = encodeURIComponent(groupKey.trim().toLowerCase())
       const encodedMember = encodeURIComponent(memberKey.trim().toLowerCase())
       const url = `${directoryApiBaseUrl}/groups/${encodedGroup}/members/${encodedMember}`
       try {
-        const response = await requestWithToken("GET", url)
+        const response = await requestWithToken('GET', url)
         return (await response.json()) as GoogleDirectoryGroupMember
       } catch (err) {
         if (
           err instanceof GoogleWorkspaceApiError &&
-          (err.status === 404 || err.reason?.toLowerCase() === "notfound")
+          (err.status === 404 || err.reason?.toLowerCase() === 'notfound')
         ) {
           return null
         }
@@ -600,19 +544,16 @@ export function createGoogleWorkspaceClient(
       }
     },
 
-    async removeGroupMember(
-      groupKey: string,
-      memberKey: string,
-    ): Promise<void> {
+    async removeGroupMember(groupKey: string, memberKey: string): Promise<void> {
       const encodedGroup = encodeURIComponent(groupKey.trim().toLowerCase())
       const encodedMember = encodeURIComponent(memberKey.trim().toLowerCase())
       const url = `${directoryApiBaseUrl}/groups/${encodedGroup}/members/${encodedMember}`
-      await requestWithToken("DELETE", url)
+      await requestWithToken('DELETE', url)
     },
 
     async suspendUser(userKey: string): Promise<GoogleDirectoryUser> {
       const url = `${directoryApiBaseUrl}/users/${encodeURIComponent(userKey.trim().toLowerCase())}`
-      const response = await requestWithToken("PATCH", url, { suspended: true })
+      const response = await requestWithToken('PATCH', url, { suspended: true })
       return (await response.json()) as GoogleDirectoryUser
     },
   }

@@ -1,5 +1,10 @@
 import 'server-only'
-import { PLATFORMS, type AccessConnections, type AccessOverviewResult, type CheckedPlatformId } from '@/lib/accessOverview'
+import {
+  PLATFORMS,
+  type AccessConnections,
+  type AccessOverviewResult,
+  type CheckedPlatformId,
+} from '@/lib/accessOverview'
 import {
   createInMemorySecretProvider,
   createSupabaseVaultSecretProvider,
@@ -20,7 +25,12 @@ import { getRequestMember } from '@/lib/server/requestMember'
 export const OVERVIEW_MEMBER_COLUMNS = 'id, Name, Status, Role, Department, "TBC Email", "University Email", GitHub'
 
 export class AccessOverviewError extends Error {
-  constructor(message: string, public status: number) { super(message) }
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message)
+  }
 }
 
 /**
@@ -87,7 +97,9 @@ async function cachedCheck<T>(
   // Shared while in flight, so two tabs opening at once start one scan.
   const result = run()
   checkCache.set(key, { expiresAt: Date.now() + ACCESS_CHECK_CACHE_MS, result })
-  const forget = () => { if (checkCache.get(key)?.result === result) checkCache.delete(key) }
+  const forget = () => {
+    if (checkCache.get(key)?.result === result) checkCache.delete(key)
+  }
   try {
     const value = await result
     if (!keep(value)) forget()
@@ -115,21 +127,26 @@ export async function loadPlatformAccess(
   if (!vault) return { status: 'not_connected' }
 
   // Only a completed comparison is kept; a failure or missing credentials are checked again.
-  return cachedCheck(`platform:${platform}`, refresh, async () => {
-    const [members, state] = await Promise.all([
-      client.from('members_main').select(OVERVIEW_MEMBER_COLUMNS),
-      loadDesiredAccessState(client as unknown as SupabaseRulesClient, platform),
-    ])
-    if (members.error) throw new Error('Could not load members.')
+  return cachedCheck(
+    `platform:${platform}`,
+    refresh,
+    async () => {
+      const [members, state] = await Promise.all([
+        client.from('members_main').select(OVERVIEW_MEMBER_COLUMNS),
+        loadDesiredAccessState(client as unknown as SupabaseRulesClient, platform),
+      ])
+      if (members.error) throw new Error('Could not load members.')
 
-    return checkPlatformAccess({
-      adapter: defaultAdapterRegistry.require(platform),
-      secrets: createVaultSecrets(vault),
-      members: (members.data ?? []) as unknown as OverviewMember[],
-      state,
-      onError: logCheckError,
-    })
-  }, (result) => result.status === 'checked')
+      return checkPlatformAccess({
+        adapter: defaultAdapterRegistry.require(platform),
+        secrets: createVaultSecrets(vault),
+        members: (members.data ?? []) as unknown as OverviewMember[],
+        state,
+        onError: logCheckError,
+      })
+    },
+    (result) => result.status === 'checked',
+  )
 }
 
 export async function loadAccessConnections({ refresh = false }: LoadOptions = {}): Promise<AccessConnections> {
@@ -138,11 +155,25 @@ export async function loadAccessConnections({ refresh = false }: LoadOptions = {
   const secrets = vault ? createVaultSecrets(vault) : createInMemorySecretProvider()
 
   // Kept only when every platform answered, so a failed connection is retried on the next open.
-  return cachedCheck('connections', refresh, async () => {
-    const statuses = await Promise.all(PLATFORMS.map(async ({ id }) => [
-      id,
-      await checkPlatformConnection({ adapter: defaultAdapterRegistry.require(id), secrets, onError: logCheckError }),
-    ]))
-    return { checkedAt: new Date().toISOString(), statuses: Object.fromEntries(statuses) as AccessConnections['statuses'] }
-  }, (result) => !Object.values(result.statuses).includes('failed'))
+  return cachedCheck(
+    'connections',
+    refresh,
+    async () => {
+      const statuses = await Promise.all(
+        PLATFORMS.map(async ({ id }) => [
+          id,
+          await checkPlatformConnection({
+            adapter: defaultAdapterRegistry.require(id),
+            secrets,
+            onError: logCheckError,
+          }),
+        ]),
+      )
+      return {
+        checkedAt: new Date().toISOString(),
+        statuses: Object.fromEntries(statuses) as AccessConnections['statuses'],
+      }
+    },
+    (result) => !Object.values(result.statuses).includes('failed'),
+  )
 }

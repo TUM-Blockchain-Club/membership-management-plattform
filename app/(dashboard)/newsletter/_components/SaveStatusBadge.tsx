@@ -1,21 +1,12 @@
 'use client'
 
-import {
-CheckCircle2Icon
-} from 'lucide-react'
+import { CheckCircle2Icon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Spinner } from '@/components/ui/spinner'
 import 'grapesjs/dist/css/grapes.min.css'
 import './grapesDark.css'
 
-
-export function SaveStatusBadge({
-  dirty,
-  status,
-}: {
-  dirty: boolean
-  status: 'idle' | 'saving' | 'saved' | 'error'
-}) {
+export function SaveStatusBadge({ dirty, status }: { dirty: boolean; status: 'idle' | 'saving' | 'saved' | 'error' }) {
   if (status === 'saving') {
     return (
       <Badge variant="secondary">

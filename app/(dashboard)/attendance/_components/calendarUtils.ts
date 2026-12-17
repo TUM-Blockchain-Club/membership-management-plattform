@@ -28,8 +28,7 @@ export const weekDays = (anchor: Date): Date[] => {
 export const formatWeekRange = (anchor: Date): string => {
   const start = startOfWeek(anchor)
   const end = addDays(start, 6)
-  const fmtMonth = (d: Date) =>
-    d.toLocaleString('en-US', { month: 'short' })
+  const fmtMonth = (d: Date) => d.toLocaleString('en-US', { month: 'short' })
   if (start.getMonth() === end.getMonth()) {
     return `${fmtMonth(start)} ${start.getDate()} – ${end.getDate()}, ${end.getFullYear()}`
   }
@@ -40,9 +39,7 @@ export const formatDayHeader = (date: Date): string =>
   `${date.toLocaleString('en-US', { weekday: 'short' })} ${date.getDate()}`
 
 export const isSameDay = (a: Date, b: Date): boolean =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate()
+  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 
 export const formatHourMinute = (value: string | null): string => {
   if (!value) return ''

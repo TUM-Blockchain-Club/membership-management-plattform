@@ -13,7 +13,9 @@ TUM Blockchain Club e.V. · Arcisstraße 21, 80333 Munich, Germany<br/>
 </p>
 </td></tr>`
 
-const shell = (inner: string) => `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#050509;margin:0;padding:0;width:100%;">
+const shell = (
+  inner: string,
+) => `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#050509;margin:0;padding:0;width:100%;">
 <tr><td align="center" style="padding:24px 12px;">
 <table cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;max-width:600px;">
 ${inner}

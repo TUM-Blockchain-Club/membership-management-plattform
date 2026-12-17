@@ -1,25 +1,12 @@
 import 'server-only'
 
+export type VaultwardenFetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
-export type VaultwardenFetchLike = (
-  input: string,
-  init?: RequestInit,
-) => Promise<Response>
+export type VaultwardenApiMode = 'native' | 'public'
 
-export type VaultwardenApiMode = "native" | "public"
+export type VaultwardenMemberRole = 'owner' | 'admin' | 'user' | 'manager' | 'custom'
 
-export type VaultwardenMemberRole =
-  | "owner"
-  | "admin"
-  | "user"
-  | "manager"
-  | "custom"
-
-export type VaultwardenCollectionRole =
-  | "member"
-  | "read_only"
-  | "manage"
-  | "owner"
+export type VaultwardenCollectionRole = 'member' | 'read_only' | 'manage' | 'owner'
 
 export interface VaultwardenCollectionAssignment {
   id: string

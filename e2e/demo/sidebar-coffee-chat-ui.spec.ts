@@ -66,7 +66,7 @@ function trackApiWrites(page: Page) {
 
 async function clearInterests(page: Page) {
   const choices = page.locator('[data-slot="questionnaire-choice"]:visible')
-  for (let index = 0; index < await choices.count(); index += 1) {
+  for (let index = 0; index < (await choices.count()); index += 1) {
     const choice = choices.nth(index)
     const input = choice.locator('input[type="checkbox"], input[type="radio"]').first()
     if ((await input.count()) && (await input.isChecked())) await choice.click()
@@ -96,9 +96,11 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
         document.documentElement.style.setProperty('--sidebar-border', 'initial')
       })
       await expect
-        .poll(() => page.locator('[data-slot="sidebar-container"]').evaluate(
-          (element) => getComputedStyle(element).borderRightColor,
-        ))
+        .poll(() =>
+          page
+            .locator('[data-slot="sidebar-container"]')
+            .evaluate((element) => getComputedStyle(element).borderRightColor),
+        )
         .toBe('rgba(255, 255, 255, 0.08)')
       await expect
         .poll(() => coffeeChatCard.evaluate((element) => getComputedStyle(element).boxShadow))
@@ -117,7 +119,9 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
     expect(apiWrites).toEqual([])
   })
 
-  test('desktop sidebar navigates Coffee Chat routes and collapses without losing active state', async ({ page }, testInfo) => {
+  test('desktop sidebar navigates Coffee Chat routes and collapses without losing active state', async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Desktop sidebar contract')
 
     const apiWrites = trackApiWrites(page)
@@ -144,11 +148,15 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
     await expect(nav).toHaveAttribute('data-state', 'expanded')
 
     await expect(coffeeNavigation(page).getByRole('link', { name: /Preferences/i })).toBeVisible()
-    await coffeeNavigation(page).getByRole('link', { name: /Preferences/i }).click()
+    await coffeeNavigation(page)
+      .getByRole('link', { name: /Preferences/i })
+      .click()
     await expect(page).toHaveURL(/\/coffee-chats\/setup$/)
     await expect(dashboardItem(page, /Coffee Chats/i)).toHaveAttribute('aria-current', 'page')
 
-    await coffeeNavigation(page).getByRole('link', { name: /Gallery/i }).click()
+    await coffeeNavigation(page)
+      .getByRole('link', { name: /Gallery/i })
+      .click()
     await expect(page).toHaveURL(/\/coffee-chats\/gallery$/)
     await expect(dashboardItem(page, /Coffee Chats/i)).toHaveAttribute('aria-current', 'page')
     expect(apiWrites).toEqual([])
@@ -225,7 +233,7 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
     await expect(page.getByLabel(/Search members/i)).toBeVisible()
 
     const exclusionChoices = page.locator('[data-slot="questionnaire-choice"]:visible')
-    for (let index = 0; index < await exclusionChoices.count(); index += 1) {
+    for (let index = 0; index < (await exclusionChoices.count()); index += 1) {
       const choice = exclusionChoices.nth(index)
       const checkbox = choice.locator('input[type="checkbox"]').first()
       if ((await checkbox.count()) && (await checkbox.isChecked())) await choice.click()
@@ -237,7 +245,9 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
     await expect(page.getByText(/matching preferences saved/i)).toBeVisible()
   })
 
-  test('questionnaire preserves values across Back and filtered exclusions before one final save', async ({ page }, testInfo) => {
+  test('questionnaire preserves values across Back and filtered exclusions before one final save', async ({
+    page,
+  }, testInfo) => {
     const apiWrites = trackApiWrites(page)
     await openDemoPage(page, '/coffee-chats/setup')
     await expect(page.locator('[data-slot="questionnaire-choice"]:visible').first()).toBeVisible()
@@ -257,11 +267,16 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
     await nextButton(page).click()
 
     const search = await fillField(page, /Search members/i, 'Alex')
-    const alex = page.locator('[data-slot="questionnaire-choice"]:visible').filter({ hasText: /Alex Morgan/i }).first()
+    const alex = page
+      .locator('[data-slot="questionnaire-choice"]:visible')
+      .filter({ hasText: /Alex Morgan/i })
+      .first()
     await expect(alex).toBeVisible()
     await alex.click()
     await search.fill('Mina')
-    await expect(page.locator('[data-slot="questionnaire-choice"]:visible').filter({ hasText: /Alex Morgan/i })).toHaveCount(0)
+    await expect(
+      page.locator('[data-slot="questionnaire-choice"]:visible').filter({ hasText: /Alex Morgan/i }),
+    ).toHaveCount(0)
     await search.fill('')
     await expect(alex.locator('input[type="checkbox"]')).toBeChecked()
 
@@ -273,7 +288,12 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
 
     await nextButton(page).click()
     await expect(page.getByLabel(/Search members/i)).toBeVisible()
-    await expect(page.locator('[data-slot="questionnaire-choice"]:visible').filter({ hasText: /Alex Morgan/i }).locator('input[type="checkbox"]')).toBeChecked()
+    await expect(
+      page
+        .locator('[data-slot="questionnaire-choice"]:visible')
+        .filter({ hasText: /Alex Morgan/i })
+        .locator('input[type="checkbox"]'),
+    ).toBeChecked()
 
     await backButton(page).click()
     await backButton(page).click()
@@ -287,6 +307,5 @@ test.describe('synthetic Coffee Chats sidebar and questionnaire', () => {
     await expect(page.getByText(/matching preferences saved/i)).toBeVisible()
     await expect(save).toHaveCount(1)
     expect(apiWrites).toEqual([])
-
   })
 })

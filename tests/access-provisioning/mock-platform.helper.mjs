@@ -64,7 +64,13 @@ export function mockPlatform({
     async dryRunDiff(desired, ctx) {
       assert.equal(ctx.dryRun, true, 'plans read only')
       state.reads += 1
-      return computeAccessDiff({ adapterId: id, identityKey, desired, actual: await adapter.listAccess(), manualOnly: mode === 'manual' })
+      return computeAccessDiff({
+        adapterId: id,
+        identityKey,
+        desired,
+        actual: await adapter.listAccess(),
+        manualOnly: mode === 'manual',
+      })
     },
     async grantAccess(items, ctx) {
       assert.notEqual(ctx.dryRun, true)

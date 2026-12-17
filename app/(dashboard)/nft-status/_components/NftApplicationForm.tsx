@@ -6,7 +6,15 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -41,7 +49,9 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
     <form className="@container flex flex-col gap-5" onSubmit={handleSubmit}>
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="displayName" className="text-white">Display Name</FieldLabel>
+          <FieldLabel htmlFor="displayName" className="text-white">
+            Display Name
+          </FieldLabel>
           <Input
             id="displayName"
             type="text"
@@ -63,7 +73,9 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="batch" className="text-white">Batch</FieldLabel>
+          <FieldLabel htmlFor="batch" className="text-white">
+            Batch
+          </FieldLabel>
           <Input
             id="batch"
             type="text"
@@ -80,38 +92,50 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
       </FieldGroup>
 
       {/* A minted NFT keeps its owner; wallet changes go through claim/recovery. */}
-      {!hasMintedNft && <FieldSet>
-        <FieldLegend className="text-white">Where should we mint your NFT?</FieldLegend>
-        <FieldDescription className="text-white/55">
-          Choose the TBC club wallet or your own Solana wallet. The club pays the minting costs.
-        </FieldDescription>
-        <ToggleGroup
-          type="single"
-          value={mintDestination}
-          onValueChange={(value) => {
-            if (value === 'club' || value === 'member') setMintDestination(value)
-          }}
-          variant="outline"
-          className="grid w-full grid-cols-1 @sm:grid-cols-2"
-          disabled={saving}
-          aria-label="NFT mint destination"
-        >
-          <ToggleGroupItem value="club" className="w-full" aria-label="Mint to the TBC club wallet">
-            <Building2Icon data-icon="inline-start" aria-hidden="true" />
-            TBC Club Wallet
-            <CheckIcon data-icon="inline-end" aria-hidden="true" className="hidden group-data-[state=on]/toggle:block" />
-          </ToggleGroupItem>
-          <ToggleGroupItem value="member" className="w-full" aria-label="Mint to my Solana wallet">
-            <WalletIcon data-icon="inline-start" aria-hidden="true" />
-            My Solana Wallet
-            <CheckIcon data-icon="inline-end" aria-hidden="true" className="hidden group-data-[state=on]/toggle:block" />
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </FieldSet>}
+      {!hasMintedNft && (
+        <FieldSet>
+          <FieldLegend className="text-white">Where should we mint your NFT?</FieldLegend>
+          <FieldDescription className="text-white/55">
+            Choose the TBC club wallet or your own Solana wallet. The club pays the minting costs.
+          </FieldDescription>
+          <ToggleGroup
+            type="single"
+            value={mintDestination}
+            onValueChange={(value) => {
+              if (value === 'club' || value === 'member') setMintDestination(value)
+            }}
+            variant="outline"
+            className="grid w-full grid-cols-1 @sm:grid-cols-2"
+            disabled={saving}
+            aria-label="NFT mint destination"
+          >
+            <ToggleGroupItem value="club" className="w-full" aria-label="Mint to the TBC club wallet">
+              <Building2Icon data-icon="inline-start" aria-hidden="true" />
+              TBC Club Wallet
+              <CheckIcon
+                data-icon="inline-end"
+                aria-hidden="true"
+                className="hidden group-data-[state=on]/toggle:block"
+              />
+            </ToggleGroupItem>
+            <ToggleGroupItem value="member" className="w-full" aria-label="Mint to my Solana wallet">
+              <WalletIcon data-icon="inline-start" aria-hidden="true" />
+              My Solana Wallet
+              <CheckIcon
+                data-icon="inline-end"
+                aria-hidden="true"
+                className="hidden group-data-[state=on]/toggle:block"
+              />
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </FieldSet>
+      )}
 
       {!hasMintedNft && mintDestination === 'member' && (
         <Field>
-          <FieldLabel htmlFor="requested-wallet-address" className="text-white">Solana Wallet Address</FieldLabel>
+          <FieldLabel htmlFor="requested-wallet-address" className="text-white">
+            Solana Wallet Address
+          </FieldLabel>
           <Input
             id="requested-wallet-address"
             name="requestedWalletAddress"
@@ -133,7 +157,9 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
       <NftGenerationKit copiedPrompt={copiedPrompt} handleCopyPrompt={handleCopyPrompt} />
 
       <Field>
-        <FieldLabel htmlFor="nft-picture-upload" className="text-white">Upload Picture</FieldLabel>
+        <FieldLabel htmlFor="nft-picture-upload" className="text-white">
+          Upload Picture
+        </FieldLabel>
         <label
           htmlFor="nft-picture-upload"
           className="flex h-14 w-full cursor-pointer items-center rounded-xl border border-dashed border-white/15 bg-black/30 px-4 text-sm text-white/80 transition hover:border-cyan-400/40 hover:bg-black/40"
@@ -158,7 +184,9 @@ export function NftApplicationForm({ state }: NftStatusSectionsProps) {
       </Field>
 
       <Field>
-        <FieldLabel htmlFor="funFacts" className="text-white">Member Flex</FieldLabel>
+        <FieldLabel htmlFor="funFacts" className="text-white">
+          Member Flex
+        </FieldLabel>
         <Textarea
           id="funFacts"
           name="funFacts"
@@ -197,18 +225,27 @@ function NftGenerationKit({
       <CardHeader>
         <CardTitle className="text-lg font-semibold text-blue-300">Nano Banana Generation Kit</CardTitle>
         <CardDescription className="text-gray-300">
-          Want your NFT to match the club&apos;s high-fashion aesthetic? Download these assets and upload them to the AI as style references.
+          Want your NFT to match the club&apos;s high-fashion aesthetic? Download these assets and upload them to the AI
+          as style references.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 @sm:flex-row">
-          <Button asChild variant="outline" className="flex-1 border-gray-600 bg-gray-800 text-gray-200 hover:bg-gray-700 hover:text-white">
+          <Button
+            asChild
+            variant="outline"
+            className="flex-1 border-gray-600 bg-gray-800 text-gray-200 hover:bg-gray-700 hover:text-white"
+          >
             <a href="/images/brand/tbc-logo.png" download="TBC_Logo.png">
               <FileImageIcon data-icon="inline-start" />
               Download TBC Logo
             </a>
           </Button>
-          <Button asChild variant="outline" className="flex-1 border-gray-600 bg-gray-800 text-gray-200 hover:bg-gray-700 hover:text-white">
+          <Button
+            asChild
+            variant="outline"
+            className="flex-1 border-gray-600 bg-gray-800 text-gray-200 hover:bg-gray-700 hover:text-white"
+          >
             <a href="/images/nft/style-reference.jpeg" download="style-reference.jpeg">
               <FileImageIcon data-icon="inline-start" />
               Download Style Reference
@@ -231,7 +268,8 @@ function NftGenerationKit({
               </span>
             </span>
             <span className="line-clamp-4 text-xs text-wrap italic text-gray-400 transition group-hover:line-clamp-none">
-              &quot;Create a premium NFT profile avatar for a member of the TBC(tum blockchain club)... (Click to copy full prompt)&quot;
+              &quot;Create a premium NFT profile avatar for a member of the TBC(tum blockchain club)... (Click to copy
+              full prompt)&quot;
             </span>
           </span>
         </Button>
@@ -261,13 +299,9 @@ export function NftConsentField({
           <FieldLabel htmlFor={consentId} className="text-gray-200">
             Permission to publish my membership NFT
           </FieldLabel>
+          <FieldDescription className="text-xs text-gray-400">{NFT_CONSENT_TEXT}</FieldDescription>
           <FieldDescription className="text-xs text-gray-400">
-            {NFT_CONSENT_TEXT}
-          </FieldDescription>
-          <FieldDescription className="text-xs text-gray-400">
-            Version {NFT_LEGAL_VERSION}. Read the{' '}
-            <NftLegalDialog document="terms" />
-            {' '}and{' '}
+            Version {NFT_LEGAL_VERSION}. Read the <NftLegalDialog document="terms" /> and{' '}
             <NftLegalDialog document="privacy" />.
           </FieldDescription>
         </FieldContent>

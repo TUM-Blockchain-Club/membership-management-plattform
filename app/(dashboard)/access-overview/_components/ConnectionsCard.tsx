@@ -22,7 +22,9 @@ export function ConnectionsCard({ state, onRefresh }: { state: CheckState<Access
   return (
     <Card aria-busy={loading}>
       <CardHeader>
-        <CardTitle><h4>All connections</h4></CardTitle>
+        <CardTitle>
+          <h4>All connections</h4>
+        </CardTitle>
         <CardDescription>
           {loading
             ? 'Checking…'
@@ -39,31 +41,37 @@ export function ConnectionsCard({ state, onRefresh }: { state: CheckState<Access
         </CardAction>
       </CardHeader>
       <CardContent>
-        {failure && !loading
-          ? <Alert variant="destructive"><AlertDescription>The connections could not be checked.</AlertDescription></Alert>
-          : !data
-            ? <Skeleton className="h-40 w-full" />
-            : (
-              <ul className="flex flex-col divide-y divide-border">
-                {GROUP_ORDER.map((status) => {
-                  const platforms = PLATFORMS.filter(({ id }) => data.statuses[id] === status)
-                  if (platforms.length === 0) return null
-                  const { label, hint, icon: Icon, className } = CONNECTION_DISPLAY[status]
-                  return (
-                    <li key={status} className="flex flex-col gap-2 py-3">
-                      <span className="flex items-center gap-2 text-sm font-medium">
-                        <Icon aria-hidden className={cn('size-4', className)} />
-                        {label}
-                      </span>
-                      <p className="text-xs text-muted-foreground">{hint}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {platforms.map(({ id, name }) => <Badge key={id} variant="outline">{name}</Badge>)}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+        {failure && !loading ? (
+          <Alert variant="destructive">
+            <AlertDescription>The connections could not be checked.</AlertDescription>
+          </Alert>
+        ) : !data ? (
+          <Skeleton className="h-40 w-full" />
+        ) : (
+          <ul className="flex flex-col divide-y divide-border">
+            {GROUP_ORDER.map((status) => {
+              const platforms = PLATFORMS.filter(({ id }) => data.statuses[id] === status)
+              if (platforms.length === 0) return null
+              const { label, hint, icon: Icon, className } = CONNECTION_DISPLAY[status]
+              return (
+                <li key={status} className="flex flex-col gap-2 py-3">
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    <Icon aria-hidden className={cn('size-4', className)} />
+                    {label}
+                  </span>
+                  <p className="text-xs text-muted-foreground">{hint}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {platforms.map(({ id, name }) => (
+                      <Badge key={id} variant="outline">
+                        {name}
+                      </Badge>
+                    ))}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </CardContent>
     </Card>
   )

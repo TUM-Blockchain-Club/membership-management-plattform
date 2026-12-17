@@ -19,10 +19,7 @@ const ts = require('typescript')
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const REPO_ROOT = path.resolve(__dirname, '..')
-const PROVISIONING_INDEX = path.join(
-  REPO_ROOT,
-  'lib/server/access-provisioning/index.ts',
-)
+const PROVISIONING_INDEX = path.join(REPO_ROOT, 'lib/server/access-provisioning/index.ts')
 
 const RESOLVE_EXTENSIONS = ['.ts', '.mts', '.tsx', '.js', '.mjs', '.cjs', '.json']
 
@@ -77,8 +74,7 @@ function loadTsModule(entryFile) {
 
     const localRequire = (specifier) => {
       const isAlias = specifier.startsWith('@/')
-      const isRelative =
-        specifier.startsWith('./') || specifier.startsWith('../')
+      const isRelative = specifier.startsWith('./') || specifier.startsWith('../')
 
       if (isAlias || isRelative) {
         const basePath = isAlias
@@ -86,9 +82,7 @@ function loadTsModule(entryFile) {
           : path.resolve(path.dirname(normalized), specifier)
         const resolved = resolveCandidateFile(basePath)
         if (!resolved) {
-          throw new Error(
-            `Cannot resolve module "${specifier}" imported from "${normalized}"`,
-          )
+          throw new Error(`Cannot resolve module "${specifier}" imported from "${normalized}"`)
         }
         return loadFile(resolved)
       }
@@ -100,13 +94,7 @@ function loadTsModule(entryFile) {
 
     const wrapper = `(function(exports, require, module, __filename, __dirname) {\n${transpiled}\n})`
     const compiledFn = vm.runInThisContext(wrapper, { filename: normalized })
-    compiledFn(
-      moduleObj.exports,
-      localRequire,
-      moduleObj,
-      normalized,
-      path.dirname(normalized),
-    )
+    compiledFn(moduleObj.exports, localRequire, moduleObj, normalized, path.dirname(normalized))
 
     return moduleObj.exports
   }
@@ -196,15 +184,11 @@ function loadDesiredFile(filePath) {
   try {
     parsed = JSON.parse(raw)
   } catch (err) {
-    throw new Error(
-      `Failed to parse JSON in ${resolvedPath}: ${err instanceof Error ? err.message : String(err)}`,
-    )
+    throw new Error(`Failed to parse JSON in ${resolvedPath}: ${err instanceof Error ? err.message : String(err)}`)
   }
 
   if (!Array.isArray(parsed)) {
-    throw new Error(
-      `Expected ${resolvedPath} to contain a JSON array of DesiredEntitlement objects`,
-    )
+    throw new Error(`Expected ${resolvedPath} to contain a JSON array of DesiredEntitlement objects`)
   }
 
   return parsed
@@ -228,9 +212,7 @@ async function main() {
   try {
     args = parseArgs(process.argv.slice(2))
   } catch (err) {
-    process.stderr.write(
-      `Error: ${err instanceof Error ? err.message : String(err)}\n\n`,
-    )
+    process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n\n`)
     printHelp(process.stderr)
     process.exitCode = 1
     return
@@ -249,12 +231,8 @@ async function main() {
   }
 
   const provisioning = loadTsModule(PROVISIONING_INDEX)
-  const {
-    defaultAdapterRegistry,
-    createSupabaseVaultSecretProvider,
-    validateAdapterSecrets,
-    secretNameToEnvVar,
-  } = provisioning
+  const { defaultAdapterRegistry, createSupabaseVaultSecretProvider, validateAdapterSecrets, secretNameToEnvVar } =
+    provisioning
 
   if (args.list) {
     const adapters = defaultAdapterRegistry.listMetadata()
@@ -263,9 +241,7 @@ async function main() {
       return
     }
 
-    process.stdout.write(
-      `Registered access provisioning adapters (${adapters.length}):\n`,
-    )
+    process.stdout.write(`Registered access provisioning adapters (${adapters.length}):\n`)
     for (const adapter of adapters) {
       process.stdout.write(
         `- ${adapter.id} | ${adapter.displayName} | mode=${adapter.mode} | requiredSecrets=${formatSecretList(adapter.requiredSecrets)}\n`,
@@ -280,9 +256,7 @@ async function main() {
       .listMetadata()
       .map((a) => a.id)
       .join(', ')
-    process.stderr.write(
-      `Error: Unknown adapter "${args.adapter}". Available adapters: ${available || 'none'}\n`,
-    )
+    process.stderr.write(`Error: Unknown adapter "${args.adapter}". Available adapters: ${available || 'none'}\n`)
     process.exitCode = 1
     return
   }
@@ -291,9 +265,7 @@ async function main() {
   try {
     desired = loadDesiredFile(args.desired)
   } catch (err) {
-    process.stderr.write(
-      `Error: ${err instanceof Error ? err.message : String(err)}\n`,
-    )
+    process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
     process.exitCode = 1
     return
   }
@@ -301,32 +273,19 @@ async function main() {
   const secrets = createSupabaseVaultSecretProvider()
   const validation = await validateAdapterSecrets(adapter, secrets)
   if (!validation.ok) {
-    process.stderr.write(
-      `Error: Missing required secrets for adapter "${adapter.id}":\n`,
-    )
+    process.stderr.write(`Error: Missing required secrets for adapter "${adapter.id}":\n`)
     for (const secret of validation.missing) {
       const envHint = secret.envVar ?? secretNameToEnvVar(secret.name)
-      process.stderr.write(
-        `  - ${secret.name} (env: ${envHint}): ${secret.description}\n`,
-      )
+      process.stderr.write(`  - ${secret.name} (env: ${envHint}): ${secret.description}\n`)
     }
     process.exitCode = 1
     return
   }
 
   const logger = {
-    info: (msg, meta) =>
-      process.stderr.write(
-        `[info] ${msg}${meta ? ` ${JSON.stringify(meta)}` : ''}\n`,
-      ),
-    warn: (msg, meta) =>
-      process.stderr.write(
-        `[warn] ${msg}${meta ? ` ${JSON.stringify(meta)}` : ''}\n`,
-      ),
-    error: (msg, meta) =>
-      process.stderr.write(
-        `[error] ${msg}${meta ? ` ${JSON.stringify(meta)}` : ''}\n`,
-      ),
+    info: (msg, meta) => process.stderr.write(`[info] ${msg}${meta ? ` ${JSON.stringify(meta)}` : ''}\n`),
+    warn: (msg, meta) => process.stderr.write(`[warn] ${msg}${meta ? ` ${JSON.stringify(meta)}` : ''}\n`),
+    error: (msg, meta) => process.stderr.write(`[error] ${msg}${meta ? ` ${JSON.stringify(meta)}` : ''}\n`),
   }
 
   // Strictly read-only: only dryRunDiff() is ever invoked.
@@ -340,8 +299,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  process.stderr.write(
-    `Error: ${err instanceof Error ? err.message : String(err)}\n`,
-  )
+  process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
   process.exitCode = 1
 })

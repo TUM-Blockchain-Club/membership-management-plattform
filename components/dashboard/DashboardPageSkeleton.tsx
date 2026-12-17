@@ -18,7 +18,10 @@ export function DashboardPageSkeleton({ label = 'Loading page' }: { label?: stri
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] gap-3">
         {Array.from({ length: 6 }, (_, index) => (
-          <div key={index} className="grid min-h-44 grid-cols-[34%_minmax(0,1fr)] rounded-xl bg-card ring-1 ring-border">
+          <div
+            key={index}
+            className="grid min-h-44 grid-cols-[34%_minmax(0,1fr)] rounded-xl bg-card ring-1 ring-border"
+          >
             <div className="flex items-center justify-center py-4 pl-4">
               <Skeleton className="aspect-square w-full rounded-full" />
             </div>

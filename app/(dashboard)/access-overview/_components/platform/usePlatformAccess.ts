@@ -76,13 +76,17 @@ export function usePlatformAccess() {
       )
       if (latest.current.get(target) !== ticket) return
       if (target !== 'connections' && 'status' in data && data.status === 'failed') {
-        const failure = data.reason === 'timeout' ? `${nameOf(target)} took too long to answer.` : `${nameOf(target)} could not be checked.`
+        const failure =
+          data.reason === 'timeout'
+            ? `${nameOf(target)} took too long to answer.`
+            : `${nameOf(target)} could not be checked.`
         dispatch({ type: 'fail', target, failure })
       } else {
         dispatch({ type: 'done', target, data })
       }
     } catch (error) {
-      if (latest.current.get(target) === ticket) dispatch({ type: 'fail', target, failure: describeFailure(target, error) })
+      if (latest.current.get(target) === ticket)
+        dispatch({ type: 'fail', target, failure: describeFailure(target, error) })
     }
   }, [])
 
@@ -92,10 +96,13 @@ export function usePlatformAccess() {
     for (const { id } of CHECKED_PLATFORMS) void run(id, false)
   }, [run])
 
-  const refresh = useCallback((target: Target) => {
-    dispatch({ type: 'start', target })
-    void run(target, true)
-  }, [run])
+  const refresh = useCallback(
+    (target: Target) => {
+      dispatch({ type: 'start', target })
+      void run(target, true)
+    },
+    [run],
+  )
 
   const refreshAll = useCallback(() => {
     refresh('connections')

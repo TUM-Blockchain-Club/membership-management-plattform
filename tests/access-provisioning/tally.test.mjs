@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
 
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const secretsMod = loadProvisioningModule('secrets.ts')
 const tallyMod = loadProvisioningModule('adapters/tally/index.ts')
@@ -54,10 +51,7 @@ function createContractMockFetch(records) {
 
     assert.equal(init.headers?.Authorization, 'Bearer tly-test-secret-key')
 
-    if (
-      method === 'GET' &&
-      parsed.pathname === '/organizations/org_tbc_001/users'
-    ) {
+    if (method === 'GET' && parsed.pathname === '/organizations/org_tbc_001/users') {
       return jsonResponse(
         records
           .filter((r) => r.status !== 'pending_invite')
@@ -70,10 +64,7 @@ function createContractMockFetch(records) {
       )
     }
 
-    if (
-      method === 'GET' &&
-      parsed.pathname === '/organizations/org_tbc_001/invites'
-    ) {
+    if (method === 'GET' && parsed.pathname === '/organizations/org_tbc_001/invites') {
       return jsonResponse(
         records
           .filter((r) => r.status === 'pending_invite')
@@ -85,10 +76,7 @@ function createContractMockFetch(records) {
       )
     }
 
-    return jsonResponse(
-      { message: `Unhandled ${method} ${url}` },
-      { status: 404 },
-    )
+    return jsonResponse({ message: `Unhandled ${method} ${url}` }, { status: 404 })
   }
 
   return { fetchFn, requests }
@@ -161,26 +149,15 @@ describe('tally adapter — unit tests', () => {
     })
     assert.deepEqual(
       tallyAdapter.requiredSecrets.map((s) => s.name),
-      [
-        'tally.api_key',
-        'tally.workspace_id',
-        'tally.organization_id',
-        'tally.protected_emails',
-      ],
+      ['tally.api_key', 'tally.workspace_id', 'tally.organization_id', 'tally.protected_emails'],
     )
     assert.equal(TALLY_DEFAULT_BASE_URL, 'https://api.tally.so')
   })
 
   test('parseTallyWorkspaceIds handles single ID, comma/semicolon list, and JSON array', () => {
     assert.deepEqual(parseTallyWorkspaceIds('ws_1'), ['ws_1'])
-    assert.deepEqual(parseTallyWorkspaceIds('ws_1, ws_2; ws_1'), [
-      'ws_1',
-      'ws_2',
-    ])
-    assert.deepEqual(parseTallyWorkspaceIds('["ws_a", "ws_b", "ws_a"]'), [
-      'ws_a',
-      'ws_b',
-    ])
+    assert.deepEqual(parseTallyWorkspaceIds('ws_1, ws_2; ws_1'), ['ws_1', 'ws_2'])
+    assert.deepEqual(parseTallyWorkspaceIds('["ws_a", "ws_b", "ws_a"]'), ['ws_a', 'ws_b'])
   })
 
   test('listAccess auto-discovers organizationId from GET /users/me and combines active users, deleted users, and pending invites', async () => {
@@ -286,9 +263,7 @@ describe('tally adapter — unit tests', () => {
         ])
       }
       if (parsed.pathname === '/organizations/org_tbc_001/invites') {
-        return jsonResponse([
-          { id: 'i1', email: 'stale-invite@tum-blockchain.com' },
-        ])
+        return jsonResponse([{ id: 'i1', email: 'stale-invite@tum-blockchain.com' }])
       }
       return jsonResponse({}, { status: 404 })
     }
@@ -320,7 +295,12 @@ describe('tally adapter — unit tests', () => {
     // Removing is manual: the workspace is not the club's, so removals become tasks for a person.
     assert.deepEqual(diff.toRevoke, [])
     assert.deepEqual(
-      diff.manualTasks.map((i) => ({ id: i.identifier, ext: i.externalId, action: i.action, original: i.metadata?.originalAction })),
+      diff.manualTasks.map((i) => ({
+        id: i.identifier,
+        ext: i.externalId,
+        action: i.action,
+        original: i.metadata?.originalAction,
+      })),
       [
         { id: 'former@tum-blockchain.com', ext: 'user:u3', action: 'manual_task', original: 'revoke' },
         { id: 'stale-invite@tum-blockchain.com', ext: 'invite:i1', action: 'manual_task', original: 'revoke' },
@@ -355,10 +335,7 @@ describe('tally adapter — unit tests', () => {
         })
       }
 
-      if (
-        method === 'POST' &&
-        parsed.pathname === '/organizations/org_tbc_001/invites'
-      ) {
+      if (method === 'POST' && parsed.pathname === '/organizations/org_tbc_001/invites') {
         const body = JSON.parse(init.body)
         postPayloads.push(body)
         if (body.emails === 'already@tum-blockchain.com') {
@@ -421,18 +398,10 @@ describe('tally adapter — unit tests', () => {
       const method = (init.method ?? 'GET').toUpperCase()
       const parsed = new URL(url)
 
-      if (
-        method === 'GET' &&
-        parsed.pathname === '/organizations/org_tbc_001/users'
-      ) {
-        return jsonResponse([
-          { id: 'usr_lookup', email: 'lookup@tum-blockchain.com', isDeleted: false },
-        ])
+      if (method === 'GET' && parsed.pathname === '/organizations/org_tbc_001/users') {
+        return jsonResponse([{ id: 'usr_lookup', email: 'lookup@tum-blockchain.com', isDeleted: false }])
       }
-      if (
-        method === 'GET' &&
-        parsed.pathname === '/organizations/org_tbc_001/invites'
-      ) {
+      if (method === 'GET' && parsed.pathname === '/organizations/org_tbc_001/invites') {
         return jsonResponse([])
       }
 
@@ -442,10 +411,7 @@ describe('tally adapter — unit tests', () => {
           return jsonResponse({ message: 'User not found' }, { status: 404 })
         }
         if (parsed.pathname.endsWith('/users/usr_403')) {
-          return jsonResponse(
-            { message: 'Only organization creator can remove users' },
-            { status: 403 },
-          )
+          return jsonResponse({ message: 'Only organization creator can remove users' }, { status: 403 })
         }
         return new Response(null, { status: 204 })
       }
@@ -607,8 +573,7 @@ describe('tally adapter — unit tests', () => {
     assert.match(result.details, /it@tum-blockchain\.com/)
 
     const failAdapter = createTallyAdapter({
-      fetchFn: async () =>
-        jsonResponse({ message: 'Unauthorized' }, { status: 401 }),
+      fetchFn: async () => jsonResponse({ message: 'Unauthorized' }, { status: 401 }),
     })
     const failResult = await failAdapter.healthCheck(createTestContext())
     assert.equal(failResult.ok, false)
@@ -639,7 +604,10 @@ describe('Tally writes are cancellable (Step 4)', () => {
     )
     assert.equal(granted.outcome, 'applied')
     assert.equal(revoked.outcome, 'applied')
-    assert.deepEqual(writes.map((w) => w.method), ['POST', 'DELETE'])
+    assert.deepEqual(
+      writes.map((w) => w.method),
+      ['POST', 'DELETE'],
+    )
     assert.ok(writes.every((w) => w.signal === controller.signal))
   })
 })

@@ -7,16 +7,16 @@ import 'server-only'
 // the safe changes. Neither ever calls an adapter's
 // grantAccess or revokeAccess itself: only the orchestrator does.
 
-import type { MemberEventRow, MemberEventStore } from "./lifecycleStore"
+import type { MemberEventRow, MemberEventStore } from './lifecycleStore'
 import {
   ProvisioningRunError,
   type ExecuteRunResult,
   type PlatformPlan,
   type ProvisioningOrchestrator,
-} from "./orchestrator"
-import type { OverviewMember } from "./overview"
-import type { RunRow, RunTrigger } from "./runStore"
-import type { AdapterLogger } from "./types"
+} from './orchestrator'
+import type { OverviewMember } from './overview'
+import type { RunRow, RunTrigger } from './runStore'
+import type { AdapterLogger } from './types'
 
 /**
  * A change is processed once it has been quiet this long: quick edits merge into one
@@ -62,13 +62,13 @@ interface ReconcilerDeps {
   /** Every platform a lifecycle run plans. */
   platformIds: readonly string[]
   now?: () => Date
-  logger?: Pick<AdapterLogger, "error">
+  logger?: Pick<AdapterLogger, 'error'>
 }
 
 const IDENTIFIERS = [
-  ["TBC Email", "snapshot_tbc_email"],
-  ["University Email", "snapshot_university_email"],
-  ["GitHub", "snapshot_github"],
+  ['TBC Email', 'snapshot_tbc_email'],
+  ['University Email', 'snapshot_university_email'],
+  ['GitHub', 'snapshot_github'],
 ] as const
 
 /**
@@ -76,9 +76,12 @@ const IDENTIFIERS = [
  * Kept even when it was empty: an identifier set for the first time had no old account.
  */
 function formerIdentifiers(event: MemberEventRow): Partial<Pick<OverviewMember, (typeof IDENTIFIERS)[number][0]>> {
-  if (event.kind !== "update") return {}
+  if (event.kind !== 'update') return {}
   return Object.fromEntries(
-    IDENTIFIERS.filter(([column]) => event.changed_columns.includes(column)).map(([column, field]) => [column, event[field]]),
+    IDENTIFIERS.filter(([column]) => event.changed_columns.includes(column)).map(([column, field]) => [
+      column,
+      event[field],
+    ]),
   )
 }
 
@@ -95,8 +98,8 @@ function formerIdentity(event: MemberEventRow): OverviewMember | null {
     Status: null,
     Role: null,
     Department: null,
-    "TBC Email": former["TBC Email"] ?? null,
-    "University Email": former["University Email"] ?? null,
+    'TBC Email': former['TBC Email'] ?? null,
+    'University Email': former['University Email'] ?? null,
     GitHub: former.GitHub ?? null,
   }
 }
@@ -109,8 +112,8 @@ function snapshotMember(event: MemberEventRow): OverviewMember {
     Status: null,
     Role: null,
     Department: null,
-    "TBC Email": event.snapshot_tbc_email,
-    "University Email": event.snapshot_university_email,
+    'TBC Email': event.snapshot_tbc_email,
+    'University Email': event.snapshot_university_email,
     GitHub: event.snapshot_github,
   }
 }
@@ -122,11 +125,16 @@ function snapshotMember(event: MemberEventRow): OverviewMember {
  * old value.
  */
 function baselineMember(event: MemberEventRow, current: OverviewMember | undefined): OverviewMember | null {
-  if (event.kind === "delete") {
-    return { ...snapshotMember(event), Status: event.old_status, Role: event.old_role, Department: event.old_department }
+  if (event.kind === 'delete') {
+    return {
+      ...snapshotMember(event),
+      Status: event.old_status,
+      Role: event.old_role,
+      Department: event.old_department,
+    }
   }
   if (!current) return null
-  if (event.kind === "insert") return { ...current, Status: null, Role: null, Department: null }
+  if (event.kind === 'insert') return { ...current, Status: null, Role: null, Department: null }
   return {
     ...current,
     ...formerIdentifiers(event),
@@ -136,7 +144,7 @@ function baselineMember(event: MemberEventRow, current: OverviewMember | undefin
   }
 }
 
-const EMPTY: Omit<ReconcileResult, "notExecuted"> = {
+const EMPTY: Omit<ReconcileResult, 'notExecuted'> = {
   run: null,
   actionCount: 0,
   platforms: [],
@@ -155,20 +163,23 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
    * Their queued changes are claimed and recorded with the run,
    * so the queue does not plan them again.
    */
-  async function reconcileMembers(memberIds: readonly number[], { trigger, startedBy }: ReconcileOptions): Promise<ReconcileResult> {
+  async function reconcileMembers(
+    memberIds: readonly number[],
+    { trigger, startedBy }: ReconcileOptions,
+  ): Promise<ReconcileResult> {
     const ids = [...new Set(memberIds)].filter((id) => Number.isSafeInteger(id) && id > 0)
-    if (ids.length === 0) return { ...EMPTY, notExecuted: "nothing_to_run" }
+    if (ids.length === 0) return { ...EMPTY, notExecuted: 'nothing_to_run' }
 
     const claimed = await events.claim(ids, iso(), iso(LIFECYCLE_CLAIM_EXPIRES_MS))
-    let plan: Awaited<ReturnType<ProvisioningOrchestrator["planRun"]>>
-    let superseded: Awaited<ReturnType<ProvisioningOrchestrator["supersedeMemberActions"]>>
+    let plan: Awaited<ReturnType<ProvisioningOrchestrator['planRun']>>
+    let superseded: Awaited<ReturnType<ProvisioningOrchestrator['supersedeMemberActions']>>
     try {
       const members = await deps.loadMembers()
       const byId = new Map(members.map((member) => [member.id, member]))
       // Per member: the latest queued change. Anything planned before it is stale.
       const changedAt = new Map(claimed.map((event) => [event.member_id, event.changed_at]))
       const removedMembers = claimed
-        .filter((event) => event.kind === "delete" && !byId.has(event.member_id))
+        .filter((event) => event.kind === 'delete' && !byId.has(event.member_id))
         .map(snapshotMember)
       const manualBaseline = claimed
         .map((event) => baselineMember(event, byId.get(event.member_id)))
@@ -200,7 +211,7 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
 
     // Record the events. A platform that could not be read keeps them queued, so the
     // next cycle plans that platform; what this run planned is not planned twice.
-    const unreadable = plan.platforms.some((platform) => platform.status === "failed")
+    const unreadable = plan.platforms.some((platform) => platform.status === 'failed')
     const giveBack: string[] = []
     let processed = 0
     for (const event of claimed) {
@@ -219,14 +230,14 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
     let execution: ExecuteRunResult | null = null
     let notExecuted: string | null = null
     if (!run || run.auto_count === 0) {
-      notExecuted = "nothing_to_run"
+      notExecuted = 'nothing_to_run'
     } else {
       try {
         execution = await orchestrator.executeRun(run.id, { executedBy: startedBy })
       } catch (error) {
-        notExecuted = error instanceof ProvisioningRunError ? error.code : "execute_failed"
+        notExecuted = error instanceof ProvisioningRunError ? error.code : 'execute_failed'
         // Only the code: an error message could carry platform response text.
-        deps.logger?.error("Lifecycle run could not execute", { runId: run.id, code: notExecuted })
+        deps.logger?.error('Lifecycle run could not execute', { runId: run.id, code: notExecuted })
       }
     }
 
@@ -242,7 +253,9 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
   }
 
   /** Processes every queued change that has settled, as ONE run. */
-  async function processLifecycleQueue({ startedBy = null }: { startedBy?: number | null } = {}): Promise<ProcessQueueResult> {
+  async function processLifecycleQueue({
+    startedBy = null,
+  }: { startedBy?: number | null } = {}): Promise<ProcessQueueResult> {
     const pending = await events.listPending(LIFECYCLE_BATCH_SIZE)
     const settled = now().getTime() - LIFECYCLE_SETTLE_MS
     const claimExpired = now().getTime() - LIFECYCLE_CLAIM_EXPIRES_MS
@@ -252,10 +265,10 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
         (event.claimed_at === null || Date.parse(event.claimed_at) < claimExpired),
     )
     const waiting = pending.length - ready.length
-    if (ready.length === 0) return { ...EMPTY, notExecuted: "nothing_to_run", waiting }
+    if (ready.length === 0) return { ...EMPTY, notExecuted: 'nothing_to_run', waiting }
     const result = await reconcileMembers(
       ready.map((event) => event.member_id),
-      { trigger: "lifecycle", startedBy },
+      { trigger: 'lifecycle', startedBy },
     )
     return { ...result, waiting }
   }

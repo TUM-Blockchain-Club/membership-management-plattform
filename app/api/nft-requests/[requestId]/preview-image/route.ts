@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getMembershipAssetState } from '@/lib/nftLifecycle'
 import { NftRequestAdminError, requireNftRequestAdmin } from '@/lib/server/nftRequestAdmin'
-import {
-  loadMembershipNftRecord,
-  renderMembershipImage,
-} from '@/lib/server/membershipNftAssets'
+import { loadMembershipNftRecord, renderMembershipImage } from '@/lib/server/membershipNftAssets'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -21,11 +18,7 @@ export async function GET(request: Request, context: { params: Promise<{ request
     if (desiredState === 'revoked') {
       return new NextResponse('This member status cannot receive a membership NFT.', { status: 409 })
     }
-    const image = await renderMembershipImage(
-      dataClient,
-      record,
-      desiredState === 'alumni' ? 'alumni' : 'active'
-    )
+    const image = await renderMembershipImage(dataClient, record, desiredState === 'alumni' ? 'alumni' : 'active')
 
     return new NextResponse(new Uint8Array(image), {
       status: 200,

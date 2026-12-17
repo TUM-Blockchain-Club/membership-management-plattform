@@ -22,9 +22,15 @@ for (const scenario of [
       showNewsletterTab: scenario.showNewsletterTab,
       effectiveHasSpecialAccess: scenario.specialAccess,
     } as DashboardController
-    const html = renderToString(createElement(DashboardContext.Provider, {
-      value: dashboard,
-    }, createElement(NewsletterRoute)))
+    const html = renderToString(
+      createElement(
+        DashboardContext.Provider,
+        {
+          value: dashboard,
+        },
+        createElement(NewsletterRoute),
+      ),
+    )
 
     expect(html.includes('Newsletter access required')).toBe(!scenario.allowed)
     expect(html.includes('Campaign details')).toBe(scenario.allowed)

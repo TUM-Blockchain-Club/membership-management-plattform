@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server'
-import {
-  LinkAnalyticsAdminError,
-  requireLinkAnalyticsAdmin,
-} from '@/lib/server/linkAnalyticsAdmin'
+import { LinkAnalyticsAdminError, requireLinkAnalyticsAdmin } from '@/lib/server/linkAnalyticsAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type RouteContext = {
@@ -18,7 +15,11 @@ const LINK_DEFINITION_SELECT =
   'year, slug, label, display_label, target_url, origin, campaign, variant, active, redirect_source, hardcoded_target_url, hardcoded_synced_at, image_path, image_url, deployment_region, deployment_location, deployment_notes, deployed_at, updated_at'
 
 const fileExtension = (fileName: string) => {
-  const extension = fileName.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const extension = fileName
+    .split('.')
+    .pop()
+    ?.toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
   return extension || 'png'
 }
 
@@ -93,17 +94,15 @@ export async function POST(request: Request, context: RouteContext) {
     if (existingError || !existingDefinition) {
       return NextResponse.json(
         { error: existingError?.message || 'Could not load the link definition.' },
-        { status: 500 }
+        { status: 500 },
       )
     }
 
-    const { error: uploadError } = await dataClient.storage
-      .from(LINK_IMAGE_BUCKET)
-      .upload(objectPath, image, {
-        cacheControl: '3600',
-        upsert: false,
-        contentType: image.type,
-      })
+    const { error: uploadError } = await dataClient.storage.from(LINK_IMAGE_BUCKET).upload(objectPath, image, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType: image.type,
+    })
 
     if (uploadError) {
       return NextResponse.json({ error: uploadError.message }, { status: 500 })
@@ -125,10 +124,7 @@ export async function POST(request: Request, context: RouteContext) {
 
     if (error || !data) {
       await dataClient.storage.from(LINK_IMAGE_BUCKET).remove([objectPath])
-      return NextResponse.json(
-        { error: error?.message || 'Could not save the uploaded link image.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error?.message || 'Could not save the uploaded link image.' }, { status: 500 })
     }
 
     if (existingDefinition.image_path && existingDefinition.image_path !== objectPath) {

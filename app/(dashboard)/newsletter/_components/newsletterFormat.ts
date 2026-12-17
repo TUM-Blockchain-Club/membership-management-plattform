@@ -1,7 +1,6 @@
 import 'grapesjs/dist/css/grapes.min.css'
 import './grapesDark.css'
 
-
 export const formatUpdatedAt = (value: string) =>
   new Intl.DateTimeFormat('en-US', {
     month: 'short',

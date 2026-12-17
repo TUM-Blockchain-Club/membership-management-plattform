@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
 
@@ -45,19 +42,11 @@ describe('Plausible Analytics (Self-Hosted CE) adapter', () => {
   test('exposes manual mode, expected metadata, and no required secrets', () => {
     assert.equal(plausibleAdapter.id, 'plausible')
     assert.equal(PLAUSIBLE_ADAPTER_ID, 'plausible')
-    assert.equal(
-      plausibleAdapter.displayName,
-      'Plausible Analytics (Self-Hosted CE)',
-    )
+    assert.equal(plausibleAdapter.displayName, 'Plausible Analytics (Self-Hosted CE)')
     assert.equal(PLAUSIBLE_DISPLAY_NAME, 'Plausible Analytics (Self-Hosted CE)')
     assert.equal(PLAUSIBLE_DEFAULT_OWNER_ROLE, 'Head of IT (Carle Server)')
-    assert.equal(
-      PLAUSIBLE_DEFAULT_RUNBOOK_URL,
-      'https://plausible.rbg.tum-blockchain.com',
-    )
-    assert.deepEqual(PLAUSIBLE_DEFAULT_PROTECTED_IDENTIFIERS, [
-      'it@tum-blockchain.com',
-    ])
+    assert.equal(PLAUSIBLE_DEFAULT_RUNBOOK_URL, 'https://plausible.rbg.tum-blockchain.com')
+    assert.deepEqual(PLAUSIBLE_DEFAULT_PROTECTED_IDENTIFIERS, ['it@tum-blockchain.com'])
 
     assert.equal(plausibleAdapter.mode, 'manual')
     assert.equal(plausibleAdapter.identityKey, 'email')
@@ -110,10 +99,7 @@ describe('Plausible Analytics (Self-Hosted CE) adapter', () => {
     assert.equal(grantResults[0].adapterId, 'plausible')
     assert.equal(grantResults[0].outcome, 'queued_manual')
     assert.match(grantResults[0].details, /Head of IT \(Carle Server\)/)
-    assert.match(
-      grantResults[0].details,
-      /https:\/\/plausible\.rbg\.tum-blockchain\.com/,
-    )
+    assert.match(grantResults[0].details, /https:\/\/plausible\.rbg\.tum-blockchain\.com/)
     assert.match(grantResults[0].details, /\/api\/v1\/sites\/guests/)
     assert.match(grantResults[0].details, /DISABLE_REGISTRATION=invite_only/)
 
@@ -217,9 +203,6 @@ describe('Plausible Analytics (Self-Hosted CE) adapter', () => {
     assert.equal(results.length, 1)
     assert.equal(results[0].outcome, 'queued_manual')
     assert.match(results[0].details, /Carle Infrastructure Lead/)
-    assert.match(
-      results[0].details,
-      /https:\/\/plausible\.internal\.tum-blockchain\.com/,
-    )
+    assert.match(results[0].details, /https:\/\/plausible\.internal\.tum-blockchain\.com/)
   })
 })

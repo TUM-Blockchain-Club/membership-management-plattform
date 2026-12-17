@@ -8,10 +8,5 @@ export default function AttendancePageRoute() {
   const dashboard = use(DashboardContext)!
   const isBoard = dashboard.effectiveCanManageBoardTools
 
-  return (
-    <AttendancePage
-      isBoard={Boolean(isBoard)}
-      allMembers={dashboard.membersVisibleByRole}
-    />
-  )
+  return <AttendancePage isBoard={Boolean(isBoard)} allMembers={dashboard.membersVisibleByRole} />
 }

@@ -22,12 +22,7 @@ import { memberService } from '@/lib/members'
 import { supabase } from '@/lib/supabase'
 import { canShowCoffeeChatAdmin } from '@/lib/coffeeChats'
 import { canManageBoardTools } from '@/lib/memberPermissions'
-import type {
-  DashboardMember,
-  DashboardMessage,
-  DashboardTab,
-  EditableMember,
-} from '@/components/dashboard/types'
+import type { DashboardMember, DashboardMessage, DashboardTab, EditableMember } from '@/components/dashboard/types'
 import type { DashboardInitialData } from '@/app/(dashboard)/_shell/initialDataTypes'
 
 type AccessResponse = boolean | null
@@ -42,7 +37,10 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
 
   const [member, setMember] = useState<DashboardMember | null>(initialData.member)
   const [viewedMember, setViewedMember] = useState<DashboardMember | null>(initialData.member)
-  const membersResource = useDashboardResource<DashboardMember>('members', Boolean(member) && ['members', 'statistics', 'attendance'].includes(routeTab))
+  const membersResource = useDashboardResource<DashboardMember>(
+    'members',
+    Boolean(member) && ['members', 'statistics', 'attendance'].includes(routeTab),
+  )
   const allMembers = membersResource.data ?? initialData.allMembers
   const setAllMembers = membersResource.setData
 
@@ -62,7 +60,7 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null)
   const [hasSpecialAccess] = useState(initialData.hasSpecialAccess)
   const [viewedMemberHasSpecialAccess, setViewedMemberHasSpecialAccess] = useState(
-    initialData.viewedMemberHasSpecialAccess
+    initialData.viewedMemberHasSpecialAccess,
   )
   const [canManageNftRequests] = useState(initialData.canManageNftRequests)
   const [creatingMember, setCreatingMember] = useState(false)
@@ -159,27 +157,33 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     router.push('/signin')
   }, [router])
 
-  const canEditMember = useCallback((targetMember: DashboardMember) => {
-    return canEditDashboardMember({
-      actor: member,
-      target: targetMember,
-      hasSpecialAccess: effectiveHasSpecialAccess,
-      isBoardMember: effectiveIsBoardMember,
-    })
-  }, [effectiveHasSpecialAccess, effectiveIsBoardMember, member])
+  const canEditMember = useCallback(
+    (targetMember: DashboardMember) => {
+      return canEditDashboardMember({
+        actor: member,
+        target: targetMember,
+        hasSpecialAccess: effectiveHasSpecialAccess,
+        isBoardMember: effectiveIsBoardMember,
+      })
+    },
+    [effectiveHasSpecialAccess, effectiveIsBoardMember, member],
+  )
 
-  const canEditField = useCallback((fieldKey: string, isOwnProfile: boolean) => {
-    const currentValue = (viewedMember as Record<string, unknown> | null)?.[fieldKey]
+  const canEditField = useCallback(
+    (fieldKey: string, isOwnProfile: boolean) => {
+      const currentValue = (viewedMember as Record<string, unknown> | null)?.[fieldKey]
 
-    return canEditProfileField({
-      fieldKey,
-      isOwnProfile,
-      currentValue,
-      hasSpecialAccess: effectiveHasSpecialAccess,
-      isBoardMember: effectiveIsBoardMember,
-      targetHasSpecialAccess: viewedMemberHasSpecialAccess,
-    })
-  }, [effectiveHasSpecialAccess, effectiveIsBoardMember, viewedMember, viewedMemberHasSpecialAccess])
+      return canEditProfileField({
+        fieldKey,
+        isOwnProfile,
+        currentValue,
+        hasSpecialAccess: effectiveHasSpecialAccess,
+        isBoardMember: effectiveIsBoardMember,
+        targetHasSpecialAccess: viewedMemberHasSpecialAccess,
+      })
+    },
+    [effectiveHasSpecialAccess, effectiveIsBoardMember, viewedMember, viewedMemberHasSpecialAccess],
+  )
 
   const triggerBlockchainEffect = useCallback(async () => {
     const { default: confetti } = await import('canvas-confetti')
@@ -272,16 +276,19 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     await loadViewedMemberAccess(viewedMember?.['TBC Email'])
   }, [loadViewedMemberAccess, viewedMember])
 
-  const handleEditOtherMember = useCallback(async (targetMember: DashboardMember) => {
-    setCreatingMember(false)
-    setViewedMember(targetMember)
-    setEditedMember({ ...targetMember })
-    setSelectedImageFile(null)
-    setEditing(true)
-    setShowMemberEditorModal(true)
+  const handleEditOtherMember = useCallback(
+    async (targetMember: DashboardMember) => {
+      setCreatingMember(false)
+      setViewedMember(targetMember)
+      setEditedMember({ ...targetMember })
+      setSelectedImageFile(null)
+      setEditing(true)
+      setShowMemberEditorModal(true)
 
-    await loadViewedMemberAccess(targetMember['TBC Email'])
-  }, [loadViewedMemberAccess])
+      await loadViewedMemberAccess(targetMember['TBC Email'])
+    },
+    [loadViewedMemberAccess],
+  )
 
   const handleBackToMyProfile = useCallback(() => {
     setViewedMember(member)
@@ -336,10 +343,14 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
 
         if (selectedImageFile) {
           const { data: pictureUrl, error: uploadError } = await memberService.uploadProfilePicture(
-            String(created.id), selectedImageFile
+            String(created.id),
+            selectedImageFile,
           )
           if (uploadError || !pictureUrl) {
-            setMessage({ type: 'error', text: `Member created but picture upload failed: ${uploadError?.message || 'Unknown error'}` })
+            setMessage({
+              type: 'error',
+              text: `Member created but picture upload failed: ${uploadError?.message || 'Unknown error'}`,
+            })
           } else {
             const { data: withPicture } = await memberService.updateMember(created.id, { Picture: pictureUrl })
             if (withPicture) {
@@ -374,7 +385,9 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
       if (selectedImageFile) {
         const existingUrl = typeof viewedMember.Picture === 'string' ? viewedMember.Picture : undefined
         const { data: pictureUrl, error: uploadError } = await memberService.uploadProfilePicture(
-          String(viewedMember.id), selectedImageFile, existingUrl
+          String(viewedMember.id),
+          selectedImageFile,
+          existingUrl,
         )
         if (uploadError || !pictureUrl) {
           setMessage({ type: 'error', text: `Failed to upload picture: ${uploadError?.message || 'Unknown error'}` })
@@ -414,31 +427,37 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
     router.push(TAB_ROUTES.profile)
   }, [member, router])
 
-  const handleTabChange = useCallback((tab: DashboardTab) => {
-    if (tab === 'profile') {
-      handleProfileTabSelected()
-      return
-    }
+  const handleTabChange = useCallback(
+    (tab: DashboardTab) => {
+      if (tab === 'profile') {
+        handleProfileTabSelected()
+        return
+      }
 
-    if (tab === 'access-overview' && !showAccessOverviewTab) {
-      router.push(TAB_ROUTES.home)
-      return
-    }
+      if (tab === 'access-overview' && !showAccessOverviewTab) {
+        router.push(TAB_ROUTES.home)
+        return
+      }
 
-    if (tab === 'coffee-chats-admin' && !canManageCoffeeChats) {
-      router.push(TAB_ROUTES['coffee-chats'])
-      return
-    }
+      if (tab === 'coffee-chats-admin' && !canManageCoffeeChats) {
+        router.push(TAB_ROUTES['coffee-chats'])
+        return
+      }
 
-    router.push(TAB_ROUTES[tab])
-  }, [router, showAccessOverviewTab, canManageCoffeeChats, handleProfileTabSelected])
+      router.push(TAB_ROUTES[tab])
+    },
+    [router, showAccessOverviewTab, canManageCoffeeChats, handleProfileTabSelected],
+  )
 
   const prefetchMembers = membersResource.prefetch
-  const prefetchTabData = useCallback((tab: DashboardTab) => {
-    if (!member) return
-    if (tab === 'members' || tab === 'statistics' || tab === 'attendance') prefetchMembers()
-    if (tab === 'events') prefetchEvents()
-  }, [member, prefetchEvents, prefetchMembers])
+  const prefetchTabData = useCallback(
+    (tab: DashboardTab) => {
+      if (!member) return
+      if (tab === 'members' || tab === 'statistics' || tab === 'attendance') prefetchMembers()
+      if (tab === 'events') prefetchEvents()
+    },
+    [member, prefetchEvents, prefetchMembers],
+  )
 
   const canViewRemovedMembers = effectiveIsBoardMember || effectiveHasSpecialAccess
 
@@ -478,7 +497,11 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
 
   return {
     routeDataLoading: membersResource.loading || eventsLoading,
-    routeDataError: ['members', 'statistics', 'attendance'].includes(routeTab) ? membersResource.error : routeTab === 'events' ? eventsError : null,
+    routeDataError: ['members', 'statistics', 'attendance'].includes(routeTab)
+      ? membersResource.error
+      : routeTab === 'events'
+        ? eventsError
+        : null,
     retryRouteData: routeTab === 'events' ? retryEvents : membersResource.retry,
     activeTab,
     boardMembers,

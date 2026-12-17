@@ -25,9 +25,7 @@ export const reconcileMembershipNfts = async (supabase: SupabaseServerClient) =>
         chain.ownerAddress !== record.owner_address ? 'owner' : null,
         chain.uri !== record.metadata_url ? 'metadata URI' : null,
       ].filter(Boolean)
-      const message = mismatches.length > 0
-        ? `Reconciliation mismatch: ${mismatches.join(', ')}`
-        : null
+      const message = mismatches.length > 0 ? `Reconciliation mismatch: ${mismatches.join(', ')}` : null
       await supabase
         .from('nft_requests')
         .update({ last_chain_error: message, reconciled_at: new Date().toISOString() })

@@ -22,9 +22,13 @@ export function useDashboardResource<T>(resource: 'members' | 'events', enabled:
         const payload = await response.json()
         if (!response.ok) throw new Error(payload.error || 'Could not load dashboard data.')
         if (!Array.isArray(payload)) throw new Error('Unexpected dashboard data.')
-        if (!controller.signal.aborted) { setData(payload); setError(null) }
+        if (!controller.signal.aborted) {
+          setData(payload)
+          setError(null)
+        }
       } catch (error) {
-        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Could not load dashboard data.')
+        if (!controller.signal.aborted)
+          setError(error instanceof Error ? error.message : 'Could not load dashboard data.')
       }
     }
     void load()
@@ -33,9 +37,14 @@ export function useDashboardResource<T>(resource: 'members' | 'events', enabled:
 
   const updateData = useCallback((update: SetStateAction<T[]>) => {
     // Profile edits before the directory loads must not mark an empty list as loaded.
-    setData(previous => previous === undefined ? previous : typeof update === 'function' ? update(previous) : update)
+    setData((previous) =>
+      previous === undefined ? previous : typeof update === 'function' ? update(previous) : update,
+    )
   }, [])
-  const retry = useCallback(() => { setError(null); setAttempt(value => value + 1) }, [])
+  const retry = useCallback(() => {
+    setError(null)
+    setAttempt((value) => value + 1)
+  }, [])
   const prefetch = useCallback(() => setPrefetched(true), [])
   return { data, setData: updateData, error, loading: enabled && !loaded && !error, retry, prefetch }
 }

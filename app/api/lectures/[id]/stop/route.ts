@@ -1,14 +1,8 @@
 import { NextResponse } from 'next/server'
-import {
-  AttendanceAuthError,
-  requireBoardMember,
-} from '@/lib/server/attendanceAuth'
+import { AttendanceAuthError, requireBoardMember } from '@/lib/server/attendanceAuth'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
-export async function POST(
-  _request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params
     if (!id) {
@@ -30,10 +24,7 @@ export async function POST(
       .eq('id', id)
 
     if (error) {
-      return NextResponse.json(
-        { error: error.message || 'Could not stop lecture.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error.message || 'Could not stop lecture.' }, { status: 500 })
     }
 
     return NextResponse.json({ ok: true })

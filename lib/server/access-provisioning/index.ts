@@ -25,14 +25,14 @@ export {
   type SecretProvider,
   type SecretRequirement,
   type UnmappedIdentity,
-} from "./types"
+} from './types'
 
 export {
   DEFAULT_BULK_REVOKE_APPROVAL_THRESHOLD,
   computeAccessDiff,
   normalizeIdentifier,
   type ComputeAccessDiffOptions,
-} from "./diff"
+} from './diff'
 
 export {
   GITHUB_POLICY_BRAIN_REPOS,
@@ -62,7 +62,7 @@ export {
   type GovernanceRole,
   type ManagedPlatformId,
   type PolicyMember,
-} from "./policy"
+} from './policy'
 
 export {
   evaluateEntitlementsFromStoredRules,
@@ -75,7 +75,7 @@ export {
   type SupabaseRulesClient,
   type SupabaseRulesQueryBuilder,
   type SupabaseRulesQueryResult,
-} from "./rulesStore"
+} from './rulesStore'
 
 export {
   MissingSecretError,
@@ -90,15 +90,11 @@ export {
   type SupabaseRpcClient,
   type SupabaseRpcResult,
   type SupabaseVaultSecretProviderOptions,
-} from "./secrets"
+} from './secrets'
 
-export { createAdapterRegistry, type AdapterRegistry } from "./registry"
+export { createAdapterRegistry, type AdapterRegistry } from './registry'
 
-export {
-  createManualTaskAdapter,
-  manualTaskAdapter,
-  type ManualTaskAdapterConfig,
-} from "./adapters/manual-task"
+export { createManualTaskAdapter, manualTaskAdapter, type ManualTaskAdapterConfig } from './adapters/manual-task'
 
 export {
   GITHUB_BRAIN_REPOS,
@@ -106,7 +102,7 @@ export {
   createGitHubAdapter,
   githubAdapter,
   type GitHubAdapterOptions,
-} from "./adapters/github"
+} from './adapters/github'
 
 export {
   auditVercelSingleSeat,
@@ -115,7 +111,7 @@ export {
   type VercelAdapterOptions,
   type VercelSingleSeatAuditOptions,
   type VercelSingleSeatAuditResult,
-} from "./adapters/vercel"
+} from './adapters/vercel'
 
 export {
   VaultwardenApiError,
@@ -129,25 +125,13 @@ export {
   type VaultwardenAdapterOptions,
   type VaultwardenCollectionAdapterConfig,
   type VaultwardenCollectionAssignment,
-} from "./adapters/vaultwarden"
+} from './adapters/vaultwarden'
 
-export {
-  createSupabaseAdapter,
-  supabaseAdapter,
-  type SupabaseAdapterOptions,
-} from "./adapters/supabase"
+export { createSupabaseAdapter, supabaseAdapter, type SupabaseAdapterOptions } from './adapters/supabase'
 
-export {
-  createMailgunAdapter,
-  mailgunAdapter,
-  type MailgunAdapterOptions,
-} from "./adapters/mailgun"
+export { createMailgunAdapter, mailgunAdapter, type MailgunAdapterOptions } from './adapters/mailgun'
 
-export {
-  createPlausibleAdapter,
-  plausibleAdapter,
-  type PlausibleAdapterOptions,
-} from "./adapters/plausible"
+export { createPlausibleAdapter, plausibleAdapter, type PlausibleAdapterOptions } from './adapters/plausible'
 
 export {
   GoogleWorkspaceApiError,
@@ -157,14 +141,9 @@ export {
   googleWorkspaceAdapter,
   parseGroupMembershipId,
   type GoogleWorkspaceAdapterOptions,
-} from "./adapters/google-workspace"
+} from './adapters/google-workspace'
 
-export {
-  TallyApiError,
-  createTallyAdapter,
-  tallyAdapter,
-  type TallyAdapterOptions,
-} from "./adapters/tally"
+export { TallyApiError, createTallyAdapter, tallyAdapter, type TallyAdapterOptions } from './adapters/tally'
 
 export {
   NOTION_BOARD_GROUP_ROLE,
@@ -172,25 +151,13 @@ export {
   createNotionAdapter,
   notionAdapter,
   type NotionAdapterOptions,
-} from "./adapters/notion"
+} from './adapters/notion'
 
-export {
-  createWhatsAppAdapter,
-  whatsappAdapter,
-  type WhatsAppAdapterOptions,
-} from "./adapters/whatsapp"
+export { createWhatsAppAdapter, whatsappAdapter, type WhatsAppAdapterOptions } from './adapters/whatsapp'
 
-export {
-  createGhostAdapter,
-  ghostAdapter,
-  type GhostAdapterOptions,
-} from "./adapters/ghost"
+export { createGhostAdapter, ghostAdapter, type GhostAdapterOptions } from './adapters/ghost'
 
-export {
-  createPitchAdapter,
-  pitchAdapter,
-  type PitchAdapterOptions,
-} from "./adapters/pitch"
+export { createPitchAdapter, pitchAdapter, type PitchAdapterOptions } from './adapters/pitch'
 
 export {
   ACCESS_MANAGEMENT_ADAPTER_ID,
@@ -198,6 +165,6 @@ export {
   ACCESS_MANAGEMENT_SEATS,
   accessManagementAdapter,
   createAccessManagementAdapter,
-} from "./adapters/access-management"
+} from './adapters/access-management'
 
-export { defaultAdapterRegistry } from "./adapters"
+export { defaultAdapterRegistry } from './adapters'

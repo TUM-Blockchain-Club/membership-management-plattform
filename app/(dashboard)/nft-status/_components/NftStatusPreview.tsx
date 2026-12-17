@@ -24,7 +24,7 @@ export function NftStatusPreview({ state }: NftStatusSectionsProps) {
   const [result, setResult] = useState<PreviewResult | null>(null)
   const [attempt, setAttempt] = useState(0)
   const draftInput = useMemo(
-    () => selectedFile && displayName.trim() ? { file: selectedFile, displayName, funFacts } : null,
+    () => (selectedFile && displayName.trim() ? { file: selectedFile, displayName, funFacts } : null),
     [selectedFile, displayName, funFacts],
   )
   const activeResult = result?.input === draftInput ? result : null
@@ -78,25 +78,36 @@ export function NftStatusPreview({ state }: NftStatusSectionsProps) {
         <Alert variant="destructive" className="mt-2">
           <AlertDescription className="flex flex-wrap items-center gap-2">
             <span>{draftError}</span>
-            <Button type="button" size="sm" variant="outline" onClick={() => {
-              setResult(null)
-              setAttempt(value => value + 1)
-            }}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setResult(null)
+                setAttempt((value) => value + 1)
+              }}
+            >
               Try again
             </Button>
           </AlertDescription>
         </Alert>
-      ) : (selectedFile || (hasMintedNft && !mintedUrl)) && (
-        <div aria-live="polite" className="mt-2 text-center text-xs text-muted-foreground">
-          {draftUrl ? 'Private draft' : draftInput ? (
-            <span className="inline-flex items-center gap-2">
-              <Spinner />
-              Preparing your preview…
-            </span>
-          ) : selectedFile ? 'Enter a display name to see your preview.'
-            : hasMintedNft && !mintedUrl ? 'Your NFT is minted. The artwork is temporarily unavailable.'
-              : null}
-        </div>
+      ) : (
+        (selectedFile || (hasMintedNft && !mintedUrl)) && (
+          <div aria-live="polite" className="mt-2 text-center text-xs text-muted-foreground">
+            {draftUrl ? (
+              'Private draft'
+            ) : draftInput ? (
+              <span className="inline-flex items-center gap-2">
+                <Spinner />
+                Preparing your preview…
+              </span>
+            ) : selectedFile ? (
+              'Enter a display name to see your preview.'
+            ) : hasMintedNft && !mintedUrl ? (
+              'Your NFT is minted. The artwork is temporarily unavailable.'
+            ) : null}
+          </div>
+        )
       )}
     </aside>
   )

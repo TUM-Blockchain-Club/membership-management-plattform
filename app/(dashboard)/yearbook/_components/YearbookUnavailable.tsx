@@ -6,7 +6,9 @@ export function YearbookUnavailable({ message }: { message: string }) {
   return (
     <Empty className="border border-dashed border-border bg-card/40">
       <EmptyHeader>
-        <EmptyMedia variant="icon"><BookHeartIcon /></EmptyMedia>
+        <EmptyMedia variant="icon">
+          <BookHeartIcon />
+        </EmptyMedia>
         <EmptyTitle>{message}</EmptyTitle>
         <EmptyDescription>
           Nothing is lost. The IT team needs to finish the setup before members can join and write messages.

@@ -1,23 +1,14 @@
 'use client'
 
 import NextImage from 'next/image'
-import { useEffect,useRef,useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import {
-DownloadIcon,QrCodeIcon
-} from 'lucide-react'
+import { DownloadIcon, QrCodeIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-Card,
-CardContent,
-CardDescription,
-CardHeader,
-CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import type { LinkAnalyticsSummary } from '@/lib/server/linkAnalytics'
-
 
 type QrBackground = 'white' | 'transparent'
 
@@ -72,7 +63,7 @@ export function QrGenerator({ link }: { link: LinkAnalyticsSummary }) {
           y - QR_LOGO_PADDING,
           QR_LOGO_SIZE + QR_LOGO_PADDING * 2,
           QR_LOGO_SIZE + QR_LOGO_PADDING * 2,
-          QR_LOGO_RADIUS
+          QR_LOGO_RADIUS,
         )
         context.fill()
         context.drawImage(logo, x, y, QR_LOGO_SIZE, QR_LOGO_SIZE)
@@ -109,7 +100,9 @@ export function QrGenerator({ link }: { link: LinkAnalyticsSummary }) {
           <QrCodeIcon data-icon="inline-start" />
           QR Code
         </CardTitle>
-        <CardDescription>Generated for {link.url} at {QR_EXPORT_SIZE}px.</CardDescription>
+        <CardDescription>
+          Generated for {link.url} at {QR_EXPORT_SIZE}px.
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex gap-2">

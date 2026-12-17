@@ -8,16 +8,11 @@ import {
   type EvaluateEntitlementsOptions,
   type GitHubRepoGrant,
   type PolicyMember,
-} from "./policy"
-import type { AdapterId, DesiredEntitlement } from "./types"
+} from './policy'
+import type { AdapterId, DesiredEntitlement } from './types'
 
 export type AccessRuleSubjectType =
-  | "default"
-  | "governance_role"
-  | "department"
-  | "explicit_grant"
-  | "status"
-  | "member"
+  'default' | 'governance_role' | 'department' | 'explicit_grant' | 'status' | 'member'
 
 export interface StoredAccessRule {
   id: string
@@ -51,17 +46,15 @@ export interface SupabaseRulesQueryResult<T> {
   error: { message: string; code?: string } | null
 }
 
-export interface SupabaseRulesQueryBuilder<T>
-  extends PromiseLike<SupabaseRulesQueryResult<T>> {
+export interface SupabaseRulesQueryBuilder<T> extends PromiseLike<SupabaseRulesQueryResult<T>> {
   eq(column: string, value: unknown): SupabaseRulesQueryBuilder<T>
-  order?(
-    column: string,
-    options?: { ascending?: boolean },
-  ): SupabaseRulesQueryBuilder<T>
+  order?(column: string, options?: { ascending?: boolean }): SupabaseRulesQueryBuilder<T>
 }
 
 export interface SupabaseRulesClient {
-  from<T = Record<string, unknown>>(table: string): {
+  from<T = Record<string, unknown>>(
+    table: string,
+  ): {
     select(columns: string): SupabaseRulesQueryBuilder<T>
   }
 }
@@ -72,46 +65,44 @@ export interface AccessProvisioningState {
 }
 
 export interface EvaluateStoredRulesOptions extends EvaluateEntitlementsOptions {
-  identityKey?: "email" | "externalHandle"
+  identityKey?: 'email' | 'externalHandle'
 }
 
 const RULES_SELECT_COLUMNS =
-  "id, platform_id, subject_type, subject_value, target_role, metadata, enabled, version, updated_by, created_at, updated_at"
+  'id, platform_id, subject_type, subject_value, target_role, metadata, enabled, version, updated_by, created_at, updated_at'
 
 const GRANTS_SELECT_COLUMNS =
-  "id, member_id, platform_id, role, metadata, active, expires_at, granted_by, created_at, updated_at"
+  'id, member_id, platform_id, role, metadata, active, expires_at, granted_by, created_at, updated_at'
 
 function normalizeText(value: string | null | undefined): string {
-  return typeof value === "string" ? value.trim().toLowerCase() : ""
+  return typeof value === 'string' ? value.trim().toLowerCase() : ''
 }
 
 function asPlainObject(value: unknown): Record<string, unknown> {
-  if (value && typeof value === "object" && !Array.isArray(value)) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
     return value as Record<string, unknown>
   }
   return {}
 }
 
-function normalizeGitHubHandle(
-  value: string | null | undefined,
-): string | undefined {
-  if (typeof value !== "string") {
+function normalizeGitHubHandle(value: string | null | undefined): string | undefined {
+  if (typeof value !== 'string') {
     return undefined
   }
   let cleaned = value.trim()
   if (!cleaned) {
     return undefined
   }
-  cleaned = cleaned.replace(/^https?:\/\/(?:www\.)?github\.com\//i, "")
-  cleaned = cleaned.replace(/^github\.com\//i, "")
-  cleaned = cleaned.replace(/^@+/, "")
-  cleaned = cleaned.replace(/\/+$/, "")
+  cleaned = cleaned.replace(/^https?:\/\/(?:www\.)?github\.com\//i, '')
+  cleaned = cleaned.replace(/^github\.com\//i, '')
+  cleaned = cleaned.replace(/^@+/, '')
+  cleaned = cleaned.replace(/\/+$/, '')
   return cleaned || undefined
 }
 
 function extractMemberDepartments(member: PolicyMember): string[] {
-  const raw = member.Department ?? member.department ?? ""
-  if (typeof raw !== "string" || !raw.trim()) {
+  const raw = member.Department ?? member.department ?? ''
+  if (typeof raw !== 'string' || !raw.trim()) {
     return []
   }
   return raw
@@ -120,14 +111,11 @@ function extractMemberDepartments(member: PolicyMember): string[] {
     .filter(Boolean)
 }
 
-function isStoredGrantActive(
-  grant: StoredAccessGrant,
-  nowMs: number,
-): boolean {
+function isStoredGrantActive(grant: StoredAccessGrant, nowMs: number): boolean {
   if (!grant.active) {
     return false
   }
-  if (typeof grant.expires_at === "string" && grant.expires_at.trim()) {
+  if (typeof grant.expires_at === 'string' && grant.expires_at.trim()) {
     const parsed = Date.parse(grant.expires_at)
     if (!Number.isNaN(parsed) && parsed <= nowMs) {
       return false
@@ -155,10 +143,7 @@ function extractStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return []
   }
-  return value.filter(
-    (entry): entry is string =>
-      typeof entry === "string" && entry.trim().length > 0,
-  )
+  return value.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
 }
 
 function extractRepoGrants(value: unknown): GitHubRepoGrant[] {
@@ -169,16 +154,16 @@ function extractRepoGrants(value: unknown): GitHubRepoGrant[] {
   for (const entry of value) {
     if (
       entry &&
-      typeof entry === "object" &&
-      typeof (entry as { repo?: unknown }).repo === "string" &&
+      typeof entry === 'object' &&
+      typeof (entry as { repo?: unknown }).repo === 'string' &&
       (entry as { repo: string }).repo.trim().length > 0
     ) {
       const candidate = entry as { repo: string; permission?: unknown }
       results.push({
         repo: candidate.repo.trim(),
-        ...(typeof candidate.permission === "string"
+        ...(typeof candidate.permission === 'string'
           ? {
-              permission: candidate.permission as GitHubRepoGrant["permission"],
+              permission: candidate.permission as GitHubRepoGrant['permission'],
             }
           : {}),
       })
@@ -200,7 +185,7 @@ function mergeMetadataRecords(
   const seenRepoGrants = new Set<string>()
 
   for (const source of sources) {
-    if (!source || typeof source !== "object") {
+    if (!source || typeof source !== 'object') {
       continue
     }
     Object.assign(merged, source)
@@ -209,7 +194,7 @@ function mergeMetadataRecords(
     groups.push(...extractStringArray(source.groups))
     teamspaces.push(...extractStringArray(source.teamspaces))
     for (const grant of extractRepoGrants(source.repoGrants)) {
-      const key = `${grant.repo.toLowerCase()}::${grant.permission ?? ""}`
+      const key = `${grant.repo.toLowerCase()}::${grant.permission ?? ''}`
       if (!seenRepoGrants.has(key)) {
         seenRepoGrants.add(key)
         repoGrants.push(grant)
@@ -252,39 +237,30 @@ export async function loadAccessProvisioningState(
   platformId?: AdapterId,
 ): Promise<AccessProvisioningState> {
   const normalizedPlatform =
-    typeof platformId === "string" && platformId.trim()
-      ? platformId.trim().toLowerCase()
-      : undefined
+    typeof platformId === 'string' && platformId.trim() ? platformId.trim().toLowerCase() : undefined
 
   let rulesQuery = client
-    .from<StoredAccessRule>("access_provisioning_rules")
+    .from<StoredAccessRule>('access_provisioning_rules')
     .select(RULES_SELECT_COLUMNS)
-    .eq("enabled", true)
+    .eq('enabled', true)
 
   let grantsQuery = client
-    .from<StoredAccessGrant>("access_provisioning_grants")
+    .from<StoredAccessGrant>('access_provisioning_grants')
     .select(GRANTS_SELECT_COLUMNS)
-    .eq("active", true)
+    .eq('active', true)
 
   if (normalizedPlatform) {
-    rulesQuery = rulesQuery.eq("platform_id", normalizedPlatform)
-    grantsQuery = grantsQuery.eq("platform_id", normalizedPlatform)
+    rulesQuery = rulesQuery.eq('platform_id', normalizedPlatform)
+    grantsQuery = grantsQuery.eq('platform_id', normalizedPlatform)
   }
 
-  const [rulesResult, grantsResult] = await Promise.all([
-    rulesQuery,
-    grantsQuery,
-  ])
+  const [rulesResult, grantsResult] = await Promise.all([rulesQuery, grantsQuery])
 
   if (rulesResult.error) {
-    throw new Error(
-      `Failed to load access_provisioning_rules: ${rulesResult.error.message}`,
-    )
+    throw new Error(`Failed to load access_provisioning_rules: ${rulesResult.error.message}`)
   }
   if (grantsResult.error) {
-    throw new Error(
-      `Failed to load access_provisioning_grants: ${grantsResult.error.message}`,
-    )
+    throw new Error(`Failed to load access_provisioning_grants: ${grantsResult.error.message}`)
   }
 
   const rules: StoredAccessRule[] = (rulesResult.data ?? []).map((row) => ({
@@ -301,20 +277,14 @@ export async function loadAccessProvisioningState(
 }
 
 /** The level of the rulebook a member's access comes from, most specific first. */
-export type AccessRuleLevel =
-  | "member"
-  | "explicit_grant"
-  | "position"
-  | "board"
-  | "department"
-  | "status"
+export type AccessRuleLevel = 'member' | 'explicit_grant' | 'position' | 'board' | 'department' | 'status'
 
 /** Metadata flag for a rule that gives "No access" and stops the levels below it. */
-export const NO_ACCESS_METADATA_KEY = "noAccess"
+export const NO_ACCESS_METADATA_KEY = 'noAccess'
 /** Metadata flag for a member rule whose groups, teams and collections replace the inherited ones. */
-export const REPLACE_LISTS_METADATA_KEY = "replaceLists"
+export const REPLACE_LISTS_METADATA_KEY = 'replaceLists'
 
-export const isNoAccessRule = (rule: Pick<StoredAccessRule, "target_role" | "metadata">) =>
+export const isNoAccessRule = (rule: Pick<StoredAccessRule, 'target_role' | 'metadata'>) =>
   !rule.target_role?.trim() && asPlainObject(rule.metadata)[NO_ACCESS_METADATA_KEY] === true
 
 export interface ResolvedMemberAccess {
@@ -363,7 +333,7 @@ export function indexStoredRules(
     platformId: platform,
     byKey,
     grantsByMember,
-    wildcardExplicitRule: byKey.get(ruleKey("explicit_grant", "*")),
+    wildcardExplicitRule: byKey.get(ruleKey('explicit_grant', '*')),
   }
 }
 
@@ -388,11 +358,11 @@ function memberLevels(member: PolicyMember, index: RuleIndex, options: { skipMem
     if (present.length) levels.push({ level, rules: present })
   }
 
-  if (!options.skipMember) push("member", [get("member", String(member.id))])
+  if (!options.skipMember) push('member', [get('member', String(member.id))])
 
   const status = resolveMemberStatus(member)
-  if (status !== "Active") {
-    if (status) push("status", [get("status", status)])
+  if (status !== 'Active') {
+    if (status) push('status', [get('status', status)])
     return levels
   }
 
@@ -400,11 +370,11 @@ function memberLevels(member: PolicyMember, index: RuleIndex, options: { skipMem
   const latestGrant = memberGrants[memberGrants.length - 1]
   if (latestGrant) {
     const explicitRule =
-      (latestGrant.role ? get("explicit_grant", latestGrant.role) : undefined) ?? index.wildcardExplicitRule
+      (latestGrant.role ? get('explicit_grant', latestGrant.role) : undefined) ?? index.wildcardExplicitRule
     const role = latestGrant.role?.trim() || explicitRule?.target_role?.trim()
     if (role) {
       levels.push({
-        level: "explicit_grant",
+        level: 'explicit_grant',
         rules: [],
         grant: { role, metadata: memberGrants.map((grant) => asPlainObject(grant.metadata)), rule: explicitRule },
       })
@@ -412,12 +382,16 @@ function memberLevels(member: PolicyMember, index: RuleIndex, options: { skipMem
   }
 
   const position = resolveBoardPosition(member)
-  if (position) push("position", [get("governance_role", position)])
+  if (position) push('position', [get('governance_role', position)])
   const governance = resolveGovernanceRole(member)
   // President and Vice President have their own rows; the Board rule covers the department heads.
-  if (governance === "board_member" || governance === "head_of_it") push("board", [get("governance_role", "board_member")])
-  push("department", extractMemberDepartments(member).map((department) => get("department", department)))
-  push("status", [get("default", "*")])
+  if (governance === 'board_member' || governance === 'head_of_it')
+    push('board', [get('governance_role', 'board_member')])
+  push(
+    'department',
+    extractMemberDepartments(member).map((department) => get('department', department)),
+  )
+  push('status', [get('default', '*')])
   return levels
 }
 
@@ -435,7 +409,7 @@ export function resolveMemberAccess(
   options: { skipMember?: boolean } = {},
 ): ResolvedMemberAccess {
   const levels = memberLevels(member, index, options)
-  const memberRule = levels[0]?.level === "member" ? levels[0].rules[0] : undefined
+  const memberRule = levels[0]?.level === 'member' ? levels[0].rules[0] : undefined
   // A member rule without a role keeps the inherited role and only adjusts the lists.
   if (memberRule && !ruleRole(memberRule) && !isNoAccessRule(memberRule)) {
     const inherited = resolveLevels(levels.slice(1), index.platformId)
@@ -444,7 +418,7 @@ export function resolveMemberAccess(
   return resolveLevels(levels, index.platformId)
 }
 
-const LIST_KEYS = ["groups", "teams", "collections", "teamspaces"] as const
+const LIST_KEYS = ['groups', 'teams', 'collections', 'teamspaces'] as const
 
 /** Adds a member rule's lists to the inherited ones, or replaces them when it says so. */
 function adjustLists(access: ResolvedMemberAccess, rule: StoredAccessRule): ResolvedMemberAccess {
@@ -466,18 +440,18 @@ function resolveLevels(levels: readonly LevelCandidate[], platformId: string): R
     const candidate = levels[position]
     if (candidate.grant) {
       const { role, rule } = candidate.grant
-      const outside = platformId === "github" && normalizeText(role) === "outside_collaborator"
+      const outside = platformId === 'github' && normalizeText(role) === 'outside_collaborator'
       const below = outside ? [] : inheritedMetadata(levels.slice(position + 1))
       const metadata = mergeMetadataRecords(
         [
           ...below,
           ...(outside || !rule ? [] : [asPlainObject(rule.metadata)]),
           ...candidate.grant.metadata,
-          { policySource: "explicit_grant", ...(rule ? { ruleVersion: rule.version } : {}) },
+          { policySource: 'explicit_grant', ...(rule ? { ruleVersion: rule.version } : {}) },
         ],
         { dropRuleTeams: outside },
       )
-      return { role, level: "explicit_grant", rule, metadata }
+      return { role, level: 'explicit_grant', rule, metadata }
     }
 
     const deciding = candidate.rules.find(ruleRole) ?? candidate.rules.find(isNoAccessRule)
@@ -485,15 +459,16 @@ function resolveLevels(levels: readonly LevelCandidate[], platformId: string): R
     if (isNoAccessRule(deciding)) return { role: null, level: candidate.level, rule: deciding, metadata: {} }
 
     const own = candidate.rules.filter(ruleRole).map((rule) => asPlainObject(rule.metadata))
-    const replaces = candidate.level === "member" && asPlainObject(deciding.metadata)[REPLACE_LISTS_METADATA_KEY] === true
+    const replaces =
+      candidate.level === 'member' && asPlainObject(deciding.metadata)[REPLACE_LISTS_METADATA_KEY] === true
     const below = replaces ? [] : inheritedMetadata(levels.slice(position + 1))
     const metadata = mergeMetadataRecords([
       ...below,
       ...own,
       {
         policySource: `${candidate.level}_rule`,
-        ...(candidate.level === "department" ? { departmentRule: deciding.subject_value } : {}),
-        ...(candidate.level === "position" || candidate.level === "board"
+        ...(candidate.level === 'department' ? { departmentRule: deciding.subject_value } : {}),
+        ...(candidate.level === 'position' || candidate.level === 'board'
           ? { governanceRole: deciding.subject_value }
           : {}),
         ruleVersion: deciding.version,
@@ -532,7 +507,7 @@ export function evaluateEntitlementsFromStoredRules(
   const normalizedPlatform = normalizeText(platformId)
   if (!normalizedPlatform) return []
   const index = indexStoredRules(rules, grants, normalizedPlatform, options.now)
-  const includeGitHubHandle = normalizedPlatform === "github" || options.identityKey === "externalHandle"
+  const includeGitHubHandle = normalizedPlatform === 'github' || options.identityKey === 'externalHandle'
 
   const entitlements: DesiredEntitlement[] = []
   for (const member of members) {
@@ -541,9 +516,7 @@ export function evaluateEntitlementsFromStoredRules(
     entitlements.push({
       memberId: member.id,
       email: resolveMemberEmail(member, normalizedPlatform),
-      ...(includeGitHubHandle
-        ? { externalHandle: normalizeGitHubHandle(member.githubUsername ?? member.GitHub) }
-        : {}),
+      ...(includeGitHubHandle ? { externalHandle: normalizeGitHubHandle(member.githubUsername ?? member.GitHub) } : {}),
       targetRole: access.role,
       metadata: access.metadata,
     })

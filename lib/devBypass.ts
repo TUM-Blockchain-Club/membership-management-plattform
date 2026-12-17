@@ -17,5 +17,4 @@ export const getLocalDevBypassMemberId = () => {
   return Number.isInteger(memberId) && memberId >= 0 ? memberId : 0
 }
 
-export const hasLocalDevBypassSpecialAccess = () =>
-  isEnabled(process.env.DEV_AUTH_BYPASS_SPECIAL_ACCESS)
+export const hasLocalDevBypassSpecialAccess = () => isEnabled(process.env.DEV_AUTH_BYPASS_SPECIAL_ACCESS)

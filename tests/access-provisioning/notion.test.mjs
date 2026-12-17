@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
 
@@ -164,14 +161,8 @@ describe('Notion adapter — metadata & exported constants', () => {
   test('exposes expected constants, optional notion.api_token secret, and hybrid capabilities', () => {
     assert.equal(NOTION_ADAPTER_ID, 'notion')
     assert.equal(notionAdapter.id, 'notion')
-    assert.equal(
-      NOTION_DISPLAY_NAME,
-      'Notion Workspaces (Teamspaces & Board Group)',
-    )
-    assert.equal(
-      notionAdapter.displayName,
-      'Notion Workspaces (Teamspaces & Board Group)',
-    )
+    assert.equal(NOTION_DISPLAY_NAME, 'Notion Workspaces (Teamspaces & Board Group)')
+    assert.equal(notionAdapter.displayName, 'Notion Workspaces (Teamspaces & Board Group)')
     assert.equal(notionAdapter.mode, 'hybrid')
     assert.equal(notionAdapter.identityKey, 'email')
     assert.equal(NOTION_BOARD_GROUP_ROLE, 'board_group')
@@ -179,9 +170,7 @@ describe('Notion adapter — metadata & exported constants', () => {
     assert.equal(NOTION_DEFAULT_OWNER_ROLE, 'Board / Head of IT')
     assert.equal(NOTION_API_BASE_URL, 'https://api.notion.com')
     assert.equal(NOTION_API_VERSION, '2022-06-28')
-    assert.deepEqual(NOTION_DEFAULT_PROTECTED_IDENTIFIERS, [
-      'it@tum-blockchain.com',
-    ])
+    assert.deepEqual(NOTION_DEFAULT_PROTECTED_IDENTIFIERS, ['it@tum-blockchain.com'])
     assert.deepEqual(NOTION_SECRET_NAMES, { apiToken: 'notion.api_token' })
     assert.deepEqual(NOTION_ENV_VARS, { apiToken: 'NOTION_API_TOKEN' })
 
@@ -194,9 +183,7 @@ describe('Notion adapter — metadata & exported constants', () => {
     })
 
     assert.equal(NOTION_REQUIRED_SECRETS.length, 1)
-    const tokenSecret = notionAdapter.requiredSecrets.find(
-      (s) => s.name === 'notion.api_token',
-    )
+    const tokenSecret = notionAdapter.requiredSecrets.find((s) => s.name === 'notion.api_token')
     assert.ok(tokenSecret)
     assert.equal(tokenSecret.envVar, 'NOTION_API_TOKEN')
     assert.equal(tokenSecret.required, false)
@@ -298,14 +285,8 @@ describe('Notion adapter — optional GET /v1/users pagination audit & pure-manu
     })
 
     assert.equal(requests.length, 2)
-    assert.equal(
-      requests[0].url,
-      'https://api.notion.com/v1/users?page_size=2',
-    )
-    assert.equal(
-      requests[1].url,
-      'https://api.notion.com/v1/users?page_size=2&start_cursor=cursor-page-2',
-    )
+    assert.equal(requests[0].url, 'https://api.notion.com/v1/users?page_size=2')
+    assert.equal(requests[1].url, 'https://api.notion.com/v1/users?page_size=2&start_cursor=cursor-page-2')
     for (const req of requests) {
       assert.equal(req.headers.Authorization, 'Bearer ntn_test_token_123')
       assert.equal(req.headers['Notion-Version'], '2022-06-28')
@@ -455,15 +436,15 @@ describe('Notion adapter — dryRunDiff protection & Board Group vs Teamspace ma
     const adapter = createNotionAdapter({
       fetchFn: async () => Response.json({ results: [], has_more: false }),
     })
-    const diff = await adapter.dryRunDiff(
-      [{ memberId: 7, email: '', targetRole: 'teamspace_member' }],
-      {
-        secrets: createInMemorySecretProvider({ 'notion.api_token': 'ntn_test' }),
-        dryRun: true,
-      },
-    )
+    const diff = await adapter.dryRunDiff([{ memberId: 7, email: '', targetRole: 'teamspace_member' }], {
+      secrets: createInMemorySecretProvider({ 'notion.api_token': 'ntn_test' }),
+      dryRun: true,
+    })
     assert.deepEqual(diff.manualTasks, [])
-    assert.deepEqual(diff.unmappedIdentities.map((u) => u.memberId), [7])
+    assert.deepEqual(
+      diff.unmappedIdentities.map((u) => u.memberId),
+      [7],
+    )
   })
 
   test('grantAccess & revokeAccess emit distinct actionable instructions for Board group vs individual teamspaces without HTTP calls', async () => {

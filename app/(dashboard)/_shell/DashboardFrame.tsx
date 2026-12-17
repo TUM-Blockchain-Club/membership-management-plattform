@@ -8,10 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { DashboardFooter } from '@/components/dashboard/DashboardFooter'
-import {
-  DashboardSidebar,
-  DashboardTopbar,
-} from '@/components/dashboard/DashboardSidebar'
+import { DashboardSidebar, DashboardTopbar } from '@/components/dashboard/DashboardSidebar'
 import type { useDashboardController } from './useDashboardController'
 
 type DashboardController = ReturnType<typeof useDashboardController>
@@ -21,16 +18,9 @@ const MemberEditorModal = dynamic(
   { ssr: false },
 )
 
-const dashboardBackgroundAnimationEnabled =
-  process.env.NEXT_PUBLIC_DASHBOARD_BACKGROUND_ANIMATION === 'true'
+const dashboardBackgroundAnimationEnabled = process.env.NEXT_PUBLIC_DASHBOARD_BACKGROUND_ANIMATION === 'true'
 
-export function DashboardFrame({
-  children,
-  dashboard,
-}: {
-  children: ReactNode
-  dashboard: DashboardController
-}) {
+export function DashboardFrame({ children, dashboard }: { children: ReactNode; dashboard: DashboardController }) {
   const pathname = usePathname()
   return (
     <div className="min-h-screen bg-background">
@@ -53,16 +43,17 @@ export function DashboardFrame({
 
         <SidebarInset className="min-w-0">
           <div className="fixed inset-0 grid-background pointer-events-none">
-            {dashboardBackgroundAnimationEnabled && (
-              <div className="absolute inset-0 grid-pattern" />
-            )}
+            {dashboardBackgroundAnimationEnabled && <div className="absolute inset-0 grid-pattern" />}
           </div>
 
           <DashboardTopbar activeTab={dashboard.activeTab} />
 
           {/* min-h-svh keeps the footer below the fold while route data loads, so it
               never jumps down when content arrives (was CLS 0.07 on /members). */}
-          <div aria-busy={dashboard.routeDataLoading || undefined} className="relative z-10 mx-auto min-h-svh w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 md:py-12">
+          <div
+            aria-busy={dashboard.routeDataLoading || undefined}
+            className="relative z-10 mx-auto min-h-svh w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 md:py-12"
+          >
             {dashboard.message && (
               <div className="mx-auto max-w-4xl">
                 <Alert
@@ -82,7 +73,9 @@ export function DashboardFrame({
               <Alert variant="destructive">
                 <AlertDescription className="flex items-center justify-between gap-4">
                   {dashboard.routeDataError}
-                  <Button variant="outline" onClick={dashboard.retryRouteData}>Try again</Button>
+                  <Button variant="outline" onClick={dashboard.retryRouteData}>
+                    Try again
+                  </Button>
                 </AlertDescription>
               </Alert>
             ) : (
@@ -92,27 +85,26 @@ export function DashboardFrame({
               </ViewTransition>
             )}
 
-            {dashboard.showMemberEditorModal && (
-              dashboard.effectiveCanManageBoardTools ||
-              (!dashboard.creatingMember && dashboard.viewedMember?.id === dashboard.member?.id)
-            ) && (
-              <MemberEditorModal
-                open={dashboard.showMemberEditorModal}
-                title={dashboard.creatingMember ? 'Add Member' : 'Edit Member'}
-                viewedMember={dashboard.viewedMember}
-                member={dashboard.member}
-                editedMember={dashboard.editedMember}
-                creatingMember={dashboard.creatingMember}
-                saving={dashboard.saving}
-                canEditField={dashboard.canEditField}
-                getPictureUrl={dashboard.getPictureUrl}
-                handleInputChange={dashboard.handleInputChange}
-                handleSave={dashboard.handleSave}
-                handleCancel={dashboard.handleCancel}
-                setEditedMember={dashboard.setEditedMember}
-                setSelectedImageFile={dashboard.setSelectedImageFile}
-              />
-            )}
+            {dashboard.showMemberEditorModal &&
+              (dashboard.effectiveCanManageBoardTools ||
+                (!dashboard.creatingMember && dashboard.viewedMember?.id === dashboard.member?.id)) && (
+                <MemberEditorModal
+                  open={dashboard.showMemberEditorModal}
+                  title={dashboard.creatingMember ? 'Add Member' : 'Edit Member'}
+                  viewedMember={dashboard.viewedMember}
+                  member={dashboard.member}
+                  editedMember={dashboard.editedMember}
+                  creatingMember={dashboard.creatingMember}
+                  saving={dashboard.saving}
+                  canEditField={dashboard.canEditField}
+                  getPictureUrl={dashboard.getPictureUrl}
+                  handleInputChange={dashboard.handleInputChange}
+                  handleSave={dashboard.handleSave}
+                  handleCancel={dashboard.handleCancel}
+                  setEditedMember={dashboard.setEditedMember}
+                  setSelectedImageFile={dashboard.setSelectedImageFile}
+                />
+              )}
           </div>
 
           <div className="relative z-10">

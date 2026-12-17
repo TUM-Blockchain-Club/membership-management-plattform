@@ -1,32 +1,27 @@
 'use client'
 
 import { SearchableSelect } from '@/components/shared/SearchableSelect'
-import { useState,useTransition } from 'react'
-import { PlusIcon,SaveIcon } from 'lucide-react'
+import { useState, useTransition } from 'react'
+import { PlusIcon, SaveIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
-Dialog,
-DialogContent,
-DialogDescription,
-DialogHeader,
-DialogTitle,
-DialogTrigger,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog'
-import {
-Field,
-FieldDescription,
-FieldGroup,
-FieldLabel,
-} from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
-import type { LinkAnalyticsSummary,LinkDefinition } from '@/lib/server/linkAnalytics'
-import { getDefaultLinkYear,createEmptyLinkSummary } from './linkAnalyticsUtils'
-
+import type { LinkAnalyticsSummary, LinkDefinition } from '@/lib/server/linkAnalytics'
+import { getDefaultLinkYear, createEmptyLinkSummary } from './linkAnalyticsUtils'
 
 export function SoftLinkCreator({
-  types, campaigns,
+  types,
+  campaigns,
   windowDays,
   onCreated,
 }: {
@@ -103,11 +98,7 @@ export function SoftLinkCreator({
           <div className="grid gap-4 sm:grid-cols-[6rem_1fr]">
             <Field>
               <FieldLabel htmlFor="soft_year">Year</FieldLabel>
-              <Input
-                id="soft_year"
-                value={form.year}
-                onChange={(event) => updateForm('year', event.target.value)}
-              />
+              <Input id="soft_year" value={form.year} onChange={(event) => updateForm('year', event.target.value)} />
             </Field>
             <Field>
               <FieldLabel htmlFor="soft_slug">Slug</FieldLabel>
@@ -140,14 +131,30 @@ export function SoftLinkCreator({
           <div className="grid gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="soft_origin">Type</FieldLabel>
-              <SearchableSelect id="soft_origin" label="Type" value={form.origin} onChange={value => updateForm('origin', value)} allowCreate disabled={isPending} options={types.map(value => ({value,label:value}))} />
+              <SearchableSelect
+                id="soft_origin"
+                label="Type"
+                value={form.origin}
+                onChange={(value) => updateForm('origin', value)}
+                allowCreate
+                disabled={isPending}
+                options={types.map((value) => ({ value, label: value }))}
+              />
               <FieldDescription>
                 The material or channel, for example flyer, roll-up, poster, or instagram.
               </FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor="soft_campaign">Campaign</FieldLabel>
-              <SearchableSelect id="soft_campaign" label="Campaign" value={form.campaign} onChange={value => updateForm('campaign', value)} allowCreate disabled={isPending} options={campaigns.map(value => ({value,label:value}))} />
+              <SearchableSelect
+                id="soft_campaign"
+                label="Campaign"
+                value={form.campaign}
+                onChange={(value) => updateForm('campaign', value)}
+                allowCreate
+                disabled={isPending}
+                options={campaigns.map((value) => ({ value, label: value }))}
+              />
               <FieldDescription>
                 Groups related links for reporting, for example conference-2026 or flyer-2026.
               </FieldDescription>

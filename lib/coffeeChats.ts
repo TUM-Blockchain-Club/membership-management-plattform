@@ -52,10 +52,7 @@ export function formatCoffeeChatMonth(monthString: string): string {
   return monthString
 }
 
-export function formatCoffeeChatDate(
-  dateString?: string | null,
-  options?: Intl.DateTimeFormatOptions,
-): string {
+export function formatCoffeeChatDate(dateString?: string | null, options?: Intl.DateTimeFormatOptions): string {
   if (!dateString) return ''
   try {
     const date = new Date(dateString)
@@ -88,15 +85,15 @@ export function getCoffeeChatProfileError(interests: string[]): string | null {
   return interests.length > 0 ? null : 'Select at least one interest before saving.'
 }
 
-export function isCoffeeChatProfileComplete(
-  active: boolean | null,
-  interests: string[] | null,
-): boolean {
+export function isCoffeeChatProfileComplete(active: boolean | null, interests: string[] | null): boolean {
   return Boolean(active && interests?.length)
 }
 
 export function parseCoffeeChatSpots(value: string): string[] {
-  return value.split(',').map((spot) => spot.trim()).filter(Boolean)
+  return value
+    .split(',')
+    .map((spot) => spot.trim())
+    .filter(Boolean)
 }
 
 /* ==========================================================================
@@ -170,9 +167,7 @@ export function filterKnownMembers(members: KnownMemberOption[], query: string):
 
 export const MAX_SELFIE_BYTES = 5 * 1024 * 1024 // 5 MB
 
-export function validateSelfieUpload(
-  bytes: Uint8Array,
-): { contentType: string; extension: 'jpeg' | 'png' | 'webp' } {
+export function validateSelfieUpload(bytes: Uint8Array): { contentType: string; extension: 'jpeg' | 'png' | 'webp' } {
   if (bytes.length > MAX_SELFIE_BYTES) {
     throw new Error('Selfies must be 5 MB or smaller.')
   }
@@ -300,8 +295,7 @@ export function runPairing(members: PairingMember[]): PairingResult[] {
     pool.sort((a, b) => compatibleCount(a) - compatibleCount(b))
     const a = pool.shift()!
     const compatiblePartners = pool.filter((candidate) => !shouldExclude(a, candidate))
-    const b =
-      compatiblePartners.sort((left, right) => compatibleCount(left) - compatibleCount(right))[0] ?? pool[0]
+    const b = compatiblePartners.sort((left, right) => compatibleCount(left) - compatibleCount(right))[0] ?? pool[0]
 
     pool.splice(
       pool.findIndex((candidate) => candidate.id === b.id),
@@ -378,8 +372,7 @@ export const coffeeChatsDemoEnabled = process.env.NEXT_PUBLIC_COFFEE_CHATS_DEMO 
 
 export const isCoffeeChatsDemoClient = () =>
   coffeeChatsDemoEnabled ||
-  (typeof document !== 'undefined' &&
-    document.querySelector('[data-coffee-chats-demo="true"]') !== null)
+  (typeof document !== 'undefined' && document.querySelector('[data-coffee-chats-demo="true"]') !== null)
 
 export const demoRound = {
   id: 'demo-round-august-2026',
@@ -500,7 +493,11 @@ export const demoRounds = [
 
 /** Keep an unfinished match visible while exposing a newer signup round. */
 export function getAdditionalCoffeeChatRound(data: CoffeeChatHomeData) {
-  return data.match && data.match.pair.status !== 'met' && data.openRound &&
-    data.openRound.id !== data.match.round.id && data.openRound.month > data.match.round.month
-    ? data.openRound : null
+  return data.match &&
+    data.match.pair.status !== 'met' &&
+    data.openRound &&
+    data.openRound.id !== data.match.round.id &&
+    data.openRound.month > data.match.round.month
+    ? data.openRound
+    : null
 }

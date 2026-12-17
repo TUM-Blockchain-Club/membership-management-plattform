@@ -63,7 +63,7 @@ const update = (role, actor, target, changes) => {
     await tx.exec(`set local role ${role}`)
     const { rows } = await tx.query(
       `update public.members_main set ${assignments.join(', ')} where "TBC Email" = $1 returning *`,
-      [target, ...Object.values(changes)]
+      [target, ...Object.values(changes)],
     )
     return rows
   })
@@ -79,17 +79,14 @@ for (const actor of [MEMBER, EX_CORE]) {
   })
 
   test(`${actor} cannot change their own TBC Email`, async () => {
-    await rejectsWith(
-      update('authenticated', actor, actor, { 'TBC Email': 'other@example.invalid' }),
-      /TBC email/
-    )
+    await rejectsWith(update('authenticated', actor, actor, { 'TBC Email': 'other@example.invalid' }), /TBC email/)
   })
 }
 
 test('a member cannot combine a protected change with an allowed one', async () => {
   await rejectsWith(
     update('authenticated', MEMBER, MEMBER, { Department: 'Research', Status: 'Active' }),
-    /member status/
+    /member status/,
   )
 })
 

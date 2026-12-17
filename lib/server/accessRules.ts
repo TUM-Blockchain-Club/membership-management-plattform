@@ -27,7 +27,10 @@ const MEMBER_COLUMNS = 'id, Name, Status, Role, Department'
 type Client = Awaited<ReturnType<typeof requireAccessOverviewSession>>['client']
 
 class LoadError extends Error {
-  constructor(readonly table: string, readonly code?: string) {
+  constructor(
+    readonly table: string,
+    readonly code?: string,
+  ) {
     super(`Could not load ${table}.`)
     this.name = 'LoadError'
   }
@@ -89,12 +92,19 @@ async function loadActiveGrants(client: Client, platformId?: string): Promise<St
   if (platformId) query = query.eq('platform_id', platformId)
   const { data, error } = await query
   if (error) throw new LoadError('access_provisioning_grants', error.code)
-  return ((data ?? []) as unknown as StoredAccessGrant[]).map((grant) => ({ ...grant, metadata: asObject(grant.metadata) }))
+  return ((data ?? []) as unknown as StoredAccessGrant[]).map((grant) => ({
+    ...grant,
+    metadata: asObject(grant.metadata),
+  }))
 }
 
 export async function loadAccessRulebook(): Promise<AccessRulebook> {
   const { client } = await requireAccessOverviewSession()
-  const [members, rules, grants] = await Promise.all([loadMembers(client, MEMBER_COLUMNS), loadRules(client), loadActiveGrants(client)])
+  const [members, rules, grants] = await Promise.all([
+    loadMembers(client, MEMBER_COLUMNS),
+    loadRules(client),
+    loadActiveGrants(client),
+  ])
   const platforms = rulebookPlatforms()
   const known = new Set<string>(platforms.map((platform) => platform.id))
   const { groups, rows } = buildRulebookRows(members, rules)
@@ -102,9 +112,16 @@ export async function loadAccessRulebook(): Promise<AccessRulebook> {
     platforms,
     groups,
     rows,
-    cells: buildRulebookCells(rows, members, rules, grants, platforms.map((platform) => platform.id), {
-      derived: derivedPlatforms(platforms),
-    }),
+    cells: buildRulebookCells(
+      rows,
+      members,
+      rules,
+      grants,
+      platforms.map((platform) => platform.id),
+      {
+        derived: derivedPlatforms(platforms),
+      },
+    ),
     // Rules for retired platforms without an adapter (Strapi) cannot be edited, so they are left out.
     rules: rules.filter((rule) => known.has(rule.platform_id)).map(toRulebookRule),
   }
@@ -132,7 +149,8 @@ export async function previewAccessRuleChange(body: unknown): Promise<RulePrevie
 export async function saveAccessRule(body: unknown): Promise<RuleSaveResult> {
   const { client, signedIn } = await requireAccessOverviewSession()
   // upsert_access_provisioning_rule requires auth.uid(); the local bypass has no session.
-  if (!signedIn) throw new RuleChangeError('Saving rules needs a signed-in session. The local bypass can only view them.', 403)
+  if (!signedIn)
+    throw new RuleChangeError('Saving rules needs a signed-in session. The local bypass can only view them.', 403)
 
   const { change, existing, plan } = await prepareChange(client, body)
   if (existing && plan.unchanged) return { rule: toRulebookRule(existing), concurrentChange: false }
@@ -146,7 +164,8 @@ export async function saveAccessRule(body: unknown): Promise<RuleSaveResult> {
     p_enabled: plan.proposed.enabled,
   })
   if (error) {
-    if (error.code === '42501') throw new RuleChangeError('Only people with Access Management access can change rules.', 403)
+    if (error.code === '42501')
+      throw new RuleChangeError('Only people with Access Management access can change rules.', 403)
     if (error.code === '22023') throw new RuleChangeError('The database rejected this rule.')
     // public.access_management_require_manager(): nobody would be able to open this page.
     if (error.code === '23514') throw new RuleChangeError(error.message, 409)

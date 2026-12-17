@@ -14,33 +14,33 @@ import type { DashboardMember } from './types'
 
 function avatarRingClass(role: string, status: string) {
   if (role === 'Board Member') return 'ring-yellow-500/40'
-  if (role === 'Core Member')  return 'ring-blue-500/40'
-  if (status === 'Honorary')   return 'ring-amber-500/40'
-  if (status === 'Alumni')     return 'ring-emerald-500/40'
-  if (status === 'Advisor')    return 'ring-indigo-500/40'
+  if (role === 'Core Member') return 'ring-blue-500/40'
+  if (status === 'Honorary') return 'ring-amber-500/40'
+  if (status === 'Alumni') return 'ring-emerald-500/40'
+  if (status === 'Advisor') return 'ring-indigo-500/40'
   return 'ring-border'
 }
 
 function avatarFallbackClass(role: string, status: string) {
   if (role === 'Board Member') return 'from-yellow-500 to-orange-600'
-  if (role === 'Core Member')  return 'from-blue-500 to-purple-600'
-  if (status === 'Honorary')   return 'from-amber-400 to-yellow-500'
-  if (status === 'Alumni')     return 'from-emerald-400 to-teal-500'
-  if (status === 'Advisor')    return 'from-indigo-400 to-violet-500'
+  if (role === 'Core Member') return 'from-blue-500 to-purple-600'
+  if (status === 'Honorary') return 'from-amber-400 to-yellow-500'
+  if (status === 'Alumni') return 'from-emerald-400 to-teal-500'
+  if (status === 'Advisor') return 'from-indigo-400 to-violet-500'
   return 'from-blue-500 to-purple-600'
 }
 
 function roleTextClass(role: string) {
   if (role === 'Board Member') return 'text-yellow-400'
-  if (role === 'Core Member')  return 'text-blue-400'
+  if (role === 'Core Member') return 'text-blue-400'
   return 'text-muted-foreground'
 }
 
 function statusBadgeClass(status: string) {
-  if (status === 'Active')   return 'bg-green-500/10 border-green-500/25 text-green-400'
+  if (status === 'Active') return 'bg-green-500/10 border-green-500/25 text-green-400'
   if (status === 'Honorary') return 'bg-amber-500/10 border-amber-500/25 text-amber-300'
-  if (status === 'Alumni')   return 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-  if (status === 'Advisor')  return 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
+  if (status === 'Alumni') return 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+  if (status === 'Advisor') return 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
   return 'bg-secondary border-border text-muted-foreground'
 }
 
@@ -50,9 +50,9 @@ export const MemberCard = memo(function MemberCard({
   member,
   getPictureUrl,
   isHonorary = false,
-  isAlumni   = false,
-  isAdvisor  = false,
-  canEdit    = false,
+  isAlumni = false,
+  isAdvisor = false,
+  canEdit = false,
   isOwnProfile = false,
   imageLoading = 'lazy',
   onEditSelf,
@@ -74,38 +74,55 @@ export const MemberCard = memo(function MemberCard({
     else onEditOther?.(member)
   }, [isOwnProfile, onEditSelf, onEditOther, member])
 
-  const roleLabel       = member?.Role?.trim()       || 'Member'
-  const statusLabel     = member?.Status?.trim()     || ''
+  const roleLabel = member?.Role?.trim() || 'Member'
+  const statusLabel = member?.Status?.trim() || ''
   const departmentLabel = member?.Department?.trim() || ''
-  const pictureUrl      = getPictureUrl(member?.Picture)
-  const initials        = member?.Name?.split(' ').map((n: string) => n[0]).join('').slice(0, 2) || '?'
+  const pictureUrl = getPictureUrl(member?.Picture)
+  const initials =
+    member?.Name?.split(' ')
+      .map((n: string) => n[0])
+      .join('')
+      .slice(0, 2) || '?'
 
   const isBoardMember = roleLabel === 'Board Member'
-  const isCoreMember  = roleLabel === 'Core Member'
+  const isCoreMember = roleLabel === 'Core Member'
 
   // Derive special label for top-right badge
-  const specialLabel = isBoardMember ? 'Board'
-    : isHonorary ? 'Honorary'
-    : isAlumni   ? 'Alumni'
-    : isAdvisor  ? 'Advisor'
-    : null
+  const specialLabel = isBoardMember
+    ? 'Board'
+    : isHonorary
+      ? 'Honorary'
+      : isAlumni
+        ? 'Alumni'
+        : isAdvisor
+          ? 'Advisor'
+          : null
 
   const specialBadgeClass = isBoardMember
     ? 'bg-yellow-500/10 border-yellow-500/25 text-yellow-400'
     : isHonorary
-    ? 'bg-amber-500/10 border-amber-500/25 text-amber-300'
-    : isAlumni
-    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-    : 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
+      ? 'bg-amber-500/10 border-amber-500/25 text-amber-300'
+      : isAlumni
+        ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+        : 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
 
   return (
-    <Card data-member-card className="h-full overflow-hidden py-0 transition-colors [contain-intrinsic-size:auto_176px] [content-visibility:auto] hover:border-muted-foreground/30">
+    <Card
+      data-member-card
+      className="h-full overflow-hidden py-0 transition-colors [contain-intrinsic-size:auto_176px] [content-visibility:auto] hover:border-muted-foreground/30"
+    >
       <CardContent className="grid min-h-44 h-full grid-cols-[34%_minmax(0,1fr)] p-0">
-
         {/* ── Identity row ─────────────────────────────────── */}
         <div className="flex items-center justify-center py-4 pl-4">
-          <Avatar className={cn('aspect-square h-auto w-full rounded-full ring-2', avatarRingClass(roleLabel, statusLabel))}>
-            <AvatarFallback className={cn('bg-gradient-to-br text-foreground font-bold text-3xl', avatarFallbackClass(roleLabel, statusLabel))}>
+          <Avatar
+            className={cn('aspect-square h-auto w-full rounded-full ring-2', avatarRingClass(roleLabel, statusLabel))}
+          >
+            <AvatarFallback
+              className={cn(
+                'bg-gradient-to-br text-foreground font-bold text-3xl',
+                avatarFallbackClass(roleLabel, statusLabel),
+              )}
+            >
               {initials}
             </AvatarFallback>
             <AvatarLazyImage
@@ -146,7 +163,10 @@ export const MemberCard = memo(function MemberCard({
                   </Badge>
                 )}
                 {!isCoreMember && departmentLabel && (
-                  <Badge variant="outline" className="text-[10px] min-h-5 px-1.5 bg-secondary border-border text-muted-foreground whitespace-normal">
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] min-h-5 px-1.5 bg-secondary border-border text-muted-foreground whitespace-normal"
+                  >
                     {departmentLabel}
                   </Badge>
                 )}

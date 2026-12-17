@@ -2,11 +2,7 @@ import { NftPublicationConsentError } from '@/lib/server/nftPublicationConsent'
 import { NextResponse } from 'next/server'
 import { getMembershipAssetState, getRequestedMintOwnerAddress } from '@/lib/nftLifecycle'
 import { isSolanaPublicKey } from '@/lib/solanaAddress'
-import {
-  confirmNftChainOperation,
-  failNftChainOperation,
-  startNftPublication,
-} from '@/lib/server/nftChainOperation'
+import { confirmNftChainOperation, failNftChainOperation, startNftPublication } from '@/lib/server/nftChainOperation'
 import { NftRequestAdminError, requireNftRequestAdmin } from '@/lib/server/nftRequestAdmin'
 import {
   loadMembershipNftRecord,
@@ -15,7 +11,12 @@ import {
   renderAndUploadMembershipAssets,
 } from '@/lib/server/membershipNftAssets'
 import { mintMembershipAsset, updateMembershipAsset } from '@/lib/server/solanaMembership'
-import { assertAssetOnConfiguredNetwork, canPublishMembershipNfts, NftChainWriteAccessError, SolanaNetworkMismatchError } from '@/lib/server/solanaNetwork'
+import {
+  assertAssetOnConfiguredNetwork,
+  canPublishMembershipNfts,
+  NftChainWriteAccessError,
+  SolanaNetworkMismatchError,
+} from '@/lib/server/solanaNetwork'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -36,7 +37,7 @@ export async function POST(request: Request, context: RouteContext) {
     if (desiredState === 'revoked') {
       return NextResponse.json(
         { error: 'Left, kicked or revoked members cannot receive a membership NFT.' },
-        { status: 409 }
+        { status: 409 },
       )
     }
     if (record.request.asset_state === 'burned') {
@@ -46,28 +47,38 @@ export async function POST(request: Request, context: RouteContext) {
     if (!canPublishMembershipNfts(request, Boolean(user))) {
       throw new NftChainWriteAccessError('NFT publication requires a signed-in approver and a configured signer.')
     }
-    const payload = await request.json().catch(() => null) as { consentReceiptId?: unknown } | null
+    const payload = (await request.json().catch(() => null)) as { consentReceiptId?: unknown } | null
     if (!record.request.consent_receipt_id) throw new NftPublicationConsentError()
-    if (payload?.consentReceiptId !== record.request.consent_receipt_id
-      || !['pending', 'approved'].includes(record.request.status)) {
-      return NextResponse.json({ error: 'This request changed after you opened it. Refresh the queue and review it again.' }, { status: 409 })
+    if (
+      payload?.consentReceiptId !== record.request.consent_receipt_id ||
+      !['pending', 'approved'].includes(record.request.status)
+    ) {
+      return NextResponse.json(
+        { error: 'This request changed after you opened it. Refresh the queue and review it again.' },
+        { status: 409 },
+      )
     }
 
     const requestedOwnerAddress = record.request.asset_address
       ? null
-      : getRequestedMintOwnerAddress(
-          record.request.mint_destination,
-          record.request.requested_wallet_address
-        )
+      : getRequestedMintOwnerAddress(record.request.mint_destination, record.request.requested_wallet_address)
     if (requestedOwnerAddress && !isSolanaPublicKey(requestedOwnerAddress)) {
       return NextResponse.json({ error: 'The requested Solana wallet address is invalid.' }, { status: 409 })
     }
 
     const assetState = desiredState === 'alumni' ? 'alumni' : 'active'
     const operation = record.request.asset_address ? 'update' : 'mint'
-    operationId = await startNftPublication(dataClient, requestId, record.request.consent_receipt_id, record.request.metadata_version)
+    operationId = await startNftPublication(
+      dataClient,
+      requestId,
+      record.request.consent_receipt_id,
+      record.request.metadata_version,
+    )
     if (!operationId) {
-      return NextResponse.json({ error: 'This submission is already publishing, was already published, or has changed. Refresh the queue.' }, { status: 409 })
+      return NextResponse.json(
+        { error: 'This submission is already publishing, was already published, or has changed. Refresh the queue.' },
+        { status: 409 },
+      )
     }
     const rendered = await renderAndUploadMembershipAssets(dataClient, record, assetState)
     const chainResult = record.request.asset_address
@@ -84,9 +95,7 @@ export async function POST(request: Request, context: RouteContext) {
         })
 
     const mintedAssetAddress =
-      'assetAddress' in chainResult && typeof chainResult.assetAddress === 'string'
-        ? chainResult.assetAddress
-        : null
+      'assetAddress' in chainResult && typeof chainResult.assetAddress === 'string' ? chainResult.assetAddress : null
     const assetAddress = record.request.asset_address || mintedAssetAddress
     confirmedOnChain = true
 
@@ -131,7 +140,7 @@ export async function POST(request: Request, context: RouteContext) {
           assetAddress,
           transactionSignature: chainResult.signature,
         },
-        { status: 500 }
+        { status: 500 },
       )
     }
 
@@ -142,10 +151,7 @@ export async function POST(request: Request, context: RouteContext) {
 
     if (record.request.asset_address) {
       await Promise.all([
-        deleteSupersededMembershipPublicAssets(dataClient, record, [
-          rendered.imagePath,
-          rendered.metadataPath,
-        ]),
+        deleteSupersededMembershipPublicAssets(dataClient, record, [rendered.imagePath, rendered.metadataPath]),
         deleteSupersededMembershipSourceImages(dataClient, record, {
           bucket: record.request.request_image_bucket,
           path: record.request.image_path,
@@ -165,7 +171,12 @@ export async function POST(request: Request, context: RouteContext) {
       const dataClient = getSupabaseAdminClient()
       if (dataClient) await failNftChainOperation(dataClient, operationId, message)
     }
-    if (error instanceof NftRequestAdminError || error instanceof NftPublicationConsentError || error instanceof SolanaNetworkMismatchError || error instanceof NftChainWriteAccessError) {
+    if (
+      error instanceof NftRequestAdminError ||
+      error instanceof NftPublicationConsentError ||
+      error instanceof SolanaNetworkMismatchError ||
+      error instanceof NftChainWriteAccessError
+    ) {
       return NextResponse.json({ error: message }, { status: error.status })
     }
     return NextResponse.json({ error: message }, { status: 500 })

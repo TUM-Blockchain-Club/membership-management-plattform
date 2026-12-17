@@ -1,39 +1,36 @@
-"use client"
+'use client'
 
-import { useCallback, useMemo, useState } from "react"
-import useSWR from "swr"
-import { getSolscanTransactionUrl } from "@/lib/nftLifecycle"
-import {
-  nftRequestService,
-  type AdminQueueRequestRow,
-} from "@/lib/nftRequests"
-import type { NFTRequest } from "./NftRequestCard"
+import { useCallback, useMemo, useState } from 'react'
+import useSWR from 'swr'
+import { getSolscanTransactionUrl } from '@/lib/nftLifecycle'
+import { nftRequestService, type AdminQueueRequestRow } from '@/lib/nftRequests'
+import type { NFTRequest } from './NftRequestCard'
 
-type SortOrder = "newest" | "oldest"
+type SortOrder = 'newest' | 'oldest'
 
 const formatSubmittedAt = (value: string) =>
-  new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+  new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   }).format(new Date(value))
 
 const getInitials = (value: string) => {
   const words = value.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return "?"
+  if (words.length === 0) return '?'
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
-  return `${words[0][0] ?? ""}${words[1][0] ?? ""}`.toUpperCase()
+  return `${words[0][0] ?? ''}${words[1][0] ?? ''}`.toUpperCase()
 }
 
 const resolvePictureUrl = (picture: unknown) => {
   if (!picture) return null
 
-  if (typeof picture === "string") {
-    if (picture.startsWith("\\x")) {
+  if (typeof picture === 'string') {
+    if (picture.startsWith('\\x')) {
       const hexString = picture.slice(2)
-      let url = ""
+      let url = ''
       for (let i = 0; i < hexString.length; i += 2) {
         url += String.fromCharCode(Number.parseInt(hexString.slice(i, i + 2), 16))
       }
@@ -43,7 +40,7 @@ const resolvePictureUrl = (picture: unknown) => {
     return picture
   }
 
-  if (typeof picture === "object" && picture !== null && "data" in picture) {
+  if (typeof picture === 'object' && picture !== null && 'data' in picture) {
     const dataValue = (picture as { data?: unknown }).data
     if (!Array.isArray(dataValue)) return null
 
@@ -57,22 +54,22 @@ const resolvePictureUrl = (picture: unknown) => {
   return null
 }
 
-const getMemberRecord = (member: AdminQueueRequestRow["member"] | undefined | null) =>
+const getMemberRecord = (member: AdminQueueRequestRow['member'] | undefined | null) =>
   (member as unknown as Record<string, unknown> | undefined) ?? undefined
 
 const getRequestMemberId = (request: AdminQueueRequestRow) => {
   const value = request.member_id
-  const normalized = typeof value === "number" ? value : Number(value)
+  const normalized = typeof value === 'number' ? value : Number(value)
   return Number.isFinite(normalized) ? normalized : 0
 }
 
-const getMemberText = (member: AdminQueueRequestRow["member"] | undefined | null, ...keys: string[]) => {
+const getMemberText = (member: AdminQueueRequestRow['member'] | undefined | null, ...keys: string[]) => {
   const record = getMemberRecord(member)
   if (!record) return null
 
   for (const key of keys) {
     const value = record[key]
-    if (typeof value === "string") {
+    if (typeof value === 'string') {
       const trimmed = value.trim()
       if (trimmed) {
         return trimmed
@@ -85,35 +82,42 @@ const getMemberText = (member: AdminQueueRequestRow["member"] | undefined | null
 
 const toUiRequest = (request: AdminQueueRequestRow, requestImage: string): NFTRequest => {
   const requestMemberId = getRequestMemberId(request)
-  const memberName = getMemberText(request.member, "name", "Name") || `Member #${requestMemberId}`
-  const memberEmail = getMemberText(request.member, "email", "TBC Email", "tbc_email") || "No email available"
+  const memberName = getMemberText(request.member, 'name', 'Name') || `Member #${requestMemberId}`
+  const memberEmail = getMemberText(request.member, 'email', 'TBC Email', 'tbc_email') || 'No email available'
 
   return {
     id: request.id,
     memberName,
     memberEmail,
-    memberDepartment: getMemberText(request.member, "department", "Department"),
-    degreeAtUni: getMemberText(request.member, "degree_at_uni", "Degree_at_Uni"),
-    memberAvatar: resolvePictureUrl(getMemberRecord(request.member)?.picture ?? getMemberRecord(request.member)?.Picture ?? null),
+    memberDepartment: getMemberText(request.member, 'department', 'Department'),
+    degreeAtUni: getMemberText(request.member, 'degree_at_uni', 'Degree_at_Uni'),
+    memberAvatar: resolvePictureUrl(
+      getMemberRecord(request.member)?.picture ?? getMemberRecord(request.member)?.Picture ?? null,
+    ),
     memberInitials: getInitials(memberName),
     requestImage,
     consentReceiptId: request.consent_receipt_id ?? null,
-    hasUnpublishedChanges: request.status === 'pending' || !request.asset_address || Boolean(request.approved_image_path && (
-      request.image_path !== request.approved_image_path
-      || request.display_name !== request.approved_display_name
-      || (request.fun_facts ?? null) !== (request.approved_fun_facts ?? null)
-    )),
+    hasUnpublishedChanges:
+      request.status === 'pending' ||
+      !request.asset_address ||
+      Boolean(
+        request.approved_image_path &&
+        (request.image_path !== request.approved_image_path ||
+          request.display_name !== request.approved_display_name ||
+          (request.fun_facts ?? null) !== (request.approved_fun_facts ?? null)),
+      ),
     displayName: request.display_name,
     highlight: request.fun_facts,
     submittedAt: formatSubmittedAt(request.created_at),
     submittedAtValue: request.created_at,
     status: request.status,
     reviewNote: request.review_note,
-    mintTxUrl: request.mint_tx_hash && request.chain_network
-      ? getSolscanTransactionUrl(request.mint_tx_hash, request.chain_network)
-      : null,
-    memberStatus: getMemberText(request.member, "status", "Status"),
-    batch: getMemberText(request.member, "batch", "Batch"),
+    mintTxUrl:
+      request.mint_tx_hash && request.chain_network
+        ? getSolscanTransactionUrl(request.mint_tx_hash, request.chain_network)
+        : null,
+    memberStatus: getMemberText(request.member, 'status', 'Status'),
+    batch: getMemberText(request.member, 'batch', 'Batch'),
     assetAddress: request.asset_address ?? null,
     assetState: request.asset_state ?? 'unminted',
     custodyStatus: request.custody_status ?? 'club',
@@ -138,16 +142,17 @@ const loadAdminQueue = async () => {
     requests: data.requests.map((request) =>
       toUiRequest(
         request,
-        nftRequestService.getRequestImageProxyUrl(request.id, `${request.id}:${request.created_at}`) || request.image_url
-      )
+        nftRequestService.getRequestImageProxyUrl(request.id, `${request.id}:${request.created_at}`) ||
+          request.image_url,
+      ),
     ),
   }
 }
 
 export function useNftApprovals(onQueueChange: () => void) {
   const [requests, setRequests] = useState<NFTRequest[]>([])
-  const [search, setSearch] = useState("")
-  const [sortOrder, setSortOrder] = useState<SortOrder>("newest")
+  const [search, setSearch] = useState('')
+  const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
@@ -155,23 +160,24 @@ export function useNftApprovals(onQueueChange: () => void) {
   const [previewingRequest, setPreviewingRequest] = useState<NFTRequest | null>(null)
   const [lifecycleUpdatingId, setLifecycleUpdatingId] = useState<string | null>(null)
   const [reconciling, setReconciling] = useState(false)
-  const { data: queueData, error: loadingError, isLoading, mutate: revalidateRequests } = useSWR(
-    "nft-admin-queue",
-    loadAdminQueue,
-    {
-      refreshInterval: 15000,
-      revalidateOnFocus: true,
-      onSuccess(data) {
-        setError(null)
-        setRequests(data.requests)
-      },
-      onError(error: unknown) {
-        setError(error instanceof Error ? error.message : "Could not load NFT requests.")
-      },
-    }
-  )
+  const {
+    data: queueData,
+    error: loadingError,
+    isLoading,
+    mutate: revalidateRequests,
+  } = useSWR('nft-admin-queue', loadAdminQueue, {
+    refreshInterval: 15000,
+    revalidateOnFocus: true,
+    onSuccess(data) {
+      setError(null)
+      setRequests(data.requests)
+    },
+    onError(error: unknown) {
+      setError(error instanceof Error ? error.message : 'Could not load NFT requests.')
+    },
+  })
 
-  const rejectingRequest = rejectingId ? requests.find((request) => request.id === rejectingId) ?? null : null
+  const rejectingRequest = rejectingId ? (requests.find((request) => request.id === rejectingId) ?? null) : null
   const loading = isLoading && requests.length === 0
   const displayError = error ?? (loadingError instanceof Error ? loadingError.message : null)
 
@@ -187,15 +193,15 @@ export function useNftApprovals(onQueueChange: () => void) {
     setError(null)
     try {
       const { data, error: reviewError } = await nftRequestService.rejectRequest(id, reason, consentReceiptId)
-      if (reviewError || !data) throw new Error(reviewError?.message || "Could not reject the NFT request.")
-      setRequests(prev => prev.map(item =>
-        item.id === id ? { ...item, status: data.status, reviewNote: data.review_note } : item
-      ))
+      if (reviewError || !data) throw new Error(reviewError?.message || 'Could not reject the NFT request.')
+      setRequests((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: data.status, reviewNote: data.review_note } : item)),
+      )
       setRejectingId(null)
       void revalidateRequests()
       onQueueChange()
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not reject the NFT request.")
+      setError(error instanceof Error ? error.message : 'Could not reject the NFT request.')
     } finally {
       setUpdatingId(null)
     }
@@ -209,7 +215,7 @@ export function useNftApprovals(onQueueChange: () => void) {
       const { data, error: mintError } = await nftRequestService.mintRequest(requestId, consentReceiptId)
 
       if (mintError || !data) {
-        throw new Error(mintError || "Minting failed.")
+        throw new Error(mintError || 'Minting failed.')
       }
 
       setRequests((prev) =>
@@ -221,18 +227,19 @@ export function useNftApprovals(onQueueChange: () => void) {
                 reviewNote: data.request.review_note,
                 assetAddress: data.request.asset_address ?? request.assetAddress,
                 assetState: data.request.asset_state ?? request.assetState,
-                mintTxUrl: data.request.mint_tx_hash && data.request.chain_network
-                  ? getSolscanTransactionUrl(data.request.mint_tx_hash, data.request.chain_network)
-                  : request.mintTxUrl,
+                mintTxUrl:
+                  data.request.mint_tx_hash && data.request.chain_network
+                    ? getSolscanTransactionUrl(data.request.mint_tx_hash, data.request.chain_network)
+                    : request.mintTxUrl,
                 hasUnpublishedChanges: false,
                 requestImage:
                   nftRequestService.getRequestImageProxyUrl(
                     data.request.id,
-                    `${data.request.id}:${data.request.created_at}:${data.request.mint_tx_hash ?? data.transactionSignature}`
+                    `${data.request.id}:${data.request.created_at}:${data.request.mint_tx_hash ?? data.transactionSignature}`,
                   ) || data.request.image_url,
               }
-            : request
-        )
+            : request,
+        ),
       )
 
       setPreviewingRequest(null)
@@ -240,30 +247,31 @@ export function useNftApprovals(onQueueChange: () => void) {
       onQueueChange()
     } catch (error: unknown) {
       console.error(error)
-      setError(error instanceof Error ? error.message : "Could not mint the NFT.")
+      setError(error instanceof Error ? error.message : 'Could not mint the NFT.')
     } finally {
       setMintingId(null)
     }
   }
 
-  const runLifecycleAction = useCallback(async (
-    requestId: string,
-    action: 'sync' | 'revoke' | 'claim'
-  ) => {
-    setLifecycleUpdatingId(requestId)
-    setError(null)
-    try {
-      const result = action === 'claim'
-        ? await nftRequestService.approveClaim(requestId)
-        : await nftRequestService.updateLifecycle(requestId, action)
-      if (result.error || !result.data) throw new Error(result.error || 'NFT lifecycle update failed.')
-      void revalidateRequests()
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'NFT lifecycle update failed.')
-    } finally {
-      setLifecycleUpdatingId(null)
-    }
-  }, [revalidateRequests])
+  const runLifecycleAction = useCallback(
+    async (requestId: string, action: 'sync' | 'revoke' | 'claim') => {
+      setLifecycleUpdatingId(requestId)
+      setError(null)
+      try {
+        const result =
+          action === 'claim'
+            ? await nftRequestService.approveClaim(requestId)
+            : await nftRequestService.updateLifecycle(requestId, action)
+        if (result.error || !result.data) throw new Error(result.error || 'NFT lifecycle update failed.')
+        void revalidateRequests()
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'NFT lifecycle update failed.')
+      } finally {
+        setLifecycleUpdatingId(null)
+      }
+    },
+    [revalidateRequests],
+  )
 
   const handleReconcile = useCallback(async () => {
     setReconciling(true)
@@ -283,20 +291,20 @@ export function useNftApprovals(onQueueChange: () => void) {
         request.memberName,
         request.memberEmail,
         request.displayName,
-        request.highlight ?? "",
-        request.claimWalletAddress ?? "",
+        request.highlight ?? '',
+        request.claimWalletAddress ?? '',
       ].some((value) => value.toLowerCase().includes(query))
     })
 
     return [...result].sort((a, b) => {
       const timeA = new Date(a.submittedAtValue).getTime()
       const timeB = new Date(b.submittedAtValue).getTime()
-      return sortOrder === "newest" ? timeB - timeA : timeA - timeB
+      return sortOrder === 'newest' ? timeB - timeA : timeA - timeB
     })
   }, [requests, search, sortOrder])
 
   return {
-    approvedCount: requests.filter((request) => request.status === "approved").length,
+    approvedCount: requests.filter((request) => request.status === 'approved').length,
     chainWritesEnabled: queueData?.chainWritesEnabled === true,
     error: displayError,
     filtered,
@@ -312,10 +320,10 @@ export function useNftApprovals(onQueueChange: () => void) {
     network: queueData?.network ?? null,
     mintingId,
     publicationEnabled: queueData?.publicationEnabled === true,
-    pendingCount: requests.filter((request) => request.status === "pending").length,
+    pendingCount: requests.filter((request) => request.status === 'pending').length,
     reconciling,
     previewingRequest,
-    rejectedCount: requests.filter((request) => request.status === "rejected").length,
+    rejectedCount: requests.filter((request) => request.status === 'rejected').length,
     rejectingRequest,
     search,
     setError,

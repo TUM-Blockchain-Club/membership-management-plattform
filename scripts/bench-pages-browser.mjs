@@ -21,7 +21,12 @@ const pages = (process.env.BENCH_PAGES || '/home,/members,/events').split(',')
 const profiles = {
   desktop: { viewport: { width: 1440, height: 900 }, dpr: 2, cpu: 1, net: null },
   // Roughly a mid-range phone on a slow 4G connection.
-  mobile: { viewport: { width: 390, height: 844 }, dpr: 3, cpu: 4, net: { latency: 150, down: (1.6 * 1024 * 1024) / 8, up: (750 * 1024) / 8 } },
+  mobile: {
+    viewport: { width: 390, height: 844 },
+    dpr: 3,
+    cpu: 4,
+    net: { latency: 150, down: (1.6 * 1024 * 1024) / 8, up: (750 * 1024) / 8 },
+  },
 }
 
 // Per page and profile; a median above a budget fails the run (exit code 1).
@@ -44,7 +49,10 @@ async function measure(browser, profile, pagePath) {
   if (profile.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.cpu })
   if (profile.net) {
     await cdp.send('Network.emulateNetworkConditions', {
-      offline: false, latency: profile.net.latency, downloadThroughput: profile.net.down, uploadThroughput: profile.net.up,
+      offline: false,
+      latency: profile.net.latency,
+      downloadThroughput: profile.net.down,
+      uploadThroughput: profile.net.up,
     })
   }
 
@@ -57,9 +65,15 @@ async function measure(browser, profile, pagePath) {
 
   await page.addInitScript(() => {
     window.__bench = { lcp: 0, cls: 0, tbt: 0 }
-    new PerformanceObserver((list) => { for (const entry of list.getEntries()) window.__bench.lcp = entry.startTime }).observe({ type: 'largest-contentful-paint', buffered: true })
-    new PerformanceObserver((list) => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__bench.cls += entry.value }).observe({ type: 'layout-shift', buffered: true })
-    new PerformanceObserver((list) => { for (const entry of list.getEntries()) window.__bench.tbt += Math.max(0, entry.duration - 50) }).observe({ type: 'longtask', buffered: true })
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) window.__bench.lcp = entry.startTime
+    }).observe({ type: 'largest-contentful-paint', buffered: true })
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__bench.cls += entry.value
+    }).observe({ type: 'layout-shift', buffered: true })
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) window.__bench.tbt += Math.max(0, entry.duration - 50)
+    }).observe({ type: 'longtask', buffered: true })
   })
   await page.route(/plausible/, (route) => route.abort())
 
@@ -106,7 +120,10 @@ for (const [profileName, profile] of Object.entries(profiles)) {
       const value = median(runs.map((run) => run[key] ?? 0))
       summary[key] = key === 'cls' ? Number(value.toFixed(3)) : Math.round(value)
     }
-    summary.lcpRange = [Math.round(Math.min(...runs.map((run) => run.lcp))), Math.round(Math.max(...runs.map((run) => run.lcp)))]
+    summary.lcpRange = [
+      Math.round(Math.min(...runs.map((run) => run.lcp))),
+      Math.round(Math.max(...runs.map((run) => run.lcp))),
+    ]
     results[`${profileName} ${pagePath}`] = summary
     console.error(profileName, pagePath, JSON.stringify(summary))
   }
@@ -116,7 +133,8 @@ await browser.close()
 const failures = Object.entries(results).flatMap(([name, summary]) =>
   Object.entries(budgets)
     .filter(([key, limit]) => summary[key] > limit)
-    .map(([key, limit]) => `${name}: ${key} ${summary[key]} > budget ${limit}`))
+    .map(([key, limit]) => `${name}: ${key} ${summary[key]} > budget ${limit}`),
+)
 console.log(JSON.stringify({ base, runsPerPage, budgets, results, failures }, null, 2))
 if (failures.length > 0) {
   console.error(`Over budget:\n${failures.join('\n')}`)

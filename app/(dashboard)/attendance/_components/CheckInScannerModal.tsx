@@ -58,7 +58,7 @@ export function CheckInScannerModal({ open, onClose, onCheckedIn }: Props) {
         setPhase({ kind: 'error', message: 'Network error — please try again.', retryable: true })
       }
     },
-    [onCheckedIn]
+    [onCheckedIn],
   )
 
   const handleDecode = useCallback(
@@ -74,7 +74,7 @@ export function CheckInScannerModal({ open, onClose, onCheckedIn }: Props) {
       }
       void submitToken(token)
     },
-    [submitToken]
+    [submitToken],
   )
 
   // Camera runs only while we're actively scanning.
@@ -116,12 +116,7 @@ export function CheckInScannerModal({ open, onClose, onCheckedIn }: Props) {
         {phase.kind === 'scanning' && (
           <div className="space-y-3">
             <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-black">
-              <video
-                ref={videoRef}
-                className="h-full w-full object-cover"
-                muted
-                playsInline
-              />
+              <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
               {/* Target overlay */}
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <div className="relative h-2/3 w-2/3">
@@ -143,9 +138,7 @@ export function CheckInScannerModal({ open, onClose, onCheckedIn }: Props) {
                 {cameraError}
               </p>
             ) : (
-              <p className="text-center text-sm text-white/50">
-                Point your camera at the check-in QR code.
-              </p>
+              <p className="text-center text-sm text-white/50">Point your camera at the check-in QR code.</p>
             )}
           </div>
         )}

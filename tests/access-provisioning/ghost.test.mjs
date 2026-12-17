@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
 
@@ -46,15 +43,10 @@ describe('Ghost Blog (blog.tum-blockchain.com) adapter', () => {
     assert.equal(GHOST_ADAPTER_ID, 'ghost')
     assert.equal(ghostAdapter.id, 'ghost')
     assert.equal(GHOST_DISPLAY_NAME, 'Ghost Blog (blog.tum-blockchain.com)')
-    assert.equal(
-      ghostAdapter.displayName,
-      'Ghost Blog (blog.tum-blockchain.com)',
-    )
+    assert.equal(ghostAdapter.displayName, 'Ghost Blog (blog.tum-blockchain.com)')
     assert.equal(GHOST_DEFAULT_OWNER_ROLE, 'Head of IT')
     assert.equal(GHOST_DEFAULT_RUNBOOK_URL, 'https://blog.tum-blockchain.com/ghost')
-    assert.deepEqual(GHOST_DEFAULT_PROTECTED_IDENTIFIERS, [
-      'it@tum-blockchain.com',
-    ])
+    assert.deepEqual(GHOST_DEFAULT_PROTECTED_IDENTIFIERS, ['it@tum-blockchain.com'])
 
     assert.equal(ghostAdapter.mode, 'manual')
     assert.equal(ghostAdapter.identityKey, 'email')
@@ -121,20 +113,14 @@ describe('Ghost Blog (blog.tum-blockchain.com) adapter', () => {
     assert.equal(grantResults[0].adapterId, 'ghost')
     assert.equal(grantResults[0].outcome, 'queued_manual')
     assert.match(grantResults[0].details, /Head of IT/)
-    assert.match(
-      grantResults[0].details,
-      /https:\/\/blog\.tum-blockchain\.com\/ghost/,
-    )
+    assert.match(grantResults[0].details, /https:\/\/blog\.tum-blockchain\.com\/ghost/)
     assert.match(grantResults[0].details, /Settings -> Staff/)
     assert.match(grantResults[0].details, /Invite people/)
     assert.match(grantResults[0].details, /opt-in only/)
     assert.match(grantResults[0].details, /periodic staff audits/)
 
     assert.equal(grantResults[1].outcome, 'queued_manual')
-    assert.match(
-      grantResults[1].details,
-      /update editor@tum-blockchain\.com role from "author" to "editor"/,
-    )
+    assert.match(grantResults[1].details, /update editor@tum-blockchain\.com role from "author" to "editor"/)
 
     const revokeResults = await ghostAdapter.revokeAccess(
       [
@@ -152,14 +138,8 @@ describe('Ghost Blog (blog.tum-blockchain.com) adapter', () => {
     assert.equal(revokeResults[0].adapterId, 'ghost')
     assert.equal(revokeResults[0].outcome, 'queued_manual')
     assert.match(revokeResults[0].details, /Settings -> Staff/)
-    assert.match(
-      revokeResults[0].details,
-      /suspend\/delete staff account former-writer@tum-blockchain\.com/,
-    )
-    assert.match(
-      revokeResults[0].details,
-      /https:\/\/blog\.tum-blockchain\.com\/ghost/,
-    )
+    assert.match(revokeResults[0].details, /suspend\/delete staff account former-writer@tum-blockchain\.com/)
+    assert.match(revokeResults[0].details, /https:\/\/blog\.tum-blockchain\.com\/ghost/)
     assert.match(revokeResults[0].details, /periodic staff audits/)
     assert.match(revokeResults[0].details, /periodic staff audits/)
     assert.equal(logs.length, 3)
@@ -241,9 +221,6 @@ describe('Ghost Blog (blog.tum-blockchain.com) adapter', () => {
     assert.equal(results.length, 1)
     assert.equal(results[0].outcome, 'queued_manual')
     assert.match(results[0].details, /Editorial Lead/)
-    assert.match(
-      results[0].details,
-      /https:\/\/staging-blog\.tum-blockchain\.com\/ghost/,
-    )
+    assert.match(results[0].details, /https:\/\/staging-blog\.tum-blockchain\.com\/ghost/)
   })
 })

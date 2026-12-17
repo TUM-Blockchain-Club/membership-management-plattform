@@ -26,25 +26,20 @@ import { getQuestionsForPair } from '../lib/coffeeChatIcebreakers'
 
 test('empty optional Coffee Chat spots are stored as an empty list', () => {
   expect(parseCoffeeChatSpots('')).toEqual([])
-  expect(parseCoffeeChatSpots(' Lost Weekend, , Standl 20 ')).toEqual([
-    'Lost Weekend',
-    'Standl 20',
-  ])
+  expect(parseCoffeeChatSpots(' Lost Weekend, , Standl 20 ')).toEqual(['Lost Weekend', 'Standl 20'])
 })
 
 test('selfie upload rejects non-image bytes disguised as JPEG', () => {
-  expect(() =>
-    validateSelfieUpload(new Uint8Array([0x74, 0x65, 0x78, 0x74])),
-  ).toThrow('The selected file is not a valid JPEG, PNG, or WebP image.')
+  expect(() => validateSelfieUpload(new Uint8Array([0x74, 0x65, 0x78, 0x74]))).toThrow(
+    'The selected file is not a valid JPEG, PNG, or WebP image.',
+  )
 })
 
 test('selfie upload rejects files larger than five megabytes', () => {
   const bytes = new Uint8Array(MAX_SELFIE_BYTES + 1)
   bytes.set([0xff, 0xd8, 0xff])
 
-  expect(() => validateSelfieUpload(bytes)).toThrow(
-    'Selfies must be 5 MB or smaller.',
-  )
+  expect(() => validateSelfieUpload(bytes)).toThrow('Selfies must be 5 MB or smaller.')
 })
 
 test('signup rejects an open round after its deadline', () => {
@@ -117,9 +112,7 @@ test('admin deadline dates respect Munich winter midnight', () => {
 })
 
 test('meeting dates use the Munich calendar day instead of UTC', () => {
-  expect(dateToCalendarDate(new Date('2026-07-28T22:30:00.000Z'), 'Europe/Berlin')).toBe(
-    '2026-07-29',
-  )
+  expect(dateToCalendarDate(new Date('2026-07-28T22:30:00.000Z'), 'Europe/Berlin')).toBe('2026-07-29')
 })
 
 test('pairing avoids an excluded pair when a valid complete matching exists', () => {
@@ -134,12 +127,8 @@ test('pairing avoids an excluded pair when a valid complete matching exists', ()
       { id: 4, interests: [], alreadyKnow: [1, 3], priorPartners: [] },
     ])
 
-    expect(
-      pairs.map(({ person1Id, person2Id }) => [person1Id, person2Id].sort()).sort(),
-    ).not.toContainEqual([3, 4])
-    expect(pairs.flatMap(({ person1Id, person2Id }) => [person1Id, person2Id]).sort()).toEqual([
-      1, 2, 3, 4,
-    ])
+    expect(pairs.map(({ person1Id, person2Id }) => [person1Id, person2Id].sort()).sort()).not.toContainEqual([3, 4])
+    expect(pairs.flatMap(({ person1Id, person2Id }) => [person1Id, person2Id]).sort()).toEqual([1, 2, 3, 4])
   } finally {
     Math.random = originalRandom
   }
@@ -160,9 +149,7 @@ test('odd pairing avoids exclusions when a compatible trio exists', () => {
     const excluded = new Set(['0-1', '0-3', '2-4', '3-4'])
 
     for (const group of groups) {
-      const ids = [group.person1Id, group.person2Id, group.person3Id].filter(
-        (id): id is number => id !== undefined,
-      )
+      const ids = [group.person1Id, group.person2Id, group.person3Id].filter((id): id is number => id !== undefined)
       for (let left = 0; left < ids.length; left += 1) {
         for (let right = left + 1; right < ids.length; right += 1) {
           expect(excluded).not.toContain([ids[left], ids[right]].sort().join('-'))
@@ -351,7 +338,7 @@ test('completing a meeting explicitly records status and sign-off', () => {
   })
 })
 
- test('unfinished match retains a separate newer signup round, without duplicates for older or same rounds', () => {
+test('unfinished match retains a separate newer signup round, without duplicates for older or same rounds', () => {
   const match = { ...demoMatch, pair: { ...demoMatch.pair, status: 'pending' } }
   const openRound = { ...match.round, id: 'new-round', month: '2027-01', status: 'open' }
   const data = { firstName: 'Alex', isProfileComplete: true, isSignedUp: false, match, openRound }
@@ -360,5 +347,7 @@ test('completing a meeting explicitly records status and sign-off', () => {
   expect(getAdditionalCoffeeChatRound({ ...data, openRound: match.round })).toBeNull()
   expect(getAdditionalCoffeeChatRound({ ...data, openRound: { ...openRound, month: '2020-01' } })).toBeNull()
   expect(getAdditionalCoffeeChatRound({ ...data, match: null })).toBeNull()
-  expect(getAdditionalCoffeeChatRound({ ...data, match: { ...match, pair: { ...match.pair, status: 'met' } } })).toBeNull()
+  expect(
+    getAdditionalCoffeeChatRound({ ...data, match: { ...match, pair: { ...match.pair, status: 'met' } } }),
+  ).toBeNull()
 })

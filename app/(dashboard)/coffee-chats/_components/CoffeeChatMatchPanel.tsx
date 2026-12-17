@@ -11,11 +11,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  type CoffeeChatMatch,
-  dateToCalendarDate,
-  isCoffeeChatsDemoClient,
-} from '@/lib/coffeeChats'
+import { type CoffeeChatMatch, dateToCalendarDate, isCoffeeChatsDemoClient } from '@/lib/coffeeChats'
 
 export function CoffeeChatMatchPanel({ initialMatch }: { initialMatch: CoffeeChatMatch }) {
   const [match, setMatch] = useState(initialMatch)
@@ -170,7 +166,9 @@ export function CoffeeChatMatchPanel({ initialMatch }: { initialMatch: CoffeeCha
         <Card>
           <CardHeader>
             <CardTitle>Add a selfie</CardTitle>
-            <CardDescription>The meeting is already complete. Uploading a photo will add it to the gallery.</CardDescription>
+            <CardDescription>
+              The meeting is already complete. Uploading a photo will add it to the gallery.
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <Input

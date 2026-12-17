@@ -21,5 +21,5 @@ export function withAbortSignal<Init extends { signal?: AbortSignal | null } | u
 export function isAbortError(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true
   const name = (error as { name?: unknown } | null)?.name
-  return name === "AbortError" || name === "TimeoutError"
+  return name === 'AbortError' || name === 'TimeoutError'
 }

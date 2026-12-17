@@ -1,7 +1,7 @@
 'use client'
 
 import { type RefObject } from 'react'
-import { Sheet,SheetContent } from '@/components/ui/sheet'
+import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { EditorProps } from './ruleEditorUtils'
 import { RuleEditorForm } from './RuleEditorForm'
 
@@ -16,11 +16,12 @@ export function RuleEditorSheet({
   onSaved,
   onReload,
   returnFocusTo,
-}: Partial<Omit<EditorProps, 'onSaved' | 'onReload'>> & Pick<EditorProps, 'onSaved' | 'onReload'> & {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  returnFocusTo: RefObject<HTMLElement | null>
-}) {
+}: Partial<Omit<EditorProps, 'onSaved' | 'onReload'>> &
+  Pick<EditorProps, 'onSaved' | 'onReload'> & {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    returnFocusTo: RefObject<HTMLElement | null>
+  }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent

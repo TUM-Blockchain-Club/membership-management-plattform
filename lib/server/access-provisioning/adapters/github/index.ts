@@ -1,7 +1,7 @@
 import 'server-only'
 
-import { withAbortSignal } from "../../abort"
-import { computeAccessDiff, normalizeIdentifier } from "../../diff"
+import { withAbortSignal } from '../../abort'
+import { computeAccessDiff, normalizeIdentifier } from '../../diff'
 import type {
   AdapterRole,
   AccessAdapter,
@@ -13,37 +13,22 @@ import type {
   DesiredEntitlement,
   ProvisioningResult,
   SecretRequirement,
-} from "../../types"
-import {
-  createGitHubClient,
-  GitHubApiError,
-  parseNextLink,
-  signGitHubAppJwt,
-} from "./client"
+} from '../../types'
+import { createGitHubClient, GitHubApiError, parseNextLink, signGitHubAppJwt } from './client'
 import type {
   GitHubAppCredentials,
   GitHubClient,
   GitHubFetchLike,
   GitHubInvitation,
   GitHubRepoPermission,
-} from "./client"
+} from './client'
 
-export {
-  createGitHubClient,
-  GitHubApiError,
-  parseNextLink,
-  signGitHubAppJwt,
-}
-export type {
-  GitHubAppCredentials,
-  GitHubClient,
-  GitHubFetchLike,
-  GitHubRepoPermission,
-}
+export { createGitHubClient, GitHubApiError, parseNextLink, signGitHubAppJwt }
+export type { GitHubAppCredentials, GitHubClient, GitHubFetchLike, GitHubRepoPermission }
 
-const GITHUB_ADAPTER_ID = "github"
-export const GITHUB_BRAIN_REPOS = ["plugin", "board", "brain"] as const
-export const GITHUB_MEMBERS_TEAM_SLUG = "members"
+const GITHUB_ADAPTER_ID = 'github'
+export const GITHUB_BRAIN_REPOS = ['plugin', 'board', 'brain'] as const
+export const GITHUB_MEMBERS_TEAM_SLUG = 'members'
 
 export interface GitHubRepoGrant {
   repo: string
@@ -51,55 +36,49 @@ export interface GitHubRepoGrant {
 }
 
 const GITHUB_SECRET_NAMES = {
-  appId: "github.app_id",
-  appInstallationId: "github.app_installation_id",
-  appPrivateKey: "github.app_private_key",
-  org: "github.org",
+  appId: 'github.app_id',
+  appInstallationId: 'github.app_installation_id',
+  appPrivateKey: 'github.app_private_key',
+  org: 'github.org',
   /** Comma- or newline-separated logins that are never removed. Revokes refuse to run without it. */
-  protectedLogins: "github.protected_logins",
+  protectedLogins: 'github.protected_logins',
 } as const
 
 const GITHUB_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: GITHUB_SECRET_NAMES.appId,
-    description: "Org-owned GitHub App ID",
-    envVar: "GITHUB_APP_ID",
+    description: 'Org-owned GitHub App ID',
+    envVar: 'GITHUB_APP_ID',
     required: true,
   },
   {
     name: GITHUB_SECRET_NAMES.appInstallationId,
-    description: "GitHub App Installation ID for the TBC organization",
-    envVar: "GITHUB_APP_INSTALLATION_ID",
+    description: 'GitHub App Installation ID for the TBC organization',
+    envVar: 'GITHUB_APP_INSTALLATION_ID',
     required: true,
   },
   {
     name: GITHUB_SECRET_NAMES.appPrivateKey,
-    description: "PEM-encoded RSA private key for the org-owned GitHub App",
-    envVar: "GITHUB_APP_PRIVATE_KEY",
+    description: 'PEM-encoded RSA private key for the org-owned GitHub App',
+    envVar: 'GITHUB_APP_PRIVATE_KEY',
     required: true,
   },
   {
     name: GITHUB_SECRET_NAMES.org,
-    description: "Target GitHub Organization slug",
-    envVar: "GITHUB_ORG",
+    description: 'Target GitHub Organization slug',
+    envVar: 'GITHUB_ORG',
     required: true,
   },
   {
     name: GITHUB_SECRET_NAMES.protectedLogins,
     description:
-      "Logins that are never removed (break-glass and owner accounts). Comma- or newline-separated. Without it, every revoke is refused.",
+      'Logins that are never removed (break-glass and owner accounts). Comma- or newline-separated. Without it, every revoke is refused.',
     required: false,
   },
 ]
 
-const DEFAULT_PROTECTED_ROLES = ["admin"] as const
-const VALID_REPO_PERMISSIONS = new Set<GitHubRepoPermission>([
-  "pull",
-  "triage",
-  "push",
-  "maintain",
-  "admin",
-])
+const DEFAULT_PROTECTED_ROLES = ['admin'] as const
+const VALID_REPO_PERMISSIONS = new Set<GitHubRepoPermission>(['pull', 'triage', 'push', 'maintain', 'admin'])
 
 export interface GitHubAdapterOptions {
   fetchFn?: GitHubFetchLike
@@ -116,50 +95,45 @@ export interface GitHubAdapterOptions {
 }
 
 function normalizeRole(role?: string): string {
-  return typeof role === "string" ? role.trim().toLowerCase() : ""
+  return typeof role === 'string' ? role.trim().toLowerCase() : ''
 }
 
 function normalizeInvitationRole(invitation: GitHubInvitation): string {
   const normalized = normalizeRole(invitation.role ?? undefined)
-  if (!normalized || normalized === "direct_member" || normalized === "member") {
-    return "member"
+  if (!normalized || normalized === 'direct_member' || normalized === 'member') {
+    return 'member'
   }
-  if (normalized === "admin") {
-    return "admin"
+  if (normalized === 'admin') {
+    return 'admin'
   }
   return normalized
 }
 
 // Mirrors parseDesiredGitHubRole. "admin" is an organization owner.
 const GITHUB_ROLES: readonly AdapterRole[] = [
-  { id: "member", label: "Member", privileged: false },
-  { id: "outside_collaborator", label: "Outside collaborator", privileged: false },
-  { id: "admin", label: "admin / owner (removal is manual)", privileged: true },
+  { id: 'member', label: 'Member', privileged: false },
+  { id: 'outside_collaborator', label: 'Outside collaborator', privileged: false },
+  { id: 'admin', label: 'admin / owner (removal is manual)', privileged: true },
 ]
 
-type DesiredGitHubRole = "member" | "admin" | "outside_collaborator"
+type DesiredGitHubRole = 'member' | 'admin' | 'outside_collaborator'
 
-function parseDesiredGitHubRole(
-  desiredRole?: string,
-): DesiredGitHubRole | null {
+function parseDesiredGitHubRole(desiredRole?: string): DesiredGitHubRole | null {
   const normalized = normalizeRole(desiredRole)
-  if (!normalized || normalized === "member") {
-    return "member"
+  if (!normalized || normalized === 'member') {
+    return 'member'
   }
-  if (normalized === "admin") {
-    return "admin"
+  if (normalized === 'admin') {
+    return 'admin'
   }
-  if (normalized === "outside_collaborator") {
-    return "outside_collaborator"
+  if (normalized === 'outside_collaborator') {
+    return 'outside_collaborator'
   }
   return null
 }
 
-function parseRepoPermission(
-  value: unknown,
-  fallback: GitHubRepoPermission = "push",
-): GitHubRepoPermission {
-  if (typeof value === "string") {
+function parseRepoPermission(value: unknown, fallback: GitHubRepoPermission = 'push'): GitHubRepoPermission {
+  if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase() as GitHubRepoPermission
     if (VALID_REPO_PERMISSIONS.has(normalized)) {
       return normalized
@@ -175,7 +149,7 @@ function extractTeamSlugs(metadata?: Record<string, unknown>): string[] {
   const seen = new Set<string>()
   const slugs: string[] = []
   for (const entry of metadata.teams) {
-    if (typeof entry !== "string") {
+    if (typeof entry !== 'string') {
       continue
     }
     const slug = entry.trim()
@@ -188,30 +162,21 @@ function extractTeamSlugs(metadata?: Record<string, unknown>): string[] {
   return slugs
 }
 
-function extractTeamRole(
-  metadata?: Record<string, unknown>,
-): "member" | "maintainer" {
+function extractTeamRole(metadata?: Record<string, unknown>): 'member' | 'maintainer' {
   const raw = metadata?.teamRole
-  return typeof raw === "string" && raw.trim().toLowerCase() === "maintainer"
-    ? "maintainer"
-    : "member"
+  return typeof raw === 'string' && raw.trim().toLowerCase() === 'maintainer' ? 'maintainer' : 'member'
 }
 
-function extractRepoGrants(
-  metadata?: Record<string, unknown>,
-): GitHubRepoGrant[] {
+function extractRepoGrants(metadata?: Record<string, unknown>): GitHubRepoGrant[] {
   if (!metadata) {
     return []
   }
-  const defaultPermission = parseRepoPermission(
-    metadata.repoPermission,
-    "push",
-  )
+  const defaultPermission = parseRepoPermission(metadata.repoPermission, 'push')
   const seen = new Set<string>()
   const grants: GitHubRepoGrant[] = []
 
   const pushEntry = (entry: unknown) => {
-    if (typeof entry === "string") {
+    if (typeof entry === 'string') {
       const repo = entry.trim()
       const key = repo.toLowerCase()
       if (repo && !seen.has(key)) {
@@ -220,19 +185,16 @@ function extractRepoGrants(
       }
       return
     }
-    if (entry && typeof entry === "object") {
+    if (entry && typeof entry === 'object') {
       const record = entry as { repo?: unknown; permission?: unknown }
-      if (typeof record.repo === "string") {
+      if (typeof record.repo === 'string') {
         const repo = record.repo.trim()
         const key = repo.toLowerCase()
         if (repo && !seen.has(key)) {
           seen.add(key)
           grants.push({
             repo,
-            permission: parseRepoPermission(
-              record.permission,
-              defaultPermission,
-            ),
+            permission: parseRepoPermission(record.permission, defaultPermission),
           })
         }
       }
@@ -253,10 +215,7 @@ function extractRepoGrants(
   return grants
 }
 
-function extractRepoRevokes(
-  metadata?: Record<string, unknown>,
-  includeGrantFallbacks = false,
-): string[] {
+function extractRepoRevokes(metadata?: Record<string, unknown>, includeGrantFallbacks = false): string[] {
   if (!metadata) {
     return []
   }
@@ -264,7 +223,7 @@ function extractRepoRevokes(
   const repos: string[] = []
 
   const pushEntry = (entry: unknown) => {
-    if (typeof entry === "string") {
+    if (typeof entry === 'string') {
       const repo = entry.trim()
       const key = repo.toLowerCase()
       if (repo && !seen.has(key)) {
@@ -273,9 +232,9 @@ function extractRepoRevokes(
       }
       return
     }
-    if (entry && typeof entry === "object") {
+    if (entry && typeof entry === 'object') {
       const record = entry as { repo?: unknown }
-      if (typeof record.repo === "string") {
+      if (typeof record.repo === 'string') {
         const repo = record.repo.trim()
         const key = repo.toLowerCase()
         if (repo && !seen.has(key)) {
@@ -318,20 +277,12 @@ function formatErrorDetails(err: unknown): string {
   return String(err)
 }
 
-async function resolveGitHubCredentials(
-  ctx: AdapterContext,
-): Promise<GitHubAppCredentials> {
+async function resolveGitHubCredentials(ctx: AdapterContext): Promise<GitHubAppCredentials> {
   const [appId, installationId, privateKey, org] = await Promise.all([
-    ctx.secrets.requireSecret(GITHUB_SECRET_NAMES.appId, "GITHUB_APP_ID"),
-    ctx.secrets.requireSecret(
-      GITHUB_SECRET_NAMES.appInstallationId,
-      "GITHUB_APP_INSTALLATION_ID",
-    ),
-    ctx.secrets.requireSecret(
-      GITHUB_SECRET_NAMES.appPrivateKey,
-      "GITHUB_APP_PRIVATE_KEY",
-    ),
-    ctx.secrets.requireSecret(GITHUB_SECRET_NAMES.org, "GITHUB_ORG"),
+    ctx.secrets.requireSecret(GITHUB_SECRET_NAMES.appId, 'GITHUB_APP_ID'),
+    ctx.secrets.requireSecret(GITHUB_SECRET_NAMES.appInstallationId, 'GITHUB_APP_INSTALLATION_ID'),
+    ctx.secrets.requireSecret(GITHUB_SECRET_NAMES.appPrivateKey, 'GITHUB_APP_PRIVATE_KEY'),
+    ctx.secrets.requireSecret(GITHUB_SECRET_NAMES.org, 'GITHUB_ORG'),
   ])
 
   return { appId, installationId, privateKey, org }
@@ -344,33 +295,24 @@ async function resolveGitHubCredentials(
  */
 async function resolveProtectedLogins(ctx: AdapterContext): Promise<string[] | null> {
   const raw = await ctx.secrets.getSecret(GITHUB_SECRET_NAMES.protectedLogins)
-  const logins = (raw ?? "")
+  const logins = (raw ?? '')
     .split(/[\s,]+/)
     .map(normalizeIdentifier)
     .filter(Boolean)
   return logins.length > 0 ? logins : null
 }
 
-export function createGitHubAdapter(
-  options: GitHubAdapterOptions = {},
-): AccessAdapter {
+export function createGitHubAdapter(options: GitHubAdapterOptions = {}): AccessAdapter {
   const protectedIdentifiers = options.protectedIdentifiers ?? []
   const protectedRoles = options.protectedRoles ?? DEFAULT_PROTECTED_ROLES
   const membersTeamSlug =
-    options.membersTeamSlug !== undefined
-      ? options.membersTeamSlug.trim()
-      : GITHUB_MEMBERS_TEAM_SLUG
+    options.membersTeamSlug !== undefined ? options.membersTeamSlug.trim() : GITHUB_MEMBERS_TEAM_SLUG
   const addAdminsToMembersTeam = options.addAdminsToMembersTeam ?? false
-  const includeOutsideCollaborators =
-    options.includeOutsideCollaborators ?? false
+  const includeOutsideCollaborators = options.includeOutsideCollaborators ?? false
   const now = options.now ?? (() => new Date())
 
-  const baseFetch: GitHubFetchLike =
-    options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
-  const buildClient = (
-    credentials: GitHubAppCredentials,
-    signal?: AbortSignal,
-  ): GitHubClient =>
+  const baseFetch: GitHubFetchLike = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
+  const buildClient = (credentials: GitHubAppCredentials, signal?: AbortSignal): GitHubClient =>
     createGitHubClient(credentials, {
       fetchFn: withAbortSignal(baseFetch, signal),
       apiBaseUrl: options.apiBaseUrl,
@@ -379,15 +321,12 @@ export function createGitHubAdapter(
       jwtTtlSeconds: options.jwtTtlSeconds,
     })
 
-  const buildTeamSlugsToSync = (
-    role: "member" | "admin",
-    metadata?: Record<string, unknown>,
-  ): string[] => {
+  const buildTeamSlugsToSync = (role: 'member' | 'admin', metadata?: Record<string, unknown>): string[] => {
     const skipMembersTeam = metadata?.skipMembersTeam === true
     const shouldIncludeMembersTeam =
       Boolean(membersTeamSlug) &&
       !skipMembersTeam &&
-      (role === "member" || (role === "admin" && addAdminsToMembersTeam))
+      (role === 'member' || (role === 'admin' && addAdminsToMembersTeam))
 
     const seen = new Set<string>()
     const slugs: string[] = []
@@ -407,12 +346,12 @@ export function createGitHubAdapter(
 
   const adapter: AccessAdapter = {
     id: GITHUB_ADAPTER_ID,
-    displayName: "GitHub Organization",
-    mode: "automated",
-    identityKey: "externalHandle",
+    displayName: 'GitHub Organization',
+    mode: 'automated',
+    identityKey: 'externalHandle',
     requiredSecrets: GITHUB_REQUIRED_SECRETS,
     roles: GITHUB_ROLES,
-    ruleMetadataLists: ["teams"],
+    ruleMetadataLists: ['teams'],
 
     async listResources(ctx, resourceOptions = {}) {
       const credentials = await resolveGitHubCredentials(ctx)
@@ -428,11 +367,15 @@ export function createGitHubAdapter(
           description: team.description?.trim() || null,
           memberCount: members ? members.length : null,
           ...(members
-            ? { members: members.filter((member) => member.login).map((member) => ({ identifier: normalizeIdentifier(member.login) })) }
+            ? {
+                members: members
+                  .filter((member) => member.login)
+                  .map((member) => ({ identifier: normalizeIdentifier(member.login) })),
+              }
             : {}),
         })
       }
-      return { kind: "team" as const, resources }
+      return { kind: 'team' as const, resources }
     },
     capabilities: {
       canList: true,
@@ -446,15 +389,9 @@ export function createGitHubAdapter(
       const credentials = await resolveGitHubCredentials(ctx)
       const client = buildClient(credentials, ctx.signal)
 
-      const [
-        members,
-        adminMembers,
-        invitations,
-        membersTeamMembers,
-        outsideCollaborators,
-      ] = await Promise.all([
+      const [members, adminMembers, invitations, membersTeamMembers, outsideCollaborators] = await Promise.all([
         client.listOrgMembers(),
-        client.listOrgMembers("admin"),
+        client.listOrgMembers('admin'),
         client.listOrgInvitations(),
         membersTeamSlug
           ? client.listTeamMembers(membersTeamSlug).catch((err: unknown) => {
@@ -470,9 +407,7 @@ export function createGitHubAdapter(
               return null
             })
           : Promise.resolve(null),
-        includeOutsideCollaborators
-          ? client.listOutsideCollaborators()
-          : Promise.resolve(null),
+        includeOutsideCollaborators ? client.listOutsideCollaborators() : Promise.resolve(null),
       ])
 
       const adminLogins = new Set(
@@ -502,29 +437,23 @@ export function createGitHubAdapter(
 
         const rawRecord: Record<string, unknown> = {
           ...(member as unknown as Record<string, unknown>),
-          ...(membersTeamLogins !== null
-            ? { inMembersTeam: membersTeamLogins.has(normalizedLogin) }
-            : {}),
+          ...(membersTeamLogins !== null ? { inMembersTeam: membersTeamLogins.has(normalizedLogin) } : {}),
         }
 
         records.push({
           externalId: String(member.id ?? login),
           externalHandle: login,
-          role: adminLogins.has(normalizedLogin) ? "admin" : "member",
-          status: "active",
+          role: adminLogins.has(normalizedLogin) ? 'admin' : 'member',
+          status: 'active',
           raw: rawRecord,
         })
       }
 
       for (const invitation of invitations) {
         const login =
-          typeof invitation.login === "string" && invitation.login.trim()
-            ? invitation.login.trim()
-            : undefined
+          typeof invitation.login === 'string' && invitation.login.trim() ? invitation.login.trim() : undefined
         const email =
-          typeof invitation.email === "string" && invitation.email.trim()
-            ? invitation.email.trim()
-            : undefined
+          typeof invitation.email === 'string' && invitation.email.trim() ? invitation.email.trim() : undefined
 
         if (login && seenHandles.has(login.toLowerCase())) {
           continue
@@ -539,7 +468,7 @@ export function createGitHubAdapter(
           ...(email ? { email } : {}),
           ...(login ? { externalHandle: login } : {}),
           role: normalizeInvitationRole(invitation),
-          status: "pending_invite",
+          status: 'pending_invite',
           raw: invitation as unknown as Record<string, unknown>,
         })
       }
@@ -559,8 +488,8 @@ export function createGitHubAdapter(
           records.push({
             externalId: String(collaborator.id ?? login),
             externalHandle: login,
-            role: "outside_collaborator",
-            status: "active",
+            role: 'outside_collaborator',
+            status: 'active',
             raw: {
               ...(collaborator as unknown as Record<string, unknown>),
               outsideCollaborator: true,
@@ -569,7 +498,7 @@ export function createGitHubAdapter(
         }
       }
 
-      ctx.logger?.info("Listed GitHub organization access", {
+      ctx.logger?.info('Listed GitHub organization access', {
         adapterId: GITHUB_ADAPTER_ID,
         org: credentials.org,
         activeCount: members.length,
@@ -582,14 +511,8 @@ export function createGitHubAdapter(
       return records
     },
 
-    async dryRunDiff(
-      desired: DesiredEntitlement[],
-      ctx: AdapterContext,
-    ): Promise<AccessDiff> {
-      const [actual, protectedLogins] = await Promise.all([
-        adapter.listAccess(ctx),
-        resolveProtectedLogins(ctx),
-      ])
+    async dryRunDiff(desired: DesiredEntitlement[], ctx: AdapterContext): Promise<AccessDiff> {
+      const [actual, protectedLogins] = await Promise.all([adapter.listAccess(ctx), resolveProtectedLogins(ctx)])
       return computeAccessDiff({
         adapterId: GITHUB_ADAPTER_ID,
         identityKey: adapter.identityKey,
@@ -600,16 +523,12 @@ export function createGitHubAdapter(
         bulkRevokeApprovalThreshold: options.bulkRevokeApprovalThreshold,
         now,
         requiresApproval: (item: AccessDiffItem) =>
-          normalizeRole(item.desiredRole) === "admin" ||
-          (item.action === "revoke" &&
-            normalizeRole(item.currentRole) === "admin"),
+          normalizeRole(item.desiredRole) === 'admin' ||
+          (item.action === 'revoke' && normalizeRole(item.currentRole) === 'admin'),
       })
     },
 
-    async grantAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async grantAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -619,9 +538,8 @@ export function createGitHubAdapter(
           adapterId: GITHUB_ADAPTER_ID,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details:
-            "Dry-run mode enabled; no GitHub organization or repository changes performed.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no GitHub organization or repository changes performed.',
         }))
       }
 
@@ -638,9 +556,9 @@ export function createGitHubAdapter(
         username: string,
       ): Promise<ProvisioningResult | null> => {
         const refusal = (
-          outcome: ProvisioningResult["outcome"],
+          outcome: ProvisioningResult['outcome'],
           details: string,
-          code: ProvisioningResult["code"],
+          code: ProvisioningResult['code'],
         ): ProvisioningResult => ({
           adapterId: GITHUB_ADAPTER_ID,
           action: item.action,
@@ -651,23 +569,29 @@ export function createGitHubAdapter(
         })
         if (protectedSet === undefined) {
           const logins = await resolveProtectedLogins(ctx)
-          protectedSet = logins
-            ? new Set([...protectedIdentifiers.map(normalizeIdentifier), ...logins])
-            : null
+          protectedSet = logins ? new Set([...protectedIdentifiers.map(normalizeIdentifier), ...logins]) : null
         }
         if (!protectedSet) {
           return refusal(
-            "failed",
+            'failed',
             `Refused: the vault secret "${GITHUB_SECRET_NAMES.protectedLogins}" is missing, so no GitHub role is changed.`,
-            "protected_list_missing",
+            'protected_list_missing',
           )
         }
         if (protectedSet.has(normalizeIdentifier(username))) {
-          return refusal("skipped", `Refused: "${username}" is a protected GitHub account; its role is changed by hand.`, "protected")
+          return refusal(
+            'skipped',
+            `Refused: "${username}" is a protected GitHub account; its role is changed by hand.`,
+            'protected',
+          )
         }
         const membership = await client.getOrgMembership(username)
         if (membership && protectedRoleSet.has(normalizeRole(membership.role))) {
-          return refusal("skipped", `Refused: "${username}" is an organization owner; its role is changed by hand.`, "protected")
+          return refusal(
+            'skipped',
+            `Refused: "${username}" is an organization owner; its role is changed by hand.`,
+            'protected',
+          )
         }
         return null
       }
@@ -679,13 +603,13 @@ export function createGitHubAdapter(
             adapterId: GITHUB_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
-            details: "Missing GitHub username identifier.",
+            outcome: 'failed',
+            details: 'Missing GitHub username identifier.',
           })
           continue
         }
 
-        if (item.action === "update") {
+        if (item.action === 'update') {
           try {
             const refusal = await refuseProtectedUpdate(item, username)
             if (refusal) {
@@ -697,7 +621,7 @@ export function createGitHubAdapter(
               adapterId: GITHUB_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "failed",
+              outcome: 'failed',
               details: formatErrorDetails(err),
             })
             continue
@@ -710,7 +634,7 @@ export function createGitHubAdapter(
             adapterId: GITHUB_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: `Unsupported GitHub role "${item.desiredRole}". Expected "member", "admin", or "outside_collaborator".`,
           })
           continue
@@ -718,13 +642,13 @@ export function createGitHubAdapter(
 
         const repoGrants = extractRepoGrants(item.metadata)
 
-        if (role === "outside_collaborator") {
+        if (role === 'outside_collaborator') {
           if (repoGrants.length === 0) {
             results.push({
               adapterId: GITHUB_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "failed",
+              outcome: 'failed',
               details: `Outside collaborator grant for "${username}" requires at least one repository in metadata.repoGrants or metadata.repos.`,
             })
             continue
@@ -732,26 +656,20 @@ export function createGitHubAdapter(
 
           try {
             for (const grant of repoGrants) {
-              await client.addRepoCollaborator(
-                grant.repo,
-                username,
-                grant.permission,
-              )
+              await client.addRepoCollaborator(grant.repo, username, grant.permission)
             }
 
-            const repoSummary = repoGrants
-              .map((grant) => `${grant.repo}:${grant.permission}`)
-              .join(", ")
+            const repoSummary = repoGrants.map((grant) => `${grant.repo}:${grant.permission}`).join(', ')
             results.push({
               adapterId: GITHUB_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "applied",
+              outcome: 'applied',
               details: `Granted GitHub outside collaborator access for "${username}" on repos [${repoSummary}] in "${credentials.org}" (without org membership).`,
             })
           } catch (err) {
             const message = formatErrorDetails(err)
-            ctx.logger?.error("Failed to grant GitHub outside collaborator access", {
+            ctx.logger?.error('Failed to grant GitHub outside collaborator access', {
               adapterId: GITHUB_ADAPTER_ID,
               identifier: item.identifier,
               error: message,
@@ -760,7 +678,7 @@ export function createGitHubAdapter(
               adapterId: GITHUB_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "failed",
+              outcome: 'failed',
               details: message,
             })
           }
@@ -777,33 +695,26 @@ export function createGitHubAdapter(
           }
 
           for (const grant of repoGrants) {
-            await client.addRepoCollaborator(
-              grant.repo,
-              username,
-              grant.permission,
-            )
+            await client.addRepoCollaborator(grant.repo, username, grant.permission)
           }
 
-          const teamSuffix =
-            teamSlugs.length > 0
-              ? ` and synced teams [${teamSlugs.join(", ")}]`
-              : ""
+          const teamSuffix = teamSlugs.length > 0 ? ` and synced teams [${teamSlugs.join(', ')}]` : ''
           const repoSuffix =
             repoGrants.length > 0
               ? ` and granted repo access [${repoGrants
                   .map((grant) => `${grant.repo}:${grant.permission}`)
-                  .join(", ")}]`
-              : ""
+                  .join(', ')}]`
+              : ''
           results.push({
             adapterId: GITHUB_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "applied",
+            outcome: 'applied',
             details: `Set GitHub org "${credentials.org}" membership for "${username}" to "${role}"${teamSuffix}${repoSuffix}.`,
           })
         } catch (err) {
           const message = formatErrorDetails(err)
-          ctx.logger?.error("Failed to grant GitHub access", {
+          ctx.logger?.error('Failed to grant GitHub access', {
             adapterId: GITHUB_ADAPTER_ID,
             identifier: item.identifier,
             error: message,
@@ -812,7 +723,7 @@ export function createGitHubAdapter(
             adapterId: GITHUB_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: message,
           })
         }
@@ -821,10 +732,7 @@ export function createGitHubAdapter(
       return results
     },
 
-    async revokeAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async revokeAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -834,17 +742,16 @@ export function createGitHubAdapter(
           adapterId: GITHUB_ADAPTER_ID,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details:
-            "Dry-run mode enabled; no GitHub organization or repository revocations performed.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no GitHub organization or repository revocations performed.',
         }))
       }
 
       const result = (
         item: AccessDiffItem,
-        outcome: ProvisioningResult["outcome"],
+        outcome: ProvisioningResult['outcome'],
         details: string,
-        code?: ProvisioningResult["code"],
+        code?: ProvisioningResult['code'],
       ): ProvisioningResult => ({
         adapterId: GITHUB_ADAPTER_ID,
         action: item.action,
@@ -861,16 +768,13 @@ export function createGitHubAdapter(
         return items.map((item) =>
           result(
             item,
-            "failed",
+            'failed',
             `Refused: the vault secret "${GITHUB_SECRET_NAMES.protectedLogins}" is missing, so no GitHub access is removed.`,
-            "protected_list_missing",
+            'protected_list_missing',
           ),
         )
       }
-      const protectedSet = new Set([
-        ...protectedIdentifiers.map(normalizeIdentifier),
-        ...protectedLogins,
-      ])
+      const protectedSet = new Set([...protectedIdentifiers.map(normalizeIdentifier), ...protectedLogins])
       const protectedRoleSet = new Set(protectedRoles.map(normalizeRole))
 
       const credentials = await resolveGitHubCredentials(ctx)
@@ -891,34 +795,40 @@ export function createGitHubAdapter(
       for (const item of items) {
         const identifier = item.identifier.trim()
         if (!identifier) {
-          results.push(result(item, "failed", "Missing GitHub username identifier for revocation."))
+          results.push(result(item, 'failed', 'Missing GitHub username identifier for revocation.'))
           continue
         }
 
         if (protectedSet.has(normalizeIdentifier(identifier))) {
-          results.push(result(item, "skipped", `Refused: "${identifier}" is a protected GitHub account.`, "protected"))
+          results.push(result(item, 'skipped', `Refused: "${identifier}" is a protected GitHub account.`, 'protected'))
           continue
         }
 
-        const isOutsideCollaborator =
-          normalizeRole(item.currentRole) === "outside_collaborator"
+        const isOutsideCollaborator = normalizeRole(item.currentRole) === 'outside_collaborator'
         const explicitRepoRevokes = extractRepoRevokes(item.metadata, false)
-        const fullOrgRemoval =
-          item.metadata?.removeOrgMembership === true ||
-          item.metadata?.fullOrgRemoval === true
-        const isEmailInvitation = identifier.includes("@") && Boolean(item.externalId)
+        const fullOrgRemoval = item.metadata?.removeOrgMembership === true || item.metadata?.fullOrgRemoval === true
+        const isEmailInvitation = identifier.includes('@') && Boolean(item.externalId)
 
         try {
           // The live role decides, not the role recorded when the plan was made.
           if (isEmailInvitation) {
             if (protectedRoleSet.has(normalizeRole(item.currentRole))) {
-              results.push(result(item, "skipped", `Refused: the invitation for "${identifier}" is for an owner.`, "protected"))
+              results.push(
+                result(item, 'skipped', `Refused: the invitation for "${identifier}" is for an owner.`, 'protected'),
+              )
               continue
             }
           } else {
             const membership = await client.getOrgMembership(identifier)
             if (membership && protectedRoleSet.has(normalizeRole(membership.role))) {
-              results.push(result(item, "skipped", `Refused: "${identifier}" is an organization owner; removal is manual.`, "protected"))
+              results.push(
+                result(
+                  item,
+                  'skipped',
+                  `Refused: "${identifier}" is an organization owner; removal is manual.`,
+                  'protected',
+                ),
+              )
               continue
             }
           }
@@ -926,7 +836,13 @@ export function createGitHubAdapter(
           if (isOutsideCollaborator) {
             const reposToRevoke = extractRepoRevokes(item.metadata, true)
             if (reposToRevoke.length === 0) {
-              results.push(result(item, "failed", `Outside collaborator revocation for "${identifier}" requires at least one repository in metadata.repoRevokes.`))
+              results.push(
+                result(
+                  item,
+                  'failed',
+                  `Outside collaborator revocation for "${identifier}" requires at least one repository in metadata.repoRevokes.`,
+                ),
+              )
               continue
             }
             let removedAny = false
@@ -935,8 +851,12 @@ export function createGitHubAdapter(
             }
             results.push(
               removedAny
-                ? result(item, "applied", `Removed GitHub outside collaborator "${identifier}" from repos [${reposToRevoke.join(", ")}] in "${credentials.org}".`)
-                : result(item, "skipped", `"${identifier}" had no access to [${reposToRevoke.join(", ")}].`, "absent"),
+                ? result(
+                    item,
+                    'applied',
+                    `Removed GitHub outside collaborator "${identifier}" from repos [${reposToRevoke.join(', ')}] in "${credentials.org}".`,
+                  )
+                : result(item, 'skipped', `"${identifier}" had no access to [${reposToRevoke.join(', ')}].`, 'absent'),
             )
             continue
           }
@@ -948,8 +868,17 @@ export function createGitHubAdapter(
             }
             results.push(
               removedAny
-                ? result(item, "applied", `Removed GitHub repository collaborator access for "${identifier}" on repos [${explicitRepoRevokes.join(", ")}] in "${credentials.org}".`)
-                : result(item, "skipped", `"${identifier}" had no access to [${explicitRepoRevokes.join(", ")}].`, "absent"),
+                ? result(
+                    item,
+                    'applied',
+                    `Removed GitHub repository collaborator access for "${identifier}" on repos [${explicitRepoRevokes.join(', ')}] in "${credentials.org}".`,
+                  )
+                : result(
+                    item,
+                    'skipped',
+                    `"${identifier}" had no access to [${explicitRepoRevokes.join(', ')}].`,
+                    'absent',
+                  ),
             )
             continue
           }
@@ -958,8 +887,12 @@ export function createGitHubAdapter(
             const cancelled = await ignoreMissing(() => client.cancelOrgInvitation(item.externalId as string))
             results.push(
               cancelled
-                ? result(item, "applied", `Cancelled pending GitHub org invitation ${item.externalId} for "${identifier}".`)
-                : result(item, "skipped", `The GitHub invitation for "${identifier}" no longer exists.`, "absent"),
+                ? result(
+                    item,
+                    'applied',
+                    `Cancelled pending GitHub org invitation ${item.externalId} for "${identifier}".`,
+                  )
+                : result(item, 'skipped', `The GitHub invitation for "${identifier}" no longer exists.`, 'absent'),
             )
             continue
           }
@@ -969,22 +902,24 @@ export function createGitHubAdapter(
             await ignoreMissing(() => client.removeRepoCollaborator(repo, identifier))
           }
           const repoSuffix =
-            explicitRepoRevokes.length > 0
-              ? ` and removed repo access [${explicitRepoRevokes.join(", ")}]`
-              : ""
+            explicitRepoRevokes.length > 0 ? ` and removed repo access [${explicitRepoRevokes.join(', ')}]` : ''
           results.push(
             removed
-              ? result(item, "applied", `Removed GitHub org "${credentials.org}" membership/invitation for "${identifier}"${repoSuffix}.`)
-              : result(item, "skipped", `"${identifier}" is not a member of "${credentials.org}".`, "absent"),
+              ? result(
+                  item,
+                  'applied',
+                  `Removed GitHub org "${credentials.org}" membership/invitation for "${identifier}"${repoSuffix}.`,
+                )
+              : result(item, 'skipped', `"${identifier}" is not a member of "${credentials.org}".`, 'absent'),
           )
         } catch (err) {
           const message = formatErrorDetails(err)
-          ctx.logger?.error("Failed to revoke GitHub access", {
+          ctx.logger?.error('Failed to revoke GitHub access', {
             adapterId: GITHUB_ADAPTER_ID,
             identifier: item.identifier,
             error: message,
           })
-          results.push(result(item, "failed", message))
+          results.push(result(item, 'failed', message))
         }
       }
 

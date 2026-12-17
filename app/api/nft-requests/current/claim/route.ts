@@ -1,9 +1,6 @@
 import { NextResponse } from 'next/server'
 import { isSolanaPublicKey } from '@/lib/solanaAddress'
-import {
-  NftRequestCurrentMemberError,
-  resolveCurrentNftRequestMember,
-} from '@/lib/server/nftRequestCurrentMember'
+import { NftRequestCurrentMemberError, resolveCurrentNftRequestMember } from '@/lib/server/nftRequestCurrentMember'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type ClaimPayload = { walletAddress?: string }

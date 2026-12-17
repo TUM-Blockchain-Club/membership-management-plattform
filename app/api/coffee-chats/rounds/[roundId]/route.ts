@@ -2,10 +2,7 @@ import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCoffeeChatAdminClient } from '@/lib/server/coffeeChats'
 
-export async function GET(
-  _request: Request,
-  props: { params: Promise<{ roundId: string }> },
-) {
+export async function GET(_request: Request, props: { params: Promise<{ roundId: string }> }) {
   try {
     const { roundId } = await props.params
     if (!roundId) {
@@ -35,7 +32,9 @@ export async function GET(
         .order('signed_up_at', { ascending: true }),
       admin
         .from('cc_pairs')
-        .select('id, round_id, person1_id, person2_id, person3_id, status, created_at, icebreaker_q1, icebreaker_q2, icebreaker_q3')
+        .select(
+          'id, round_id, person1_id, person2_id, person3_id, status, created_at, icebreaker_q1, icebreaker_q2, icebreaker_q3',
+        )
         .eq('round_id', roundId)
         .order('created_at', { ascending: true }),
       admin
@@ -107,9 +106,35 @@ export async function GET(
         roundId: p.round_id as string,
         status: p.status as string,
         createdAt: p.created_at as string,
-        person1: memberMap.get(p1Id) ?? { id: p1Id, name: `Member #${p1Id}`, department: null, email: null, interests: [], active: false, role: null },
-        person2: memberMap.get(p2Id) ?? { id: p2Id, name: `Member #${p2Id}`, department: null, email: null, interests: [], active: false, role: null },
-        person3: p3Id ? (memberMap.get(p3Id) ?? { id: p3Id, name: `Member #${p3Id}`, department: null, email: null, interests: [], active: false, role: null }) : null,
+        person1: memberMap.get(p1Id) ?? {
+          id: p1Id,
+          name: `Member #${p1Id}`,
+          department: null,
+          email: null,
+          interests: [],
+          active: false,
+          role: null,
+        },
+        person2: memberMap.get(p2Id) ?? {
+          id: p2Id,
+          name: `Member #${p2Id}`,
+          department: null,
+          email: null,
+          interests: [],
+          active: false,
+          role: null,
+        },
+        person3: p3Id
+          ? (memberMap.get(p3Id) ?? {
+              id: p3Id,
+              name: `Member #${p3Id}`,
+              department: null,
+              email: null,
+              interests: [],
+              active: false,
+              role: null,
+            })
+          : null,
         icebreakers: [p.icebreaker_q1, p.icebreaker_q2, p.icebreaker_q3].filter(Boolean) as string[],
       }
     })
@@ -150,10 +175,7 @@ export async function GET(
   }
 }
 
-export async function DELETE(
-  _request: Request,
-  props: { params: Promise<{ roundId: string }> },
-) {
+export async function DELETE(_request: Request, props: { params: Promise<{ roundId: string }> }) {
   try {
     const { roundId } = await props.params
     if (!roundId) {
@@ -181,24 +203,22 @@ export async function DELETE(
       .eq('round_id', roundId)
       .not('selfie_path', 'is', null)
 
-    const selfiePaths = (pairsWithSelfies ?? [])
-      .map((p) => p.selfie_path as string)
-      .filter(Boolean)
+    const selfiePaths = (pairsWithSelfies ?? []).map((p) => p.selfie_path as string).filter(Boolean)
 
     // Delete the round (foreign keys cascade to signups and pairs)
-    const { error: deleteError } = await admin
-      .from('cc_rounds')
-      .delete()
-      .eq('id', roundId)
+    const { error: deleteError } = await admin.from('cc_rounds').delete().eq('id', roundId)
 
     if (deleteError) {
       return NextResponse.json({ error: deleteError.message }, { status: 500 })
     }
 
     if (selfiePaths.length > 0) {
-      await admin.storage.from('coffee-chat-selfies').remove(selfiePaths).catch((err: unknown) => {
-        console.warn('[coffee-chats/delete-round] storage cleanup warning:', err)
-      })
+      await admin.storage
+        .from('coffee-chat-selfies')
+        .remove(selfiePaths)
+        .catch((err: unknown) => {
+          console.warn('[coffee-chats/delete-round] storage cleanup warning:', err)
+        })
     }
 
     return NextResponse.json({ ok: true, deletedRoundId: roundId, month: round.month })
@@ -210,9 +230,14 @@ export async function DELETE(
 
 async function authorizeRoundAdmin() {
   const supabase = await createSupabaseServerClient()
-  const { data: { user }, error } = await supabase.auth.getUser()
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser()
   if (error || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const { data: allowed, error: accessError } = await supabase.rpc('check_email_can_manage_coffee_chats', { check_email: user.email ?? '' })
+  const { data: allowed, error: accessError } = await supabase.rpc('check_email_can_manage_coffee_chats', {
+    check_email: user.email ?? '',
+  })
   if (accessError || allowed !== true) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   return getCoffeeChatAdminClient() ?? NextResponse.json({ error: 'Admin client unavailable' }, { status: 500 })
 }
@@ -222,17 +247,32 @@ export async function PATCH(request: Request, props: { params: Promise<{ roundId
     const admin = await authorizeRoundAdmin()
     if (admin instanceof Response) return admin
     const body = await request.json().catch(() => null)
-    const validDate = (value: unknown) => value === null || (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value)
+    const validDate = (value: unknown) =>
+      value === null ||
+      (typeof value === 'string' &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+        Number.isFinite(Date.parse(value)) &&
+        new Date(value).toISOString() === value)
     if (!body || !validDate(body.signup_deadline) || !validDate(body.meet_deadline)) {
       return NextResponse.json({ error: 'Provide valid deadlines or null.' }, { status: 400 })
     }
-    if (body.signup_deadline && body.meet_deadline && Date.parse(body.signup_deadline) > Date.parse(body.meet_deadline)) {
-      return NextResponse.json({ error: 'The signup deadline must be on or before the meeting deadline.' }, { status: 400 })
+    if (
+      body.signup_deadline &&
+      body.meet_deadline &&
+      Date.parse(body.signup_deadline) > Date.parse(body.meet_deadline)
+    ) {
+      return NextResponse.json(
+        { error: 'The signup deadline must be on or before the meeting deadline.' },
+        { status: 400 },
+      )
     }
     const { roundId } = await props.params
-    const { data: round, error } = await admin.from('cc_rounds')
+    const { data: round, error } = await admin
+      .from('cc_rounds')
       .update({ signup_deadline: body.signup_deadline, meet_deadline: body.meet_deadline })
-      .eq('id', roundId).select('id, month, status, signup_deadline, meet_deadline, created_at').maybeSingle()
+      .eq('id', roundId)
+      .select('id, month, status, signup_deadline, meet_deadline, created_at')
+      .maybeSingle()
     if (error) throw error
     if (!round) return NextResponse.json({ error: 'Round not found' }, { status: 404 })
     return NextResponse.json({ round })

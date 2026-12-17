@@ -2,15 +2,10 @@ import assert from 'node:assert/strict'
 import { createVerify, generateKeyPairSync } from 'node:crypto'
 import test, { describe } from 'node:test'
 
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const secretsMod = loadProvisioningModule('secrets.ts')
-const googleMod = loadProvisioningModule(
-  'adapters/google-workspace/index.ts',
-)
+const googleMod = loadProvisioningModule('adapters/google-workspace/index.ts')
 
 const { createInMemorySecretProvider } = secretsMod
 const {
@@ -29,12 +24,11 @@ const {
   signGoogleServiceAccountJwt,
 } = googleMod
 
-const { privateKey: TEST_PRIVATE_KEY, publicKey: TEST_PUBLIC_KEY } =
-  generateKeyPairSync('rsa', {
-    modulusLength: 2048,
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-  })
+const { privateKey: TEST_PRIVATE_KEY, publicKey: TEST_PUBLIC_KEY } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+})
 
 const DEFAULT_MANAGED_TEST_GROUPS = [
   'members@tum-blockchain.com',
@@ -43,8 +37,7 @@ const DEFAULT_MANAGED_TEST_GROUPS = [
 ]
 
 const DEFAULT_SECRETS = {
-  'google.service_account_email':
-    'access-provisioner@tbc-prod.iam.gserviceaccount.com',
+  'google.service_account_email': 'access-provisioner@tbc-prod.iam.gserviceaccount.com',
   'google.service_account_private_key': TEST_PRIVATE_KEY,
   'google.delegated_admin_email': 'it@tum-blockchain.com',
   'google.domain': 'tum-blockchain.com',
@@ -75,12 +68,8 @@ function verifyRs256Jwt(jwt, publicKeyPem) {
   const parts = jwt.split('.')
   assert.equal(parts.length, 3, 'JWT must have 3 dot-separated segments')
   const [encodedHeader, encodedPayload, signature] = parts
-  const header = JSON.parse(
-    Buffer.from(encodedHeader, 'base64url').toString('utf8'),
-  )
-  const payload = JSON.parse(
-    Buffer.from(encodedPayload, 'base64url').toString('utf8'),
-  )
+  const header = JSON.parse(Buffer.from(encodedHeader, 'base64url').toString('utf8'))
+  const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'))
 
   const verifier = createVerify('RSA-SHA256')
   verifier.update(`${encodedHeader}.${encodedPayload}`)
@@ -113,10 +102,7 @@ function createContractMockFetch(records) {
     requests.push({ method, url, init })
     const parsedUrl = new URL(url)
 
-    if (
-      method === 'POST' &&
-      url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL
-    ) {
+    if (method === 'POST' && url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
       return jsonResponse({
         access_token: 'ya29.contract-test-token',
         expires_in: 3600,
@@ -124,9 +110,7 @@ function createContractMockFetch(records) {
       })
     }
 
-    const membersMatch = parsedUrl.pathname.match(
-      /^\/admin\/directory\/v1\/groups\/([^/]+)\/members$/,
-    )
+    const membersMatch = parsedUrl.pathname.match(/^\/admin\/directory\/v1\/groups\/([^/]+)\/members$/)
     if (method === 'GET' && membersMatch) {
       const groupEmail = decodeURIComponent(membersMatch[1]).toLowerCase()
       return jsonResponse({
@@ -134,10 +118,7 @@ function createContractMockFetch(records) {
       })
     }
 
-    return jsonResponse(
-      { error: { message: `Unhandled ${method} ${url}` } },
-      { status: 404 },
-    )
+    return jsonResponse({ error: { message: `Unhandled ${method} ${url}` } }, { status: 404 })
   }
 
   return { fetchFn, requests }
@@ -206,8 +187,7 @@ runAdapterContractTests({
   sampleActual: contractSampleActual,
   assertNoMutations: () => {
     const nonReadCalls = lastContractRequests.filter(
-      (req) =>
-        req.method !== 'GET' && req.url !== DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
+      (req) => req.method !== 'GET' && req.url !== DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
     )
     assert.deepEqual(nonReadCalls, [])
   },
@@ -216,10 +196,7 @@ runAdapterContractTests({
 describe('google-workspace adapter — unit tests', () => {
   test('default singleton exposes expected metadata and secret requirements', () => {
     assert.equal(googleWorkspaceAdapter.id, GOOGLE_WORKSPACE_ADAPTER_ID)
-    assert.equal(
-      googleWorkspaceAdapter.displayName,
-      'Google Workspace (Groups, Shared Drives & Calendars)',
-    )
+    assert.equal(googleWorkspaceAdapter.displayName, 'Google Workspace (Groups, Shared Drives & Calendars)')
     assert.equal(googleWorkspaceAdapter.mode, 'automated')
     assert.equal(googleWorkspaceAdapter.identityKey, 'email')
     assert.deepEqual(googleWorkspaceAdapter.capabilities, {
@@ -230,9 +207,7 @@ describe('google-workspace adapter — unit tests', () => {
       supportsDryRun: true,
     })
 
-    const secretNames = googleWorkspaceAdapter.requiredSecrets.map(
-      (s) => s.name,
-    )
+    const secretNames = googleWorkspaceAdapter.requiredSecrets.map((s) => s.name)
     assert.deepEqual(secretNames, [
       'google.service_account_email',
       'google.service_account_private_key',
@@ -240,28 +215,13 @@ describe('google-workspace adapter — unit tests', () => {
       'google.domain',
       'google.managed_groups',
     ])
-    assert.ok(
-      GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS.includes(
-        GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP,
-      ),
-    )
-    assert.ok(
-      GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS.includes(
-        'it@tum-blockchain.com',
-      ),
-    )
-    assert.ok(
-      GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS.includes(
-        'board@tum-blockchain.com',
-      ),
-    )
+    assert.ok(GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS.includes(GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP))
+    assert.ok(GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS.includes('it@tum-blockchain.com'))
+    assert.ok(GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS.includes('board@tum-blockchain.com'))
   })
 
   test('formatGroupMembershipId, parseGroupMembershipId, and parseManagedGroupsConfig helpers', () => {
-    const id = formatGroupMembershipId(
-      ' Alice@TUM-Blockchain.com ',
-      ' IT@TUM-Blockchain.com ',
-    )
+    const id = formatGroupMembershipId(' Alice@TUM-Blockchain.com ', ' IT@TUM-Blockchain.com ')
     assert.equal(id, 'alice@tum-blockchain.com|it@tum-blockchain.com')
     assert.deepEqual(parseGroupMembershipId(id), {
       memberEmail: 'alice@tum-blockchain.com',
@@ -271,17 +231,13 @@ describe('google-workspace adapter — unit tests', () => {
     assert.equal(parseGroupMembershipId('a|b|c'), null)
 
     assert.deepEqual(
-      parseManagedGroupsConfig(
-        '["Members@tum-blockchain.com", "it@tum-blockchain.com", "IT@tum-blockchain.com"]',
-      ),
+      parseManagedGroupsConfig('["Members@tum-blockchain.com", "it@tum-blockchain.com", "IT@tum-blockchain.com"]'),
       ['members@tum-blockchain.com', 'it@tum-blockchain.com'],
     )
-    assert.deepEqual(
-      parseManagedGroupsConfig(
-        'members@tum-blockchain.com, board@tum-blockchain.com',
-      ),
-      ['members@tum-blockchain.com', 'board@tum-blockchain.com'],
-    )
+    assert.deepEqual(parseManagedGroupsConfig('members@tum-blockchain.com, board@tum-blockchain.com'), [
+      'members@tum-blockchain.com',
+      'board@tum-blockchain.com',
+    ])
   })
 
   test('signs a verifiable RS256 Domain-Wide Delegation JWT and exchanges/caches OAuth access token', async () => {
@@ -317,10 +273,7 @@ describe('google-workspace adapter — unit tests', () => {
         fetchFn: async (url, init) => {
           assert.equal(url, DEFAULT_GOOGLE_OAUTH_TOKEN_URL)
           assert.equal(init.method, 'POST')
-          assert.equal(
-            init.headers['Content-Type'],
-            'application/x-www-form-urlencoded',
-          )
+          assert.equal(init.headers['Content-Type'], 'application/x-www-form-urlencoded')
           const params = new URLSearchParams(init.body)
           assert.equal(params.get('grant_type'), GOOGLE_JWT_BEARER_GRANT_TYPE)
           const assertion = params.get('assertion')
@@ -360,10 +313,7 @@ describe('google-workspace adapter — unit tests', () => {
       const parsed = new URL(url)
       const pageToken = parsed.searchParams.get('pageToken')
 
-      if (
-        parsed.pathname ===
-        '/admin/directory/v1/groups/members%40tum-blockchain.com/members'
-      ) {
+      if (parsed.pathname === '/admin/directory/v1/groups/members%40tum-blockchain.com/members') {
         if (!pageToken) {
           return jsonResponse({
             members: [
@@ -400,10 +350,7 @@ describe('google-workspace adapter — unit tests', () => {
         }
       }
 
-      if (
-        parsed.pathname ===
-        '/admin/directory/v1/groups/it%40tum-blockchain.com/members'
-      ) {
+      if (parsed.pathname === '/admin/directory/v1/groups/it%40tum-blockchain.com/members') {
         return jsonResponse({
           members: [
             {
@@ -528,9 +475,7 @@ describe('google-workspace adapter — unit tests', () => {
         return jsonResponse({ access_token: 'ya29.diff-token', expires_in: 3600 })
       }
       const parsed = new URL(url)
-      const match = parsed.pathname.match(
-        /^\/admin\/directory\/v1\/groups\/([^/]+)\/members$/,
-      )
+      const match = parsed.pathname.match(/^\/admin\/directory\/v1\/groups\/([^/]+)\/members$/)
       if (match) {
         const group = decodeURIComponent(match[1]).toLowerCase()
         return jsonResponse({ members: groupMembers[group] ?? [] })
@@ -579,24 +524,18 @@ describe('google-workspace adapter — unit tests', () => {
     )
 
     // former-member removed from both groups; marketing-only removed from it@
-    assert.deepEqual(
-      diff.toRevoke.map((item) => item.identifier).sort(),
-      [
-        'former-member@tum-blockchain.com|it@tum-blockchain.com',
-        'former-member@tum-blockchain.com|members@tum-blockchain.com',
-        'marketing-only@tum-blockchain.com|it@tum-blockchain.com',
-      ],
-    )
+    assert.deepEqual(diff.toRevoke.map((item) => item.identifier).sort(), [
+      'former-member@tum-blockchain.com|it@tum-blockchain.com',
+      'former-member@tum-blockchain.com|members@tum-blockchain.com',
+      'marketing-only@tum-blockchain.com|it@tum-blockchain.com',
+    ])
 
     // it@tum-blockchain.com (in both groups) and OWNER role are protected from revocation
-    assert.deepEqual(
-      [...diff.protectedSkipped].sort(),
-      [
-        'it@tum-blockchain.com|it@tum-blockchain.com',
-        'it@tum-blockchain.com|members@tum-blockchain.com',
-        'owner-admin@tum-blockchain.com|members@tum-blockchain.com',
-      ],
-    )
+    assert.deepEqual([...diff.protectedSkipped].sort(), [
+      'it@tum-blockchain.com|it@tum-blockchain.com',
+      'it@tum-blockchain.com|members@tum-blockchain.com',
+      'owner-admin@tum-blockchain.com|members@tum-blockchain.com',
+    ])
   })
 
   test('grantAccess & revokeAccess enforce preserveUserAccounts: true (never call /users), handle 409/404 idempotently, and support role update', async () => {
@@ -605,8 +544,7 @@ describe('google-workspace adapter — unit tests', () => {
     const fetchFn = async (url, init = {}) => {
       const method = (init.method ?? 'GET').toUpperCase()
       const parsedBody =
-        typeof init.body === 'string' &&
-        init.headers?.['Content-Type'] === 'application/json'
+        typeof init.body === 'string' && init.headers?.['Content-Type'] === 'application/json'
           ? JSON.parse(init.body)
           : init.body
       calls.push({ method, url, body: parsedBody })
@@ -615,10 +553,7 @@ describe('google-workspace adapter — unit tests', () => {
         return jsonResponse({ access_token: 'ya29.mut-token', expires_in: 3600 })
       }
 
-      if (
-        method === 'POST' &&
-        url.endsWith('/groups/members%40tum-blockchain.com/members')
-      ) {
+      if (method === 'POST' && url.endsWith('/groups/members%40tum-blockchain.com/members')) {
         if (parsedBody.email === 'already@tum-blockchain.com') {
           return jsonResponse(
             {
@@ -634,12 +569,7 @@ describe('google-workspace adapter — unit tests', () => {
         return jsonResponse({ id: 'new-1', ...parsedBody }, { status: 200 })
       }
 
-      if (
-        method === 'PUT' &&
-        url.endsWith(
-          '/groups/it%40tum-blockchain.com/members/lead%40tum-blockchain.com',
-        )
-      ) {
+      if (method === 'PUT' && url.endsWith('/groups/it%40tum-blockchain.com/members/lead%40tum-blockchain.com')) {
         return jsonResponse({ email: 'lead@tum-blockchain.com', role: parsedBody.role })
       }
 
@@ -651,11 +581,7 @@ describe('google-workspace adapter — unit tests', () => {
         return jsonResponse({ email: decodeURIComponent(url.split('/members/')[1]), role: 'MEMBER' })
       }
 
-      if (
-        method === 'DELETE' &&
-        url.includes('/groups/') &&
-        url.includes('/members/')
-      ) {
+      if (method === 'DELETE' && url.includes('/groups/') && url.includes('/members/')) {
         if (url.includes('missing%40tum-blockchain.com')) {
           return jsonResponse(
             {
@@ -734,14 +660,8 @@ describe('google-workspace adapter — unit tests', () => {
     assert.match(revokeResults[0].details, /account preserved/i)
 
     // Verify NO /users endpoint (DELETE or PUT suspension) was EVER called!
-    const userLifecycleCalls = calls.filter((c) =>
-      c.url.includes('/admin/directory/v1/users'),
-    )
-    assert.deepEqual(
-      userLifecycleCalls,
-      [],
-      'preserveUserAccounts=true must never call /admin/directory/v1/users',
-    )
+    const userLifecycleCalls = calls.filter((c) => c.url.includes('/admin/directory/v1/users'))
+    assert.deepEqual(userLifecycleCalls, [], 'preserveUserAccounts=true must never call /admin/directory/v1/users')
   })
 
   test('healthCheck verifies allMembersGroupEmail and handles failures cleanly', async () => {
@@ -750,10 +670,7 @@ describe('google-workspace adapter — unit tests', () => {
         if (url === DEFAULT_GOOGLE_OAUTH_TOKEN_URL) {
           return jsonResponse({ access_token: 'ya29.hc-token', expires_in: 3600 })
         }
-        assert.equal(
-          url,
-          'https://admin.googleapis.com/admin/directory/v1/groups/members%40tum-blockchain.com',
-        )
+        assert.equal(url, 'https://admin.googleapis.com/admin/directory/v1/groups/members%40tum-blockchain.com')
         return jsonResponse({
           id: 'grp-members',
           email: 'members@tum-blockchain.com',
@@ -811,7 +728,12 @@ describe('google-workspace revoke safety (Step 4)', () => {
     return { fetchFn, deletes }
   }
 
-  const revoke = (identifier, currentRole = 'MEMBER') => ({ action: 'revoke', identifier, currentRole, reason: 'Offboard' })
+  const revoke = (identifier, currentRole = 'MEMBER') => ({
+    action: 'revoke',
+    identifier,
+    currentRole,
+    reason: 'Offboard',
+  })
 
   test('re-checks protected identifiers at revoke time, even when the item reached the adapter', async () => {
     const { fetchFn, deletes } = recordingFetch({ 'it@tum-blockchain.com': 'MEMBER' })
@@ -858,10 +780,10 @@ describe('google-workspace revoke safety (Step 4)', () => {
     }
     const adapter = createGoogleWorkspaceAdapter({ fetchFn })
     const controller = new AbortController()
-    const [result] = await adapter.revokeAccess(
-      [revoke('former@tum-blockchain.com|members@tum-blockchain.com')],
-      { ...createTestContext(), signal: controller.signal },
-    )
+    const [result] = await adapter.revokeAccess([revoke('former@tum-blockchain.com|members@tum-blockchain.com')], {
+      ...createTestContext(),
+      signal: controller.signal,
+    })
     assert.equal(result.outcome, 'applied')
     assert.ok(signals.length >= 3)
     assert.ok(signals.every((signal) => signal === controller.signal))
@@ -893,20 +815,39 @@ describe('google-workspace owner protection on role changes', () => {
     const adapter = createGoogleWorkspaceAdapter({ fetchFn, managedGroups: DEFAULT_MANAGED_TEST_GROUPS })
     const diff = await adapter.dryRunDiff(
       [
-        { memberId: 1, email: 'lead@tum-blockchain.com', targetRole: 'MEMBER', metadata: { groups: ['marketing@tum-blockchain.com'] } },
-        { memberId: 2, email: 'helper@tum-blockchain.com', targetRole: 'MEMBER', metadata: { groups: ['marketing@tum-blockchain.com'] } },
+        {
+          memberId: 1,
+          email: 'lead@tum-blockchain.com',
+          targetRole: 'MEMBER',
+          metadata: { groups: ['marketing@tum-blockchain.com'] },
+        },
+        {
+          memberId: 2,
+          email: 'helper@tum-blockchain.com',
+          targetRole: 'MEMBER',
+          metadata: { groups: ['marketing@tum-blockchain.com'] },
+        },
       ],
       createTestContext({ dryRun: true }),
     )
 
     // Not demoted, not protected: their higher group role is kept and counts as correct.
     assert.deepEqual(diff.toUpdate, [])
-    assert.equal(diff.protectedSkipped.some((id) => id.startsWith('lead@') || id.startsWith('helper@')), false)
+    assert.equal(
+      diff.protectedSkipped.some((id) => id.startsWith('lead@') || id.startsWith('helper@')),
+      false,
+    )
     assert.equal(diff.unchangedCount, 2)
     // An owner the rules do not give the group is still never removed automatically.
     assert.deepEqual(diff.protectedSkipped, ['former@tum-blockchain.com|marketing@tum-blockchain.com'])
-    assert.equal(diff.toRevoke.some((item) => item.identifier.startsWith('former@')), false)
-    assert.deepEqual(requests.filter((req) => req.method !== 'GET' && req.url !== DEFAULT_GOOGLE_OAUTH_TOKEN_URL), [])
+    assert.equal(
+      diff.toRevoke.some((item) => item.identifier.startsWith('former@')),
+      false,
+    )
+    assert.deepEqual(
+      requests.filter((req) => req.method !== 'GET' && req.url !== DEFAULT_GOOGLE_OAUTH_TOKEN_URL),
+      [],
+    )
   })
 
   function updateFetch(liveRoles) {
@@ -1008,7 +949,9 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
       // The domain's user list, only when a test passes `listUsers` (otherwise it fails, as without the scope).
       if (method === 'GET' && path === '/admin/directory/v1/users') {
         return listUsers
-          ? jsonResponse({ users: Object.entries(users).map(([email, fields]) => ({ primaryEmail: email, ...fields })) })
+          ? jsonResponse({
+              users: Object.entries(users).map(([email, fields]) => ({ primaryEmail: email, ...fields })),
+            })
           : jsonResponse({ error: { message: 'users list not offered' } }, { status: 403 })
       }
       const user = path.match(/\/users\/([^/]+)$/)
@@ -1040,7 +983,12 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
     const adapter = createGoogleWorkspaceAdapter({ fetchFn, managedGroups: DEFAULT_MANAGED_TEST_GROUPS })
     const diff = await adapter.dryRunDiff(
       [
-        { memberId: 1, email: 'gone@tum-blockchain.com', targetRole: 'SUSPENDED', metadata: { groups: ['members@tum-blockchain.com'] } },
+        {
+          memberId: 1,
+          email: 'gone@tum-blockchain.com',
+          targetRole: 'SUSPENDED',
+          metadata: { groups: ['members@tum-blockchain.com'] },
+        },
         { memberId: 2, email: 'done@tum-blockchain.com', targetRole: 'SUSPENDED' },
         { memberId: 3, email: 'nobody@tum-blockchain.com', targetRole: 'SUSPENDED' },
         { memberId: 4, email: 'admin@tum-blockchain.com', targetRole: 'SUSPENDED' },
@@ -1048,9 +996,10 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
       ],
       createTestContext({ dryRun: true }),
     )
-    assert.deepEqual(diff.toUpdate.map((item) => [item.identifier, item.currentRole, item.desiredRole, item.requiresApproval]), [
-      ['gone@tum-blockchain.com', 'MEMBER', 'SUSPENDED', true],
-    ])
+    assert.deepEqual(
+      diff.toUpdate.map((item) => [item.identifier, item.currentRole, item.desiredRole, item.requiresApproval]),
+      [['gone@tum-blockchain.com', 'MEMBER', 'SUSPENDED', true]],
+    )
     // No group is granted to a suspended account; the memberships it has are removed.
     assert.deepEqual(diff.toGrant, [])
     assert.deepEqual(diff.toRevoke.map((item) => item.identifier).sort(), [
@@ -1069,13 +1018,26 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
     })
     const adapter = createGoogleWorkspaceAdapter({ fetchFn, managedGroups: DEFAULT_MANAGED_TEST_GROUPS })
     const diff = await adapter.dryRunDiff(
-      [{ memberId: 7, email: 'back@tum-blockchain.com', targetRole: 'MEMBER', metadata: { groups: ['members@tum-blockchain.com', 'it@tum-blockchain.com'] } }],
+      [
+        {
+          memberId: 7,
+          email: 'back@tum-blockchain.com',
+          targetRole: 'MEMBER',
+          metadata: { groups: ['members@tum-blockchain.com', 'it@tum-blockchain.com'] },
+        },
+      ],
       createTestContext({ dryRun: true }),
     )
     assert.deepEqual(diff.toGrant, [])
-    assert.deepEqual(diff.manualTasks.map((task) => [task.identifier, task.currentRole, task.desiredRole, task.metadata.originalAction]), [
-      ['back@tum-blockchain.com', 'SUSPENDED', 'MEMBER', 'update'],
-    ])
+    assert.deepEqual(
+      diff.manualTasks.map((task) => [
+        task.identifier,
+        task.currentRole,
+        task.desiredRole,
+        task.metadata.originalAction,
+      ]),
+      [['back@tum-blockchain.com', 'SUSPENDED', 'MEMBER', 'update']],
+    )
   })
 
   test('an account the rules want is a task of its own: Create when it does not exist, Reactivate when suspended', async () => {
@@ -1100,7 +1062,9 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
     // Neither is a missing group membership: nothing is granted to them.
     assert.deepEqual(diff.toGrant, [])
     assert.deepEqual(
-      diff.manualTasks.map((task) => [task.identifier, task.currentRole, task.desiredRole, task.metadata.accountAction]).sort(),
+      diff.manualTasks
+        .map((task) => [task.identifier, task.currentRole, task.desiredRole, task.metadata.accountAction])
+        .sort(),
       [
         ['new@tum-blockchain.com', 'NO_ACCOUNT', 'MEMBER', 'create'],
         ['paused@tum-blockchain.com', 'SUSPENDED', 'MEMBER', 'reactivate'],
@@ -1115,7 +1079,15 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
     const { fetchFn, patches, scopes } = directoryFetch({ users: { 'gone@tum-blockchain.com': { suspended: false } } })
     const adapter = createGoogleWorkspaceAdapter({ fetchFn })
     const [result] = await adapter.grantAccess(
-      [{ action: 'update', identifier: 'gone@tum-blockchain.com', currentRole: 'MEMBER', desiredRole: 'SUSPENDED', metadata: { accountAction: 'suspend', memberEmail: 'gone@tum-blockchain.com' } }],
+      [
+        {
+          action: 'update',
+          identifier: 'gone@tum-blockchain.com',
+          currentRole: 'MEMBER',
+          desiredRole: 'SUSPENDED',
+          metadata: { accountAction: 'suspend', memberEmail: 'gone@tum-blockchain.com' },
+        },
+      ],
       createTestContext(),
     )
     assert.equal(result.outcome, 'applied')
@@ -1128,17 +1100,27 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
       users: { 'boss@tum-blockchain.com': { isAdmin: true }, 'done@tum-blockchain.com': { suspended: true } },
     })
     const adapter = createGoogleWorkspaceAdapter({ fetchFn })
-    const suspend = (email) => ({ action: 'update', identifier: email, desiredRole: 'SUSPENDED', metadata: { accountAction: 'suspend' } })
+    const suspend = (email) => ({
+      action: 'update',
+      identifier: email,
+      desiredRole: 'SUSPENDED',
+      metadata: { accountAction: 'suspend' },
+    })
     const results = await adapter.grantAccess(
-      ['boss@tum-blockchain.com', 'it@tum-blockchain.com', 'done@tum-blockchain.com', 'nobody@tum-blockchain.com'].map(suspend),
+      ['boss@tum-blockchain.com', 'it@tum-blockchain.com', 'done@tum-blockchain.com', 'nobody@tum-blockchain.com'].map(
+        suspend,
+      ),
       createTestContext(),
     )
-    assert.deepEqual(results.map((r) => [r.outcome, r.code ?? null]), [
-      ['skipped', 'protected'],
-      ['skipped', 'protected'],
-      ['skipped', null],
-      ['skipped', 'absent'],
-    ])
+    assert.deepEqual(
+      results.map((r) => [r.outcome, r.code ?? null]),
+      [
+        ['skipped', 'protected'],
+        ['skipped', 'protected'],
+        ['skipped', null],
+        ['skipped', 'absent'],
+      ],
+    )
     assert.deepEqual(patches, [])
   })
 
@@ -1146,7 +1128,14 @@ describe('google-workspace account suspension (Left and Kicked out)', () => {
     const { fetchFn, patches } = directoryFetch({ users: { 'gone@tum-blockchain.com': {} } })
     const adapter = createGoogleWorkspaceAdapter({ fetchFn })
     const [result] = await adapter.grantAccess(
-      [{ action: 'update', identifier: 'gone@tum-blockchain.com', desiredRole: 'SUSPENDED', metadata: { accountAction: 'suspend' } }],
+      [
+        {
+          action: 'update',
+          identifier: 'gone@tum-blockchain.com',
+          desiredRole: 'SUSPENDED',
+          metadata: { accountAction: 'suspend' },
+        },
+      ],
       createTestContext({ dryRun: true }),
     )
     assert.equal(result.outcome, 'skipped')

@@ -27,7 +27,10 @@ export async function DELETE(_request: Request, props: { params: Promise<{ entry
     if (!canManage) {
       if (!isAuthor) return Response.json({ error: 'You can only delete your own messages.' }, { status: 403 })
       if (!isEditionWritable(toEdition(editionRow))) {
-        return Response.json({ error: 'The yearbook is closed, so messages can no longer be changed.' }, { status: 400 })
+        return Response.json(
+          { error: 'The yearbook is closed, so messages can no longer be changed.' },
+          { status: 400 },
+        )
       }
     }
 

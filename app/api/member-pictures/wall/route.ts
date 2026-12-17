@@ -33,12 +33,16 @@ export async function POST(request: Request) {
       try {
         await runPictureWallJob(admin, claim.jobId, memberId)
       } catch (error) {
-        console.error('[picture-wall] job crashed', { jobId: claim.jobId, message: error instanceof Error ? error.message : 'unknown' })
+        console.error('[picture-wall] job crashed', {
+          jobId: claim.jobId,
+          message: error instanceof Error ? error.message : 'unknown',
+        })
       }
     })
     return Response.json({ status: 'queued' }, { status: 202 })
   } catch (error) {
-    if (error instanceof PictureWallAccessError) return Response.json({ error: error.message }, { status: error.status })
+    if (error instanceof PictureWallAccessError)
+      return Response.json({ error: error.message }, { status: error.status })
     console.error('[picture-wall] request failed', error instanceof Error ? error.message : 'unknown')
     return Response.json({ error: 'The picture could not be queued.' }, { status: 503 })
   }

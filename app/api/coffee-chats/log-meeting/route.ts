@@ -1,17 +1,16 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
-import {
-  buildMeetingUpdate,
-  MAX_SELFIE_BYTES,
-  validateSelfieUpload,
-} from '@/lib/coffeeChats'
+import { buildMeetingUpdate, MAX_SELFIE_BYTES, validateSelfieUpload } from '@/lib/coffeeChats'
 import { getCoffeeChatAdminClient } from '@/lib/server/coffeeChats'
 
 export async function POST(request: Request) {
   try {
     const supabase = await createSupabaseServerClient()
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
     if (authError || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -81,10 +80,7 @@ export async function POST(request: Request) {
     }
 
     if (intent === 'upload-selfie' && pair.status !== 'met') {
-      return NextResponse.json(
-        { error: 'Complete the meeting before uploading a standalone selfie.' },
-        { status: 400 },
-      )
+      return NextResponse.json({ error: 'Complete the meeting before uploading a standalone selfie.' }, { status: 400 })
     }
 
     if (intent === 'upload-selfie' && (!selfieFile || selfieFile.size === 0)) {
@@ -93,9 +89,7 @@ export async function POST(request: Request) {
 
     // Determine which sign-off column to set
     const signOffField =
-      memberId === p1 ? 'person1_signed_off' :
-      memberId === p2 ? 'person2_signed_off' :
-      'person3_signed_off'
+      memberId === p1 ? 'person1_signed_off' : memberId === p2 ? 'person2_signed_off' : 'person3_signed_off'
 
     // Handle selfie upload to Supabase Storage
     let selfiePath: string | null = null
@@ -122,10 +116,7 @@ export async function POST(request: Request) {
         .upload(fileName, buffer, { contentType: imageType.contentType, upsert: false })
 
       if (uploadError || !uploadData) {
-        return NextResponse.json(
-          { error: uploadError?.message ?? 'Selfie upload failed' },
-          { status: 500 },
-        )
+        return NextResponse.json({ error: uploadError?.message ?? 'Selfie upload failed' }, { status: 500 })
       }
 
       selfiePath = uploadData.path
@@ -139,10 +130,7 @@ export async function POST(request: Request) {
       highlightNote: typeof highlightNote === 'string' ? highlightNote : null,
     })
 
-    const { error: updateError } = await admin
-      .from('cc_pairs')
-      .update(update)
-      .eq('id', pairId)
+    const { error: updateError } = await admin.from('cc_pairs').update(update).eq('id', pairId)
 
     if (updateError) {
       if (selfiePath) {

@@ -118,12 +118,18 @@ export function describeProcessResult(result: ProcessResponse): string {
     parts.push(result.events.processed > 0 ? 'No platform changes needed.' : 'Nothing to process yet.')
   } else {
     parts.push(`Planned ${plural(result.actionCount, 'change', 'changes')} in one run.`)
-    if (result.superseded > 0) parts.push(`${plural(result.superseded, 'older change was', 'older changes were')} replaced.`)
+    if (result.superseded > 0)
+      parts.push(`${plural(result.superseded, 'older change was', 'older changes were')} replaced.`)
     if (result.execution) {
-      parts.push(`${result.execution.succeeded} done, ${result.execution.failed} failed, ${result.execution.skipped} skipped.`)
+      parts.push(
+        `${result.execution.succeeded} done, ${result.execution.failed} failed, ${result.execution.skipped} skipped.`,
+      )
     }
   }
-  if (result.events.requeued > 0) parts.push(`${plural(result.events.requeued, 'member change stays', 'member changes stay')} queued for the next cycle.`)
+  if (result.events.requeued > 0)
+    parts.push(
+      `${plural(result.events.requeued, 'member change stays', 'member changes stay')} queued for the next cycle.`,
+    )
   if (result.waiting > 0) parts.push(`${plural(result.waiting, 'change is', 'changes are')} still settling.`)
   return parts.join(' ')
 }

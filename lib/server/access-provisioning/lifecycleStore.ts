@@ -6,15 +6,15 @@ import 'server-only'
 // event and a change merged in while one was planning is never lost.
 
 export const TRACKED_MEMBER_COLUMNS = [
-  "Status",
-  "Role",
-  "Department",
-  "TBC Email",
-  "University Email",
-  "GitHub",
+  'Status',
+  'Role',
+  'Department',
+  'TBC Email',
+  'University Email',
+  'GitHub',
 ] as const
 
-export type MemberEventKind = "insert" | "update" | "delete"
+export type MemberEventKind = 'insert' | 'update' | 'delete'
 
 export interface MemberEventRow {
   id: string
@@ -51,7 +51,7 @@ export interface MemberEventStore {
    * Marks a claimed event processed and clears its snapshot, but only if no change was
    * merged into it since it was claimed. False when one was.
    */
-  finish(event: Pick<MemberEventRow, "id" | "change_count">, runId: string | null, at: string): Promise<boolean>
+  finish(event: Pick<MemberEventRow, 'id' | 'change_count'>, runId: string | null, at: string): Promise<boolean>
   /**
    * Gives claimed events back, so the next cycle processes them. `runId` records the
    * run that already planned part of them.
@@ -64,13 +64,13 @@ export interface MemberEventStore {
 class MemberEventStoreError extends Error {
   constructor(readonly operation: string) {
     super(`Could not ${operation} lifecycle events.`)
-    this.name = "MemberEventStoreError"
+    this.name = 'MemberEventStoreError'
   }
 }
 
-const EVENTS = "access_provisioning_member_events"
+const EVENTS = 'access_provisioning_member_events'
 const EVENT_COLUMNS =
-  "id, member_id, kind, changed_columns, old_status, new_status, old_role, new_role, old_department, new_department, snapshot_tbc_email, snapshot_university_email, snapshot_github, created_at, changed_at, change_count, claimed_at, processed_at, run_id, superseded_by"
+  'id, member_id, kind, changed_columns, old_status, new_status, old_role, new_role, old_department, new_department, snapshot_tbc_email, snapshot_university_email, snapshot_github, created_at, changed_at, change_count, claimed_at, processed_at, run_id, superseded_by'
 
 type Result<T> = PromiseLike<{ data: T | null; error: unknown }>
 
@@ -103,24 +103,37 @@ export function createSupabaseMemberEventStore(client: MemberEventClient): Membe
   const normalize = (row: MemberEventRow): MemberEventRow => ({ ...row, member_id: Number(row.member_id) })
   return {
     async listPending(limit) {
-      const rows = await run("read", events().select(EVENT_COLUMNS).is("processed_at", null).order("changed_at", { ascending: true }).limit(limit))
+      const rows = await run(
+        'read',
+        events().select(EVENT_COLUMNS).is('processed_at', null).order('changed_at', { ascending: true }).limit(limit),
+      )
       return rows.map(normalize)
     },
     async claim(memberIds, at, staleBefore) {
       if (memberIds.length === 0) return []
       const free = await run(
-        "claim",
-        events().update({ claimed_at: at }).in("member_id", memberIds).is("processed_at", null).is("claimed_at", null).select(EVENT_COLUMNS),
+        'claim',
+        events()
+          .update({ claimed_at: at })
+          .in('member_id', memberIds)
+          .is('processed_at', null)
+          .is('claimed_at', null)
+          .select(EVENT_COLUMNS),
       )
       const stale = await run(
-        "claim",
-        events().update({ claimed_at: at }).in("member_id", memberIds).is("processed_at", null).lt("claimed_at", staleBefore).select(EVENT_COLUMNS),
+        'claim',
+        events()
+          .update({ claimed_at: at })
+          .in('member_id', memberIds)
+          .is('processed_at', null)
+          .lt('claimed_at', staleBefore)
+          .select(EVENT_COLUMNS),
       )
       return [...free, ...stale].map(normalize)
     },
     async finish(event, runId, at) {
       const rows = await run(
-        "finish",
+        'finish',
         events()
           .update({
             processed_at: at,
@@ -130,33 +143,38 @@ export function createSupabaseMemberEventStore(client: MemberEventClient): Membe
             snapshot_university_email: null,
             snapshot_github: null,
           })
-          .eq("id", event.id)
-          .is("processed_at", null)
-          .eq("change_count", event.change_count)
-          .select("id"),
+          .eq('id', event.id)
+          .is('processed_at', null)
+          .eq('change_count', event.change_count)
+          .select('id'),
       )
       return rows.length === 1
     },
     async release(eventIds, runId) {
       if (eventIds.length === 0) return
       const patch = runId ? { claimed_at: null, run_id: runId } : { claimed_at: null }
-      await run("release", events().update(patch).in("id", eventIds).is("processed_at", null).select("id"))
+      await run('release', events().update(patch).in('id', eventIds).is('processed_at', null).select('id'))
     },
     async markSuperseded(runIds, memberIds, supersededBy) {
       if (runIds.length === 0 || memberIds.length === 0) return
       await run(
-        "mark",
-        events().update({ superseded_by: supersededBy }).in("run_id", runIds).in("member_id", memberIds).is("superseded_by", null).select("id"),
+        'mark',
+        events()
+          .update({ superseded_by: supersededBy })
+          .in('run_id', runIds)
+          .in('member_id', memberIds)
+          .is('superseded_by', null)
+          .select('id'),
       )
     },
   }
 }
 
-type IdentifierColumn = "TBC Email" | "University Email" | "GitHub"
+type IdentifierColumn = 'TBC Email' | 'University Email' | 'GitHub'
 const IDENTIFIER_SNAPSHOTS = [
-  ["TBC Email", "snapshot_tbc_email"],
-  ["University Email", "snapshot_university_email"],
-  ["GitHub", "snapshot_github"],
+  ['TBC Email', 'snapshot_tbc_email'],
+  ['University Email', 'snapshot_university_email'],
+  ['GitHub', 'snapshot_github'],
 ] as const satisfies readonly (readonly [IdentifierColumn, keyof MemberEventRow])[]
 
 /** A members_main change as the trigger sees it, for the in-memory store. */
@@ -164,7 +182,14 @@ interface MemberChange {
   memberId: number
   kind: MemberEventKind
   changedColumns?: readonly string[]
-  before?: { Status?: string | null; Role?: string | null; Department?: string | null; "TBC Email"?: string | null; "University Email"?: string | null; GitHub?: string | null }
+  before?: {
+    Status?: string | null
+    Role?: string | null
+    Department?: string | null
+    'TBC Email'?: string | null
+    'University Email'?: string | null
+    GitHub?: string | null
+  }
   after?: { Status?: string | null; Role?: string | null; Department?: string | null }
 }
 
@@ -182,27 +207,27 @@ export function createMemoryMemberEventStore(now: () => Date = () => new Date())
     events,
     record(change) {
       const at = now().toISOString()
-      const deleted = change.kind === "delete"
+      const deleted = change.kind === 'delete'
       const changed = change.changedColumns ?? []
       // Old identifiers: all of them for a delete, the changed ones for an update.
       const former = (column: IdentifierColumn) =>
-        deleted || (change.kind === "update" && changed.includes(column)) ? change.before?.[column] ?? null : null
+        deleted || (change.kind === 'update' && changed.includes(column)) ? (change.before?.[column] ?? null) : null
       const snapshot = Object.fromEntries(
         IDENTIFIER_SNAPSHOTS.map(([column, field]) => [field, former(column)]),
       ) as Pick<MemberEventRow, (typeof IDENTIFIER_SNAPSHOTS)[number][1]>
-      const after = deleted ? {} : change.after ?? {}
+      const after = deleted ? {} : (change.after ?? {})
       const existing = pendingFor(change.memberId)
       if (!existing) {
         events.push({
-          id: `00000000-0000-4000-9000-${String(++sequence).padStart(12, "0")}`,
+          id: `00000000-0000-4000-9000-${String(++sequence).padStart(12, '0')}`,
           member_id: change.memberId,
           kind: change.kind,
           changed_columns: [...(change.changedColumns ?? [])].sort(),
-          old_status: change.kind === "insert" ? null : change.before?.Status ?? null,
+          old_status: change.kind === 'insert' ? null : (change.before?.Status ?? null),
           new_status: after.Status ?? null,
-          old_role: change.kind === "insert" ? null : change.before?.Role ?? null,
+          old_role: change.kind === 'insert' ? null : (change.before?.Role ?? null),
           new_role: after.Role ?? null,
-          old_department: change.kind === "insert" ? null : change.before?.Department ?? null,
+          old_department: change.kind === 'insert' ? null : (change.before?.Department ?? null),
           new_department: after.Department ?? null,
           ...snapshot,
           created_at: at,
@@ -219,13 +244,17 @@ export function createMemoryMemberEventStore(now: () => Date = () => new Date())
       const merged = Object.fromEntries(
         IDENTIFIER_SNAPSHOTS.map(([column, field]) => [
           field,
-          existing.kind === "insert"
-            ? deleted ? snapshot[field] : null
-            : existing.changed_columns.includes(column) ? existing[field] : snapshot[field],
+          existing.kind === 'insert'
+            ? deleted
+              ? snapshot[field]
+              : null
+            : existing.changed_columns.includes(column)
+              ? existing[field]
+              : snapshot[field],
         ]),
       )
       Object.assign(existing, {
-        kind: deleted ? "delete" : existing.kind === "insert" || existing.kind === "delete" ? "insert" : "update",
+        kind: deleted ? 'delete' : existing.kind === 'insert' || existing.kind === 'delete' ? 'insert' : 'update',
         changed_columns: [...new Set([...existing.changed_columns, ...(change.changedColumns ?? [])])].sort(),
         new_status: after.Status ?? null,
         new_role: after.Role ?? null,
@@ -275,7 +304,12 @@ export function createMemoryMemberEventStore(now: () => Date = () => new Date())
     },
     async markSuperseded(runIds, memberIds, supersededBy) {
       for (const row of events) {
-        if (row.run_id && runIds.includes(row.run_id) && memberIds.includes(row.member_id) && row.superseded_by === null) {
+        if (
+          row.run_id &&
+          runIds.includes(row.run_id) &&
+          memberIds.includes(row.member_id) &&
+          row.superseded_by === null
+        ) {
           row.superseded_by = supersededBy
         }
       }

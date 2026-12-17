@@ -1,24 +1,27 @@
 import 'server-only'
-import { createHash } from "node:crypto"
-import type {
-AdapterContext
-} from "../../types"
-import { VaultwardenFetchLike,VaultwardenApiMode,VaultwardenCollectionAssignment,VaultwardenPublicMember,VaultwardenPublicCollection } from './types'
-import { isRecord,mapVaultwardenMemberTypeToRole,buildNativeCustomPermissions } from './mapping'
-
+import { createHash } from 'node:crypto'
+import type { AdapterContext } from '../../types'
+import {
+  VaultwardenFetchLike,
+  VaultwardenApiMode,
+  VaultwardenCollectionAssignment,
+  VaultwardenPublicMember,
+  VaultwardenPublicCollection,
+} from './types'
+import { isRecord, mapVaultwardenMemberTypeToRole, buildNativeCustomPermissions } from './mapping'
 
 export const VAULTWARDEN_SECRET_NAMES = {
-  baseUrl: "vaultwarden.base_url",
-  clientId: "vaultwarden.client_id",
-  clientSecret: "vaultwarden.client_secret",
-  organizationId: "vaultwarden.organization_id",
+  baseUrl: 'vaultwarden.base_url',
+  clientId: 'vaultwarden.client_id',
+  clientSecret: 'vaultwarden.client_secret',
+  organizationId: 'vaultwarden.organization_id',
 } as const
 
 export const VAULTWARDEN_ENV_VARS = {
-  baseUrl: "VAULTWARDEN_BASE_URL",
-  clientId: "VAULTWARDEN_CLIENT_ID",
-  clientSecret: "VAULTWARDEN_CLIENT_SECRET",
-  organizationId: "VAULTWARDEN_ORGANIZATION_ID",
+  baseUrl: 'VAULTWARDEN_BASE_URL',
+  clientId: 'VAULTWARDEN_CLIENT_ID',
+  clientSecret: 'VAULTWARDEN_CLIENT_SECRET',
+  organizationId: 'VAULTWARDEN_ORGANIZATION_ID',
 } as const
 export const TOKEN_REFRESH_BUFFER_MS = 60_000
 const DEFAULT_TOKEN_LIFETIME_SECONDS = 3600
@@ -87,7 +90,7 @@ export class VaultwardenApiError extends Error {
     },
   ) {
     super(message)
-    this.name = "VaultwardenApiError"
+    this.name = 'VaultwardenApiError'
     this.status = details.status
     this.retryAfterSeconds = details.retryAfterSeconds
     this.responseBody = details.responseBody
@@ -107,7 +110,7 @@ export async function readResponseTextSafe(response: Response): Promise<string> 
   try {
     return await response.text()
   } catch {
-    return ""
+    return ''
   }
 }
 
@@ -132,26 +135,19 @@ function extractApiErrorMessage(bodyText: string, fallback: string): string {
   try {
     const parsed: unknown = JSON.parse(trimmed)
     if (isRecord(parsed)) {
-      if (
-        typeof parsed.error_description === "string" &&
-        parsed.error_description.trim()
-      ) {
+      if (typeof parsed.error_description === 'string' && parsed.error_description.trim()) {
         return parsed.error_description.trim()
       }
-      if (typeof parsed.message === "string" && parsed.message.trim()) {
+      if (typeof parsed.message === 'string' && parsed.message.trim()) {
         return parsed.message.trim()
       }
-      if (typeof parsed.Message === "string" && parsed.Message.trim()) {
+      if (typeof parsed.Message === 'string' && parsed.Message.trim()) {
         return parsed.Message.trim()
       }
-      if (typeof parsed.error === "string" && parsed.error.trim()) {
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
         return parsed.error.trim()
       }
-      if (
-        isRecord(parsed.error) &&
-        typeof parsed.error.message === "string" &&
-        parsed.error.message.trim()
-      ) {
+      if (isRecord(parsed.error) && typeof parsed.error.message === 'string' && parsed.error.message.trim()) {
         return parsed.error.message.trim()
       }
     }
@@ -167,23 +163,18 @@ function buildVaultwardenApiError(
   response: Response,
   bodyText: string,
 ): VaultwardenApiError {
-  const retryAfterSeconds = parseOptionalInt(
-    response.headers.get("retry-after"),
-  )
-  const apiMessage = extractApiErrorMessage(
-    bodyText,
-    response.statusText || `HTTP ${response.status}`,
-  )
+  const retryAfterSeconds = parseOptionalInt(response.headers.get('retry-after'))
+  const apiMessage = extractApiErrorMessage(bodyText, response.statusText || `HTTP ${response.status}`)
   const rateLimitNote =
     response.status === 429
       ? retryAfterSeconds !== undefined
         ? ` (rate limited; retry after ${retryAfterSeconds}s)`
-        : " (rate limited)"
-      : ""
+        : ' (rate limited)'
+      : ''
   const publicApiNote =
-    response.status === 404 && url.includes("/public/")
-      ? " (note: upstream Vaultwarden does not ship all Bitwarden Organization Public API endpoints; use a Personal API Key with client_id user.<uuid> for native Vaultwarden API access)"
-      : ""
+    response.status === 404 && url.includes('/public/')
+      ? ' (note: upstream Vaultwarden does not ship all Bitwarden Organization Public API endpoints; use a Personal API Key with client_id user.<uuid> for native Vaultwarden API access)'
+      : ''
 
   return new VaultwardenApiError(
     `Vaultwarden API ${method} ${url} failed with HTTP ${response.status}: ${apiMessage}${rateLimitNote}${publicApiNote}`,
@@ -205,52 +196,33 @@ export function formatErrorDetails(err: unknown): string {
   return String(err)
 }
 
-const NATIVE_DEVICE_NAME = "tbc-access-provisioning"
-const NATIVE_DEVICE_TYPE = "21" // Bitwarden SDK / automated client
+const NATIVE_DEVICE_NAME = 'tbc-access-provisioning'
+const NATIVE_DEVICE_TYPE = '21' // Bitwarden SDK / automated client
 
-export function detectVaultwardenApiMode(
-  clientId: string,
-): VaultwardenApiMode {
-  return clientId.trim().toLowerCase().startsWith("user.") ? "native" : "public"
+export function detectVaultwardenApiMode(clientId: string): VaultwardenApiMode {
+  return clientId.trim().toLowerCase().startsWith('user.') ? 'native' : 'public'
 }
 
 export function deriveVaultwardenDeviceIdentifier(clientId: string): string {
-  const hex = createHash("sha256")
-    .update(`tbc-access-provisioning:${clientId.trim().toLowerCase()}`)
-    .digest("hex")
+  const hex = createHash('sha256').update(`tbc-access-provisioning:${clientId.trim().toLowerCase()}`).digest('hex')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
 }
 
 export function normalizeBaseUrl(rawBaseUrl: string): string {
-  const trimmed = rawBaseUrl.trim().replace(/\/+$/, "")
+  const trimmed = rawBaseUrl.trim().replace(/\/+$/, '')
   if (!trimmed) {
-    throw new Error("Vaultwarden base_url secret must be non-empty.")
+    throw new Error('Vaultwarden base_url secret must be non-empty.')
   }
   return trimmed
 }
 
-export async function resolveVaultwardenCredentials(
-  ctx: AdapterContext,
-): Promise<VaultwardenCredentials> {
-  const [rawBaseUrl, rawClientId, rawClientSecret, rawOrganizationId] =
-    await Promise.all([
-      ctx.secrets.requireSecret(
-        VAULTWARDEN_SECRET_NAMES.baseUrl,
-        VAULTWARDEN_ENV_VARS.baseUrl,
-      ),
-      ctx.secrets.requireSecret(
-        VAULTWARDEN_SECRET_NAMES.clientId,
-        VAULTWARDEN_ENV_VARS.clientId,
-      ),
-      ctx.secrets.requireSecret(
-        VAULTWARDEN_SECRET_NAMES.clientSecret,
-        VAULTWARDEN_ENV_VARS.clientSecret,
-      ),
-      ctx.secrets.getSecret(
-        VAULTWARDEN_SECRET_NAMES.organizationId,
-        VAULTWARDEN_ENV_VARS.organizationId,
-      ),
-    ])
+export async function resolveVaultwardenCredentials(ctx: AdapterContext): Promise<VaultwardenCredentials> {
+  const [rawBaseUrl, rawClientId, rawClientSecret, rawOrganizationId] = await Promise.all([
+    ctx.secrets.requireSecret(VAULTWARDEN_SECRET_NAMES.baseUrl, VAULTWARDEN_ENV_VARS.baseUrl),
+    ctx.secrets.requireSecret(VAULTWARDEN_SECRET_NAMES.clientId, VAULTWARDEN_ENV_VARS.clientId),
+    ctx.secrets.requireSecret(VAULTWARDEN_SECRET_NAMES.clientSecret, VAULTWARDEN_ENV_VARS.clientSecret),
+    ctx.secrets.getSecret(VAULTWARDEN_SECRET_NAMES.organizationId, VAULTWARDEN_ENV_VARS.organizationId),
+  ])
 
   const clientId = rawClientId.trim()
   const organizationId = rawOrganizationId?.trim() || undefined
@@ -284,12 +256,13 @@ function extractListData<T>(payload: unknown): T[] {
  * - **Bitwarden Organization Public API (`organization.<org-uuid>`)**: authenticates with
  *   `scope=api.organization` and calls `/public/members` and `/public/collections`.
  */
-export function createVaultwardenApiClient(options: {
-  fetchFn?: VaultwardenFetchLike
-  now?: () => Date
-} = {}): VaultwardenApiClient {
-  const fetchFn: VaultwardenFetchLike =
-    options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
+export function createVaultwardenApiClient(
+  options: {
+    fetchFn?: VaultwardenFetchLike
+    now?: () => Date
+  } = {},
+): VaultwardenApiClient {
+  const fetchFn: VaultwardenFetchLike = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
   const now = options.now ?? (() => new Date())
 
   let cachedToken: {
@@ -303,10 +276,7 @@ export function createVaultwardenApiClient(options: {
     organizationId: string
   } | null = null
 
-  const getAccessToken = async (
-    creds: VaultwardenCredentials,
-    signal?: AbortSignal,
-  ): Promise<string> => {
+  const getAccessToken = async (creds: VaultwardenCredentials, signal?: AbortSignal): Promise<string> => {
     const cacheKey = `${creds.baseUrl}\0${creds.clientId}\0${creds.clientSecret}`
     const currentMs = now().getTime()
     if (
@@ -319,10 +289,10 @@ export function createVaultwardenApiClient(options: {
 
     const tokenUrl = `${creds.baseUrl}/identity/connect/token`
     const formParams: Record<string, string> =
-      creds.apiMode === "native"
+      creds.apiMode === 'native'
         ? {
-            grant_type: "client_credentials",
-            scope: "api",
+            grant_type: 'client_credentials',
+            scope: 'api',
             client_id: creds.clientId,
             client_secret: creds.clientSecret,
             deviceType: NATIVE_DEVICE_TYPE,
@@ -330,8 +300,8 @@ export function createVaultwardenApiClient(options: {
             deviceName: NATIVE_DEVICE_NAME,
           }
         : {
-            grant_type: "client_credentials",
-            scope: "api.organization",
+            grant_type: 'client_credentials',
+            scope: 'api.organization',
             client_id: creds.clientId,
             client_secret: creds.clientSecret,
           }
@@ -339,39 +309,29 @@ export function createVaultwardenApiClient(options: {
     const formBody = new URLSearchParams(formParams)
 
     const response = await fetchFn(tokenUrl, {
-      method: "POST",
+      method: 'POST',
       ...(signal ? { signal } : {}),
       headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Accept: "application/json",
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
       },
       body: formBody.toString(),
     })
 
     if (!response.ok) {
       const bodyText = await readResponseTextSafe(response)
-      throw buildVaultwardenApiError("POST", tokenUrl, response, bodyText)
+      throw buildVaultwardenApiError('POST', tokenUrl, response, bodyText)
     }
 
-    const payload = (await readJsonOptional(response)) as
-      | TokenResponsePayload
-      | null
-    const accessToken =
-      payload && typeof payload.access_token === "string"
-        ? payload.access_token.trim()
-        : ""
+    const payload = (await readJsonOptional(response)) as TokenResponsePayload | null
+    const accessToken = payload && typeof payload.access_token === 'string' ? payload.access_token.trim() : ''
 
     if (!accessToken) {
-      throw new Error(
-        `Vaultwarden token endpoint ${tokenUrl} returned a 2xx response without an access_token.`,
-      )
+      throw new Error(`Vaultwarden token endpoint ${tokenUrl} returned a 2xx response without an access_token.`)
     }
 
     const expiresInSeconds =
-      payload &&
-      typeof payload.expires_in === "number" &&
-      Number.isFinite(payload.expires_in) &&
-      payload.expires_in > 0
+      payload && typeof payload.expires_in === 'number' && Number.isFinite(payload.expires_in) && payload.expires_in > 0
         ? payload.expires_in
         : DEFAULT_TOKEN_LIFETIME_SECONDS
 
@@ -400,8 +360,8 @@ export function createVaultwardenApiClient(options: {
       ...(signal ? { signal } : {}),
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        Accept: "application/json",
-        ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        Accept: 'application/json',
+        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       },
       ...(hasBody ? { body: JSON.stringify(body) } : {}),
     })
@@ -431,8 +391,8 @@ export function createVaultwardenApiClient(options: {
     const response = await requestWithToken(
       creds.baseUrl,
       accessToken,
-      "GET",
-      "/api/accounts/profile",
+      'GET',
+      '/api/accounts/profile',
       undefined,
       signal,
     )
@@ -444,7 +404,7 @@ export function createVaultwardenApiClient(options: {
 
     const validOrgs = rawOrgs.filter(
       (org): org is ProfileOrganizationSummary & { id: string } =>
-        isRecord(org) && typeof org.id === "string" && org.id.trim().length > 0,
+        isRecord(org) && typeof org.id === 'string' && org.id.trim().length > 0,
     )
 
     let selectedId: string | undefined
@@ -453,7 +413,7 @@ export function createVaultwardenApiClient(options: {
     } else if (validOrgs.length > 1) {
       const adminOrgs = validOrgs.filter((org) => {
         const role = mapVaultwardenMemberTypeToRole(org.type)
-        return role === "owner" || role === "admin"
+        return role === 'owner' || role === 'admin'
       })
       if (adminOrgs.length === 1) {
         selectedId = adminOrgs[0].id.trim()
@@ -484,7 +444,7 @@ export function createVaultwardenApiClient(options: {
     const signal = ctx.signal
     const accessToken = await getAccessToken(creds, signal)
 
-    if (creds.apiMode === "native") {
+    if (creds.apiMode === 'native') {
       const orgId = await resolveNativeOrganizationId(creds, accessToken, signal)
       const encodedOrgId = encodeURIComponent(orgId)
       return requestWithToken(
@@ -497,35 +457,26 @@ export function createVaultwardenApiClient(options: {
       )
     }
 
-    return requestWithToken(
-      creds.baseUrl,
-      accessToken,
-      method,
-      publicPath,
-      body?.publicBody,
-      signal,
-    )
+    return requestWithToken(creds.baseUrl, accessToken, method, publicPath, body?.publicBody, signal)
   }
 
   return {
     async listRawMembers(ctx: AdapterContext): Promise<VaultwardenPublicMember[]> {
       const response = await requestApi(
         ctx,
-        "GET",
-        "/public/members",
+        'GET',
+        '/public/members',
         (orgId) => `/api/organizations/${orgId}/users?includeCollections=true`,
       )
       const payload = await readJsonOptional(response)
       return extractListData<VaultwardenPublicMember>(payload)
     },
 
-    async listCollections(
-      ctx: AdapterContext,
-    ): Promise<VaultwardenPublicCollection[]> {
+    async listCollections(ctx: AdapterContext): Promise<VaultwardenPublicCollection[]> {
       const response = await requestApi(
         ctx,
-        "GET",
-        "/public/collections",
+        'GET',
+        '/public/collections',
         (orgId) => `/api/organizations/${orgId}/collections`,
       )
       const payload = await readJsonOptional(response)
@@ -547,22 +498,17 @@ export function createVaultwardenApiClient(options: {
         groups: [],
         type: payload.type,
         collections: payload.collections,
-        permissions: buildNativeCustomPermissions(
-          payload.type,
-          payload.accessAll,
-        ),
+        permissions: buildNativeCustomPermissions(payload.type, payload.accessAll),
       }
       const response = await requestApi(
         ctx,
-        "POST",
-        "/public/members",
+        'POST',
+        '/public/members',
         (orgId) => `/api/organizations/${orgId}/users/invite`,
         { publicBody: payload, nativeBody },
       )
       const parsed = await readJsonOptional(response)
-      return isRecord(parsed)
-        ? (parsed as unknown as VaultwardenPublicMember)
-        : null
+      return isRecord(parsed) ? (parsed as unknown as VaultwardenPublicMember) : null
     },
 
     async updateMember(
@@ -581,37 +527,30 @@ export function createVaultwardenApiClient(options: {
         type: payload.type,
         accessAll: payload.accessAll,
         collections: payload.collections,
-        ...(payload.externalId !== undefined
-          ? { externalId: payload.externalId }
-          : {}),
+        ...(payload.externalId !== undefined ? { externalId: payload.externalId } : {}),
       }
       const nativeBody = {
         type: payload.type,
         collections: payload.collections,
         groups: payload.groups ?? [],
-        permissions: buildNativeCustomPermissions(
-          payload.type,
-          payload.accessAll,
-        ),
+        permissions: buildNativeCustomPermissions(payload.type, payload.accessAll),
       }
       const response = await requestApi(
         ctx,
-        "PUT",
+        'PUT',
         `/public/members/${encodedMemberId}`,
         (orgId) => `/api/organizations/${orgId}/users/${encodedMemberId}`,
         { publicBody, nativeBody },
       )
       const parsed = await readJsonOptional(response)
-      return isRecord(parsed)
-        ? (parsed as unknown as VaultwardenPublicMember)
-        : null
+      return isRecord(parsed) ? (parsed as unknown as VaultwardenPublicMember) : null
     },
 
     async deleteMember(ctx: AdapterContext, memberId: string): Promise<void> {
       const encodedMemberId = encodeURIComponent(memberId)
       await requestApi(
         ctx,
-        "DELETE",
+        'DELETE',
         `/public/members/${encodedMemberId}`,
         (orgId) => `/api/organizations/${orgId}/users/${encodedMemberId}`,
       )

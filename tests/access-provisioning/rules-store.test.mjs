@@ -2,20 +2,10 @@ import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
 import { loadProvisioningModule } from './contract.helper.mjs'
 
-const {
-  evaluateEntitlementsFromStoredRules,
-  loadAccessProvisioningState,
-  computeAccessDiff,
-} = loadProvisioningModule('index.ts')
+const { evaluateEntitlementsFromStoredRules, loadAccessProvisioningState, computeAccessDiff } =
+  loadProvisioningModule('index.ts')
 
-function makeRule(
-  platform_id,
-  subject_type,
-  subject_value,
-  target_role,
-  metadata = {},
-  overrides = {},
-) {
+function makeRule(platform_id, subject_type, subject_value, target_role, metadata = {}, overrides = {}) {
   return {
     id: `rule-${platform_id}-${subject_type}-${subject_value}`,
     platform_id,
@@ -29,13 +19,7 @@ function makeRule(
   }
 }
 
-function makeGrant(
-  member_id,
-  platform_id,
-  role = null,
-  metadata = {},
-  overrides = {},
-) {
+function makeGrant(member_id, platform_id, role = null, metadata = {}, overrides = {}) {
   return {
     id: `grant-${member_id}-${platform_id}`,
     member_id,
@@ -225,12 +209,7 @@ const SAMPLE_MEMBERS = [
   },
 ]
 
-function createMockSupabaseRulesClient({
-  rules = [],
-  grants = [],
-  rulesError = null,
-  grantsError = null,
-} = {}) {
+function createMockSupabaseRulesClient({ rules = [], grants = [], rulesError = null, grantsError = null } = {}) {
   const queries = []
 
   const makeBuilder = (table, sourceRows, error) => {
@@ -245,13 +224,8 @@ function createMockSupabaseRulesClient({
         if (error) {
           return Promise.resolve({ data: null, error }).then(resolve, reject)
         }
-        const filtered = sourceRows.filter((row) =>
-          filters.every((f) => row[f.column] === f.value),
-        )
-        return Promise.resolve({ data: filtered, error: null }).then(
-          resolve,
-          reject,
-        )
+        const filtered = sourceRows.filter((row) => filters.every((f) => row[f.column] === f.value))
+        return Promise.resolve({ data: filtered, error: null }).then(resolve, reject)
       },
     }
     return builder
@@ -328,12 +302,8 @@ describe('evaluateEntitlementsFromStoredRules', () => {
   test('notion uses the university email when one is stored, other platforms keep the club email', () => {
     const member = { ...SAMPLE_MEMBERS[1], 'University Email': 'president@tum.de' }
     const emailFor = (platform) =>
-      evaluateEntitlementsFromStoredRules(
-        [member],
-        [makeRule(platform, 'default', '*', 'member')],
-        [],
-        platform,
-      )[0].email
+      evaluateEntitlementsFromStoredRules([member], [makeRule(platform, 'default', '*', 'member')], [], platform)[0]
+        .email
 
     assert.equal(emailFor('notion'), 'president@tum.de')
     assert.equal(emailFor('tally'), 'president@tum-blockchain.com')
@@ -377,12 +347,7 @@ describe('evaluateEntitlementsFromStoredRules', () => {
     ]
 
     // GitHub
-    const githubDesired = evaluateEntitlementsFromStoredRules(
-      SAMPLE_MEMBERS,
-      SEEDED_TBC_RULES,
-      grants,
-      'github',
-    )
+    const githubDesired = evaluateEntitlementsFromStoredRules(SAMPLE_MEMBERS, SEEDED_TBC_RULES, grants, 'github')
     assert.equal(githubDesired.find((e) => e.memberId === 1)?.targetRole, 'admin')
     assert.equal(githubDesired.find((e) => e.memberId === 2)?.targetRole, 'admin')
     assert.equal(githubDesired.find((e) => e.memberId === 3)?.targetRole, 'admin')
@@ -395,25 +360,16 @@ describe('evaluateEntitlementsFromStoredRules', () => {
     const boardMkt = githubDesired.find((e) => e.memberId === 4)
     assert.equal(boardMkt?.targetRole, 'member')
     assert.deepEqual(boardMkt?.metadata?.teams, ['members'])
-    assert.deepEqual(boardMkt?.metadata?.repoGrants, [
-      { repo: 'board', permission: 'push' },
-    ])
+    assert.deepEqual(boardMkt?.metadata?.repoGrants, [{ repo: 'board', permission: 'push' }])
 
     // Brain user: outside_collaborator must NOT inherit `members` team from explicit_grant rule
     const brainUser = githubDesired.find((e) => e.memberId === 6)
     assert.equal(brainUser?.targetRole, 'outside_collaborator')
     assert.equal(brainUser?.metadata?.teams, undefined)
-    assert.deepEqual(brainUser?.metadata?.repoGrants, [
-      { repo: 'brain', permission: 'push' },
-    ])
+    assert.deepEqual(brainUser?.metadata?.repoGrants, [{ repo: 'brain', permission: 'push' }])
 
     // Mailgun without explicit grants: ONLY Head of IT
-    const mailgunDefaultOnly = evaluateEntitlementsFromStoredRules(
-      SAMPLE_MEMBERS,
-      SEEDED_TBC_RULES,
-      [],
-      'mailgun',
-    )
+    const mailgunDefaultOnly = evaluateEntitlementsFromStoredRules(SAMPLE_MEMBERS, SEEDED_TBC_RULES, [], 'mailgun')
     assert.deepEqual(
       mailgunDefaultOnly.map((e) => ({
         memberId: e.memberId,
@@ -423,12 +379,7 @@ describe('evaluateEntitlementsFromStoredRules', () => {
     )
 
     // Mailgun with explicit grants: Head of IT + explicitly granted President + IT dev
-    const mailgunWithGrants = evaluateEntitlementsFromStoredRules(
-      SAMPLE_MEMBERS,
-      SEEDED_TBC_RULES,
-      grants,
-      'mailgun',
-    )
+    const mailgunWithGrants = evaluateEntitlementsFromStoredRules(SAMPLE_MEMBERS, SEEDED_TBC_RULES, grants, 'mailgun')
     assert.deepEqual(
       mailgunWithGrants.map((e) => ({
         memberId: e.memberId,
@@ -442,12 +393,7 @@ describe('evaluateEntitlementsFromStoredRules', () => {
     )
 
     // Vercel Vaultwarden-backed
-    const vercelDesired = evaluateEntitlementsFromStoredRules(
-      SAMPLE_MEMBERS,
-      SEEDED_TBC_RULES,
-      grants,
-      'vercel',
-    )
+    const vercelDesired = evaluateEntitlementsFromStoredRules(SAMPLE_MEMBERS, SEEDED_TBC_RULES, grants, 'vercel')
     assert.deepEqual(
       vercelDesired.map((e) => e.memberId),
       [1, 2, 3, 5],
@@ -470,19 +416,14 @@ describe('evaluateEntitlementsFromStoredRules', () => {
         autoProvisioned: true,
       }),
     ]
-    const supaDesired = evaluateEntitlementsFromStoredRules(
-      SAMPLE_MEMBERS,
-      rulesWithItDept,
-      [],
-      'supabase',
-    )
+    const supaDesired = evaluateEntitlementsFromStoredRules(SAMPLE_MEMBERS, rulesWithItDept, [], 'supabase')
     assert.equal(supaDesired.find((e) => e.memberId === 5)?.targetRole, 'Developer')
-    assert.equal(
-      supaDesired.find((e) => e.memberId === 5)?.metadata?.policySource,
-      'department_rule',
-    )
+    assert.equal(supaDesired.find((e) => e.memberId === 5)?.metadata?.policySource, 'department_rule')
     // Passive IT member (id 7) must STILL be denied despite matching department!
-    assert.equal(supaDesired.some((e) => e.memberId === 7), false)
+    assert.equal(
+      supaDesired.some((e) => e.memberId === 7),
+      false,
+    )
 
     // 2. Edit Plausible explicit_grant rule in DB from 'viewer' -> 'editor' (version 2)
     const editedPlausibleRules = SEEDED_TBC_RULES.map((r) =>
@@ -508,31 +449,26 @@ describe('evaluateEntitlementsFromStoredRules', () => {
       }),
       makeRule('discord', 'governance_role', 'head_of_it', 'server_admin'),
     ]
-    const discordDesired = evaluateEntitlementsFromStoredRules(
-      SAMPLE_MEMBERS,
-      discordRules,
-      [],
-      'discord',
-    )
+    const discordDesired = evaluateEntitlementsFromStoredRules(SAMPLE_MEMBERS, discordRules, [], 'discord')
 
-    assert.equal(
-      discordDesired.find((e) => e.memberId === 1)?.targetRole,
-      'server_admin',
-    )
+    assert.equal(discordDesired.find((e) => e.memberId === 1)?.targetRole, 'server_admin')
     // Member 5 has "IT & Development, Research" -> matches Research department rule
-    assert.equal(
-      discordDesired.find((e) => e.memberId === 5)?.targetRole,
-      'researcher',
-    )
+    assert.equal(discordDesired.find((e) => e.memberId === 5)?.targetRole, 'researcher')
     // Member 4 (Marketing) falls through to default '*' rule -> 'member'
-    assert.equal(
-      discordDesired.find((e) => e.memberId === 4)?.targetRole,
-      'member',
-    )
+    assert.equal(discordDesired.find((e) => e.memberId === 4)?.targetRole, 'member')
     // Inactive / Passive / Left / Kicked out (7, 8, 9) NEVER get even the default '*' rule!
-    assert.equal(discordDesired.some((e) => e.memberId === 7), false)
-    assert.equal(discordDesired.some((e) => e.memberId === 8), false)
-    assert.equal(discordDesired.some((e) => e.memberId === 9), false)
+    assert.equal(
+      discordDesired.some((e) => e.memberId === 7),
+      false,
+    )
+    assert.equal(
+      discordDesired.some((e) => e.memberId === 8),
+      false,
+    )
+    assert.equal(
+      discordDesired.some((e) => e.memberId === 9),
+      false,
+    )
   })
 
   test('evaluates Google Workspace stored rules (merging members@, board@, and department groups + department advisor support) and Notion board_group vs teamspace_member', () => {
@@ -566,19 +502,34 @@ describe('evaluateEntitlementsFromStoredRules', () => {
     ])
 
     // An advisor gets nothing from department rules; their own rule gives them it@ only.
-    assert.equal(gwDesired.some((e) => e.memberId === 21), false)
+    assert.equal(
+      gwDesired.some((e) => e.memberId === 21),
+      false,
+    )
     const withAdvisorRule = evaluateEntitlementsFromStoredRules(
       [...SAMPLE_MEMBERS, itAdvisor],
-      [...SEEDED_TBC_RULES, makeRule('google-workspace', 'member', '21', 'MEMBER', { groups: ['it@tum-blockchain.com'] })],
+      [
+        ...SEEDED_TBC_RULES,
+        makeRule('google-workspace', 'member', '21', 'MEMBER', { groups: ['it@tum-blockchain.com'] }),
+      ],
       [],
       'google-workspace',
     )
     assert.deepEqual(withAdvisorRule.find((e) => e.memberId === 21)?.metadata?.groups, ['it@tum-blockchain.com'])
 
     // Passive / Left / Kicked out (7, 8, 9): zero groups
-    assert.equal(gwDesired.some((e) => e.memberId === 7), false)
-    assert.equal(gwDesired.some((e) => e.memberId === 8), false)
-    assert.equal(gwDesired.some((e) => e.memberId === 9), false)
+    assert.equal(
+      gwDesired.some((e) => e.memberId === 7),
+      false,
+    )
+    assert.equal(
+      gwDesired.some((e) => e.memberId === 8),
+      false,
+    )
+    assert.equal(
+      gwDesired.some((e) => e.memberId === 9),
+      false,
+    )
 
     // Notion: Board members get board_group; explicit grant gets teamspace_member with teamspaces
     const notionDesired = evaluateEntitlementsFromStoredRules(
@@ -590,7 +541,10 @@ describe('evaluateEntitlementsFromStoredRules', () => {
     assert.equal(notionDesired.find((e) => e.memberId === 4)?.targetRole, 'board_group')
     assert.equal(notionDesired.find((e) => e.memberId === 5)?.targetRole, 'teamspace_member')
     assert.deepEqual(notionDesired.find((e) => e.memberId === 5)?.metadata?.teamspaces, ['IT & Dev'])
-    assert.equal(notionDesired.some((e) => e.memberId === 6), false)
+    assert.equal(
+      notionDesired.some((e) => e.memberId === 6),
+      false,
+    )
   })
 
   test('revokes inactive/passive/left/kicked-out members and ignores expired or inactive grants, feeding cleanly into computeAccessDiff', () => {
@@ -608,13 +562,7 @@ describe('evaluateEntitlementsFromStoredRules', () => {
       makeGrant(5, 'supabase', 'Developer', {}, { expires_at: '2026-12-31T23:59:59.000Z' }),
     ]
 
-    const desired = evaluateEntitlementsFromStoredRules(
-      SAMPLE_MEMBERS,
-      SEEDED_TBC_RULES,
-      grants,
-      'supabase',
-      { now },
-    )
+    const desired = evaluateEntitlementsFromStoredRules(SAMPLE_MEMBERS, SEEDED_TBC_RULES, grants, 'supabase', { now })
 
     assert.deepEqual(
       desired.map((e) => e.memberId),
@@ -655,11 +603,7 @@ describe('evaluateEntitlementsFromStoredRules', () => {
     )
     assert.deepEqual(
       diff.toGrant.map((i) => i.identifier),
-      [
-        'president@tum-blockchain.com',
-        'vp@tum-blockchain.com',
-        'it-dev@tum-blockchain.com',
-      ],
+      ['president@tum-blockchain.com', 'vp@tum-blockchain.com', 'it-dev@tum-blockchain.com'],
     )
   })
 })
@@ -683,14 +627,20 @@ describe('rule hierarchy', () => {
     // President and Vice President have their own rows and do not inherit the Board rule.
     assert.deepEqual(plain.get(2).metadata.groups, GROUPS('members'))
 
-    const seat = evaluate([...base, makeRule('google-workspace', 'governance_role', 'head_of_marketing', 'SUPER_ADMIN')])
+    const seat = evaluate([
+      ...base,
+      makeRule('google-workspace', 'governance_role', 'head_of_marketing', 'SUPER_ADMIN'),
+    ])
     assert.equal(seat.get(4).targetRole, 'SUPER_ADMIN')
     assert.equal(seat.get(4).metadata.governanceRole, 'head_of_marketing')
     assert.equal(seat.get(1).targetRole, 'MEMBER')
   })
 
   test('a member rule is the most specific and wins over every other row', () => {
-    const result = evaluate([...base, makeRule('google-workspace', 'member', '6', 'SUPER_ADMIN', { groups: GROUPS('it') })])
+    const result = evaluate([
+      ...base,
+      makeRule('google-workspace', 'member', '6', 'SUPER_ADMIN', { groups: GROUPS('it') }),
+    ])
     assert.equal(result.get(6).targetRole, 'SUPER_ADMIN')
     assert.deepEqual(result.get(6).metadata.groups, GROUPS('members', 'research', 'it'))
     assert.equal(result.get(6).metadata.policySource, 'member_rule')
@@ -730,7 +680,10 @@ describe('rule hierarchy', () => {
 
     // With nothing to inherit, a list-only member rule gives nothing.
     const alumni = { id: 30, 'TBC Email': 'alumna@tum-blockchain.com', Status: 'Alumni' }
-    const none = evaluate([...base, makeRule('google-workspace', 'member', '30', null, { groups: GROUPS('alumni') })], [alumni])
+    const none = evaluate(
+      [...base, makeRule('google-workspace', 'member', '30', null, { groups: GROUPS('alumni') })],
+      [alumni],
+    )
     assert.equal(none.has(30), false)
   })
 
@@ -749,7 +702,10 @@ describe('rule hierarchy', () => {
   })
 
   test('a disabled rule is ignored', () => {
-    const result = evaluate([...base, makeRule('google-workspace', 'member', '4', null, { noAccess: true }, { enabled: false })])
+    const result = evaluate([
+      ...base,
+      makeRule('google-workspace', 'member', '4', null, { noAccess: true }, { enabled: false }),
+    ])
     assert.equal(result.get(4).targetRole, 'MEMBER')
   })
 })

@@ -1,30 +1,31 @@
 'use client'
 
-import { use,useCallback,useEffect,useMemo,useRef,useState } from 'react'
-import { RefreshCwIcon,WorkflowIcon } from 'lucide-react'
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { RefreshCwIcon, WorkflowIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { DashboardContext } from '@/app/(dashboard)/_shell/DashboardContext'
-import { Alert,AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card,CardContent,CardDescription,CardHeader,CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import {
-INTERRUPTED_MESSAGE,
-LIFECYCLE_SETTLE_MINUTES,describeBatchDecisionResult,
-describeProcessResult,
-sendRunRequest,
-type ApproveMemberResponse,
-type BatchDecideResponse,
-type CancelResponse,
-type ExecuteResponse,
-type LifecycleSummary,
-type PlannedAction,
-type ProcessResponse,
-type ProvisioningRun
+  INTERRUPTED_MESSAGE,
+  LIFECYCLE_SETTLE_MINUTES,
+  describeBatchDecisionResult,
+  describeProcessResult,
+  sendRunRequest,
+  type ApproveMemberResponse,
+  type BatchDecideResponse,
+  type CancelResponse,
+  type ExecuteResponse,
+  type LifecycleSummary,
+  type PlannedAction,
+  type ProcessResponse,
+  type ProvisioningRun,
 } from '@/lib/accessProvisioningRuns'
 import { notifyRunsLoaded } from '../runEvents'
-import { PendingActionKind,WaitingForApproval,LeavingMembers,ManualTasks,InterruptedChanges } from './ChangeLists'
+import { PendingActionKind, WaitingForApproval, LeavingMembers, ManualTasks, InterruptedChanges } from './ChangeLists'
 import { RecentRuns } from './RecentRuns'
 
 type Loaded = {
@@ -39,8 +40,13 @@ export function ChangesSection() {
   const dashboard = use(DashboardContext)
   const directory = dashboard?.membersDirectory
   const loadDirectory = directory?.load
-  useEffect(() => { loadDirectory?.() }, [loadDirectory])
-  const members = useMemo(() => new Map((directory?.members ?? []).map((member) => [member.id, member])), [directory?.members])
+  useEffect(() => {
+    loadDirectory?.()
+  }, [loadDirectory])
+  const members = useMemo(
+    () => new Map((directory?.members ?? []).map((member) => [member.id, member])),
+    [directory?.members],
+  )
 
   const [data, setData] = useState<Loaded | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -68,27 +74,33 @@ export function ChangesSection() {
     setPendingActions(next)
   }, [])
 
-  const addActionTokens = useCallback((ids: readonly string[], token: symbol, kind: PendingActionKind) => {
-    for (const id of ids) {
-      let tokens = actionTokensRef.current.get(id)
-      if (!tokens) {
-        tokens = new Map()
-        actionTokensRef.current.set(id, tokens)
+  const addActionTokens = useCallback(
+    (ids: readonly string[], token: symbol, kind: PendingActionKind) => {
+      for (const id of ids) {
+        let tokens = actionTokensRef.current.get(id)
+        if (!tokens) {
+          tokens = new Map()
+          actionTokensRef.current.set(id, tokens)
+        }
+        tokens.set(token, kind)
       }
-      tokens.set(token, kind)
-    }
-    syncPendingActions()
-  }, [syncPendingActions])
+      syncPendingActions()
+    },
+    [syncPendingActions],
+  )
 
-  const removeActionTokens = useCallback((ids: readonly string[], token: symbol) => {
-    for (const id of ids) {
-      const tokens = actionTokensRef.current.get(id)
-      if (!tokens) continue
-      tokens.delete(token)
-      if (tokens.size === 0) actionTokensRef.current.delete(id)
-    }
-    syncPendingActions()
-  }, [syncPendingActions])
+  const removeActionTokens = useCallback(
+    (ids: readonly string[], token: symbol) => {
+      for (const id of ids) {
+        const tokens = actionTokensRef.current.get(id)
+        if (!tokens) continue
+        tokens.delete(token)
+        if (tokens.size === 0) actionTokensRef.current.delete(id)
+      }
+      syncPendingActions()
+    },
+    [syncPendingActions],
+  )
 
   const addMemberToken = useCallback((memberId: number, token: symbol) => {
     let tokens = memberTokensRef.current.get(memberId)
@@ -144,11 +156,14 @@ export function ChangesSection() {
     })
   }, [])
 
-  const removeActionsLocally = useCallback((ids: ReadonlySet<string>) => {
-    if (ids.size === 0) return
-    setData((prev) => (prev ? { ...prev, actions: prev.actions.filter((action) => !ids.has(action.id)) } : prev))
-    unselectIds(ids)
-  }, [unselectIds])
+  const removeActionsLocally = useCallback(
+    (ids: ReadonlySet<string>) => {
+      if (ids.size === 0) return
+      setData((prev) => (prev ? { ...prev, actions: prev.actions.filter((action) => !ids.has(action.id)) } : prev))
+      unselectIds(ids)
+    },
+    [unselectIds],
+  )
 
   const reload = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     const seq = ++reloadSeqRef.current
@@ -157,7 +172,9 @@ export function ChangesSection() {
     try {
       const [actions, interrupted, runs, queue] = await Promise.all([
         sendRunRequest<{ actions: PlannedAction[] }>('/api/access-provisioning/actions?status=pending_approval,open'),
-        sendRunRequest<{ actions: PlannedAction[] }>('/api/access-provisioning/actions?status=failed&errorCode=interrupted'),
+        sendRunRequest<{ actions: PlannedAction[] }>(
+          '/api/access-provisioning/actions?status=failed&errorCode=interrupted',
+        ),
         sendRunRequest<{ runs: ProvisioningRun[] }>('/api/access-provisioning/runs'),
         sendRunRequest<LifecycleSummary>('/api/access-provisioning/lifecycle'),
       ])
@@ -186,7 +203,9 @@ export function ChangesSection() {
   }, [])
 
   useEffect(() => {
-    const reloadWhenOpened = () => { if (window.location.hash === '#changes') void reload() }
+    const reloadWhenOpened = () => {
+      if (window.location.hash === '#changes') void reload()
+    }
     reloadWhenOpened()
     window.addEventListener('hashchange', reloadWhenOpened)
     return () => window.removeEventListener('hashchange', reloadWhenOpened)
@@ -209,7 +228,10 @@ export function ChangesSection() {
     unselectIds([action.id])
     beginConcurrentMutation()
     try {
-      await sendRunRequest(`/api/access-provisioning/actions/${action.id}/decision`, { method: 'POST', body: { decision } })
+      await sendRunRequest(`/api/access-provisioning/actions/${action.id}/decision`, {
+        method: 'POST',
+        body: { decision },
+      })
       removeActionsLocally(new Set([action.id]))
       mutationEpochRef.current += 1
       toast.success(decision === 'approve' ? 'Change approved.' : 'Change rejected.')
@@ -230,10 +252,13 @@ export function ChangesSection() {
     unselectIds(targetIds)
     beginConcurrentMutation()
     try {
-      const result = await sendRunRequest<ApproveMemberResponse>(`/api/access-provisioning/members/${memberId}/approve-revokes`, {
-        method: 'POST',
-        body: {},
-      })
+      const result = await sendRunRequest<ApproveMemberResponse>(
+        `/api/access-provisioning/members/${memberId}/approve-revokes`,
+        {
+          method: 'POST',
+          body: {},
+        },
+      )
       const refusedIds = new Set(result.refused.map((item) => item.id))
       if (result.approved > 0) {
         removeActionsLocally(new Set(targetIds.filter((id) => !refusedIds.has(id))))
@@ -302,7 +327,10 @@ export function ChangesSection() {
     if (processingQueue) return
     setProcessingQueue(true)
     try {
-      const result = await sendRunRequest<ProcessResponse>('/api/access-provisioning/lifecycle/process', { method: 'POST', body: {} })
+      const result = await sendRunRequest<ProcessResponse>('/api/access-provisioning/lifecycle/process', {
+        method: 'POST',
+        body: {},
+      })
       toast.success(describeProcessResult(result))
       await reload()
     } catch (error) {
@@ -312,7 +340,11 @@ export function ChangesSection() {
     }
   }
 
-  const mutateRun = async <T extends { run?: ProvisioningRun | null }>(run: ProvisioningRun, url: string, success: (result: T) => string) => {
+  const mutateRun = async <T extends { run?: ProvisioningRun | null }>(
+    run: ProvisioningRun,
+    url: string,
+    success: (result: T) => string,
+  ) => {
     if (runTokensRef.current.has(run.id)) return
     const token = Symbol()
     addRunToken(run.id, token)
@@ -364,7 +396,9 @@ export function ChangesSection() {
     <section aria-labelledby="changes-heading" className="flex flex-col gap-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
-          <h3 id="changes-heading" className="text-xl font-semibold tracking-tight">Changes</h3>
+          <h3 id="changes-heading" className="text-xl font-semibold tracking-tight">
+            Changes
+          </h3>
           <p className="text-sm text-muted-foreground">
             Planned platform changes. Member changes (joining, leaving, a new role) are planned here automatically. Safe
             changes run automatically; removals and privileged access wait for a manager.
@@ -395,14 +429,23 @@ export function ChangesSection() {
           )}
         </div>
       </header>
-      {failure && <Alert variant="destructive"><AlertDescription>{failure}</AlertDescription></Alert>}
+      {failure && (
+        <Alert variant="destructive">
+          <AlertDescription>{failure}</AlertDescription>
+        </Alert>
+      )}
       {!data && loading && <Skeleton className="h-40 w-full" />}
       {data && (
         <>
           <Card>
             <CardHeader>
-              <CardTitle><h4>Waiting for approval</h4></CardTitle>
-              <CardDescription>{waiting.length} {waiting.length === 1 ? 'change' : 'changes'}. Approved changes run the next time their run is started.</CardDescription>
+              <CardTitle>
+                <h4>Waiting for approval</h4>
+              </CardTitle>
+              <CardDescription>
+                {waiting.length} {waiting.length === 1 ? 'change' : 'changes'}. Approved changes run the next time their
+                run is started.
+              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <LeavingMembers
@@ -426,7 +469,9 @@ export function ChangesSection() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle><h4>Manual tasks</h4></CardTitle>
+              <CardTitle>
+                <h4>Manual tasks</h4>
+              </CardTitle>
               <CardDescription>Make these changes on the platform yourself, then mark them done.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -441,8 +486,12 @@ export function ChangesSection() {
           {data.interrupted.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle><h4>Interrupted changes</h4></CardTitle>
-                <CardDescription>{INTERRUPTED_MESSAGE} Then plan the platform again: a plan shows whether the change is still needed.</CardDescription>
+                <CardTitle>
+                  <h4>Interrupted changes</h4>
+                </CardTitle>
+                <CardDescription>
+                  {INTERRUPTED_MESSAGE} Then plan the platform again: a plan shows whether the change is still needed.
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <InterruptedChanges actions={data.interrupted} members={members} />
@@ -451,20 +500,33 @@ export function ChangesSection() {
           )}
           <Card>
             <CardHeader>
-              <CardTitle><h4>Recent runs</h4></CardTitle>
-              <CardDescription>The last 20 plans. Run starts a run&apos;s approved changes; cancelling a run cancels its changes that have not run.</CardDescription>
+              <CardTitle>
+                <h4>Recent runs</h4>
+              </CardTitle>
+              <CardDescription>
+                The last 20 plans. Run starts a run&apos;s approved changes; cancelling a run cancels its changes that
+                have not run.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <RecentRuns
                 runs={data.runs}
                 pendingRuns={pendingRuns}
                 runsWithPendingActions={runsWithPendingActions}
-                execute={(run) => void mutateRun<ExecuteResponse>(run, `/api/access-provisioning/runs/${run.id}/execute`, (result) =>
-                  `${result.succeeded} done, ${result.failed} failed, ${result.skipped} skipped.`)}
-                cancel={(run) => void mutateRun<CancelResponse>(run, `/api/access-provisioning/runs/${run.id}/cancel`, (result) =>
-                  result.interruptedActions > 0
-                    ? `Run cancelled. ${result.interruptedActions} interrupted ${result.interruptedActions === 1 ? 'change' : 'changes'}: check on the platform by hand.`
-                    : 'Run cancelled.')}
+                execute={(run) =>
+                  void mutateRun<ExecuteResponse>(
+                    run,
+                    `/api/access-provisioning/runs/${run.id}/execute`,
+                    (result) => `${result.succeeded} done, ${result.failed} failed, ${result.skipped} skipped.`,
+                  )
+                }
+                cancel={(run) =>
+                  void mutateRun<CancelResponse>(run, `/api/access-provisioning/runs/${run.id}/cancel`, (result) =>
+                    result.interruptedActions > 0
+                      ? `Run cancelled. ${result.interruptedActions} interrupted ${result.interruptedActions === 1 ? 'change' : 'changes'}: check on the platform by hand.`
+                      : 'Run cancelled.',
+                  )
+                }
               />
             </CardContent>
           </Card>

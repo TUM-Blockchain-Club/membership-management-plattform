@@ -45,7 +45,10 @@ function toDosDateTime(date: Date): { dosTime: number; dosDate: number } {
 }
 
 function sanitizeZipEntryName(name: string): string {
-  return name.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/{2,}/g, '/')
+  return name
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .replace(/\/{2,}/g, '/')
 }
 
 const UTF8_FLAG = 0x0800

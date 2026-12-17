@@ -52,7 +52,9 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
     return (
       <Empty className="border border-dashed border-border bg-card/40">
         <EmptyHeader>
-          <EmptyMedia variant="icon"><BookHeartIcon /></EmptyMedia>
+          <EmptyMedia variant="icon">
+            <BookHeartIcon />
+          </EmptyMedia>
           <EmptyTitle>The yearbook isn&apos;t open yet</EmptyTitle>
           <EmptyDescription>
             Once the board opens this year&apos;s yearbook, you can join and write messages for other members here.
@@ -60,7 +62,9 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
         </EmptyHeader>
         {data.canManage && dashboard?.showYearbookAdminTab && (
           <EmptyContent>
-            <Button asChild><Link href={TAB_ROUTES['yearbook-admin']}>Open a yearbook</Link></Button>
+            <Button asChild>
+              <Link href={TAB_ROUTES['yearbook-admin']}>Open a yearbook</Link>
+            </Button>
           </EmptyContent>
         )}
       </Empty>
@@ -82,7 +86,7 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
     return <YearbookJoinSelector edition={edition} participantCount={data.participantCount} />
   }
 
-  const selectedEntry = selected ? written.find((entry) => entry.subjectId === selected.id) ?? null : null
+  const selectedEntry = selected ? (written.find((entry) => entry.subjectId === selected.id) ?? null) : null
   const printableReceived = data.received.filter((entry) => entry.isPrintable).length
   const allMessages = dashboard?.showYearbookAdminTab ? data.allMessages : null
 
@@ -96,19 +100,27 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
         </Alert>
       )}
 
-      <Tabs key={allMessages ? "admin" : "member"} defaultValue="write" className="gap-5">
+      <Tabs key={allMessages ? 'admin' : 'member'} defaultValue="write" className="gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList className="ring-1 ring-border">
-            <TabsTrigger value="write" className={TAB_TRIGGER_CLASS}>Write messages</TabsTrigger>
+            <TabsTrigger value="write" className={TAB_TRIGGER_CLASS}>
+              Write messages
+            </TabsTrigger>
             <TabsTrigger value="page" className={TAB_TRIGGER_CLASS}>
               My page
-              {data.received.length > 0 && <Badge variant="secondary" className="ml-1">{data.received.length}</Badge>}
+              {data.received.length > 0 && (
+                <Badge variant="secondary" className="ml-1">
+                  {data.received.length}
+                </Badge>
+              )}
             </TabsTrigger>
             {allMessages && (
               <TabsTrigger value="all" className={TAB_TRIGGER_CLASS}>
                 All messages
                 {allMessages.length > 0 && (
-                  <Badge variant="secondary" className="ml-1">{allMessages.length}</Badge>
+                  <Badge variant="secondary" className="ml-1">
+                    {allMessages.length}
+                  </Badge>
                 )}
               </TabsTrigger>
             )}
@@ -139,7 +151,8 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
                 {data.received.length > 0 && <Badge variant="secondary">{data.received.length}</Badge>}
               </div>
               <p className="text-sm text-muted-foreground">
-                Messages from members who aren&apos;t in the yearbook are marked &ldquo;Not printed&rdquo; until they join.
+                Messages from members who aren&apos;t in the yearbook are marked &ldquo;Not printed&rdquo; until they
+                join.
               </p>
             </div>
             <YearbookReceived entries={data.received} />
@@ -149,8 +162,12 @@ export function YearbookPage({ data }: { data: YearbookHomeData }) {
         {allMessages && (
           <TabsContent value="all" className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">
-              Only yearbook admins see this tab. It shows every message members wrote to each other, grouped by recipient.
-              Remove messages on the <Link href={TAB_ROUTES['yearbook-admin']} className="underline underline-offset-4">admin page</Link>.
+              Only yearbook admins see this tab. It shows every message members wrote to each other, grouped by
+              recipient. Remove messages on the{' '}
+              <Link href={TAB_ROUTES['yearbook-admin']} className="underline underline-offset-4">
+                admin page
+              </Link>
+              .
             </p>
             <YearbookAllMessages messages={allMessages} />
           </TabsContent>

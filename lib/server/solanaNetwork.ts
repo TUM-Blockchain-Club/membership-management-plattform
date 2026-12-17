@@ -45,7 +45,9 @@ export const canWriteMembershipNfts = (request: Request, signedIn: boolean, isIt
 
 export const assertNftChainWriteAccess = (request: Request, signedIn: boolean, isItBoardMember: boolean) => {
   if (!canWriteMembershipNfts(request, signedIn, isItBoardMember)) {
-    throw new NftChainWriteAccessError('NFT chain actions require a signed-in IT & Development board member and a configured signer.')
+    throw new NftChainWriteAccessError(
+      'NFT chain actions require a signed-in IT & Development board member and a configured signer.',
+    )
   }
 }
 
@@ -55,7 +57,7 @@ export const assertAssetOnConfiguredNetwork = (assetNetwork: string | null | und
   if (assetNetwork !== configured) {
     throw new SolanaNetworkMismatchError(
       `This membership NFT is on Solana ${assetNetwork || 'an unknown network'}, but the platform is configured for ${configured}. ` +
-        `Chain actions on it are refused; re-issue the membership on ${configured} instead.`
+        `Chain actions on it are refused; re-issue the membership on ${configured} instead.`,
     )
   }
 }

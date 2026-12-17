@@ -2,10 +2,7 @@ import assert from 'node:assert/strict'
 import { createVerify, generateKeyPairSync } from 'node:crypto'
 import test, { describe } from 'node:test'
 
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const secretsMod = loadProvisioningModule('secrets.ts')
 const githubMod = loadProvisioningModule('adapters/github/index.ts')
@@ -21,12 +18,11 @@ const {
   parseNextLink,
 } = githubMod
 
-const { privateKey: TEST_PRIVATE_KEY, publicKey: TEST_PUBLIC_KEY } =
-  generateKeyPairSync('rsa', {
-    modulusLength: 2048,
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-  })
+const { privateKey: TEST_PRIVATE_KEY, publicKey: TEST_PUBLIC_KEY } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+})
 
 const DEFAULT_SECRETS = {
   'github.app_id': '123456',
@@ -60,12 +56,8 @@ function verifyRs256Jwt(jwt, publicKeyPem) {
   const parts = jwt.split('.')
   assert.equal(parts.length, 3, 'JWT must have 3 dot-separated segments')
   const [encodedHeader, encodedPayload, signature] = parts
-  const header = JSON.parse(
-    Buffer.from(encodedHeader, 'base64url').toString('utf8'),
-  )
-  const payload = JSON.parse(
-    Buffer.from(encodedPayload, 'base64url').toString('utf8'),
-  )
+  const header = JSON.parse(Buffer.from(encodedHeader, 'base64url').toString('utf8'))
+  const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'))
 
   const verifier = createVerify('RSA-SHA256')
   verifier.update(`${encodedHeader}.${encodedPayload}`)
@@ -83,10 +75,7 @@ function createContractMockFetch(state) {
     requests.push({ method, url, init })
     const parsed = new URL(url)
 
-    if (
-      method === 'POST' &&
-      parsed.pathname === '/app/installations/987654321/access_tokens'
-    ) {
+    if (method === 'POST' && parsed.pathname === '/app/installations/987654321/access_tokens') {
       return jsonResponse(
         {
           token: 'ghs_contract_install_token',
@@ -109,10 +98,7 @@ function createContractMockFetch(state) {
       )
     }
 
-    if (
-      method === 'GET' &&
-      parsed.pathname === '/orgs/tum-blockchain/invitations'
-    ) {
+    if (method === 'GET' && parsed.pathname === '/orgs/tum-blockchain/invitations') {
       const pending = state.members.filter((m) => m.status === 'pending_invite')
       return jsonResponse(
         pending.map((m) => ({
@@ -185,11 +171,7 @@ runAdapterContractTests({
         req.method === 'PATCH' ||
         (req.method === 'POST' && !req.url.endsWith('/access_tokens')),
     )
-    assert.deepEqual(
-      mutations,
-      [],
-      'dryRunDiff must not perform mutating GitHub API calls',
-    )
+    assert.deepEqual(mutations, [], 'dryRunDiff must not perform mutating GitHub API calls')
   },
 })
 
@@ -272,15 +254,9 @@ describe('GitHub Organization Adapter — unit tests', () => {
       now: () => new Date(fixedNowMs),
     })
 
-    const records = await adapter.listAccess(
-      createTestContext({ secrets: { 'github.app_private_key': escapedPem } }),
-    )
+    const records = await adapter.listAccess(createTestContext({ secrets: { 'github.app_private_key': escapedPem } }))
     assert.deepEqual(records, [])
-    assert.equal(
-      tokenExchangeCount,
-      1,
-      'parallel listAccess endpoints must share a single installation token exchange',
-    )
+    assert.equal(tokenExchangeCount, 1, 'parallel listAccess endpoints must share a single installation token exchange')
     assert.equal(seenAuthHeaders.length, 5)
   })
 
@@ -292,9 +268,7 @@ describe('GitHub Organization Adapter — unit tests', () => {
       'https://api.github.com/orgs/tum-blockchain/members?per_page=100&page=2',
     )
     assert.equal(
-      parseNextLink(
-        '<https://api.github.com/orgs/tum-blockchain/members?per_page=100&page=1>; rel="prev"',
-      ),
+      parseNextLink('<https://api.github.com/orgs/tum-blockchain/members?per_page=100&page=1>; rel="prev"'),
       null,
     )
     assert.equal(parseNextLink(null), null)
@@ -466,13 +440,8 @@ describe('GitHub Organization Adapter — unit tests', () => {
       fetchFn,
       protectedRoles: [],
     })
-    const diffWithAdminRevoke = await unprotectedAdapter.dryRunDiff(
-      desired,
-      createTestContext(),
-    )
-    const adminRevoke = diffWithAdminRevoke.toRevoke.find(
-      (i) => i.identifier === 'head-of-it',
-    )
+    const diffWithAdminRevoke = await unprotectedAdapter.dryRunDiff(desired, createTestContext())
+    const adminRevoke = diffWithAdminRevoke.toRevoke.find((i) => i.identifier === 'head-of-it')
     assert.ok(adminRevoke, 'admin revoke item should exist when unprotected')
     assert.equal(adminRevoke.requiresApproval, true)
   })
@@ -526,38 +495,41 @@ describe('GitHub Organization Adapter — unit tests', () => {
       calls.filter((call) => call.method === 'GET').map((call) => call.pathname),
       ['/orgs/tum-blockchain/memberships/bob-lead'],
     )
-    assert.deepEqual(calls.filter((call) => call.method !== 'GET'), [
-      {
-        method: 'PUT',
-        pathname: '/orgs/tum-blockchain/memberships/alice-dev',
-        body: { role: 'member' },
-      },
-      {
-        method: 'PUT',
-        pathname: '/orgs/tum-blockchain/teams/members/memberships/alice-dev',
-        body: { role: 'member' },
-      },
-      {
-        method: 'PUT',
-        pathname: '/orgs/tum-blockchain/teams/it-core/memberships/alice-dev',
-        body: { role: 'member' },
-      },
-      {
-        method: 'PUT',
-        pathname: '/orgs/tum-blockchain/teams/platform-web/memberships/alice-dev',
-        body: { role: 'member' },
-      },
-      {
-        method: 'PUT',
-        pathname: '/orgs/tum-blockchain/memberships/bob-lead',
-        body: { role: 'admin' },
-      },
-      {
-        method: 'PUT',
-        pathname: '/orgs/tum-blockchain/teams/it-core/memberships/bob-lead',
-        body: { role: 'maintainer' },
-      },
-    ])
+    assert.deepEqual(
+      calls.filter((call) => call.method !== 'GET'),
+      [
+        {
+          method: 'PUT',
+          pathname: '/orgs/tum-blockchain/memberships/alice-dev',
+          body: { role: 'member' },
+        },
+        {
+          method: 'PUT',
+          pathname: '/orgs/tum-blockchain/teams/members/memberships/alice-dev',
+          body: { role: 'member' },
+        },
+        {
+          method: 'PUT',
+          pathname: '/orgs/tum-blockchain/teams/it-core/memberships/alice-dev',
+          body: { role: 'member' },
+        },
+        {
+          method: 'PUT',
+          pathname: '/orgs/tum-blockchain/teams/platform-web/memberships/alice-dev',
+          body: { role: 'member' },
+        },
+        {
+          method: 'PUT',
+          pathname: '/orgs/tum-blockchain/memberships/bob-lead',
+          body: { role: 'admin' },
+        },
+        {
+          method: 'PUT',
+          pathname: '/orgs/tum-blockchain/teams/it-core/memberships/bob-lead',
+          body: { role: 'maintainer' },
+        },
+      ],
+    )
   })
 
   test('revokeAccess calls DELETE /orgs/{org}/memberships/{username} and handles dryRun without HTTP calls', async () => {
@@ -793,9 +765,7 @@ describe('GitHub Organization Adapter — unit tests', () => {
 
     // Must never grant any brain repo collaborator access for standard members
     const brainRepoCalls = calls.filter((c) =>
-      GITHUB_BRAIN_REPOS.some((repo) =>
-        c.pathname.includes(`/repos/tum-blockchain/${repo}/collaborators/`),
-      ),
+      GITHUB_BRAIN_REPOS.some((repo) => c.pathname.includes(`/repos/tum-blockchain/${repo}/collaborators/`)),
     )
     assert.deepEqual(brainRepoCalls, [])
   })
@@ -872,15 +842,8 @@ describe('GitHub Organization Adapter — unit tests', () => {
       },
     ])
 
-    const orgOrTeamCalls = calls.filter(
-      (c) =>
-        c.pathname.includes('/memberships/') || c.pathname.includes('/teams/'),
-    )
-    assert.deepEqual(
-      orgOrTeamCalls,
-      [],
-      'outside_collaborator grant must never call org membership or team endpoints',
-    )
+    const orgOrTeamCalls = calls.filter((c) => c.pathname.includes('/memberships/') || c.pathname.includes('/teams/'))
+    assert.deepEqual(orgOrTeamCalls, [], 'outside_collaborator grant must never call org membership or team endpoints')
   })
 
   test('Board member with metadata.repoGrants gets org membership, members team, and board repo collaborator invite', async () => {
@@ -1006,8 +969,7 @@ describe('GitHub Organization Adapter — unit tests', () => {
       },
       {
         method: 'DELETE',
-        pathname:
-          '/repos/tum-blockchain/board/collaborators/former-board-still-member',
+        pathname: '/repos/tum-blockchain/board/collaborators/former-board-still-member',
       },
       {
         method: 'DELETE',
@@ -1015,8 +977,7 @@ describe('GitHub Organization Adapter — unit tests', () => {
       },
       {
         method: 'DELETE',
-        pathname:
-          '/repos/tum-blockchain/board/collaborators/departed-board-member',
+        pathname: '/repos/tum-blockchain/board/collaborators/departed-board-member',
       },
     ])
   })
@@ -1127,11 +1088,7 @@ describe('GitHub Organization Adapter — unit tests', () => {
     })
     assert.equal(recordsWhenMissingTeam.length, 3)
     assert.equal(warnMessages.length, 1)
-    assert.equal(
-      recordsWhenMissingTeam.find((r) => r.externalHandle === 'alice-dev')?.raw
-        ?.inMembersTeam,
-      undefined,
-    )
+    assert.equal(recordsWhenMissingTeam.find((r) => r.externalHandle === 'alice-dev')?.raw?.inMembersTeam, undefined)
 
     // Verify client.listOutsideCollaborators() works with pagination directly and when opted in
     const client = createGitHubClient(
@@ -1152,9 +1109,7 @@ describe('GitHub Organization Adapter — unit tests', () => {
     })
     const optedInRecords = await optedInAdapter.listAccess(createTestContext())
     assert.equal(optedInRecords.length, 4)
-    const outsideRecord = optedInRecords.find(
-      (r) => r.externalHandle === 'brain-outside-user',
-    )
+    const outsideRecord = optedInRecords.find((r) => r.externalHandle === 'brain-outside-user')
     assert.equal(outsideRecord?.role, 'outside_collaborator')
     assert.equal(outsideRecord?.raw?.outsideCollaborator, true)
   })
@@ -1162,10 +1117,7 @@ describe('GitHub Organization Adapter — unit tests', () => {
 
 describe('GitHub revoke safety (Step 4)', () => {
   const tokenResponse = () =>
-    jsonResponse(
-      { token: 'ghs_safety', expires_at: new Date(Date.now() + 3600_000).toISOString() },
-      { status: 201 },
-    )
+    jsonResponse({ token: 'ghs_safety', expires_at: new Date(Date.now() + 3600_000).toISOString() }, { status: 201 })
 
   function recordingFetch(memberships = {}) {
     const writes = []
@@ -1175,9 +1127,7 @@ describe('GitHub revoke safety (Step 4)', () => {
       if (init.method === 'GET') {
         const login = decodeURIComponent(parsed.pathname.split('/').pop())
         const membership = memberships[login]
-        return membership
-          ? jsonResponse(membership)
-          : jsonResponse({ message: 'Not Found' }, { status: 404 })
+        return membership ? jsonResponse(membership) : jsonResponse({ message: 'Not Found' }, { status: 404 })
       }
       writes.push({ method: init.method, pathname: parsed.pathname })
       return new Response(null, { status: 204 })
@@ -1198,8 +1148,14 @@ describe('GitHub revoke safety (Step 4)', () => {
         [revoke('former-member'), revoke('pending@tum-blockchain.com', { externalId: '9' })],
         { secrets: createInMemorySecretProvider(secrets) },
       )
-      assert.deepEqual(results.map((r) => r.outcome), ['failed', 'failed'])
-      assert.deepEqual(results.map((r) => r.code), ['protected_list_missing', 'protected_list_missing'])
+      assert.deepEqual(
+        results.map((r) => r.outcome),
+        ['failed', 'failed'],
+      )
+      assert.deepEqual(
+        results.map((r) => r.code),
+        ['protected_list_missing', 'protected_list_missing'],
+      )
       assert.equal(writes.length, 0, 'no request may be sent without the protected list')
     }
   })
@@ -1262,7 +1218,10 @@ describe('GitHub revoke safety (Step 4)', () => {
     const results = await pending
     assert.equal(results[0].outcome, 'failed')
     assert.ok(seenSignals.length >= 2)
-    assert.ok(seenSignals.every((signal) => signal !== undefined), 'every request carries the signal')
+    assert.ok(
+      seenSignals.every((signal) => signal !== undefined),
+      'every request carries the signal',
+    )
   })
 })
 
@@ -1288,7 +1247,13 @@ describe('GitHub owner protection on role changes', () => {
     return { fetchFn, writes }
   }
 
-  const update = (identifier, currentRole, desiredRole) => ({ action: 'update', identifier, currentRole, desiredRole, reason: 'Role change' })
+  const update = (identifier, currentRole, desiredRole) => ({
+    action: 'update',
+    identifier,
+    currentRole,
+    desiredRole,
+    reason: 'Role change',
+  })
 
   test('refuses to demote a live org admin, even when the plan said member', async () => {
     const { fetchFn, writes } = recordingFetch({ 'promoted-later': { state: 'active', role: 'admin' } })
@@ -1314,10 +1279,19 @@ describe('GitHub owner protection on role changes', () => {
     const secrets = { ...DEFAULT_SECRETS }
     delete secrets['github.protected_logins']
     const results = await adapter.grantAccess(
-      [update('regular-dev', 'member', 'admin'), { action: 'grant', identifier: 'new-dev', desiredRole: 'member', reason: 'Join' }],
+      [
+        update('regular-dev', 'member', 'admin'),
+        { action: 'grant', identifier: 'new-dev', desiredRole: 'member', reason: 'Join' },
+      ],
       { secrets: createInMemorySecretProvider(secrets) },
     )
-    assert.deepEqual(results.map((r) => [r.outcome, r.code]), [['failed', 'protected_list_missing'], ['applied', undefined]])
+    assert.deepEqual(
+      results.map((r) => [r.outcome, r.code]),
+      [
+        ['failed', 'protected_list_missing'],
+        ['applied', undefined],
+      ],
+    )
     assert.ok(writes.every((write) => !write.pathname.endsWith('/regular-dev')))
   })
 })

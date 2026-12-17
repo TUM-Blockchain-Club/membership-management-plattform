@@ -41,7 +41,8 @@ export function YearbookMyPage({
   const [saving, setSaving] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const busy = saving || leaving
-  const previewPortrait = portrait.previewUrl ?? (portrait.removed ? viewer.pictureUrl : participation.portraitUrl ?? viewer.pictureUrl)
+  const previewPortrait =
+    portrait.previewUrl ?? (portrait.removed ? viewer.pictureUrl : (participation.portraitUrl ?? viewer.pictureUrl))
   const dirty = quote !== (participation.quote ?? '') || portrait.file !== null || portrait.removed
 
   async function save() {
@@ -132,17 +133,21 @@ export function YearbookMyPage({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Leave the yearbook?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Your page, quote and yearbook photo are removed and you won&apos;t be printed. Messages you wrote stay
-                    saved but are left out of the print unless you join again.
+                    Your page, quote and yearbook photo are removed and you won&apos;t be printed. Messages you wrote
+                    stay saved but are left out of the print unless you join again.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Stay</AlertDialogCancel>
-                  <AlertDialogAction variant="destructive" onClick={leave}>Leave yearbook</AlertDialogAction>
+                  <AlertDialogAction variant="destructive" onClick={leave}>
+                    Leave yearbook
+                  </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-            <Button onClick={save} disabled={busy || !dirty}>{saving ? 'Saving…' : 'Save page'}</Button>
+            <Button onClick={save} disabled={busy || !dirty}>
+              {saving ? 'Saving…' : 'Save page'}
+            </Button>
           </CardFooter>
         )}
       </Card>

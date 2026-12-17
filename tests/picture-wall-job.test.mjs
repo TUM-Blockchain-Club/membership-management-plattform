@@ -12,10 +12,23 @@ const same = (actual, expected) => assert.deepStrictEqual(JSON.parse(JSON.string
 const SUPABASE = 'https://x.supabase.co'
 const publicUrl = (name) => `${SUPABASE}/storage/v1/object/public/member-pictures/${name}`
 const hex = (text) => '\\x' + Buffer.from(text).toString('hex')
-const decodeHex = (value) => (typeof value === 'string' && value.startsWith('\\x') ? Buffer.from(value.slice(2), 'hex').toString() : value)
+const decodeHex = (value) =>
+  typeof value === 'string' && value.startsWith('\\x') ? Buffer.from(value.slice(2), 'hex').toString() : value
 
-class PictureRejectedError extends Error { constructor(reason, metrics, costUsd = 0) { super(reason); this.reason = reason; this.metrics = metrics; this.costUsd = costUsd } }
-class PictureSkippedError extends Error { constructor(reason) { super(reason); this.reason = reason } }
+class PictureRejectedError extends Error {
+  constructor(reason, metrics, costUsd = 0) {
+    super(reason)
+    this.reason = reason
+    this.metrics = metrics
+    this.costUsd = costUsd
+  }
+}
+class PictureSkippedError extends Error {
+  constructor(reason) {
+    super(reason)
+    this.reason = reason
+  }
+}
 class PictureWallInputError extends Error {}
 class OpenAiSpendLimitError extends Error {}
 
@@ -38,21 +51,61 @@ function createFakeAdmin({ members, files }) {
     let wantSelect = false
     const matches = (row) => filters.every((f) => f(row))
     const api = {
-      select(_columns, options = {}) { wantSelect = true; head = Boolean(options.head); wantCount = options.count === 'exact'; return api },
-      update(value) { action = 'update'; patch = value; return api },
-      insert(value) { action = 'insert'; inserted = value; return api },
-      eq(key, value) { filters.push((row) => row[key] === value); return api },
-      neq(key, value) { filters.push((row) => row[key] !== value); return api },
-      gte(key, value) { filters.push((row) => row[key] >= value); return api },
-      lt(key, value) { filters.push((row) => row[key] < value); return api },
-      limit(n) { limit = n; return api },
-      async maybeSingle() { const out = await api.then((r) => r); return { data: out.data?.[0] ?? null, error: out.error } },
-      async single() { const out = await api.then((r) => r); return { data: out.data?.[0] ?? null, error: out.error } },
+      select(_columns, options = {}) {
+        wantSelect = true
+        head = Boolean(options.head)
+        wantCount = options.count === 'exact'
+        return api
+      },
+      update(value) {
+        action = 'update'
+        patch = value
+        return api
+      },
+      insert(value) {
+        action = 'insert'
+        inserted = value
+        return api
+      },
+      eq(key, value) {
+        filters.push((row) => row[key] === value)
+        return api
+      },
+      neq(key, value) {
+        filters.push((row) => row[key] !== value)
+        return api
+      },
+      gte(key, value) {
+        filters.push((row) => row[key] >= value)
+        return api
+      },
+      lt(key, value) {
+        filters.push((row) => row[key] < value)
+        return api
+      },
+      limit(n) {
+        limit = n
+        return api
+      },
+      async maybeSingle() {
+        const out = await api.then((r) => r)
+        return { data: out.data?.[0] ?? null, error: out.error }
+      },
+      async single() {
+        const out = await api.then((r) => r)
+        return { data: out.data?.[0] ?? null, error: out.error }
+      },
       then(resolve, reject) {
         try {
           if (action === 'insert') {
-            if (tableName === 'member_picture_jobs' && rows.some((r) => r.member_id === inserted.member_id && r.status === 'processing')) {
-              return Promise.resolve({ data: null, error: { code: '23505', message: 'duplicate key' } }).then(resolve, reject)
+            if (
+              tableName === 'member_picture_jobs' &&
+              rows.some((r) => r.member_id === inserted.member_id && r.status === 'processing')
+            ) {
+              return Promise.resolve({ data: null, error: { code: '23505', message: 'duplicate key' } }).then(
+                resolve,
+                reject,
+              )
             }
             const row = { id: `job-${++jobCounter}`, created_at: new Date().toISOString(), cost_usd: 0, ...inserted }
             rows.push(row)
@@ -61,25 +114,47 @@ function createFakeAdmin({ members, files }) {
           const hit = rows.filter(matches)
           if (action === 'update') {
             for (const row of hit) Object.assign(row, patch)
-            return Promise.resolve({ data: wantSelect ? hit.map((r) => ({ id: r.id })) : null, error: null }).then(resolve, reject)
+            return Promise.resolve({ data: wantSelect ? hit.map((r) => ({ id: r.id })) : null, error: null }).then(
+              resolve,
+              reject,
+            )
           }
           const data = head ? null : hit.slice(0, limit).map((r) => ({ ...r }))
           return Promise.resolve({ data, count: wantCount ? hit.length : null, error: null }).then(resolve, reject)
-        } catch (error) { return Promise.reject(error).catch(reject) }
+        } catch (error) {
+          return Promise.reject(error).catch(reject)
+        }
       },
     }
     return api
   }
 
   return {
-    tables, uploads, removed,
+    tables,
+    uploads,
+    removed,
     from: query,
     storage: {
       from: () => ({
-        download: async (name) => (files[name] ? { data: { arrayBuffer: async () => files[name].buffer.slice(files[name].byteOffset, files[name].byteOffset + files[name].byteLength) }, error: null } : { data: null, error: { message: 'not found' } }),
-        upload: async (name, bytes, options) => { uploads.push({ name, bytes, options }); return { error: null } },
+        download: async (name) =>
+          files[name]
+            ? {
+                data: {
+                  arrayBuffer: async () =>
+                    files[name].buffer.slice(files[name].byteOffset, files[name].byteOffset + files[name].byteLength),
+                },
+                error: null,
+              }
+            : { data: null, error: { message: 'not found' } },
+        upload: async (name, bytes, options) => {
+          uploads.push({ name, bytes, options })
+          return { error: null }
+        },
         getPublicUrl: (name) => ({ data: { publicUrl: publicUrl(name) } }),
-        remove: async (names) => { removed.push(...names); return { error: null } },
+        remove: async (names) => {
+          removed.push(...names)
+          return { error: null }
+        },
       }),
     },
   }
@@ -102,10 +177,30 @@ function setup({ pictureName = '7.jpg', render } = {}) {
     '@supabase/supabase-js': {},
     '@/lib/memberUtils': { getPictureUrl: decodeHex },
     './imaging': { PictureWallInputError },
-    './openai': { OpenAiSpendLimitError, createWallEditRequest: () => async () => ({ png: new Uint8Array(), costUsd: 0.033 }), redactSecrets: (text) => text.replace(/sk-[A-Za-z0-9_-]+/g, 'sk-…') },
+    './openai': {
+      OpenAiSpendLimitError,
+      createWallEditRequest: () => async () => ({ png: new Uint8Array(), costUsd: 0.033 }),
+      redactSecrets: (text) => text.replace(/sk-[A-Za-z0-9_-]+/g, 'sk-…'),
+    },
     './pipeline': {
-      PictureRejectedError, PictureSkippedError,
-      renderWallPicture: async (bytes, edit) => { calls.render++; return (render ?? (async () => { await edit(new Uint8Array()); return { jpeg: Buffer.from('wall-jpeg'), width: 600, height: 600, metrics: { personShare: 0.4, drift: 5 }, costUsd: 0.033 } }))(bytes, edit, admin) },
+      PictureRejectedError,
+      PictureSkippedError,
+      renderWallPicture: async (bytes, edit) => {
+        calls.render++
+        return (
+          render ??
+          (async () => {
+            await edit(new Uint8Array())
+            return {
+              jpeg: Buffer.from('wall-jpeg'),
+              width: 600,
+              height: 600,
+              metrics: { personShare: 0.4, drift: 5 },
+              costUsd: 0.033,
+            }
+          })
+        )(bytes, edit, admin)
+      },
     },
     './storagePath': storagePath,
   })
@@ -139,8 +234,18 @@ test('only one run per member at a time, and a crashed run stops blocking after 
 
 test('limits per member and per day, but skipped runs do not count', async () => {
   const { admin, job } = setup()
-  const finished = (memberId, status) => ({ id: `old-${Math.random()}`, member_id: memberId, status, created_at: new Date().toISOString() })
-  admin.tables.member_picture_jobs.push(finished(7, 'skipped'), finished(7, 'skipped'), finished(7, 'skipped'), finished(7, 'skipped'))
+  const finished = (memberId, status) => ({
+    id: `old-${Math.random()}`,
+    member_id: memberId,
+    status,
+    created_at: new Date().toISOString(),
+  })
+  admin.tables.member_picture_jobs.push(
+    finished(7, 'skipped'),
+    finished(7, 'skipped'),
+    finished(7, 'skipped'),
+    finished(7, 'skipped'),
+  )
   assert.ok((await claim(job, admin)).jobId)
   admin.tables.member_picture_jobs.length = 0
   admin.tables.member_picture_jobs.push(finished(7, 'done'), finished(7, 'rejected'), finished(7, 'failed'))
@@ -151,7 +256,11 @@ test('limits per member and per day, but skipped runs do not count', async () =>
 })
 
 test('after the OpenAI budget ran out, no run starts for a while', async () => {
-  const { admin, job } = setup({ render: async () => { throw new OpenAiSpendLimitError('You exceeded your current quota') } })
+  const { admin, job } = setup({
+    render: async () => {
+      throw new OpenAiSpendLimitError('You exceeded your current quota')
+    },
+  })
   const { jobId } = await claim(job, admin)
   const outcome = await job.runPictureWallJob(admin, jobId, 7)
   same(outcome, { status: 'failed', reason: 'spend-limit' })
@@ -196,7 +305,10 @@ test('if the member uploads another picture meanwhile, the result is thrown away
 
 test('a rejected picture keeps the upload, records why and what it cost, and is not retried with the same bytes', async () => {
   const { admin, job, calls } = setup({
-    render: async (_bytes, edit) => { await edit(new Uint8Array()); throw new PictureRejectedError('ai-changed-person', { drift: 40 }, 0.033) },
+    render: async (_bytes, edit) => {
+      await edit(new Uint8Array())
+      throw new PictureRejectedError('ai-changed-person', { drift: 40 }, 0.033)
+    },
   })
   const { jobId } = await claim(job, admin)
   same(await job.runPictureWallJob(admin, jobId, 7), { status: 'rejected', reason: 'ai-changed-person' })
@@ -211,8 +323,15 @@ test('a rejected picture keeps the upload, records why and what it cost, and is 
 })
 
 test('a picture that is already on the wall, or cannot be read, is skipped without cost', async () => {
-  for (const [error, reason] of [[new PictureSkippedError('already-on-wall'), 'already-on-wall'], [new PictureWallInputError('bad'), 'unreadable-image']]) {
-    const { admin, job } = setup({ render: async () => { throw error } })
+  for (const [error, reason] of [
+    [new PictureSkippedError('already-on-wall'), 'already-on-wall'],
+    [new PictureWallInputError('bad'), 'unreadable-image'],
+  ]) {
+    const { admin, job } = setup({
+      render: async () => {
+        throw error
+      },
+    })
     const { jobId } = await claim(job, admin)
     same(await job.runPictureWallJob(admin, jobId, 7), { status: 'skipped', reason })
     assert.equal(jobRow(admin).cost_usd, 0)
@@ -231,7 +350,11 @@ test('only our own storage files are ever read', async () => {
 })
 
 test('an unexpected error is recorded without the API key and never throws', async () => {
-  const { admin, job } = setup({ render: async () => { throw new Error('boom sk-proj-TESTONLY1234567890 boom') } })
+  const { admin, job } = setup({
+    render: async () => {
+      throw new Error('boom sk-proj-TESTONLY1234567890 boom')
+    },
+  })
   const { jobId } = await claim(job, admin)
   const outcome = await job.runPictureWallJob(admin, jobId, 7)
   assert.equal(outcome.status, 'failed')

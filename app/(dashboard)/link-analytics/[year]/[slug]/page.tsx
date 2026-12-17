@@ -1,10 +1,7 @@
 import { redirect } from 'next/navigation'
 import { LinkAnalyticsDetail } from '@/app/(dashboard)/link-analytics/_components/LinkAnalyticsDashboard'
 import { loadLinkAnalytics } from '@/lib/server/linkAnalytics'
-import {
-  LinkAnalyticsAdminError,
-  requireLinkAnalyticsAdmin,
-} from '@/lib/server/linkAnalyticsAdmin'
+import { LinkAnalyticsAdminError, requireLinkAnalyticsAdmin } from '@/lib/server/linkAnalyticsAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type PageProps = {
@@ -31,7 +28,7 @@ export default async function LinkAnalyticsDetailPage({ params }: PageProps) {
   }
 
   const link = analytics.links.find(
-    (candidate) => candidate.definition.year === year && candidate.definition.slug === slug
+    (candidate) => candidate.definition.year === year && candidate.definition.slug === slug,
   )
 
   if (!link) {

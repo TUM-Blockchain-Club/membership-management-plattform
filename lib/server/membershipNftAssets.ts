@@ -43,7 +43,7 @@ const REQUEST_COLUMNS =
 export const loadMembershipNftRecord = async (
   supabase: SupabaseServerClient,
   requestId: string,
-  profile: 'submitted' | 'approved' = 'submitted'
+  profile: 'submitted' | 'approved' = 'submitted',
 ): Promise<MembershipNftRecord> => {
   const { data: request, error: requestError } = await supabase
     .from('nft_requests')
@@ -71,15 +71,20 @@ export const loadMembershipNftRecord = async (
   const sourceImages = [
     { bucket: requestBucket, path: String(request.image_path) },
     ...(approvedBucket && approvedPath ? [{ bucket: approvedBucket, path: approvedPath }] : []),
-  ].filter((item, index, items) => items.findIndex((other) => other.bucket === item.bucket && other.path === item.path) === index)
+  ].filter(
+    (item, index, items) =>
+      items.findIndex((other) => other.bucket === item.bucket && other.path === item.path) === index,
+  )
   const effectiveRequest = {
     ...request,
-    display_name: profile === 'approved' && request.approved_display_name
-      ? String(request.approved_display_name)
-      : String(request.display_name),
-    fun_facts: profile === 'approved'
-      ? (request.approved_fun_facts as string | null) ?? null
-      : (request.fun_facts as string | null) ?? null,
+    display_name:
+      profile === 'approved' && request.approved_display_name
+        ? String(request.approved_display_name)
+        : String(request.display_name),
+    fun_facts:
+      profile === 'approved'
+        ? ((request.approved_fun_facts as string | null) ?? null)
+        : ((request.fun_facts as string | null) ?? null),
     image_path: profile === 'approved' && approvedPath ? approvedPath : String(request.image_path),
     request_image_bucket: profile === 'approved' && approvedBucket ? approvedBucket : requestBucket,
     source_images: sourceImages,
@@ -100,7 +105,7 @@ export const loadMembershipNftRecord = async (
 export const renderAndUploadMembershipAssets = async (
   supabase: SupabaseServerClient,
   record: MembershipNftRecord,
-  assetState: 'active' | 'alumni'
+  assetState: 'active' | 'alumni',
 ) => {
   await requireNftPublicationConsent(supabase, record.request)
   const image = await renderMembershipImage(supabase, record, assetState)
@@ -110,18 +115,14 @@ export const renderAndUploadMembershipAssets = async (
   const metadataPath = `${basePath}/v${version}.json`
   const alumniYear = assetState === 'alumni' ? new Date().getUTCFullYear() : null
 
-  const { error: imageError } = await supabase.storage
-    .from(NFT_PUBLIC_ASSET_BUCKET)
-    .upload(imagePath, image, {
-      cacheControl: '3600',
-      contentType: 'image/png',
-      upsert: true,
-    })
+  const { error: imageError } = await supabase.storage.from(NFT_PUBLIC_ASSET_BUCKET).upload(imagePath, image, {
+    cacheControl: '3600',
+    contentType: 'image/png',
+    upsert: true,
+  })
   if (imageError) throw new Error(imageError.message)
 
-  const { data: imagePublicData } = supabase.storage
-    .from(NFT_PUBLIC_ASSET_BUCKET)
-    .getPublicUrl(imagePath)
+  const { data: imagePublicData } = supabase.storage.from(NFT_PUBLIC_ASSET_BUCKET).getPublicUrl(imagePath)
   const metadata = buildMembershipMetadata({
     name: record.request.display_name,
     imageUrl: imagePublicData.publicUrl,
@@ -140,9 +141,7 @@ export const renderAndUploadMembershipAssets = async (
     })
   if (metadataError) throw new Error(metadataError.message)
 
-  const { data: metadataPublicData } = supabase.storage
-    .from(NFT_PUBLIC_ASSET_BUCKET)
-    .getPublicUrl(metadataPath)
+  const { data: metadataPublicData } = supabase.storage.from(NFT_PUBLIC_ASSET_BUCKET).getPublicUrl(metadataPath)
 
   return {
     imagePath,
@@ -156,7 +155,7 @@ export const renderAndUploadMembershipAssets = async (
 export const renderMembershipImage = async (
   supabase: SupabaseServerClient,
   record: MembershipNftRecord,
-  assetState: 'active' | 'alumni'
+  assetState: 'active' | 'alumni',
 ) => {
   const { data: sourceImage, error: sourceError } = await supabase.storage
     .from(record.request.request_image_bucket)
@@ -166,11 +165,30 @@ export const renderMembershipImage = async (
     throw new Error(sourceError?.message || 'Could not load the member image.')
   }
 
-  return renderMembershipDraft({ name: record.request.display_name, flex: record.request.fun_facts, department: record.member.department, batch: record.member.batch, image: Buffer.from(await sourceImage.arrayBuffer()), assetState })
+  return renderMembershipDraft({
+    name: record.request.display_name,
+    flex: record.request.fun_facts,
+    department: record.member.department,
+    batch: record.member.batch,
+    image: Buffer.from(await sourceImage.arrayBuffer()),
+    assetState,
+  })
 }
 
-export const renderMembershipDraft = async ({ name, flex, department, batch, image, assetState }: {
-  name: string; flex: string | null; department: string | null; batch: string | null; image: Buffer; assetState: 'active' | 'alumni'
+export const renderMembershipDraft = async ({
+  name,
+  flex,
+  department,
+  batch,
+  image,
+  assetState,
+}: {
+  name: string
+  flex: string | null
+  department: string | null
+  batch: string | null
+  image: Buffer
+  assetState: 'active' | 'alumni'
 }) => {
   const alumniYear = assetState === 'alumni' ? new Date().getUTCFullYear() : null
   const membershipPeriod = batch
@@ -190,13 +208,9 @@ export const renderMembershipDraft = async ({ name, flex, department, batch, ima
     membershipPeriod,
     membershipStatus: assetState === 'alumni' ? 'ALUMNI' : 'ACTIVE',
   })
-
 }
 
-export const deleteMembershipPublicAssets = async (
-  supabase: SupabaseServerClient,
-  record: MembershipNftRecord
-) => {
+export const deleteMembershipPublicAssets = async (supabase: SupabaseServerClient, record: MembershipNftRecord) => {
   const basePath = `members/${record.request.member_id}/${record.request.id}`
   const { data: files, error: listError } = await supabase.storage
     .from(NFT_PUBLIC_ASSET_BUCKET)
@@ -206,36 +220,27 @@ export const deleteMembershipPublicAssets = async (
   const paths = (files ?? []).map((file) => `${basePath}/${file.name}`)
   if (paths.length === 0) return
 
-  const { error: removeError } = await supabase.storage
-    .from(NFT_PUBLIC_ASSET_BUCKET)
-    .remove(paths)
+  const { error: removeError } = await supabase.storage.from(NFT_PUBLIC_ASSET_BUCKET).remove(paths)
   if (removeError) throw new Error(removeError.message)
 }
 
 export const deleteSupersededMembershipPublicAssets = async (
   supabase: SupabaseServerClient,
   record: MembershipNftRecord,
-  keepPaths: string[]
+  keepPaths: string[],
 ) => {
   const basePath = `members/${record.request.member_id}/${record.request.id}`
-  const { data: files, error } = await supabase.storage
-    .from(NFT_PUBLIC_ASSET_BUCKET)
-    .list(basePath, { limit: 1000 })
+  const { data: files, error } = await supabase.storage.from(NFT_PUBLIC_ASSET_BUCKET).list(basePath, { limit: 1000 })
   if (error) throw new Error(error.message)
   const keep = new Set(keepPaths)
-  const paths = (files ?? [])
-    .map((file) => `${basePath}/${file.name}`)
-    .filter((path) => !keep.has(path))
+  const paths = (files ?? []).map((file) => `${basePath}/${file.name}`).filter((path) => !keep.has(path))
   if (paths.length > 0) {
     const { error: removeError } = await supabase.storage.from(NFT_PUBLIC_ASSET_BUCKET).remove(paths)
     if (removeError) throw new Error(removeError.message)
   }
 }
 
-export const deleteMembershipSourceImages = async (
-  supabase: SupabaseServerClient,
-  record: MembershipNftRecord
-) => {
+export const deleteMembershipSourceImages = async (supabase: SupabaseServerClient, record: MembershipNftRecord) => {
   for (const source of record.request.source_images) {
     const { error } = await supabase.storage.from(source.bucket).remove([source.path])
     if (error) throw new Error(error.message)
@@ -245,7 +250,7 @@ export const deleteMembershipSourceImages = async (
 export const deleteSupersededMembershipSourceImages = async (
   supabase: SupabaseServerClient,
   record: MembershipNftRecord,
-  keep: { bucket: string; path: string }
+  keep: { bucket: string; path: string },
 ) => {
   for (const source of record.request.source_images) {
     if (source.bucket === keep.bucket && source.path === keep.path) continue

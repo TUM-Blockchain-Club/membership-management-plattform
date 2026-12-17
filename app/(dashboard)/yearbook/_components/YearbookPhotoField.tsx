@@ -62,14 +62,20 @@ export function YearbookPhotoField({
   }, [value.previewUrl])
 
   // Release the last local preview when the field goes away.
-  useEffect(() => () => {
-    if (latestPreview.current) URL.revokeObjectURL(latestPreview.current)
-  }, [])
+  useEffect(
+    () => () => {
+      if (latestPreview.current) URL.revokeObjectURL(latestPreview.current)
+    },
+    [],
+  )
 
   // Release the temporary cropper object URL once replaced, confirmed or dismissed.
-  useEffect(() => () => {
-    if (pendingCrop) URL.revokeObjectURL(pendingCrop.url)
-  }, [pendingCrop])
+  useEffect(
+    () => () => {
+      if (pendingCrop) URL.revokeObjectURL(pendingCrop.url)
+    },
+    [pendingCrop],
+  )
 
   const shownUrl = value.previewUrl ?? (value.removed ? null : currentUrl)
   const shownDimensions = shownUrl && dimensions?.url === shownUrl ? dimensions : null
@@ -199,7 +205,8 @@ export function YearbookPhotoField({
           onDrop={handleDrop}
           className={cn(
             'group relative flex w-full items-center gap-3.5 rounded-xl border border-dashed border-border bg-muted/20 px-4 py-3.5 text-left transition-colors outline-none',
-            interactive && 'cursor-pointer hover:border-primary/60 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring',
+            interactive &&
+              'cursor-pointer hover:border-primary/60 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring',
             dragging && 'border-primary bg-primary/10',
             disabled && 'cursor-default opacity-60',
           )}
@@ -209,7 +216,13 @@ export function YearbookPhotoField({
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-sm font-medium text-foreground">
-              {preparing ? 'Preparing photo…' : dragging ? 'Drop photo to attach' : disabled ? 'No photo attached' : 'Add photo'}
+              {preparing
+                ? 'Preparing photo…'
+                : dragging
+                  ? 'Drop photo to attach'
+                  : disabled
+                    ? 'No photo attached'
+                    : 'Add photo'}
             </span>
             <span className="text-xs text-muted-foreground">
               {disabled

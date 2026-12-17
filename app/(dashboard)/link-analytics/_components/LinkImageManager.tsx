@@ -1,23 +1,14 @@
 'use client'
 
 import NextImage from 'next/image'
-import { useRef,useTransition } from 'react'
-import {
-ImageIcon,UploadIcon
-} from 'lucide-react'
+import { useRef, useTransition } from 'react'
+import { ImageIcon, UploadIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import {
-Card,
-CardContent,
-CardDescription,
-CardHeader,
-CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import type { LinkAnalyticsSummary } from '@/lib/server/linkAnalytics'
-import { getLinkDisplayName,getLinkImageUrl } from './linkAnalyticsUtils'
-
+import { getLinkDisplayName, getLinkImageUrl } from './linkAnalyticsUtils'
 
 export function LinkImageManager({
   link,
@@ -36,13 +27,10 @@ export function LinkImageManager({
       const formData = new FormData()
       formData.append('image', file)
 
-      const response = await fetch(
-        `/api/link-redirects/${link.definition.year}/${link.definition.slug}/image`,
-        {
-          method: 'POST',
-          body: formData,
-        }
-      )
+      const response = await fetch(`/api/link-redirects/${link.definition.year}/${link.definition.slug}/image`, {
+        method: 'POST',
+        body: formData,
+      })
 
       const payload = (await response.json()) as {
         definition?: LinkAnalyticsSummary['definition']
@@ -100,12 +88,7 @@ export function LinkImageManager({
           }}
         />
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => inputRef.current?.click()}
-          disabled={isPending}
-        >
+        <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={isPending}>
           {isPending ? <Spinner data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}
           {link.definition.image_path ? 'Replace Image' : 'Upload Image'}
         </Button>

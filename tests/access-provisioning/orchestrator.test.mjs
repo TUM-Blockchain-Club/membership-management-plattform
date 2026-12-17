@@ -6,11 +6,8 @@ import test, { describe } from 'node:test'
 
 import { REPO_ROOT, loadProvisioningModule } from './contract.helper.mjs'
 
-const {
-  MAX_ACTIONS_PER_RUN,
-  STUCK_RUN_AFTER_MS,
-  createProvisioningOrchestrator,
-} = loadProvisioningModule('orchestrator.ts')
+const { MAX_ACTIONS_PER_RUN, STUCK_RUN_AFTER_MS, createProvisioningOrchestrator } =
+  loadProvisioningModule('orchestrator.ts')
 const { createMemoryRunStore } = loadProvisioningModule('runStore.ts')
 const { computeAccessDiff } = loadProvisioningModule('diff.ts')
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
@@ -75,12 +72,23 @@ function mockPlatform({
     roles,
     ...(isPrivilegedItem ? { isPrivilegedItem } : {}),
     async listAccess() {
-      return state.accounts.map((a) => ({ externalId: a.account, [identityKey === 'email' ? 'email' : 'externalHandle']: a.account, role: a.role, status: 'active' }))
+      return state.accounts.map((a) => ({
+        externalId: a.account,
+        [identityKey === 'email' ? 'email' : 'externalHandle']: a.account,
+        role: a.role,
+        status: 'active',
+      }))
     },
     async dryRunDiff(desired, ctx) {
       assert.equal(ctx.dryRun, true, 'plans read only')
       state.diffs += 1
-      return computeAccessDiff({ adapterId: id, identityKey, desired, actual: await adapter.listAccess(), requiresApproval })
+      return computeAccessDiff({
+        adapterId: id,
+        identityKey,
+        desired,
+        actual: await adapter.listAccess(),
+        requiresApproval,
+      })
     },
     async grantAccess(items, ctx) {
       assert.notEqual(ctx.dryRun, true)
@@ -89,7 +97,10 @@ function mockPlatform({
       for (const item of items) {
         state.writes.push({ kind: item.action, identifier: item.identifier, role: item.desiredRole })
         const forced = await onWrite?.(item, ctx)
-        if (forced) { results.push({ adapterId: id, action: item.action, identifier: item.identifier, ...forced }); continue }
+        if (forced) {
+          results.push({ adapterId: id, action: item.action, identifier: item.identifier, ...forced })
+          continue
+        }
         const existing = state.accounts.find((a) => a.account.toLowerCase() === keyOf(item))
         if (existing) existing.role = item.desiredRole
         else state.accounts.push({ account: item.identifier, role: item.desiredRole })
@@ -104,10 +115,19 @@ function mockPlatform({
       for (const item of items) {
         state.writes.push({ kind: 'revoke', identifier: item.identifier })
         const forced = await onWrite?.(item, ctx)
-        if (forced) { results.push({ adapterId: id, action: item.action, identifier: item.identifier, ...forced }); continue }
+        if (forced) {
+          results.push({ adapterId: id, action: item.action, identifier: item.identifier, ...forced })
+          continue
+        }
         const before = state.accounts.length
         state.accounts = state.accounts.filter((a) => a.account.toLowerCase() !== keyOf(item))
-        results.push({ adapterId: id, action: item.action, identifier: item.identifier, outcome: before === state.accounts.length ? 'skipped' : 'applied', ...(before === state.accounts.length ? { code: 'absent' } : {}) })
+        results.push({
+          adapterId: id,
+          action: item.action,
+          identifier: item.identifier,
+          outcome: before === state.accounts.length ? 'skipped' : 'applied',
+          ...(before === state.accounts.length ? { code: 'absent' } : {}),
+        })
       }
       return results
     },
@@ -120,7 +140,13 @@ function setup({ platforms, members, rules, grants = [], writeTimeoutMs, clock }
   const byId = new Map(platforms.map((p) => [p.adapter.id, p.adapter]))
   const orchestrator = createProvisioningOrchestrator({
     store,
-    adapters: { require: (id) => { const a = byId.get(id); if (!a) throw new Error('unknown'); return a } },
+    adapters: {
+      require: (id) => {
+        const a = byId.get(id)
+        if (!a) throw new Error('unknown')
+        return a
+      },
+    },
     secrets: createInMemorySecretProvider({}),
     loadMembers: async () => members,
     loadState: async () => ({ rules, grants }),
@@ -164,7 +190,11 @@ describe('classification', () => {
     const { orchestrator } = setup({
       platforms: [github, notion, club],
       members,
-      rules: [rule('github', 'default', '*', 'member'), rule('notion', 'default', '*', 'teamspace_member'), rule('mock', 'default', '*', 'member')],
+      rules: [
+        rule('github', 'default', '*', 'member'),
+        rule('notion', 'default', '*', 'teamspace_member'),
+        rule('mock', 'default', '*', 'member'),
+      ],
     })
     const { actions } = await orchestrator.planRun({ platformIds: ['github', 'notion', 'mock'], startedBy: MANAGER })
     const rows = byIdentifier(actions)
@@ -193,9 +223,15 @@ describe('classification', () => {
 
   test('manual platforms become open manual tasks', async () => {
     const manual = mockPlatform({ id: 'manualp', mode: 'manual' })
-    const { orchestrator } = setup({ platforms: [manual], members: [member(1)], rules: [rule('manualp', 'default', '*', 'member')] })
+    const { orchestrator } = setup({
+      platforms: [manual],
+      members: [member(1)],
+      rules: [rule('manualp', 'default', '*', 'member')],
+    })
     const { actions, run } = await orchestrator.planRun({ platformIds: ['manualp'], startedBy: MANAGER })
-    assert.deepEqual(plain(actions.map((a) => [a.classification, a.status, a.classification_reasons[0]])), [['manual', 'open', 'manual_platform']])
+    assert.deepEqual(plain(actions.map((a) => [a.classification, a.status, a.classification_reasons[0]])), [
+      ['manual', 'open', 'manual_platform'],
+    ])
     assert.equal(run.manual_count, 1)
   })
 
@@ -206,20 +242,33 @@ describe('classification', () => {
     const { actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     assert.equal(actions.length, MAX_ACTIONS_PER_RUN + 3)
     assert.equal(actions.filter((a) => a.classification === 'auto').length, MAX_ACTIONS_PER_RUN)
-    assert.ok(actions.slice(MAX_ACTIONS_PER_RUN).every((a) => plain(a.classification_reasons).includes('over_run_limit')))
+    assert.ok(
+      actions.slice(MAX_ACTIONS_PER_RUN).every((a) => plain(a.classification_reasons).includes('over_run_limit')),
+    )
   })
 
   test('a member filter plans only those members', async () => {
     const mock = mockPlatform()
-    const { orchestrator } = setup({ platforms: [mock], members: [member(1), member(2)], rules: [rule('mock', 'default', '*', 'member')] })
+    const { orchestrator } = setup({
+      platforms: [mock],
+      members: [member(1), member(2)],
+      rules: [rule('mock', 'default', '*', 'member')],
+    })
     const { actions } = await orchestrator.planRun({ platformIds: ['mock'], memberIds: [2], startedBy: MANAGER })
-    assert.deepEqual(actions.map((a) => a.member_id), [2])
+    assert.deepEqual(
+      actions.map((a) => a.member_id),
+      [2],
+    )
   })
 
   test('a platform without credentials is reported and creates no run', async () => {
     const mock = mockPlatform()
     mock.adapter.requiredSecrets = [{ name: 'mock.token', description: 'x', required: true }]
-    const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] })
+    const { orchestrator, store } = setup({
+      platforms: [mock],
+      members: [member(1)],
+      rules: [rule('mock', 'default', '*', 'member')],
+    })
     const result = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     assert.equal(result.run, null)
     assert.equal(result.platforms[0].status, 'not_connected')
@@ -230,7 +279,10 @@ describe('classification', () => {
 describe('approval and execution', () => {
   const twoKinds = () => {
     const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
-    return { mock, ...setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] }) }
+    return {
+      mock,
+      ...setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] }),
+    }
   }
 
   test('approve, then execute: only auto and approved changes run, one at a time', async () => {
@@ -268,13 +320,23 @@ describe('approval and execution', () => {
   test('nobody approves privileged access for themselves; another manager can', async () => {
     const mock = mockPlatform()
     const self = member(7, { Department: 'IT & Development', Role: 'Board Member' })
-    const { orchestrator } = setup({ platforms: [mock], members: [self], rules: [rule('mock', 'department', 'IT & Development', 'admin')] })
+    const { orchestrator } = setup({
+      platforms: [mock],
+      members: [self],
+      rules: [rule('mock', 'department', 'IT & Development', 'admin')],
+    })
     const { actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: 7 })
     const [own] = actions
     assert.equal(own.classification, 'approval')
-    await assert.rejects(orchestrator.decideAction(own.id, 'approve', decider(7)), (e) => e.status === 403 && e.code === 'self_approval')
+    await assert.rejects(
+      orchestrator.decideAction(own.id, 'approve', decider(7)),
+      (e) => e.status === 403 && e.code === 'self_approval',
+    )
     // Matching by account too, in case the member id is missing.
-    await assert.rejects(orchestrator.decideAction(own.id, 'approve', decider(99, ['M7@tum-blockchain.com'])), (e) => e.code === 'self_approval')
+    await assert.rejects(
+      orchestrator.decideAction(own.id, 'approve', decider(99, ['M7@tum-blockchain.com'])),
+      (e) => e.code === 'self_approval',
+    )
     const approved = await orchestrator.decideAction(own.id, 'approve', decider(8))
     assert.equal(approved.status, 'approved')
   })
@@ -290,7 +352,10 @@ describe('approval and execution', () => {
     })
     const { actions } = await orchestrator.planRun({ platformIds: ['mock', 'other'], startedBy: 7 })
     const downgrade = actions.find((a) => a.platform_id === 'mock')
-    assert.deepEqual([downgrade.action, downgrade.role, downgrade.previous_role, downgrade.classification], ['update', 'member', 'admin', 'approval'])
+    assert.deepEqual(
+      [downgrade.action, downgrade.role, downgrade.previous_role, downgrade.classification],
+      ['update', 'member', 'admin', 'approval'],
+    )
     assert.equal(orchestrator.isOwnPrivilegedChange(downgrade, decider(7)), false)
     assert.equal((await orchestrator.decideAction(downgrade.id, 'approve', decider(7))).status, 'approved')
     const promotion = actions.find((a) => a.platform_id === 'other')
@@ -329,12 +394,23 @@ describe('approval and execution', () => {
     // Rejecting the remaining pending action does not close the run while approved actions exist,
     // but rejecting every action in a fresh run settles it to finished.
     const second = setup({
-      platforms: [mockPlatform({ accounts: [{ account: 'a@tum-blockchain.com', role: 'member' }, { account: 'b@tum-blockchain.com', role: 'member' }] })],
+      platforms: [
+        mockPlatform({
+          accounts: [
+            { account: 'a@tum-blockchain.com', role: 'member' },
+            { account: 'b@tum-blockchain.com', role: 'member' },
+          ],
+        }),
+      ],
       members: [],
       rules: [],
     })
     const planned = await second.orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
-    const rejected = await second.orchestrator.decideActions(planned.actions.map((a) => a.id), 'reject', decider(MANAGER))
+    const rejected = await second.orchestrator.decideActions(
+      planned.actions.map((a) => a.id),
+      'reject',
+      decider(MANAGER),
+    )
     assert.equal(rejected.decided.length, 2)
     assert.deepEqual(rejected.refused, [])
     assert.equal(second.store.runs[0].status, 'finished')
@@ -380,7 +456,11 @@ describe('approval and execution', () => {
 
   test('a failed write is recorded with a code and never retried', async () => {
     const mock = mockPlatform({ onWrite: () => ({ outcome: 'failed', details: 'HTTP 500 {"secret":"x"}' }) })
-    const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] })
+    const { orchestrator, store } = setup({
+      platforms: [mock],
+      members: [member(1)],
+      rules: [rule('mock', 'default', '*', 'member')],
+    })
     const { run } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     const result = await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     assert.equal(result.failed, 1)
@@ -398,9 +478,15 @@ describe('approval and execution', () => {
     const openSocket = setInterval(() => {}, 1000)
     t.after(() => clearInterval(openSocket))
     const mock = mockPlatform({
-      onWrite: (_item, ctx) => new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(ctx.signal.reason))),
+      onWrite: (_item, ctx) =>
+        new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(ctx.signal.reason))),
     })
-    const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')], writeTimeoutMs: 20 })
+    const { orchestrator, store } = setup({
+      platforms: [mock],
+      members: [member(1)],
+      rules: [rule('mock', 'default', '*', 'member')],
+      writeTimeoutMs: 20,
+    })
     const { run } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     const result = await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     assert.equal(result.failed, 1)
@@ -409,7 +495,11 @@ describe('approval and execution', () => {
 
   test('a platform that asks for a person turns the change into a manual task', async () => {
     const mock = mockPlatform({ onWrite: () => ({ outcome: 'queued_manual', details: 'Plan required' }) })
-    const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] })
+    const { orchestrator, store } = setup({
+      platforms: [mock],
+      members: [member(1)],
+      rules: [rule('mock', 'default', '*', 'member')],
+    })
     const { run } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     const [action] = store.actions
@@ -449,7 +539,11 @@ describe('cancel', () => {
 
   test('executed changes keep their result', async () => {
     const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
-    const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] })
+    const { orchestrator, store } = setup({
+      platforms: [mock],
+      members: [member(1)],
+      rules: [rule('mock', 'default', '*', 'member')],
+    })
     const { run } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     await orchestrator.cancelRun(run.id, { cancelledBy: MANAGER })
@@ -463,12 +557,23 @@ describe('a stuck run', () => {
   async function stoppedMidRun() {
     const clock = { now: new Date('2026-12-15T10:00:00Z') }
     const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
-    const ctx = setup({ platforms: [mock], members: [member(1), member(2)], rules: [rule('mock', 'default', '*', 'member')], clock })
+    const ctx = setup({
+      platforms: [mock],
+      members: [member(1), member(2)],
+      rules: [rule('mock', 'default', '*', 'member')],
+      clock,
+    })
     const { run, actions } = await ctx.orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     const [first, second] = actions.filter((a) => a.status === 'approved')
     Object.assign(ctx.store.runs[0], { status: 'executing', started_at: clock.now.toISOString() })
-    Object.assign(ctx.store.actions.find((a) => a.id === first.id), { status: 'succeeded', executed_at: clock.now.toISOString() })
-    Object.assign(ctx.store.actions.find((a) => a.id === second.id), { status: 'executing' })
+    Object.assign(
+      ctx.store.actions.find((a) => a.id === first.id),
+      { status: 'succeeded', executed_at: clock.now.toISOString() },
+    )
+    Object.assign(
+      ctx.store.actions.find((a) => a.id === second.id),
+      { status: 'executing' },
+    )
     return { ...ctx, clock, run, mock }
   }
 
@@ -476,7 +581,10 @@ describe('a stuck run', () => {
     const { orchestrator, clock, run, store } = await stoppedMidRun()
     clock.now = new Date(clock.now.getTime() + STUCK_RUN_AFTER_MS - MINUTE)
     assert.equal(orchestrator.isStuck(store.runs[0]), false)
-    await assert.rejects(orchestrator.cancelRun(run.id, { cancelledBy: MANAGER }), (e) => e.status === 409 && e.code === 'run_executing')
+    await assert.rejects(
+      orchestrator.cancelRun(run.id, { cancelledBy: MANAGER }),
+      (e) => e.status === 409 && e.code === 'run_executing',
+    )
     assert.equal(store.runs[0].status, 'executing')
   })
 
@@ -490,7 +598,10 @@ describe('a stuck run', () => {
     assert.equal(store.runs[0].failed_count, 1)
     const byStatus = Object.groupBy(plain(store.actions), (a) => a.status)
     assert.equal(byStatus.succeeded.length, 1, 'a finished change keeps its result')
-    assert.deepEqual(byStatus.failed.map((a) => [a.error_code, Boolean(a.executed_at)]), [['interrupted', true]])
+    assert.deepEqual(
+      byStatus.failed.map((a) => [a.error_code, Boolean(a.executed_at)]),
+      [['interrupted', true]],
+    )
     assert.equal(byStatus.cancelled.length, 1, 'the waiting revoke is cancelled')
     assert.equal(byStatus.executing, undefined)
     assert.equal(mock.state.writes.length, 0, 'cancelling never writes to a platform')
@@ -509,14 +620,22 @@ describe('a stuck run', () => {
   test('each execution restarts the clock', async () => {
     const clock = { now: new Date('2026-12-15T10:00:00Z') }
     const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
-    const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')], clock })
+    const { orchestrator, store } = setup({
+      platforms: [mock],
+      members: [member(1)],
+      rules: [rule('mock', 'default', '*', 'member')],
+      clock,
+    })
     const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     clock.now = new Date(clock.now.getTime() + STUCK_RUN_AFTER_MS * 2)
     await orchestrator.decideAction(actions.find((a) => a.action === 'revoke').id, 'approve', decider(MANAGER))
     const write = mock.adapter.revokeAccess
     let seen
-    mock.adapter.revokeAccess = async (items, ctx) => { seen = orchestrator.isStuck(store.runs[0]); return write(items, ctx) }
+    mock.adapter.revokeAccess = async (items, ctx) => {
+      seen = orchestrator.isStuck(store.runs[0])
+      return write(items, ctx)
+    }
     await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     assert.equal(seen, false, 'measured from the second execution, not the first')
   })
@@ -529,25 +648,52 @@ describe('Vercel and Vaultwarden through the orchestrator', () => {
     const record = (a, role) => ({ externalId: a.account, email: a.account, role, status: 'active' })
     const diffFor = (id, adapter) => async (desired) =>
       computeAccessDiff({ adapterId: id, identityKey: 'email', desired, actual: await adapter.listAccess() })
-    const base = (id, roles) => ({ id, displayName: id, mode: 'automated', identityKey: 'email', requiredSecrets: [], capabilities: {}, roles })
+    const base = (id, roles) => ({
+      id,
+      displayName: id,
+      mode: 'automated',
+      identityKey: 'email',
+      requiredSecrets: [],
+      capabilities: {},
+      roles,
+    })
     const applied = (item) => ({ adapterId: 'x', action: item.action, identifier: item.identifier, outcome: 'applied' })
     const vercel = {
       ...base('vercel', [{ id: 'vaultwarden_collection_member', label: 'S', privileged: false }]),
       listAccess: async () => org.filter((a) => a.vercel).map((a) => record(a, 'vaultwarden_collection_member')),
-      grantAccess: async (items) => items.map((item) => {
-        const existing = org.find((a) => a.account === item.identifier)
-        if (existing) existing.vercel = true
-        else org.push({ account: item.identifier, role: 'user', vercel: true })
-        return applied(item)
-      }),
-      revokeAccess: async (items) => items.map((item) => { org.find((a) => a.account === item.identifier).vercel = false; return applied(item) }),
+      grantAccess: async (items) =>
+        items.map((item) => {
+          const existing = org.find((a) => a.account === item.identifier)
+          if (existing) existing.vercel = true
+          else org.push({ account: item.identifier, role: 'user', vercel: true })
+          return applied(item)
+        }),
+      revokeAccess: async (items) =>
+        items.map((item) => {
+          org.find((a) => a.account === item.identifier).vercel = false
+          return applied(item)
+        }),
     }
     vercel.dryRunDiff = diffFor('vercel', vercel)
     const vaultwarden = {
-      ...base('vaultwarden', [{ id: 'user', label: 'U', privileged: false }, { id: 'admin', label: 'A', privileged: true }]),
+      ...base('vaultwarden', [
+        { id: 'user', label: 'U', privileged: false },
+        { id: 'admin', label: 'A', privileged: true },
+      ]),
       listAccess: async () => org.map((a) => record(a, a.role)),
-      grantAccess: async (items) => items.map((item) => { org.push({ account: item.identifier, role: item.desiredRole, vercel: false }); return applied(item) }),
-      revokeAccess: async (items) => items.map((item) => { org.splice(org.findIndex((a) => a.account === item.identifier), 1); return applied(item) }),
+      grantAccess: async (items) =>
+        items.map((item) => {
+          org.push({ account: item.identifier, role: item.desiredRole, vercel: false })
+          return applied(item)
+        }),
+      revokeAccess: async (items) =>
+        items.map((item) => {
+          org.splice(
+            org.findIndex((a) => a.account === item.identifier),
+            1,
+          )
+          return applied(item)
+        }),
     }
     vaultwarden.dryRunDiff = diffFor('vaultwarden', vaultwarden)
     return { org, platforms: [{ adapter: vercel }, { adapter: vaultwarden }] }
@@ -558,7 +704,10 @@ describe('Vercel and Vaultwarden through the orchestrator', () => {
     const { orchestrator, store } = setup({
       platforms,
       members: [member(1), member(2)],
-      rules: [rule('vercel', 'explicit_grant', '*', 'vaultwarden_collection_member'), rule('vaultwarden', 'explicit_grant', '*', 'user')],
+      rules: [
+        rule('vercel', 'explicit_grant', '*', 'vaultwarden_collection_member'),
+        rule('vaultwarden', 'explicit_grant', '*', 'user'),
+      ],
       grants: [grant(1, 'vercel'), grant(2, 'vaultwarden')],
     })
 
@@ -581,14 +730,21 @@ describe('the orchestrator is the only caller of grantAccess and revokeAccess', 
   const sourceFiles = (dir) =>
     readdirSync(dir).flatMap((name) => {
       const full = path.join(dir, name)
-      if (statSync(full).isDirectory()) return ['node_modules', '.next', '.git', 'tests'].includes(name) ? [] : sourceFiles(full)
+      if (statSync(full).isDirectory())
+        return ['node_modules', '.next', '.git', 'tests'].includes(name) ? [] : sourceFiles(full)
       return /\.(ts|tsx|mts|js|mjs)$/.test(name) ? [full] : []
     })
 
   test('no other source file calls them', () => {
     const callers = ['app', 'lib', 'components', 'scripts']
       .map((dir) => path.join(REPO_ROOT, dir))
-      .flatMap((dir) => { try { return sourceFiles(dir) } catch { return [] } })
+      .flatMap((dir) => {
+        try {
+          return sourceFiles(dir)
+        } catch {
+          return []
+        }
+      })
       .filter((file) => /\.(grantAccess|revokeAccess)\s*\(/.test(readFileSync(file, 'utf8')))
       .map((file) => path.relative(REPO_ROOT, file).split(path.sep).join('/'))
       // Adapters call their own helpers and each other (Vercel delegates to Vaultwarden).

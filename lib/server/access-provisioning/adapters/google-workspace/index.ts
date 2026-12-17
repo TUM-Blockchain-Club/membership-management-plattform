@@ -1,44 +1,64 @@
 import 'server-only'
 
-import { withAbortSignal } from "../../abort"
-import { computeAccessDiff,normalizeIdentifier } from "../../diff"
+import { withAbortSignal } from '../../abort'
+import { computeAccessDiff, normalizeIdentifier } from '../../diff'
 import type {
-AdapterRole,
-AccessAdapter,
-AccessDiff,
-AccessDiffItem,
-ActualAccessRecord,AdapterCapabilities,
-AdapterContext,
-AdapterHealthCheckResult,
-DesiredEntitlement,
-ProvisioningResult,
-ProvisioningResultCode,
-SecretRequirement
-} from "../../types"
+  AdapterRole,
+  AccessAdapter,
+  AccessDiff,
+  AccessDiffItem,
+  ActualAccessRecord,
+  AdapterCapabilities,
+  AdapterContext,
+  AdapterHealthCheckResult,
+  DesiredEntitlement,
+  ProvisioningResult,
+  ProvisioningResultCode,
+  SecretRequirement,
+} from '../../types'
 import {
-createGoogleWorkspaceClient,
-DEFAULT_GOOGLE_DIRECTORY_API_BASE_URL,
-DEFAULT_GOOGLE_JWT_TTL_SECONDS,
-DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
-DEFAULT_GOOGLE_WORKSPACE_SCOPES,
-GOOGLE_JWT_BEARER_GRANT_TYPE,
-GOOGLE_WORKSPACE_USER_WRITE_SCOPE,
-GoogleWorkspaceApiError,
-signGoogleServiceAccountJwt,
-} from "./client"
+  createGoogleWorkspaceClient,
+  DEFAULT_GOOGLE_DIRECTORY_API_BASE_URL,
+  DEFAULT_GOOGLE_JWT_TTL_SECONDS,
+  DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
+  DEFAULT_GOOGLE_WORKSPACE_SCOPES,
+  GOOGLE_JWT_BEARER_GRANT_TYPE,
+  GOOGLE_WORKSPACE_USER_WRITE_SCOPE,
+  GoogleWorkspaceApiError,
+  signGoogleServiceAccountJwt,
+} from './client'
 import type {
-GoogleAccessToken,
-GoogleDirectoryGroup,
-GoogleDirectoryGroupMember,
-GoogleDirectoryUser,
-GoogleGroupMemberRole,
-GoogleServiceAccountCredentials,
-GoogleWorkspaceClient,
-GoogleWorkspaceClientOptions,
-GoogleWorkspaceFetchLike,
-SignGoogleServiceAccountJwtInput,
-} from "./client"
-import { ROLE_PRIORITY,ParsedGroupMembershipId,formatGroupMembershipId,parseGroupMembershipId,GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE,GOOGLE_WORKSPACE_SUSPENDED_ROLE,GOOGLE_WORKSPACE_NO_ACCOUNT_ROLE,isSuperAdminRole,isSuspendedRole,isSuspendItem,normalizeGoogleGroupRole,normalizeGoogleMemberStatus,dedupeEmails,expandDesiredEntitlements,expandProtectedIdentifiers,resolveItemMembershipTarget,isAlreadyExistsError,isNotFoundError } from './mapping'
+  GoogleAccessToken,
+  GoogleDirectoryGroup,
+  GoogleDirectoryGroupMember,
+  GoogleDirectoryUser,
+  GoogleGroupMemberRole,
+  GoogleServiceAccountCredentials,
+  GoogleWorkspaceClient,
+  GoogleWorkspaceClientOptions,
+  GoogleWorkspaceFetchLike,
+  SignGoogleServiceAccountJwtInput,
+} from './client'
+import {
+  ROLE_PRIORITY,
+  ParsedGroupMembershipId,
+  formatGroupMembershipId,
+  parseGroupMembershipId,
+  GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE,
+  GOOGLE_WORKSPACE_SUSPENDED_ROLE,
+  GOOGLE_WORKSPACE_NO_ACCOUNT_ROLE,
+  isSuperAdminRole,
+  isSuspendedRole,
+  isSuspendItem,
+  normalizeGoogleGroupRole,
+  normalizeGoogleMemberStatus,
+  dedupeEmails,
+  expandDesiredEntitlements,
+  expandProtectedIdentifiers,
+  resolveItemMembershipTarget,
+  isAlreadyExistsError,
+  isNotFoundError,
+} from './mapping'
 
 export {
   createGoogleWorkspaceClient,
@@ -63,24 +83,23 @@ export type {
   SignGoogleServiceAccountJwtInput,
 }
 
-export const GOOGLE_WORKSPACE_ADAPTER_ID = "google-workspace"
-const GOOGLE_WORKSPACE_DISPLAY_NAME =
-  "Google Workspace (Groups, Shared Drives & Calendars)"
-const GOOGLE_WORKSPACE_DEFAULT_DOMAIN = "tum-blockchain.com"
-export const GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP = "members@tum-blockchain.com"
+export const GOOGLE_WORKSPACE_ADAPTER_ID = 'google-workspace'
+const GOOGLE_WORKSPACE_DISPLAY_NAME = 'Google Workspace (Groups, Shared Drives & Calendars)'
+const GOOGLE_WORKSPACE_DEFAULT_DOMAIN = 'tum-blockchain.com'
+export const GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP = 'members@tum-blockchain.com'
 
 const GOOGLE_WORKSPACE_DEFAULT_DEPARTMENT_GROUPS = [
-  "board@tum-blockchain.com",
-  "it@tum-blockchain.com",
-  "marketing@tum-blockchain.com",
-  "industry@tum-blockchain.com",
-  "legalfinance@tum-blockchain.com",
-  "relations@tum-blockchain.com",
-  "web3talents@tum-blockchain.com",
+  'board@tum-blockchain.com',
+  'it@tum-blockchain.com',
+  'marketing@tum-blockchain.com',
+  'industry@tum-blockchain.com',
+  'legalfinance@tum-blockchain.com',
+  'relations@tum-blockchain.com',
+  'web3talents@tum-blockchain.com',
 ] as const
 
 /** Board-only drives, calendars and mail: membership is privileged even as MEMBER. */
-const GOOGLE_WORKSPACE_PRIVILEGED_GROUPS = ["board@tum-blockchain.com"] as const
+const GOOGLE_WORKSPACE_PRIVILEGED_GROUPS = ['board@tum-blockchain.com'] as const
 
 export const GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS = [
   GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP,
@@ -88,60 +107,56 @@ export const GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS = [
 ] as const
 
 const GOOGLE_WORKSPACE_SECRET_NAMES = {
-  serviceAccountEmail: "google.service_account_email",
-  serviceAccountPrivateKey: "google.service_account_private_key",
-  delegatedAdminEmail: "google.delegated_admin_email",
-  domain: "google.domain",
-  managedGroups: "google.managed_groups",
+  serviceAccountEmail: 'google.service_account_email',
+  serviceAccountPrivateKey: 'google.service_account_private_key',
+  delegatedAdminEmail: 'google.delegated_admin_email',
+  domain: 'google.domain',
+  managedGroups: 'google.managed_groups',
 } as const
 
 const GOOGLE_WORKSPACE_ENV_VARS = {
-  serviceAccountEmail: "GOOGLE_SERVICE_ACCOUNT_EMAIL",
-  serviceAccountPrivateKey: "GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY",
-  delegatedAdminEmail: "GOOGLE_DELEGATED_ADMIN_EMAIL",
-  domain: "GOOGLE_WORKSPACE_DOMAIN",
-  managedGroups: "GOOGLE_MANAGED_GROUPS",
+  serviceAccountEmail: 'GOOGLE_SERVICE_ACCOUNT_EMAIL',
+  serviceAccountPrivateKey: 'GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY',
+  delegatedAdminEmail: 'GOOGLE_DELEGATED_ADMIN_EMAIL',
+  domain: 'GOOGLE_WORKSPACE_DOMAIN',
+  managedGroups: 'GOOGLE_MANAGED_GROUPS',
 } as const
 
-const GOOGLE_WORKSPACE_DEFAULT_PROTECTED_IDENTIFIERS = [
-  "it@tum-blockchain.com",
-] as const
+const GOOGLE_WORKSPACE_DEFAULT_PROTECTED_IDENTIFIERS = ['it@tum-blockchain.com'] as const
 
-const GOOGLE_WORKSPACE_DEFAULT_PROTECTED_ROLES = ["OWNER"] as const
+const GOOGLE_WORKSPACE_DEFAULT_PROTECTED_ROLES = ['OWNER'] as const
 
 const GOOGLE_WORKSPACE_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: GOOGLE_WORKSPACE_SECRET_NAMES.serviceAccountEmail,
     description:
-      "Google Cloud Service Account email with Domain-Wide Delegation enabled for Google Workspace Directory API",
+      'Google Cloud Service Account email with Domain-Wide Delegation enabled for Google Workspace Directory API',
     envVar: GOOGLE_WORKSPACE_ENV_VARS.serviceAccountEmail,
     required: true,
   },
   {
     name: GOOGLE_WORKSPACE_SECRET_NAMES.serviceAccountPrivateKey,
-    description:
-      "PEM-encoded RSA private key for the Google Workspace Service Account",
+    description: 'PEM-encoded RSA private key for the Google Workspace Service Account',
     envVar: GOOGLE_WORKSPACE_ENV_VARS.serviceAccountPrivateKey,
     required: true,
   },
   {
     name: GOOGLE_WORKSPACE_SECRET_NAMES.delegatedAdminEmail,
     description:
-      "Google Workspace Super Admin or delegated admin email to impersonate (JWT sub claim, e.g. it@tum-blockchain.com)",
+      'Google Workspace Super Admin or delegated admin email to impersonate (JWT sub claim, e.g. it@tum-blockchain.com)',
     envVar: GOOGLE_WORKSPACE_ENV_VARS.delegatedAdminEmail,
     required: true,
   },
   {
     name: GOOGLE_WORKSPACE_SECRET_NAMES.domain,
-    description:
-      "Primary Google Workspace domain (optional; defaults to tum-blockchain.com)",
+    description: 'Primary Google Workspace domain (optional; defaults to tum-blockchain.com)',
     envVar: GOOGLE_WORKSPACE_ENV_VARS.domain,
     required: false,
   },
   {
     name: GOOGLE_WORKSPACE_SECRET_NAMES.managedGroups,
     description:
-      "Optional JSON array of Google Group emails to reconcile (defaults to TBC core all-members and department groups)",
+      'Optional JSON array of Google Group emails to reconcile (defaults to TBC core all-members and department groups)',
     envVar: GOOGLE_WORKSPACE_ENV_VARS.managedGroups,
     required: false,
   },
@@ -156,14 +171,14 @@ const GOOGLE_WORKSPACE_CAPABILITIES: AdapterCapabilities = {
 }
 
 const DEFAULT_GROUP_LOCAL_PARTS = [
-  "members",
-  "board",
-  "it",
-  "marketing",
-  "industry",
-  "legalfinance",
-  "relations",
-  "web3talents",
+  'members',
+  'board',
+  'it',
+  'marketing',
+  'industry',
+  'legalfinance',
+  'relations',
+  'web3talents',
 ] as const
 
 export interface GoogleWorkspaceAdapterOptions {
@@ -194,17 +209,18 @@ export interface GoogleWorkspaceAdapterOptions {
 // the first two they join the rule's groups as MEMBER. Making someone super admin is a manual
 // task in Google Admin: the automation never changes admin roles.
 const GOOGLE_WORKSPACE_ROLES: readonly AdapterRole[] = [
-  { id: "MEMBER", label: "Member", privileged: false },
-  { id: GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE, label: "Super admin (granted by hand in Google Admin)", privileged: true },
-  { id: GOOGLE_WORKSPACE_SUSPENDED_ROLE, label: "Suspended account (no groups; suspended after approval)", privileged: false },
+  { id: 'MEMBER', label: 'Member', privileged: false },
+  { id: GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE, label: 'Super admin (granted by hand in Google Admin)', privileged: true },
+  {
+    id: GOOGLE_WORKSPACE_SUSPENDED_ROLE,
+    label: 'Suspended account (no groups; suspended after approval)',
+    privileged: false,
+  },
 ]
 
 function buildDefaultManagedGroupsForDomain(domain: string): string[] {
-  const normalizedDomain =
-    normalizeIdentifier(domain) || GOOGLE_WORKSPACE_DEFAULT_DOMAIN
-  return DEFAULT_GROUP_LOCAL_PARTS.map(
-    (localPart) => `${localPart}@${normalizedDomain}`,
-  )
+  const normalizedDomain = normalizeIdentifier(domain) || GOOGLE_WORKSPACE_DEFAULT_DOMAIN
+  return DEFAULT_GROUP_LOCAL_PARTS.map((localPart) => `${localPart}@${normalizedDomain}`)
 }
 
 export function parseManagedGroupsConfig(raw: string): string[] {
@@ -213,7 +229,7 @@ export function parseManagedGroupsConfig(raw: string): string[] {
     return []
   }
 
-  if (trimmed.startsWith("[")) {
+  if (trimmed.startsWith('[')) {
     let parsed: unknown
     try {
       parsed = JSON.parse(trimmed)
@@ -225,17 +241,13 @@ export function parseManagedGroupsConfig(raw: string): string[] {
       )
     }
     if (!Array.isArray(parsed)) {
-      throw new Error(
-        `${GOOGLE_WORKSPACE_SECRET_NAMES.managedGroups} must be a JSON array of group email addresses.`,
-      )
+      throw new Error(`${GOOGLE_WORKSPACE_SECRET_NAMES.managedGroups} must be a JSON array of group email addresses.`)
     }
-    const emails = parsed.filter(
-      (entry): entry is string => typeof entry === "string",
-    )
+    const emails = parsed.filter((entry): entry is string => typeof entry === 'string')
     return dedupeEmails(emails)
   }
 
-  return dedupeEmails(trimmed.split(","))
+  return dedupeEmails(trimmed.split(','))
 }
 
 function formatErrorDetails(err: unknown): string {
@@ -259,13 +271,7 @@ async function resolveGoogleWorkspaceConfig(
   ctx: AdapterContext,
   options: GoogleWorkspaceAdapterOptions,
 ): Promise<ResolvedGoogleWorkspaceConfig> {
-  const [
-    serviceAccountEmail,
-    privateKey,
-    delegatedAdminEmail,
-    secretDomain,
-    secretManagedGroups,
-  ] = await Promise.all([
+  const [serviceAccountEmail, privateKey, delegatedAdminEmail, secretDomain, secretManagedGroups] = await Promise.all([
     ctx.secrets.requireSecret(
       GOOGLE_WORKSPACE_SECRET_NAMES.serviceAccountEmail,
       GOOGLE_WORKSPACE_ENV_VARS.serviceAccountEmail,
@@ -278,23 +284,13 @@ async function resolveGoogleWorkspaceConfig(
       GOOGLE_WORKSPACE_SECRET_NAMES.delegatedAdminEmail,
       GOOGLE_WORKSPACE_ENV_VARS.delegatedAdminEmail,
     ),
-    ctx.secrets.getSecret(
-      GOOGLE_WORKSPACE_SECRET_NAMES.domain,
-      GOOGLE_WORKSPACE_ENV_VARS.domain,
-    ),
-    ctx.secrets.getSecret(
-      GOOGLE_WORKSPACE_SECRET_NAMES.managedGroups,
-      GOOGLE_WORKSPACE_ENV_VARS.managedGroups,
-    ),
+    ctx.secrets.getSecret(GOOGLE_WORKSPACE_SECRET_NAMES.domain, GOOGLE_WORKSPACE_ENV_VARS.domain),
+    ctx.secrets.getSecret(GOOGLE_WORKSPACE_SECRET_NAMES.managedGroups, GOOGLE_WORKSPACE_ENV_VARS.managedGroups),
   ])
 
-  const domain =
-    normalizeIdentifier(options.domain ?? secretDomain ?? "") ||
-    GOOGLE_WORKSPACE_DEFAULT_DOMAIN
+  const domain = normalizeIdentifier(options.domain ?? secretDomain ?? '') || GOOGLE_WORKSPACE_DEFAULT_DOMAIN
 
-  const allMembersGroupEmail =
-    normalizeIdentifier(options.allMembersGroupEmail ?? "") ||
-    `members@${domain}`
+  const allMembersGroupEmail = normalizeIdentifier(options.allMembersGroupEmail ?? '') || `members@${domain}`
 
   let managedGroups: string[]
   if (options.managedGroups && options.managedGroups.length > 0) {
@@ -321,27 +317,19 @@ async function resolveGoogleWorkspaceConfig(
   }
 }
 
-export function createGoogleWorkspaceAdapter(
-  options: GoogleWorkspaceAdapterOptions = {},
-): AccessAdapter {
+export function createGoogleWorkspaceAdapter(options: GoogleWorkspaceAdapterOptions = {}): AccessAdapter {
   const preserveUserAccounts = options.preserveUserAccounts ?? true
   const baseProtectedIdentifiers =
     options.protectedIdentifiers !== undefined
       ? [...options.protectedIdentifiers]
       : [...GOOGLE_WORKSPACE_DEFAULT_PROTECTED_IDENTIFIERS]
   const protectedRoles =
-    options.protectedRoles !== undefined
-      ? [...options.protectedRoles]
-      : [...GOOGLE_WORKSPACE_DEFAULT_PROTECTED_ROLES]
-  const protectedRoleSet = new Set(
-    protectedRoles.map((role) => role.trim().toUpperCase()),
-  )
+    options.protectedRoles !== undefined ? [...options.protectedRoles] : [...GOOGLE_WORKSPACE_DEFAULT_PROTECTED_ROLES]
+  const protectedRoleSet = new Set(protectedRoles.map((role) => role.trim().toUpperCase()))
   // Re-checked at write time, not only in the diff: the plan may be old, and a
   // removed or demoted owner or break-glass account cannot be restored by the automation.
   const isProtectedTarget = (target: ParsedGroupMembershipId): boolean => {
-    const protectedIds = new Set(
-      expandProtectedIdentifiers(baseProtectedIdentifiers, [target.groupEmail]),
-    )
+    const protectedIds = new Set(expandProtectedIdentifiers(baseProtectedIdentifiers, [target.groupEmail]))
     return (
       protectedIds.has(normalizeIdentifier(target.memberEmail)) ||
       protectedIds.has(formatGroupMembershipId(target.memberEmail, target.groupEmail))
@@ -351,8 +339,7 @@ export function createGoogleWorkspaceAdapter(
     expandProtectedIdentifiers(baseProtectedIdentifiers, []).includes(normalizeIdentifier(email))
   const now = options.now ?? (() => new Date())
 
-  const baseFetch: GoogleWorkspaceFetchLike =
-    options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
+  const baseFetch: GoogleWorkspaceFetchLike = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
   const buildClient = (
     credentials: GoogleServiceAccountCredentials,
     signal?: AbortSignal,
@@ -362,9 +349,10 @@ export function createGoogleWorkspaceAdapter(
       fetchFn: withAbortSignal(baseFetch, signal),
       directoryApiBaseUrl: options.directoryApiBaseUrl,
       tokenUrl: options.tokenUrl,
-      scopes: extraScopes.length > 0
-        ? [...new Set([...(options.scopes ?? DEFAULT_GOOGLE_WORKSPACE_SCOPES), ...extraScopes])]
-        : options.scopes,
+      scopes:
+        extraScopes.length > 0
+          ? [...new Set([...(options.scopes ?? DEFAULT_GOOGLE_WORKSPACE_SCOPES), ...extraScopes])]
+          : options.scopes,
       now: () => now().getTime(),
       jwtTtlSeconds: options.jwtTtlSeconds,
       maxPages: options.maxPages,
@@ -382,10 +370,9 @@ export function createGoogleWorkspaceAdapter(
     const currentRole = item.currentRole?.trim().toUpperCase()
     return (
       isPrivilegedGroupItem(item) ||
-      desiredRole === "OWNER" ||
-      desiredRole === "MANAGER" ||
-      (item.action === "revoke" &&
-        (currentRole === "OWNER" || currentRole === "MANAGER"))
+      desiredRole === 'OWNER' ||
+      desiredRole === 'MANAGER' ||
+      (item.action === 'revoke' && (currentRole === 'OWNER' || currentRole === 'MANAGER'))
     )
   }
 
@@ -402,18 +389,11 @@ export function createGoogleWorkspaceAdapter(
     for (const groupEmail of dedupeEmails([...config.managedGroups, ...extraGroups])) {
       const members = await client.listGroupMembers(groupEmail)
       for (const member of members) {
-        if (
-          typeof member.type === "string" &&
-          member.type.trim() &&
-          member.type.trim().toUpperCase() !== "USER"
-        ) {
+        if (typeof member.type === 'string' && member.type.trim() && member.type.trim().toUpperCase() !== 'USER') {
           continue
         }
 
-        const memberEmail =
-          typeof member.email === "string"
-            ? normalizeIdentifier(member.email)
-            : ""
+        const memberEmail = typeof member.email === 'string' ? normalizeIdentifier(member.email) : ''
         if (!memberEmail) {
           continue
         }
@@ -426,10 +406,7 @@ export function createGoogleWorkspaceAdapter(
 
         const groupRole = normalizeGoogleGroupRole(member.role)
         const status = normalizeGoogleMemberStatus(member.status)
-        const memberId =
-          typeof member.id === "string" && member.id.trim()
-            ? member.id.trim()
-            : memberEmail
+        const memberId = typeof member.id === 'string' && member.id.trim() ? member.id.trim() : memberEmail
 
         records.push({
           externalId: `${groupEmail}:${memberId}`,
@@ -441,16 +418,14 @@ export function createGoogleWorkspaceAdapter(
             groupEmail,
             groupRole,
             memberId,
-            ...(member.status !== undefined
-              ? { memberStatus: member.status }
-              : {}),
+            ...(member.status !== undefined ? { memberStatus: member.status } : {}),
             ...(member.type !== undefined ? { memberType: member.type } : {}),
           },
         })
       }
     }
 
-    ctx.logger?.info("Listed Google Workspace group memberships", {
+    ctx.logger?.info('Listed Google Workspace group memberships', {
       adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
       domain: config.domain,
       managedGroupsCount: config.managedGroups.length,
@@ -469,9 +444,13 @@ export function createGoogleWorkspaceAdapter(
     ctx: AdapterContext,
   ): Promise<ProvisioningResult> => {
     const email = normalizeIdentifier(
-      typeof item.metadata?.memberEmail === "string" ? item.metadata.memberEmail : item.identifier,
+      typeof item.metadata?.memberEmail === 'string' ? item.metadata.memberEmail : item.identifier,
     )
-    const result = (outcome: ProvisioningResult["outcome"], details: string, code?: ProvisioningResultCode): ProvisioningResult => ({
+    const result = (
+      outcome: ProvisioningResult['outcome'],
+      details: string,
+      code?: ProvisioningResultCode,
+    ): ProvisioningResult => ({
       adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
       action: item.action,
       identifier: item.identifier,
@@ -480,41 +459,52 @@ export function createGoogleWorkspaceAdapter(
       details,
     })
     if (!email || parseGroupMembershipId(email)) {
-      return result("failed", `Invalid Google Workspace account "${item.identifier}" to suspend.`)
+      return result('failed', `Invalid Google Workspace account "${item.identifier}" to suspend.`)
     }
     if (email === normalizeIdentifier(config.credentials.delegatedAdminEmail) || isProtectedAccount(email)) {
-      return result("skipped", `Refused: ${email} is a protected Google Workspace account and is never suspended.`, "protected")
+      return result(
+        'skipped',
+        `Refused: ${email} is a protected Google Workspace account and is never suspended.`,
+        'protected',
+      )
     }
     try {
       const client = buildClient(config.credentials, ctx.signal, [GOOGLE_WORKSPACE_USER_WRITE_SCOPE])
       const live = await client.getUser(email)
-      if (!live) return result("skipped", `${email} has no Google Workspace account; none is created.`, "absent")
+      if (!live) return result('skipped', `${email} has no Google Workspace account; none is created.`, 'absent')
       if (live.isAdmin === true || live.isDelegatedAdmin === true) {
-        return result("skipped", `Refused: ${email} is a Google Workspace admin; suspending an admin is manual.`, "protected")
+        return result(
+          'skipped',
+          `Refused: ${email} is a Google Workspace admin; suspending an admin is manual.`,
+          'protected',
+        )
       }
-      if (live.suspended === true) return result("skipped", `${email} is already suspended.`)
+      if (live.suspended === true) return result('skipped', `${email} is already suspended.`)
       await client.suspendUser(email)
-      return result("applied", `Suspended the Google Workspace account ${email}. Its mail, Drive and groups stay; reactivate it in Google Admin if needed.`)
+      return result(
+        'applied',
+        `Suspended the Google Workspace account ${email}. Its mail, Drive and groups stay; reactivate it in Google Admin if needed.`,
+      )
     } catch (err) {
       const message = formatErrorDetails(err)
-      ctx.logger?.error("Failed to suspend Google Workspace account", {
+      ctx.logger?.error('Failed to suspend Google Workspace account', {
         adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
         identifier: item.identifier,
         error: message,
       })
-      return result("failed", message)
+      return result('failed', message)
     }
   }
 
   const adapter: AccessAdapter = {
     id: GOOGLE_WORKSPACE_ADAPTER_ID,
     displayName: GOOGLE_WORKSPACE_DISPLAY_NAME,
-    mode: "automated",
-    identityKey: "email",
+    mode: 'automated',
+    identityKey: 'email',
     requiredSecrets: GOOGLE_WORKSPACE_REQUIRED_SECRETS,
     roles: GOOGLE_WORKSPACE_ROLES,
     isPrivilegedItem: (item) => isPrivilegedGroupItem(item) || isSuperAdminRole(item.desiredRole),
-    ruleMetadataLists: ["groups"],
+    ruleMetadataLists: ['groups'],
     capabilities: GOOGLE_WORKSPACE_CAPABILITIES,
 
     async listResources(ctx, resourceOptions = {}) {
@@ -523,18 +513,19 @@ export function createGoogleWorkspaceAdapter(
       const groups = await client.listGroups(config.domain)
       const resources = []
       for (const group of groups) {
-        const key = typeof group.email === "string" ? normalizeIdentifier(group.email) : ""
+        const key = typeof group.email === 'string' ? normalizeIdentifier(group.email) : ''
         if (!key) continue
-        const count = Number.parseInt(String(group.directMembersCount ?? ""), 10)
+        const count = Number.parseInt(String(group.directMembersCount ?? ''), 10)
         resources.push({
           key,
-          name: typeof group.name === "string" ? group.name : null,
-          description: typeof group.description === "string" && group.description.trim() ? group.description.trim() : null,
+          name: typeof group.name === 'string' ? group.name : null,
+          description:
+            typeof group.description === 'string' && group.description.trim() ? group.description.trim() : null,
           memberCount: Number.isFinite(count) ? count : null,
           ...(resourceOptions.includeMembers
             ? {
                 members: (await client.listGroupMembers(key))
-                  .filter((member) => typeof member.email === "string" && member.email.trim())
+                  .filter((member) => typeof member.email === 'string' && member.email.trim())
                   .map((member) => ({
                     identifier: normalizeIdentifier(member.email as string),
                     role: normalizeGoogleGroupRole(member.role),
@@ -543,7 +534,7 @@ export function createGoogleWorkspaceAdapter(
             : {}),
         })
       }
-      return { kind: "group" as const, resources }
+      return { kind: 'group' as const, resources }
     },
 
     async listAccess(ctx: AdapterContext): Promise<ActualAccessRecord[]> {
@@ -551,10 +542,7 @@ export function createGoogleWorkspaceAdapter(
       return listAccessWithConfig(config, ctx)
     },
 
-    async dryRunDiff(
-      desired: DesiredEntitlement[],
-      ctx: AdapterContext,
-    ): Promise<AccessDiff> {
+    async dryRunDiff(desired: DesiredEntitlement[], ctx: AdapterContext): Promise<AccessDiff> {
       const config = await resolveGoogleWorkspaceConfig(ctx, options)
       // A suspended account joins no group, so its memberships are planned for removal.
       const toSuspend = desired.filter((entry) => isSuspendedRole(entry.targetRole))
@@ -564,7 +552,7 @@ export function createGoogleWorkspaceAdapter(
         preserveUserAccounts,
       )
       const desiredGroups = expandedDesired
-        .map((entry) => (typeof entry.metadata?.groupEmail === "string" ? entry.metadata.groupEmail : ""))
+        .map((entry) => (typeof entry.metadata?.groupEmail === 'string' ? entry.metadata.groupEmail : ''))
         .filter(Boolean)
       const actual = await listAccessWithConfig(config, ctx, desiredGroups)
 
@@ -573,7 +561,8 @@ export function createGoogleWorkspaceAdapter(
       // it is never demoted automatically, and it is not listed as protected.
       const liveRoles = new Map<string, GoogleGroupMemberRole>()
       for (const record of actual) {
-        if (record.email && record.status !== "inactive") liveRoles.set(record.email, normalizeGoogleGroupRole(record.role))
+        if (record.email && record.status !== 'inactive')
+          liveRoles.set(record.email, normalizeGoogleGroupRole(record.role))
       }
       for (const entry of expandedDesired) {
         const live = entry.email ? liveRoles.get(entry.email) : undefined
@@ -584,18 +573,13 @@ export function createGoogleWorkspaceAdapter(
 
       const knownGroups = new Set<string>(config.managedGroups)
       for (const record of actual) {
-        const parsed = record.email
-          ? parseGroupMembershipId(record.email)
-          : null
+        const parsed = record.email ? parseGroupMembershipId(record.email) : null
         if (parsed) {
           knownGroups.add(parsed.groupEmail)
         }
       }
 
-      const expandedProtectedIds = expandProtectedIdentifiers(
-        baseProtectedIdentifiers,
-        [...knownGroups],
-      )
+      const expandedProtectedIds = expandProtectedIdentifiers(baseProtectedIdentifiers, [...knownGroups])
 
       const diff = computeAccessDiff({
         adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
@@ -619,40 +603,44 @@ export function createGoogleWorkspaceAdapter(
       let users: Map<string, GoogleDirectoryUser> | null = new Map()
       try {
         for (const user of await client.listUsers(config.domain)) {
-          if (typeof user.primaryEmail === "string") users.set(normalizeIdentifier(user.primaryEmail), user)
+          if (typeof user.primaryEmail === 'string') users.set(normalizeIdentifier(user.primaryEmail), user)
         }
       } catch (err) {
         users = null
-        ctx.logger?.warn("Could not list Google Workspace users; account tasks may be incomplete", {
+        ctx.logger?.warn('Could not list Google Workspace users; account tasks may be incomplete', {
           adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
           error: formatErrorDetails(err),
         })
       }
       const suspendedInGroups = new Set<string>()
       for (const record of actual) {
-        const parsed = record.status === "inactive" && record.email ? parseGroupMembershipId(record.email) : null
+        const parsed = record.status === 'inactive' && record.email ? parseGroupMembershipId(record.email) : null
         if (parsed) suspendedInGroups.add(parsed.memberEmail)
       }
       const accountTasks = new Map<string, AccessDiffItem>()
       for (const entry of desired) {
         if (isSuspendedRole(entry.targetRole)) continue
-        const email = typeof entry.email === "string" ? normalizeIdentifier(entry.email) : ""
+        const email = typeof entry.email === 'string' ? normalizeIdentifier(entry.email) : ''
         if (!email || parseGroupMembershipId(email) || accountTasks.has(email)) continue
         const user = users?.get(email)
         const suspended = user?.suspended === true || suspendedInGroups.has(email)
         const noAccount = users !== null && !user
         if (!suspended && !noAccount) continue
         accountTasks.set(email, {
-          action: "manual_task",
+          action: 'manual_task',
           memberId: entry.memberId,
           identifier: email,
           currentRole: suspended ? GOOGLE_WORKSPACE_SUSPENDED_ROLE : GOOGLE_WORKSPACE_NO_ACCOUNT_ROLE,
-          desiredRole: "MEMBER",
+          desiredRole: 'MEMBER',
           reason: suspended
             ? `Reactivate ${email} in Google Admin (Users → Reactivate): the rules give it access`
             : `Create ${email} in Google Admin: the rules give it access and it has no account`,
           requiresApproval: true,
-          metadata: { originalAction: "update", memberEmail: email, accountAction: suspended ? "reactivate" : "create" },
+          metadata: {
+            originalAction: 'update',
+            memberEmail: email,
+            accountAction: suspended ? 'reactivate' : 'create',
+          },
         })
       }
       if (accountTasks.size > 0) {
@@ -669,7 +657,7 @@ export function createGoogleWorkspaceAdapter(
       // Suspension is planned for approval, never run automatically. Super admins, the account
       // the automation acts as and protected accounts are never suspended.
       for (const entry of toSuspend) {
-        const email = typeof entry.email === "string" ? normalizeIdentifier(entry.email) : ""
+        const email = typeof entry.email === 'string' ? normalizeIdentifier(entry.email) : ''
         if (!email || parseGroupMembershipId(email)) continue
         const markProtected = () => {
           if (!diff.protectedSkipped.includes(email)) diff.protectedSkipped.push(email)
@@ -689,41 +677,38 @@ export function createGoogleWorkspaceAdapter(
           continue
         }
         diff.toUpdate.push({
-          action: "update",
+          action: 'update',
           memberId: entry.memberId,
           identifier: email,
-          currentRole: "MEMBER",
+          currentRole: 'MEMBER',
           desiredRole: GOOGLE_WORKSPACE_SUSPENDED_ROLE,
           reason: `Suspend the Google Workspace account ${email}`,
           requiresApproval: true,
-          metadata: { accountAction: "suspend", memberEmail: email },
+          metadata: { accountAction: 'suspend', memberEmail: email },
         })
       }
       for (const entry of desired) {
-        const email = typeof entry.email === "string" ? normalizeIdentifier(entry.email) : ""
+        const email = typeof entry.email === 'string' ? normalizeIdentifier(entry.email) : ''
         if (!email || !isSuperAdminRole(entry.targetRole) || parseGroupMembershipId(email)) continue
         const user = await client.getUser(email)
         if (user?.isAdmin === true) continue
         diff.manualTasks.push({
-          action: "manual_task",
+          action: 'manual_task',
           memberId: entry.memberId,
           identifier: email,
           desiredRole: GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE,
-          currentRole: user ? (user.isDelegatedAdmin ? "DELEGATED_ADMIN" : "USER") : undefined,
+          currentRole: user ? (user.isDelegatedAdmin ? 'DELEGATED_ADMIN' : 'USER') : undefined,
           reason: user
             ? `Make ${email} a super admin in Google Admin (Account → Admin roles)`
             : `Create ${email} in Google Admin, then make it a super admin`,
           requiresApproval: true,
-          metadata: { originalAction: "grant", memberEmail: email },
+          metadata: { originalAction: 'grant', memberEmail: email },
         })
       }
       return diff
     },
 
-    async grantAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async grantAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -733,9 +718,8 @@ export function createGoogleWorkspaceAdapter(
           adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details:
-            "Dry-run mode enabled; no Google Workspace group membership changes performed.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no Google Workspace group membership changes performed.',
         }))
       }
 
@@ -754,22 +738,22 @@ export function createGoogleWorkspaceAdapter(
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: `Invalid Google Workspace group membership identifier "${item.identifier}". Expected "<memberEmail>|<groupEmail>".`,
           })
           continue
         }
 
         const role = normalizeGoogleGroupRole(item.desiredRole)
-        const isUpdate = item.action === "update"
+        const isUpdate = item.action === 'update'
 
         if (isUpdate && isProtectedTarget(target)) {
           results.push({
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "skipped",
-            code: "protected",
+            outcome: 'skipped',
+            code: 'protected',
             details: `Refused: ${target.memberEmail} is a protected Google Workspace account; its role is changed by hand.`,
           })
           continue
@@ -784,46 +768,38 @@ export function createGoogleWorkspaceAdapter(
                 adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
                 action: item.action,
                 identifier: item.identifier,
-                outcome: "skipped",
-                code: "absent",
+                outcome: 'skipped',
+                code: 'absent',
                 details: `${target.memberEmail} is not a member of Google Group ${target.groupEmail}, so there is no role to change.`,
               })
               continue
             }
-            if (protectedRoleSet.has((live.role ?? "").trim().toUpperCase())) {
+            if (protectedRoleSet.has((live.role ?? '').trim().toUpperCase())) {
               results.push({
                 adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
                 action: item.action,
                 identifier: item.identifier,
-                outcome: "skipped",
-                code: "protected",
+                outcome: 'skipped',
+                code: 'protected',
                 details: `Refused: ${target.memberEmail} is ${live.role} of ${target.groupEmail}; its role is changed by hand.`,
               })
               continue
             }
-            await client.updateGroupMember(
-              target.groupEmail,
-              target.memberEmail,
-              role,
-            )
+            await client.updateGroupMember(target.groupEmail, target.memberEmail, role)
             results.push({
               adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "applied",
+              outcome: 'applied',
               details: `Updated ${target.memberEmail} role to ${role} in Google Group ${target.groupEmail}.`,
             })
           } else {
-            await client.addGroupMember(
-              target.groupEmail,
-              target.memberEmail,
-              role,
-            )
+            await client.addGroupMember(target.groupEmail, target.memberEmail, role)
             results.push({
               adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "applied",
+              outcome: 'applied',
               details: `Added ${target.memberEmail} (${role}) to Google Group ${target.groupEmail}.`,
             })
           }
@@ -833,14 +809,14 @@ export function createGoogleWorkspaceAdapter(
               adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
+              outcome: 'skipped',
               details: `${target.memberEmail} is already a member of Google Group ${target.groupEmail} (HTTP 409 treated idempotently).`,
             })
             continue
           }
 
           const message = formatErrorDetails(err)
-          ctx.logger?.error("Failed to grant Google Workspace group membership", {
+          ctx.logger?.error('Failed to grant Google Workspace group membership', {
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
             identifier: item.identifier,
             memberEmail: target.memberEmail,
@@ -851,7 +827,7 @@ export function createGoogleWorkspaceAdapter(
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: message,
           })
         }
@@ -860,10 +836,7 @@ export function createGoogleWorkspaceAdapter(
       return results
     },
 
-    async revokeAccess(
-      items: AccessDiffItem[],
-      ctx: AdapterContext,
-    ): Promise<ProvisioningResult[]> {
+    async revokeAccess(items: AccessDiffItem[], ctx: AdapterContext): Promise<ProvisioningResult[]> {
       if (items.length === 0) {
         return []
       }
@@ -873,9 +846,8 @@ export function createGoogleWorkspaceAdapter(
           adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
           action: item.action,
           identifier: item.identifier,
-          outcome: "skipped",
-          details:
-            "Dry-run mode enabled; no Google Workspace group membership revocations performed.",
+          outcome: 'skipped',
+          details: 'Dry-run mode enabled; no Google Workspace group membership revocations performed.',
         }))
       }
 
@@ -890,7 +862,7 @@ export function createGoogleWorkspaceAdapter(
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: `Invalid Google Workspace group membership identifier "${item.identifier}". Expected "<memberEmail>|<groupEmail>".`,
           })
           continue
@@ -909,8 +881,8 @@ export function createGoogleWorkspaceAdapter(
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "skipped",
-            code: "protected",
+            outcome: 'skipped',
+            code: 'protected',
             details: `Refused: ${target.memberEmail} is a protected Google Workspace account.`,
           })
           continue
@@ -923,19 +895,19 @@ export function createGoogleWorkspaceAdapter(
               adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
-              code: "absent",
+              outcome: 'skipped',
+              code: 'absent',
               details: `${target.memberEmail} is not a member of Google Group ${target.groupEmail}.`,
             })
             continue
           }
-          if (protectedRoleSet.has((live.role ?? "").trim().toUpperCase())) {
+          if (protectedRoleSet.has((live.role ?? '').trim().toUpperCase())) {
             results.push({
               adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
-              code: "protected",
+              outcome: 'skipped',
+              code: 'protected',
               details: `Refused: ${target.memberEmail} is ${live.role} of ${target.groupEmail}; removal is manual.`,
             })
             continue
@@ -946,7 +918,7 @@ export function createGoogleWorkspaceAdapter(
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "applied",
+            outcome: 'applied',
             details: preserveAccountForItem
               ? `Removed ${target.memberEmail} from Google Group ${target.groupEmail} (Google Workspace email account preserved).`
               : `Removed ${target.memberEmail} from Google Group ${target.groupEmail} (group-only revocation executed; user account lifecycle not modified).`,
@@ -957,29 +929,26 @@ export function createGoogleWorkspaceAdapter(
               adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
               action: item.action,
               identifier: item.identifier,
-              outcome: "skipped",
-              code: "absent",
+              outcome: 'skipped',
+              code: 'absent',
               details: `${target.memberEmail} is not a member of Google Group ${target.groupEmail} (HTTP 404 treated idempotently).`,
             })
             continue
           }
 
           const message = formatErrorDetails(err)
-          ctx.logger?.error(
-            "Failed to revoke Google Workspace group membership",
-            {
-              adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
-              identifier: item.identifier,
-              memberEmail: target.memberEmail,
-              groupEmail: target.groupEmail,
-              error: message,
-            },
-          )
+          ctx.logger?.error('Failed to revoke Google Workspace group membership', {
+            adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
+            identifier: item.identifier,
+            memberEmail: target.memberEmail,
+            groupEmail: target.groupEmail,
+            error: message,
+          })
           results.push({
             adapterId: GOOGLE_WORKSPACE_ADAPTER_ID,
             action: item.action,
             identifier: item.identifier,
-            outcome: "failed",
+            outcome: 'failed',
             details: message,
           })
         }
@@ -1010,7 +979,6 @@ export function createGoogleWorkspaceAdapter(
   return adapter
 }
 
-export const googleWorkspaceAdapter: AccessAdapter =
-  createGoogleWorkspaceAdapter()
+export const googleWorkspaceAdapter: AccessAdapter = createGoogleWorkspaceAdapter()
 
 export { formatGroupMembershipId, parseGroupMembershipId } from './mapping'

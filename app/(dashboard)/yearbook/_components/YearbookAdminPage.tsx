@@ -71,17 +71,33 @@ function CreateEditionCard({ onCreated }: { onCreated: (edition: YearbookEdition
     <Card className="ring-border">
       <CardHeader>
         <CardTitle>Open a new yearbook</CardTitle>
-        <CardDescription>Members can join and write messages as soon as it is open. Only one yearbook can be open at a time.</CardDescription>
+        <CardDescription>
+          Members can join and write messages as soon as it is open. Only one yearbook can be open at a time.
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 sm:grid-cols-2">
         <Field>
           <FieldLabel htmlFor="yearbook-title">Title</FieldLabel>
-          <Input id="yearbook-title" value={title} maxLength={YEARBOOK_MAX_TITLE_LENGTH} onChange={(event) => setTitle(event.target.value)} disabled={saving} />
+          <Input
+            id="yearbook-title"
+            value={title}
+            maxLength={YEARBOOK_MAX_TITLE_LENGTH}
+            onChange={(event) => setTitle(event.target.value)}
+            disabled={saving}
+          />
         </Field>
         <Field>
           <FieldLabel htmlFor="yearbook-closes">Deadline (optional)</FieldLabel>
-          <DateTimePicker id="yearbook-closes" value={closesAt} onChange={setClosesAt} disabled={saving} placeholder="No deadline" />
-          <FieldDescription>After the deadline nobody can join or edit. You can also close it manually.</FieldDescription>
+          <DateTimePicker
+            id="yearbook-closes"
+            value={closesAt}
+            onChange={setClosesAt}
+            disabled={saving}
+            placeholder="No deadline"
+          />
+          <FieldDescription>
+            After the deadline nobody can join or edit. You can also close it manually.
+          </FieldDescription>
         </Field>
       </CardContent>
       <CardFooter className="justify-end border-border bg-muted/30">
@@ -157,12 +173,16 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {!hasOpenEdition && <CreateEditionCard onCreated={(edition) => router.push(`/yearbook/admin?edition=${edition.id}`)} />}
+      {!hasOpenEdition && (
+        <CreateEditionCard onCreated={(edition) => router.push(`/yearbook/admin?edition=${edition.id}`)} />
+      )}
 
       {!selected ? (
         <Empty className="border border-dashed border-border bg-card/40">
           <EmptyHeader>
-            <EmptyMedia variant="icon"><BookHeartIcon /></EmptyMedia>
+            <EmptyMedia variant="icon">
+              <BookHeartIcon />
+            </EmptyMedia>
             <EmptyTitle>No yearbooks yet</EmptyTitle>
             <EmptyDescription>Open the first yearbook above. Members will see it in the Yearbook tab.</EmptyDescription>
           </EmptyHeader>
@@ -175,7 +195,9 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                 {selected.title}
                 <Badge
                   variant={selected.status === 'open' ? 'outline' : 'secondary'}
-                  className={selected.status === 'open' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400' : undefined}
+                  className={
+                    selected.status === 'open' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400' : undefined
+                  }
                 >
                   {selected.status === 'open' ? 'Open' : 'Closed'}
                 </Badge>
@@ -187,7 +209,9 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
               {data.editions.length > 1 && (
                 <CardAction>
                   <Select value={selected.id} onValueChange={(id) => router.push(`/yearbook/admin?edition=${id}`)}>
-                    <SelectTrigger size="sm" aria-label="Choose yearbook"><SelectValue /></SelectTrigger>
+                    <SelectTrigger size="sm" aria-label="Choose yearbook">
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       {data.editions.map((edition) => (
                         <SelectItem key={edition.id} value={edition.id}>
@@ -211,8 +235,9 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                 <div>
                   <p className="text-sm font-medium">Export for design &amp; print</p>
                   <p className="mt-0.5 text-sm text-muted-foreground">
-                    Includes one page per participant with messages from other participants. ZIP exports group all original-dimension
-                    portraits and message photos into per-member folders; photo links in CSV and JSON stay valid for 7 days.
+                    Includes one page per participant with messages from other participants. ZIP exports group all
+                    original-dimension portraits and message photos into per-member folders; photo links in CSV and JSON
+                    stay valid for 7 days.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -252,7 +277,13 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
               <div className="grid gap-3 sm:grid-cols-[minmax(0,22rem)_auto] sm:items-end">
                 <Field>
                   <FieldLabel htmlFor="yearbook-deadline">Deadline</FieldLabel>
-                  <DateTimePicker id="yearbook-deadline" value={deadline} onChange={setDeadline} disabled={busy} placeholder="No deadline" />
+                  <DateTimePicker
+                    id="yearbook-deadline"
+                    value={deadline}
+                    onChange={setDeadline}
+                    disabled={busy}
+                    placeholder="No deadline"
+                  />
                 </Field>
                 <Button
                   variant="outline"
@@ -276,12 +307,15 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                     <AlertDialogHeader>
                       <AlertDialogTitle>Close {selected.title}?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Members can no longer join, write or edit. Everything stays saved and you can reopen it later if no other yearbook is open.
+                        Members can no longer join, write or edit. Everything stays saved and you can reopen it later if
+                        no other yearbook is open.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => updateEdition({ status: 'closed' }, 'The yearbook is closed.')}>Close yearbook</AlertDialogAction>
+                      <AlertDialogAction onClick={() => updateEdition({ status: 'closed' }, 'The yearbook is closed.')}>
+                        Close yearbook
+                      </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
@@ -306,7 +340,9 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
             </CardHeader>
             <CardContent>
               {data.participants.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">Nobody has joined yet.</p>
+                <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                  Nobody has joined yet.
+                </p>
               ) : (
                 <Table>
                   <TableHeader className="[&_tr]:border-border">
@@ -340,11 +376,21 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
           <Card className="ring-border">
             <CardHeader>
               <CardTitle>Messages</CardTitle>
-              <CardDescription>Review messages before print. Removing one deletes it and its photo permanently.</CardDescription>
+              <CardDescription>
+                Review messages before print. Removing one deletes it and its photo permanently.
+              </CardDescription>
               <CardAction>
                 <InputGroup>
-                  <InputGroupAddon><SearchIcon /></InputGroupAddon>
-                  <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search messages" aria-label="Search messages" />
+                  <InputGroupAddon>
+                    <SearchIcon />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search messages"
+                    aria-label="Search messages"
+                  />
                 </InputGroup>
               </CardAction>
             </CardHeader>
@@ -359,7 +405,9 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                     <TableRow className="border-border">
                       <TableHead>From → To</TableHead>
                       <TableHead>Message</TableHead>
-                      <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
+                      <TableHead className="w-10">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -368,18 +416,30 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                         <TableCell className="align-top">
                           <p className="font-medium">{entry.authorName}</p>
                           <p className="text-xs text-muted-foreground">→ {entry.subjectName}</p>
-                          {!entry.isPrintable && <Badge variant="outline" className="mt-1 text-muted-foreground">Not printed</Badge>}
+                          {!entry.isPrintable && (
+                            <Badge variant="outline" className="mt-1 text-muted-foreground">
+                              Not printed
+                            </Badge>
+                          )}
                         </TableCell>
                         <TableCell className="max-w-md whitespace-normal align-top">
                           <p className="line-clamp-3 text-sm">{entry.body}</p>
                           {entry.hasPhoto && (
-                            <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground"><ImageIcon className="size-3" />With photo</span>
+                            <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                              <ImageIcon className="size-3" />
+                              With photo
+                            </span>
                           )}
                         </TableCell>
                         <TableCell className="align-top">
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={`Remove message from ${entry.authorName} to ${entry.subjectName}`}>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                disabled={busy}
+                                aria-label={`Remove message from ${entry.authorName} to ${entry.subjectName}`}
+                              >
                                 <Trash2Icon />
                               </Button>
                             </AlertDialogTrigger>
@@ -387,12 +447,15 @@ export function YearbookAdminPage({ data }: { data: YearbookAdminData }) {
                               <AlertDialogHeader>
                                 <AlertDialogTitle>Remove this message?</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  The message from {entry.authorName} to {entry.subjectName} and its photo are deleted permanently. This can&apos;t be undone.
+                                  The message from {entry.authorName} to {entry.subjectName} and its photo are deleted
+                                  permanently. This can&apos;t be undone.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction variant="destructive" onClick={() => deleteEntry(entry.id)}>Remove</AlertDialogAction>
+                                <AlertDialogAction variant="destructive" onClick={() => deleteEntry(entry.id)}>
+                                  Remove
+                                </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>

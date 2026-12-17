@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server"
-import { NftRequestAdminError, requireNftRequestAdmin } from "@/lib/server/nftRequestAdmin"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { NextResponse } from 'next/server'
+import { NftRequestAdminError, requireNftRequestAdmin } from '@/lib/server/nftRequestAdmin'
+import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export async function GET(request: Request) {
   try {
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
 
-    const message = error instanceof Error ? error.message : "Could not determine NFT admin access."
+    const message = error instanceof Error ? error.message : 'Could not determine NFT admin access.'
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

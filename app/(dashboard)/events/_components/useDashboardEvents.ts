@@ -13,11 +13,7 @@ import type { EventEditorDraft } from './EventEditorDialog'
 
 type SetDashboardMessage = (message: DashboardMessage | null) => void
 
-export function useDashboardEvents(
-  member: DashboardMember | null,
-  setMessage: SetDashboardMessage,
-  enabled = false
-) {
+export function useDashboardEvents(member: DashboardMember | null, setMessage: SetDashboardMessage, enabled = false) {
   const resource = useDashboardResource<DashboardEvent>('events', enabled && Boolean(member))
   const events = resource.data ?? []
   const setEvents = resource.setData
@@ -38,223 +34,249 @@ export function useDashboardEvents(
   const [savingEvent, setSavingEvent] = useState(false)
   const [uploadingEventImage, setUploadingEventImage] = useState(false)
 
-  const loadEvents = useCallback(async (memberId?: number) => {
-    const { data: eventsData, error: eventsError } = await eventService.getUpcomingEvents(memberId)
-    if (eventsError || !eventsData) return
-    setEvents(eventsData)
-  }, [setEvents])
+  const loadEvents = useCallback(
+    async (memberId?: number) => {
+      const { data: eventsData, error: eventsError } = await eventService.getUpcomingEvents(memberId)
+      if (eventsError || !eventsData) return
+      setEvents(eventsData)
+    },
+    [setEvents],
+  )
 
-  const handleEventRegistration = useCallback(async (eventId: string | number, isCurrentlyRegistered: boolean) => {
-    if (!member) return
+  const handleEventRegistration = useCallback(
+    async (eventId: string | number, isCurrentlyRegistered: boolean) => {
+      if (!member) return
 
-    try {
-      if (isCurrentlyRegistered) {
-        const { error } = await supabase
-          .from('event_registrations')
-          .delete()
-          .eq('event_id', eventId)
-          .eq('member_id', member.id)
+      try {
+        if (isCurrentlyRegistered) {
+          const { error } = await supabase
+            .from('event_registrations')
+            .delete()
+            .eq('event_id', eventId)
+            .eq('member_id', member.id)
 
-        if (error) throw error
-      } else {
-        const { error } = await supabase
-          .from('event_registrations')
-          .insert({
+          if (error) throw error
+        } else {
+          const { error } = await supabase.from('event_registrations').insert({
             event_id: eventId,
             member_id: member.id,
           })
 
-        if (error) throw error
+          if (error) throw error
+        }
+
+        await loadEvents(member.id)
+      } catch {
+        setMessage({ type: 'error', text: 'Failed to update event registration. Please try again.' })
+      }
+    },
+    [loadEvents, member, setMessage],
+  )
+
+  const handleViewParticipants = useCallback(
+    async (eventId: string | number, title: string) => {
+      setParticipantsLoading(true)
+      setModalEventTitle(title)
+
+      const { data: participantsData, error } = await eventService.getEventParticipants(eventId)
+      if (error) {
+        setMessage({ type: 'error', text: 'Could not load event participants.' })
+        setParticipants([])
+      } else {
+        setParticipants(participantsData || [])
       }
 
-      await loadEvents(member.id)
-    } catch {
-      setMessage({ type: 'error', text: 'Failed to update event registration. Please try again.' })
-    }
-  }, [loadEvents, member, setMessage])
-
-  const handleViewParticipants = useCallback(async (eventId: string | number, title: string) => {
-    setParticipantsLoading(true)
-    setModalEventTitle(title)
-
-    const { data: participantsData, error } = await eventService.getEventParticipants(eventId)
-    if (error) {
-      setMessage({ type: 'error', text: 'Could not load event participants.' })
-      setParticipants([])
-    } else {
-      setParticipants(participantsData || [])
-    }
-
-    setParticipantsLoading(false)
-    setShowParticipantsModal(true)
-  }, [setMessage])
+      setParticipantsLoading(false)
+      setShowParticipantsModal(true)
+    },
+    [setMessage],
+  )
 
   /**
    * Toggle the current member's interest for an external event.
    * Uses the API route so the client receives the authoritative interest count
    * after the database write.
    */
-  const handleToggleInterest = useCallback(async (eventId: string | number) => {
-    if (!member) return
+  const handleToggleInterest = useCallback(
+    async (eventId: string | number) => {
+      if (!member) return
 
-    try {
-      const response = await fetch(`/api/events/${eventId}/interest`, {
-        method: 'POST',
-      })
-      const payload = await response.json()
+      try {
+        const response = await fetch(`/api/events/${eventId}/interest`, {
+          method: 'POST',
+        })
+        const payload = await response.json()
 
-      if (!response.ok) {
-        throw new Error(payload?.error || 'Could not update interest.')
+        if (!response.ok) {
+          throw new Error(payload?.error || 'Could not update interest.')
+        }
+
+        const isInterested = Boolean(payload?.is_interested)
+        const interestCount = typeof payload?.interest_count === 'number' ? payload.interest_count : 0
+
+        setEvents((current) =>
+          current.map((event) =>
+            event.id === eventId ? { ...event, is_interested: isInterested, interest_count: interestCount } : event,
+          ),
+        )
+      } catch {
+        setMessage({ type: 'error', text: 'Failed to update interest. Please try again.' })
       }
-
-      const isInterested = Boolean(payload?.is_interested)
-      const interestCount = typeof payload?.interest_count === 'number' ? payload.interest_count : 0
-
-      setEvents((current) =>
-        current.map((event) => event.id === eventId
-          ? { ...event, is_interested: isInterested, interest_count: interestCount }
-          : event)
-      )
-    } catch {
-      setMessage({ type: 'error', text: 'Failed to update interest. Please try again.' })
-    }
-  }, [member, setMessage, setEvents])
+    },
+    [member, setMessage, setEvents],
+  )
 
   /**
    * Load and display the list of members interested in an external event.
    */
-  const handleViewInterestedMembers = useCallback(async (eventId: string | number, title: string) => {
-    setInterestedMembersLoading(true)
-    setInterestedModalTitle(title)
+  const handleViewInterestedMembers = useCallback(
+    async (eventId: string | number, title: string) => {
+      setInterestedMembersLoading(true)
+      setInterestedModalTitle(title)
 
-    const { data, error } = await eventService.getEventInterestedMembers(eventId)
-    if (error) {
-      setMessage({ type: 'error', text: 'Could not load interested members.' })
-      setInterestedMembers([])
-    } else {
-      setInterestedMembers(data || [])
-    }
-
-    setInterestedMembersLoading(false)
-    setShowInterestedModal(true)
-  }, [setMessage])
-
-  const handleUpdateExternalEvent = useCallback(async (eventId: string | number, draft: EventEditorDraft) => {
-    setSavingEvent(true)
-    setMessage(null)
-
-    try {
-      const response = await fetch(`/api/events/${eventId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: draft.title,
-          start_date: draft.start_date,
-          end_date: draft.end_date,
-          event_types: draft.event_types,
-          priority: draft.priority === 'none' ? null : draft.priority,
-          external_status: draft.external_status === 'none' ? null : draft.external_status,
-          city: draft.city,
-          formats: draft.formats,
-          event_link_url: draft.event_link_url,
-          tally_url: draft.tally_url,
-          whatsapp_url: draft.whatsapp_url,
-        }),
-      })
-
-      const payload = await response.json()
-      if (!response.ok) {
-        throw new Error(payload?.error || 'Could not update the event.')
+      const { data, error } = await eventService.getEventInterestedMembers(eventId)
+      if (error) {
+        setMessage({ type: 'error', text: 'Could not load interested members.' })
+        setInterestedMembers([])
+      } else {
+        setInterestedMembers(data || [])
       }
 
-      const updatedEvent = payload as DashboardEvent
-      setEvents((current) => current.map((event) => event.id === updatedEvent.id ? updatedEvent : event))
-      setMessage({ type: 'success', text: 'Event updated successfully.' })
-      setTimeout(() => setMessage(null), 3000)
-      return updatedEvent
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not update the event.'
-      setMessage({ type: 'error', text: message })
-      return null
-    } finally {
-      setSavingEvent(false)
-    }
-  }, [setMessage, setEvents])
+      setInterestedMembersLoading(false)
+      setShowInterestedModal(true)
+    },
+    [setMessage],
+  )
 
-  const handleCreateExternalEvent = useCallback(async (draft: EventEditorDraft) => {
-    setSavingEvent(true)
-    setMessage(null)
+  const handleUpdateExternalEvent = useCallback(
+    async (eventId: string | number, draft: EventEditorDraft) => {
+      setSavingEvent(true)
+      setMessage(null)
 
-    try {
-      const response = await fetch('/api/events', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: draft.title,
-          start_date: draft.start_date,
-          end_date: draft.end_date,
-          event_types: draft.event_types,
-          priority: draft.priority === 'none' ? null : draft.priority,
-          external_status: draft.external_status === 'none' ? null : draft.external_status,
-          city: draft.city,
-          formats: draft.formats,
-          event_link_url: draft.event_link_url,
-          tally_url: draft.tally_url,
-          whatsapp_url: draft.whatsapp_url,
-        }),
-      })
+      try {
+        const response = await fetch(`/api/events/${eventId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: draft.title,
+            start_date: draft.start_date,
+            end_date: draft.end_date,
+            event_types: draft.event_types,
+            priority: draft.priority === 'none' ? null : draft.priority,
+            external_status: draft.external_status === 'none' ? null : draft.external_status,
+            city: draft.city,
+            formats: draft.formats,
+            event_link_url: draft.event_link_url,
+            tally_url: draft.tally_url,
+            whatsapp_url: draft.whatsapp_url,
+          }),
+        })
 
-      const payload = await response.json()
-      if (!response.ok) {
-        throw new Error(payload?.error || 'Could not create the event.')
+        const payload = await response.json()
+        if (!response.ok) {
+          throw new Error(payload?.error || 'Could not update the event.')
+        }
+
+        const updatedEvent = payload as DashboardEvent
+        setEvents((current) => current.map((event) => (event.id === updatedEvent.id ? updatedEvent : event)))
+        setMessage({ type: 'success', text: 'Event updated successfully.' })
+        setTimeout(() => setMessage(null), 3000)
+        return updatedEvent
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not update the event.'
+        setMessage({ type: 'error', text: message })
+        return null
+      } finally {
+        setSavingEvent(false)
       }
+    },
+    [setMessage, setEvents],
+  )
 
-      const createdEvent = payload as DashboardEvent
-      setEvents((current) => [...current, createdEvent].sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()))
-      setMessage({ type: 'success', text: 'Event created successfully.' })
-      setTimeout(() => setMessage(null), 3000)
-      return createdEvent
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not create the event.'
-      setMessage({ type: 'error', text: message })
-      return null
-    } finally {
-      setSavingEvent(false)
-    }
-  }, [setMessage, setEvents])
+  const handleCreateExternalEvent = useCallback(
+    async (draft: EventEditorDraft) => {
+      setSavingEvent(true)
+      setMessage(null)
 
-  const handleUploadExternalEventImage = useCallback(async (eventId: string | number, file: File) => {
-    setUploadingEventImage(true)
-    setMessage(null)
+      try {
+        const response = await fetch('/api/events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: draft.title,
+            start_date: draft.start_date,
+            end_date: draft.end_date,
+            event_types: draft.event_types,
+            priority: draft.priority === 'none' ? null : draft.priority,
+            external_status: draft.external_status === 'none' ? null : draft.external_status,
+            city: draft.city,
+            formats: draft.formats,
+            event_link_url: draft.event_link_url,
+            tally_url: draft.tally_url,
+            whatsapp_url: draft.whatsapp_url,
+          }),
+        })
 
-    try {
-      const formData = new FormData()
-      formData.append('image', file)
+        const payload = await response.json()
+        if (!response.ok) {
+          throw new Error(payload?.error || 'Could not create the event.')
+        }
 
-      const response = await fetch(`/api/events/${eventId}/image`, {
-        method: 'POST',
-        body: formData,
-      })
-
-      const payload = await response.json()
-      if (!response.ok) {
-        throw new Error(payload?.error || 'Could not upload the event image.')
+        const createdEvent = payload as DashboardEvent
+        setEvents((current) =>
+          [...current, createdEvent].sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()),
+        )
+        setMessage({ type: 'success', text: 'Event created successfully.' })
+        setTimeout(() => setMessage(null), 3000)
+        return createdEvent
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not create the event.'
+        setMessage({ type: 'error', text: message })
+        return null
+      } finally {
+        setSavingEvent(false)
       }
+    },
+    [setMessage, setEvents],
+  )
 
-      const imageUrl = typeof payload?.image_url === 'string' ? payload.image_url : null
-      if (imageUrl) {
-        setEvents((current) => current.map((event) => event.id === eventId ? { ...event, image_url: imageUrl } : event))
+  const handleUploadExternalEventImage = useCallback(
+    async (eventId: string | number, file: File) => {
+      setUploadingEventImage(true)
+      setMessage(null)
+
+      try {
+        const formData = new FormData()
+        formData.append('image', file)
+
+        const response = await fetch(`/api/events/${eventId}/image`, {
+          method: 'POST',
+          body: formData,
+        })
+
+        const payload = await response.json()
+        if (!response.ok) {
+          throw new Error(payload?.error || 'Could not upload the event image.')
+        }
+
+        const imageUrl = typeof payload?.image_url === 'string' ? payload.image_url : null
+        if (imageUrl) {
+          setEvents((current) =>
+            current.map((event) => (event.id === eventId ? { ...event, image_url: imageUrl } : event)),
+          )
+        }
+
+        return imageUrl
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not upload the event image.'
+        setMessage({ type: 'error', text: message })
+        return null
+      } finally {
+        setUploadingEventImage(false)
       }
-
-      return imageUrl
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not upload the event image.'
-      setMessage({ type: 'error', text: message })
-      return null
-    } finally {
-      setUploadingEventImage(false)
-    }
-  }, [setMessage, setEvents])
+    },
+    [setMessage, setEvents],
+  )
 
   return {
     eventsLoading: resource.loading,

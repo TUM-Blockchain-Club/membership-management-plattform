@@ -45,7 +45,9 @@ export function WebVitalsReporter() {
 
     // Queue until the deferred Plausible script has loaded (its documented snippet).
     window.plausible ??= Object.assign(
-      (...args: unknown[]) => { (window.plausible!.q ??= []).push(args) },
+      (...args: unknown[]) => {
+        ;(window.plausible!.q ??= []).push(args)
+      },
       { q: [] as unknown[] },
     ) as PlausibleFn
     window.plausible('Web Vitals', {

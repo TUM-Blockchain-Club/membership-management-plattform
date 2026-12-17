@@ -100,8 +100,7 @@ const munichHourFormatter = new Intl.DateTimeFormat('en-US', {
   hourCycle: 'h23',
 })
 
-const emptyWeekdays = () =>
-  WEEKDAYS.map((label, index) => ({ key: String(index), label, count: 0 }))
+const emptyWeekdays = () => WEEKDAYS.map((label, index) => ({ key: String(index), label, count: 0 }))
 
 const emptyHours = () =>
   Array.from({ length: 24 }, (_, hour) => ({
@@ -161,10 +160,7 @@ const createDailyBuckets = (windowDays: number) => {
   return buckets
 }
 
-export async function loadLinkAnalytics(
-  dataClient: SupabaseDataClient,
-  windowDays = 60
-): Promise<LinkAnalyticsData> {
+export async function loadLinkAnalytics(dataClient: SupabaseDataClient, windowDays = 60): Promise<LinkAnalyticsData> {
   const since = new Date()
   since.setUTCDate(since.getUTCDate() - windowDays)
   since.setUTCMinutes(0, 0, 0)
@@ -173,23 +169,22 @@ export async function loadLinkAnalytics(
   last7Days.setUTCDate(last7Days.getUTCDate() - 7)
   last7Days.setUTCMinutes(0, 0, 0)
 
-  const [{ data: definitionRows, error: definitionError }, { data: clickRows, error: clickError }] =
-    await Promise.all([
-      dataClient
-        .from('link_redirect_definitions')
-        .select(
-          'year, slug, label, display_label, target_url, origin, campaign, variant, active, redirect_source, hardcoded_target_url, hardcoded_synced_at, image_path, image_url, deployment_region, deployment_location, deployment_notes, deployed_at, updated_at'
-        )
-        .order('origin', { ascending: true })
-        .order('slug', { ascending: true }),
-      dataClient
-        .from('link_redirect_clicks')
-        .select(
-          'year, slug, status, target_url, origin, campaign, variant, referrer_domain, device_type, browser_family, country, clicked_at_hour'
-        )
-        .eq('status', 'redirected')
-        .gte('clicked_at_hour', since.toISOString()),
-    ])
+  const [{ data: definitionRows, error: definitionError }, { data: clickRows, error: clickError }] = await Promise.all([
+    dataClient
+      .from('link_redirect_definitions')
+      .select(
+        'year, slug, label, display_label, target_url, origin, campaign, variant, active, redirect_source, hardcoded_target_url, hardcoded_synced_at, image_path, image_url, deployment_region, deployment_location, deployment_notes, deployed_at, updated_at',
+      )
+      .order('origin', { ascending: true })
+      .order('slug', { ascending: true }),
+    dataClient
+      .from('link_redirect_clicks')
+      .select(
+        'year, slug, status, target_url, origin, campaign, variant, referrer_domain, device_type, browser_family, country, clicked_at_hour',
+      )
+      .eq('status', 'redirected')
+      .gte('clicked_at_hour', since.toISOString()),
+  ])
 
   if (definitionError) {
     throw definitionError

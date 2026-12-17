@@ -36,9 +36,7 @@ const normalizeMember = (row: Record<string, unknown> | null): AttendanceMember 
   }
 }
 
-export const requireAttendanceMember = async (
-  supabase: SupabaseServerClient
-): Promise<AttendanceMember> => {
+export const requireAttendanceMember = async (supabase: SupabaseServerClient): Promise<AttendanceMember> => {
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -67,9 +65,7 @@ export const requireAttendanceMember = async (
 
 export const isBoardMember = (member: AttendanceMember) => member.role === 'Board Member'
 
-export const requireBoardMember = async (
-  supabase: SupabaseServerClient
-): Promise<AttendanceMember> => {
+export const requireBoardMember = async (supabase: SupabaseServerClient): Promise<AttendanceMember> => {
   const member = await requireAttendanceMember(supabase)
   if (!isBoardMember(member)) {
     throw new AttendanceAuthError('Only board members can perform this action.', 403)

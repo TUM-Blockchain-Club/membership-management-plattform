@@ -2,34 +2,40 @@
 
 import { PlayIcon } from 'lucide-react'
 import {
-AlertDialog,
-AlertDialogAction,
-AlertDialogCancel,
-AlertDialogContent,
-AlertDialogDescription,
-AlertDialogFooter,
-AlertDialogHeader,
-AlertDialogTitle,
-AlertDialogTrigger,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from '@/components/ui/table'
-import {
-RUN_STATUS_LABELS,
-RUN_TRIGGER_LABELS,type ProvisioningRun
-} from '@/lib/accessProvisioningRuns'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { RUN_STATUS_LABELS, RUN_TRIGGER_LABELS, type ProvisioningRun } from '@/lib/accessProvisioningRuns'
 import { formatCheckTime } from '../loadAccessData'
 import { platformName } from './ChangeDisplay'
 import { NothingHere } from './ChangeLists'
 
-
-function CancelRunButton({ run, disabled, cancel }: { run: ProvisioningRun; disabled: boolean; cancel: (run: ProvisioningRun) => void }) {
+function CancelRunButton({
+  run,
+  disabled,
+  cancel,
+}: {
+  run: ProvisioningRun
+  disabled: boolean
+  cancel: (run: ProvisioningRun) => void
+}) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="xs" disabled={disabled}>Cancel<span className="sr-only"> run</span></Button>
+        <Button variant="outline" size="xs" disabled={disabled}>
+          Cancel<span className="sr-only"> run</span>
+        </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -42,21 +48,30 @@ function CancelRunButton({ run, disabled, cancel }: { run: ProvisioningRun; disa
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep it</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => cancel(run)}>Cancel run</AlertDialogAction>
+          <AlertDialogAction variant="destructive" onClick={() => cancel(run)}>
+            Cancel run
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   )
 }
 
-export function RecentRuns({ runs, pendingRuns, runsWithPendingActions, cancel, execute }: {
+export function RecentRuns({
+  runs,
+  pendingRuns,
+  runsWithPendingActions,
+  cancel,
+  execute,
+}: {
   runs: ProvisioningRun[]
   pendingRuns: ReadonlySet<string>
   runsWithPendingActions: ReadonlySet<string>
   cancel: (run: ProvisioningRun) => void
   execute: (run: ProvisioningRun) => void
 }) {
-  if (runs.length === 0) return <NothingHere title="No runs yet" description="Plan changes on a platform card to start one." />
+  if (runs.length === 0)
+    return <NothingHere title="No runs yet" description="Plan changes on a platform card to start one." />
   return (
     <Table className="min-w-[40rem]" containerClassName="rounded-md border">
       <TableHeader>
@@ -67,7 +82,9 @@ export function RecentRuns({ runs, pendingRuns, runsWithPendingActions, cancel, 
           <TableHead scope="col">Status</TableHead>
           <TableHead scope="col">Changes</TableHead>
           <TableHead scope="col">Results</TableHead>
-          <TableHead scope="col"><span className="sr-only">Run or cancel</span></TableHead>
+          <TableHead scope="col">
+            <span className="sr-only">Run or cancel</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -81,7 +98,9 @@ export function RecentRuns({ runs, pendingRuns, runsWithPendingActions, cancel, 
               <TableCell className="whitespace-normal">{run.platform_ids.map(platformName).join(', ')}</TableCell>
               <TableCell>
                 <div className="flex flex-col items-start gap-1">
-                  <Badge variant={run.status === 'planned' ? 'default' : 'secondary'}>{RUN_STATUS_LABELS[run.status]}</Badge>
+                  <Badge variant={run.status === 'planned' ? 'default' : 'secondary'}>
+                    {RUN_STATUS_LABELS[run.status]}
+                  </Badge>
                   {run.stuck && <span className="text-xs text-muted-foreground">Stopped responding</span>}
                 </div>
               </TableCell>
@@ -101,10 +120,13 @@ export function RecentRuns({ runs, pendingRuns, runsWithPendingActions, cancel, 
                       title="Runs the approved changes in this run."
                       onClick={() => execute(run)}
                     >
-                      {isPending ? <Spinner data-icon="inline-start" /> : <PlayIcon aria-hidden />}Run<span className="sr-only"> approved changes</span>
+                      {isPending ? <Spinner data-icon="inline-start" /> : <PlayIcon aria-hidden />}Run
+                      <span className="sr-only"> approved changes</span>
                     </Button>
                   )}
-                  {(run.status === 'planned' || run.stuck) && <CancelRunButton run={run} disabled={isPending} cancel={cancel} />}
+                  {(run.status === 'planned' || run.stuck) && (
+                    <CancelRunButton run={run} disabled={isPending} cancel={cancel} />
+                  )}
                 </div>
               </TableCell>
             </TableRow>

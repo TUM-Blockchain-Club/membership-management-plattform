@@ -19,23 +19,46 @@ const client = {
 }
 const provisioning = {
   canManageAccessProvisioning: (member) => member?.leader === true,
-  getAccessVaultAdminClient: () => { vaultTouched = true; return session.noVault ? null : {} },
+  getAccessVaultAdminClient: () => {
+    vaultTouched = true
+    return session.noVault ? null : {}
+  },
   createSupabaseVaultSecretProvider: (options) => {
     assert.equal(options.allowEnvFallback, false)
     return {}
   },
-  loadAccessProvisioningState: async () => { if (stateError) throw new Error('relation details'); return { rules: [], grants: [] } },
+  loadAccessProvisioningState: async () => {
+    if (stateError) throw new Error('relation details')
+    return { rules: [], grants: [] }
+  },
   defaultAdapterRegistry: { require: (id) => ({ id }) },
 }
 const guard = load('lib/server/accessOverview.ts', {
   'server-only': {},
-  '@/lib/server/requestMember': { getRequestMember: async () => ({ user: session.user, member: session.member ?? null, isDevBypass: session.bypass === true, supabase: client, dataClient: client }) },
+  '@/lib/server/requestMember': {
+    getRequestMember: async () => ({
+      user: session.user,
+      member: session.member ?? null,
+      isDevBypass: session.bypass === true,
+      supabase: client,
+      dataClient: client,
+    }),
+  },
   '@/lib/server/access-provisioning': provisioning,
   '@/lib/server/access-provisioning/desired': {
     loadDesiredAccessState: (...args) => provisioning.loadAccessProvisioningState(...args),
     platformsAffectedByRules: (id) => (id === 'vercel' ? ['vercel', 'vaultwarden'] : [id]),
   },
-  '@/lib/server/access-provisioning/overview': { checkPlatformAccess: async ({ adapter }) => { checks.push(adapter.id); return checkResult }, checkPlatformConnection: async ({ adapter }) => { checks.push(adapter.id); return adapter.mode === 'manual' ? 'manual' : 'connected' } },
+  '@/lib/server/access-provisioning/overview': {
+    checkPlatformAccess: async ({ adapter }) => {
+      checks.push(adapter.id)
+      return checkResult
+    },
+    checkPlatformConnection: async ({ adapter }) => {
+      checks.push(adapter.id)
+      return adapter.mode === 'manual' ? 'manual' : 'connected'
+    },
+  },
   '@/lib/accessOverview': platforms,
 })
 const route = load('app/api/access-overview/[platform]/route.ts', {
@@ -48,11 +71,17 @@ const connections = load('app/api/access-overview/connections/route.ts', {
   '@/lib/server/accessOverview': guard,
 })
 const get = (platform = 'notion', query = '') =>
-  route.GET(new Request(`http://localhost/api/access-overview/${platform}${query}`), { params: Promise.resolve({ platform }) })
-const getConnections = (query = '') => connections.GET(new Request(`http://localhost/api/access-overview/connections${query}`))
+  route.GET(new Request(`http://localhost/api/access-overview/${platform}${query}`), {
+    params: Promise.resolve({ platform }),
+  })
+const getConnections = (query = '') =>
+  connections.GET(new Request(`http://localhost/api/access-overview/connections${query}`))
 
 test.beforeEach(() => {
-  session = { user: { id: 'u' }, allowed: true }; vaultTouched = false; checks = []; stateError = false
+  session = { user: { id: 'u' }, allowed: true }
+  vaultTouched = false
+  checks = []
+  stateError = false
   checkResult = { status: 'checked' }
   guard.invalidateAccessChecks()
 })
@@ -78,7 +107,8 @@ test('checks exactly the requested platform and is never cached', async () => {
 })
 
 test('only the supported platforms can be checked', async () => {
-  for (const platform of ['tally', 'mailgun', 'manual-task', '__proto__']) assert.equal((await get(platform)).status, 404)
+  for (const platform of ['tally', 'mailgun', 'manual-task', '__proto__'])
+    assert.equal((await get(platform)).status, 404)
   assert.equal(vaultTouched, false)
 })
 
@@ -104,7 +134,10 @@ test('does not expose database error details', async () => {
 })
 
 test('the route offers no way to change access', () => {
-  assert.deepEqual(['POST', 'PUT', 'PATCH', 'DELETE'].filter((method) => method in route), [])
+  assert.deepEqual(
+    ['POST', 'PUT', 'PATCH', 'DELETE'].filter((method) => method in route),
+    [],
+  )
 })
 
 test('connection status has the same guard and covers every platform', async () => {
@@ -115,9 +148,15 @@ test('connection status has the same guard and covers every platform', async () 
   const response = await getConnections()
   assert.match(response.headers.get('cache-control'), /no-store/)
   const body = await response.json()
-  assert.deepEqual(Object.keys(body.statuses), [...platforms.PLATFORMS].map((platform) => platform.id))
+  assert.deepEqual(
+    Object.keys(body.statuses),
+    [...platforms.PLATFORMS].map((platform) => platform.id),
+  )
   assert.ok(body.checkedAt)
-  assert.deepEqual(Object.keys(connections).filter((key) => /^(POST|PUT|PATCH|DELETE)$/.test(key)), [])
+  assert.deepEqual(
+    Object.keys(connections).filter((key) => /^(POST|PUT|PATCH|DELETE)$/.test(key)),
+    [],
+  )
 })
 
 test('reuses a completed check for a short time, but always checks permission first', async () => {

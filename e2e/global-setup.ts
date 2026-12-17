@@ -54,14 +54,7 @@ export default async function globalSetup(config: FullConfig) {
   if (!baseURL) throw new Error('Production E2E requires a base URL.')
   productionE2EOrigin(baseURL)
 
-  if (
-    !supabaseUrl ||
-    !supabaseAnonKey ||
-    !memberEmail ||
-    !memberPassword ||
-    !adminEmail ||
-    !adminPassword
-  ) {
+  if (!supabaseUrl || !supabaseAnonKey || !memberEmail || !memberPassword || !adminEmail || !adminPassword) {
     throw new Error('Production E2E requires the documented E2E URL, Supabase, member, and admin secrets.')
   }
 

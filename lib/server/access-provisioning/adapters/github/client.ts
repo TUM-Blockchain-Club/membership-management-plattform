@@ -1,11 +1,8 @@
 import 'server-only'
 
-import { createSign } from "node:crypto"
+import { createSign } from 'node:crypto'
 
-export type GitHubFetchLike = (
-  input: string,
-  init?: RequestInit,
-) => Promise<Response>
+export type GitHubFetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 export interface GitHubAppCredentials {
   appId: string
@@ -62,12 +59,7 @@ export interface GitHubMembershipResponse {
   }
 }
 
-export type GitHubRepoPermission =
-  | "pull"
-  | "triage"
-  | "push"
-  | "maintain"
-  | "admin"
+export type GitHubRepoPermission = 'pull' | 'triage' | 'push' | 'maintain' | 'admin'
 
 export interface GitHubInstallationToken {
   token: string
@@ -77,7 +69,7 @@ export interface GitHubInstallationToken {
 export interface GitHubClient {
   getInstallationToken(): Promise<GitHubInstallationToken>
   getOrg(): Promise<GitHubOrg>
-  listOrgMembers(role?: "all" | "admin" | "member"): Promise<GitHubMember[]>
+  listOrgMembers(role?: 'all' | 'admin' | 'member'): Promise<GitHubMember[]>
   listOrgInvitations(): Promise<GitHubInvitation[]>
   listTeamMembers(teamSlug: string): Promise<GitHubMember[]>
   /** Every team of the organization. */
@@ -85,32 +77,21 @@ export interface GitHubClient {
   listOutsideCollaborators(): Promise<GitHubMember[]>
   /** The live membership, or null when the user is neither a member nor invited (HTTP 404). */
   getOrgMembership(username: string): Promise<GitHubMembershipResponse | null>
-  setOrgMembership(
-    username: string,
-    role: "member" | "admin",
-  ): Promise<GitHubMembershipResponse>
-  setTeamMembership(
-    teamSlug: string,
-    username: string,
-    role?: "member" | "maintainer",
-  ): Promise<void>
-  addRepoCollaborator(
-    repo: string,
-    username: string,
-    permission?: GitHubRepoPermission,
-  ): Promise<void>
+  setOrgMembership(username: string, role: 'member' | 'admin'): Promise<GitHubMembershipResponse>
+  setTeamMembership(teamSlug: string, username: string, role?: 'member' | 'maintainer'): Promise<void>
+  addRepoCollaborator(repo: string, username: string, permission?: GitHubRepoPermission): Promise<void>
   removeRepoCollaborator(repo: string, username: string): Promise<void>
   removeOrgMembership(username: string): Promise<void>
   cancelOrgInvitation(invitationId: string | number): Promise<void>
 }
 
-const DEFAULT_GITHUB_API_BASE_URL = "https://api.github.com"
-const DEFAULT_GITHUB_API_VERSION = "2022-11-28"
+const DEFAULT_GITHUB_API_BASE_URL = 'https://api.github.com'
+const DEFAULT_GITHUB_API_VERSION = '2022-11-28'
 const DEFAULT_GITHUB_JWT_TTL_SECONDS = 540
 const DEFAULT_MAX_PAGES = 100
 const TOKEN_REFRESH_BUFFER_MS = 60_000
 const DEFAULT_TOKEN_LIFETIME_MS = 55 * 60_000
-const USER_AGENT = "tbc-membership-access-provisioning"
+const USER_AGENT = 'tbc-membership-access-provisioning'
 
 export class GitHubApiError extends Error {
   readonly status: number
@@ -130,7 +111,7 @@ export class GitHubApiError extends Error {
     },
   ) {
     super(message)
-    this.name = "GitHubApiError"
+    this.name = 'GitHubApiError'
     this.status = details.status
     this.retryAfterSeconds = details.retryAfterSeconds
     this.rateLimitRemaining = details.rateLimitRemaining
@@ -141,7 +122,7 @@ export class GitHubApiError extends Error {
 }
 
 export function normalizePrivateKeyPem(privateKey: string): string {
-  return privateKey.replace(/\\n/g, "\n").trim()
+  return privateKey.replace(/\\n/g, '\n').trim()
 }
 
 export function signGitHubAppJwt(
@@ -152,32 +133,26 @@ export function signGitHubAppJwt(
 ): string {
   const trimmedAppId = appId.trim()
   if (!trimmedAppId) {
-    throw new Error("GitHub App ID is required to sign an App JWT.")
+    throw new Error('GitHub App ID is required to sign an App JWT.')
   }
 
   const normalizedKey = normalizePrivateKeyPem(privateKey)
   if (!normalizedKey) {
-    throw new Error("GitHub App private key is required to sign an App JWT.")
+    throw new Error('GitHub App private key is required to sign an App JWT.')
   }
 
   const nowSeconds = Math.floor(nowMs / 1000)
   const iat = nowSeconds - 60
   const exp = iat + ttlSeconds
 
-  const encodedHeader = Buffer.from(
-    JSON.stringify({ alg: "RS256", typ: "JWT" }),
-    "utf8",
-  ).toString("base64url")
-  const encodedPayload = Buffer.from(
-    JSON.stringify({ iat, exp, iss: trimmedAppId }),
-    "utf8",
-  ).toString("base64url")
+  const encodedHeader = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' }), 'utf8').toString('base64url')
+  const encodedPayload = Buffer.from(JSON.stringify({ iat, exp, iss: trimmedAppId }), 'utf8').toString('base64url')
 
   const signingInput = `${encodedHeader}.${encodedPayload}`
-  const signer = createSign("RSA-SHA256")
+  const signer = createSign('RSA-SHA256')
   signer.update(signingInput)
   signer.end()
-  const signature = signer.sign(normalizedKey, "base64url")
+  const signature = signer.sign(normalizedKey, 'base64url')
 
   return `${signingInput}.${signature}`
 }
@@ -186,10 +161,10 @@ export function parseNextLink(linkHeader: string | null): string | null {
   if (!linkHeader) {
     return null
   }
-  const segments = linkHeader.split(",")
+  const segments = linkHeader.split(',')
   for (const segment of segments) {
     const match = segment.match(/<([^>]+)>\s*;\s*rel="([^"]+)"/)
-    if (match && match[2] === "next" && match[1]) {
+    if (match && match[2] === 'next' && match[1]) {
       return match[1]
     }
   }
@@ -208,7 +183,7 @@ async function readResponseTextSafe(response: Response): Promise<string> {
   try {
     return await response.text()
   } catch {
-    return ""
+    return ''
   }
 }
 
@@ -218,7 +193,7 @@ function extractErrorMessage(bodyText: string, fallback: string): string {
   }
   try {
     const parsed = JSON.parse(bodyText) as { message?: unknown }
-    if (typeof parsed.message === "string" && parsed.message.trim()) {
+    if (typeof parsed.message === 'string' && parsed.message.trim()) {
       return parsed.message.trim()
     }
   } catch {
@@ -227,31 +202,17 @@ function extractErrorMessage(bodyText: string, fallback: string): string {
   return bodyText.slice(0, 300)
 }
 
-function buildGitHubApiError(
-  method: string,
-  url: string,
-  response: Response,
-  bodyText: string,
-): GitHubApiError {
-  const retryAfterSeconds = parseOptionalInt(
-    response.headers.get("retry-after"),
-  )
-  const rateLimitRemaining = parseOptionalInt(
-    response.headers.get("x-ratelimit-remaining"),
-  )
-  const rateLimitReset = parseOptionalInt(
-    response.headers.get("x-ratelimit-reset"),
-  )
-  const apiMessage = extractErrorMessage(
-    bodyText,
-    response.statusText || `HTTP ${response.status}`,
-  )
+function buildGitHubApiError(method: string, url: string, response: Response, bodyText: string): GitHubApiError {
+  const retryAfterSeconds = parseOptionalInt(response.headers.get('retry-after'))
+  const rateLimitRemaining = parseOptionalInt(response.headers.get('x-ratelimit-remaining'))
+  const rateLimitReset = parseOptionalInt(response.headers.get('x-ratelimit-reset'))
+  const apiMessage = extractErrorMessage(bodyText, response.statusText || `HTTP ${response.status}`)
   const rateLimitNote =
     response.status === 429 || rateLimitRemaining === 0
       ? retryAfterSeconds !== undefined
         ? ` (rate limited; retry after ${retryAfterSeconds}s)`
-        : " (rate limited)"
-      : ""
+        : ' (rate limited)'
+      : ''
 
   return new GitHubApiError(
     `GitHub API ${method} ${url} failed with HTTP ${response.status}: ${apiMessage}${rateLimitNote}`,
@@ -265,48 +226,31 @@ function buildGitHubApiError(
   )
 }
 
-export function createGitHubClient(
-  credentials: GitHubAppCredentials,
-  options: GitHubClientOptions = {},
-): GitHubClient {
-  const fetchFn: GitHubFetchLike =
-    options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
-  const apiBaseUrl = (options.apiBaseUrl ?? DEFAULT_GITHUB_API_BASE_URL).replace(
-    /\/+$/,
-    "",
-  )
+export function createGitHubClient(credentials: GitHubAppCredentials, options: GitHubClientOptions = {}): GitHubClient {
+  const fetchFn: GitHubFetchLike = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init))
+  const apiBaseUrl = (options.apiBaseUrl ?? DEFAULT_GITHUB_API_BASE_URL).replace(/\/+$/, '')
   const apiVersion = options.apiVersion ?? DEFAULT_GITHUB_API_VERSION
   const now = options.now ?? (() => Date.now())
-  const jwtTtlSeconds =
-    options.jwtTtlSeconds ?? DEFAULT_GITHUB_JWT_TTL_SECONDS
+  const jwtTtlSeconds = options.jwtTtlSeconds ?? DEFAULT_GITHUB_JWT_TTL_SECONDS
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES
 
   const encodedOrg = encodeURIComponent(credentials.org.trim())
-  const encodedInstallationId = encodeURIComponent(
-    credentials.installationId.trim(),
-  )
+  const encodedInstallationId = encodeURIComponent(credentials.installationId.trim())
 
-  let cachedToken: { token: string; expiresAt: string; expiresAtMs: number } | null =
-    null
+  let cachedToken: { token: string; expiresAt: string; expiresAtMs: number } | null = null
   let inflightTokenPromise: Promise<GitHubInstallationToken> | null = null
 
-  const buildHeaders = (
-    bearerToken: string,
-    hasBody: boolean,
-  ): Record<string, string> => ({
+  const buildHeaders = (bearerToken: string, hasBody: boolean): Record<string, string> => ({
     Authorization: `Bearer ${bearerToken}`,
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": apiVersion,
-    "User-Agent": USER_AGENT,
-    ...(hasBody ? { "Content-Type": "application/json" } : {}),
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': apiVersion,
+    'User-Agent': USER_AGENT,
+    ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
   })
 
   const getInstallationToken = async (): Promise<GitHubInstallationToken> => {
     const currentMs = now()
-    if (
-      cachedToken &&
-      cachedToken.expiresAtMs - TOKEN_REFRESH_BUFFER_MS > currentMs
-    ) {
+    if (cachedToken && cachedToken.expiresAtMs - TOKEN_REFRESH_BUFFER_MS > currentMs) {
       return {
         token: cachedToken.token,
         expiresAt: cachedToken.expiresAt,
@@ -318,21 +262,16 @@ export function createGitHubClient(
     }
 
     inflightTokenPromise = (async () => {
-      const jwt = signGitHubAppJwt(
-        credentials.appId,
-        credentials.privateKey,
-        now(),
-        jwtTtlSeconds,
-      )
+      const jwt = signGitHubAppJwt(credentials.appId, credentials.privateKey, now(), jwtTtlSeconds)
       const url = `${apiBaseUrl}/app/installations/${encodedInstallationId}/access_tokens`
       const response = await fetchFn(url, {
-        method: "POST",
+        method: 'POST',
         headers: buildHeaders(jwt, false),
       })
 
       if (!response.ok) {
         const bodyText = await readResponseTextSafe(response)
-        throw buildGitHubApiError("POST", url, response, bodyText)
+        throw buildGitHubApiError('POST', url, response, bodyText)
       }
 
       const data = (await response.json()) as {
@@ -340,21 +279,14 @@ export function createGitHubClient(
         expires_at?: unknown
       }
 
-      if (typeof data.token !== "string" || !data.token.trim()) {
-        throw new Error(
-          "GitHub installation access token response did not include a valid token.",
-        )
+      if (typeof data.token !== 'string' || !data.token.trim()) {
+        throw new Error('GitHub installation access token response did not include a valid token.')
       }
 
-      const parsedExpiry =
-        typeof data.expires_at === "string"
-          ? Date.parse(data.expires_at)
-          : Number.NaN
-      const expiresAtMs = Number.isFinite(parsedExpiry)
-        ? parsedExpiry
-        : now() + DEFAULT_TOKEN_LIFETIME_MS
+      const parsedExpiry = typeof data.expires_at === 'string' ? Date.parse(data.expires_at) : Number.NaN
+      const expiresAtMs = Number.isFinite(parsedExpiry) ? parsedExpiry : now() + DEFAULT_TOKEN_LIFETIME_MS
       const expiresAt =
-        typeof data.expires_at === "string" && data.expires_at.trim()
+        typeof data.expires_at === 'string' && data.expires_at.trim()
           ? data.expires_at
           : new Date(expiresAtMs).toISOString()
 
@@ -377,11 +309,7 @@ export function createGitHubClient(
     }
   }
 
-  const requestWithInstallationToken = async (
-    method: string,
-    url: string,
-    body?: unknown,
-  ): Promise<Response> => {
+  const requestWithInstallationToken = async (method: string, url: string, body?: unknown): Promise<Response> => {
     const { token } = await getInstallationToken()
     const hasBody = body !== undefined
     const response = await fetchFn(url, {
@@ -405,19 +333,17 @@ export function createGitHubClient(
 
     while (nextUrl) {
       if (pageCount >= maxPages) {
-        throw new Error(
-          `GitHub pagination exceeded maximum page limit (${maxPages}) for ${initialUrl}`,
-        )
+        throw new Error(`GitHub pagination exceeded maximum page limit (${maxPages}) for ${initialUrl}`)
       }
       pageCount += 1
 
-      const response = await requestWithInstallationToken("GET", nextUrl)
+      const response = await requestWithInstallationToken('GET', nextUrl)
       const payload = (await response.json()) as unknown
       if (Array.isArray(payload)) {
         results.push(...(payload as T[]))
       }
 
-      const nextLink = parseNextLink(response.headers.get("link"))
+      const nextLink = parseNextLink(response.headers.get('link'))
       if (nextLink && nextLink !== nextUrl) {
         nextUrl = nextLink
       } else {
@@ -433,14 +359,12 @@ export function createGitHubClient(
 
     async getOrg(): Promise<GitHubOrg> {
       const url = `${apiBaseUrl}/orgs/${encodedOrg}`
-      const response = await requestWithInstallationToken("GET", url)
+      const response = await requestWithInstallationToken('GET', url)
       return (await response.json()) as GitHubOrg
     },
 
-    async listOrgMembers(
-      role?: "all" | "admin" | "member",
-    ): Promise<GitHubMember[]> {
-      const query = role ? `?role=${encodeURIComponent(role)}&per_page=100` : "?per_page=100"
+    async listOrgMembers(role?: 'all' | 'admin' | 'member'): Promise<GitHubMember[]> {
+      const query = role ? `?role=${encodeURIComponent(role)}&per_page=100` : '?per_page=100'
       const url = `${apiBaseUrl}/orgs/${encodedOrg}/members${query}`
       return fetchPaginated<GitHubMember>(url)
     },
@@ -464,12 +388,10 @@ export function createGitHubClient(
       return fetchPaginated<GitHubMember>(url)
     },
 
-    async getOrgMembership(
-      username: string,
-    ): Promise<GitHubMembershipResponse | null> {
+    async getOrgMembership(username: string): Promise<GitHubMembershipResponse | null> {
       const url = `${apiBaseUrl}/orgs/${encodedOrg}/memberships/${encodeURIComponent(username)}`
       try {
-        const response = await requestWithInstallationToken("GET", url)
+        const response = await requestWithInstallationToken('GET', url)
         return (await response.json()) as GitHubMembershipResponse
       } catch (err) {
         if (err instanceof GitHubApiError && err.status === 404) return null
@@ -477,49 +399,43 @@ export function createGitHubClient(
       }
     },
 
-    async setOrgMembership(
-      username: string,
-      role: "member" | "admin",
-    ): Promise<GitHubMembershipResponse> {
+    async setOrgMembership(username: string, role: 'member' | 'admin'): Promise<GitHubMembershipResponse> {
       const url = `${apiBaseUrl}/orgs/${encodedOrg}/memberships/${encodeURIComponent(username)}`
-      const response = await requestWithInstallationToken("PUT", url, { role })
+      const response = await requestWithInstallationToken('PUT', url, { role })
       return (await response.json()) as GitHubMembershipResponse
     },
 
     async setTeamMembership(
       teamSlug: string,
       username: string,
-      role: "member" | "maintainer" = "member",
+      role: 'member' | 'maintainer' = 'member',
     ): Promise<void> {
       const url = `${apiBaseUrl}/orgs/${encodedOrg}/teams/${encodeURIComponent(teamSlug)}/memberships/${encodeURIComponent(username)}`
-      await requestWithInstallationToken("PUT", url, { role })
+      await requestWithInstallationToken('PUT', url, { role })
     },
 
     async addRepoCollaborator(
       repo: string,
       username: string,
-      permission: GitHubRepoPermission = "push",
+      permission: GitHubRepoPermission = 'push',
     ): Promise<void> {
       const url = `${apiBaseUrl}/repos/${encodedOrg}/${encodeURIComponent(repo)}/collaborators/${encodeURIComponent(username)}`
-      await requestWithInstallationToken("PUT", url, { permission })
+      await requestWithInstallationToken('PUT', url, { permission })
     },
 
-    async removeRepoCollaborator(
-      repo: string,
-      username: string,
-    ): Promise<void> {
+    async removeRepoCollaborator(repo: string, username: string): Promise<void> {
       const url = `${apiBaseUrl}/repos/${encodedOrg}/${encodeURIComponent(repo)}/collaborators/${encodeURIComponent(username)}`
-      await requestWithInstallationToken("DELETE", url)
+      await requestWithInstallationToken('DELETE', url)
     },
 
     async removeOrgMembership(username: string): Promise<void> {
       const url = `${apiBaseUrl}/orgs/${encodedOrg}/memberships/${encodeURIComponent(username)}`
-      await requestWithInstallationToken("DELETE", url)
+      await requestWithInstallationToken('DELETE', url)
     },
 
     async cancelOrgInvitation(invitationId: string | number): Promise<void> {
       const url = `${apiBaseUrl}/orgs/${encodedOrg}/invitations/${encodeURIComponent(String(invitationId))}`
-      await requestWithInstallationToken("DELETE", url)
+      await requestWithInstallationToken('DELETE', url)
     },
   }
 }

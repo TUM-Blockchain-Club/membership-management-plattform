@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server'
-import {
-  LinkAnalyticsAdminError,
-  requireLinkAnalyticsAdmin,
-} from '@/lib/server/linkAnalyticsAdmin'
+import { LinkAnalyticsAdminError, requireLinkAnalyticsAdmin } from '@/lib/server/linkAnalyticsAdmin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type CreateLinkPayload = {
@@ -50,10 +47,7 @@ export async function POST(request: Request) {
     }
 
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-      return NextResponse.json(
-        { error: 'Slug must use lowercase letters, numbers, and hyphens.' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: 'Slug must use lowercase letters, numbers, and hyphens.' }, { status: 400 })
     }
 
     if (!targetUrl) {
@@ -78,10 +72,7 @@ export async function POST(request: Request) {
     }
 
     if (existing) {
-      return NextResponse.json(
-        { error: 'A link with this exact path already exists.' },
-        { status: 409 }
-      )
+      return NextResponse.json({ error: 'A link with this exact path already exists.' }, { status: 409 })
     }
 
     const { data, error } = await dataClient
@@ -102,10 +93,7 @@ export async function POST(request: Request) {
       .single()
 
     if (error || !data) {
-      return NextResponse.json(
-        { error: error?.message || 'Could not create soft link.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: error?.message || 'Could not create soft link.' }, { status: 500 })
     }
 
     return NextResponse.json({ definition: data }, { status: 201 })

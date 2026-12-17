@@ -94,13 +94,11 @@ export async function POST(request: Request) {
     const fileName = `${Date.now()}-${randomUUID()}-${sanitizeName(file.name)}.${extension}`
     const path = `${ASSET_PREFIX}/${fileName}`
 
-    const { error } = await auth.dataClient.storage
-      .from(BUCKET)
-      .upload(path, file, {
-        cacheControl: '31536000',
-        contentType: file.type,
-        upsert: false,
-      })
+    const { error } = await auth.dataClient.storage.from(BUCKET).upload(path, file, {
+      cacheControl: '31536000',
+      contentType: file.type,
+      upsert: false,
+    })
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
@@ -108,15 +106,18 @@ export async function POST(request: Request) {
 
     const { data: publicUrl } = auth.dataClient.storage.from(BUCKET).getPublicUrl(path)
 
-    return NextResponse.json({
-      asset: {
-        name: fileName,
-        path,
-        src: publicUrl.publicUrl,
-        size: file.size,
-        updatedAt: new Date().toISOString(),
+    return NextResponse.json(
+      {
+        asset: {
+          name: fileName,
+          path,
+          src: publicUrl.publicUrl,
+          size: file.size,
+          updatedAt: new Date().toISOString(),
+        },
       },
-    }, { status: 201 })
+      { status: 201 },
+    )
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to upload newsletter asset.'
     return NextResponse.json({ error: message }, { status: 500 })

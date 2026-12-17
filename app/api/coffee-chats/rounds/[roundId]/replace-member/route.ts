@@ -3,10 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCoffeeChatAdminClient, sendMatchEmail } from '@/lib/server/coffeeChats'
 import { getQuestionsForPair } from '@/lib/coffeeChatIcebreakers'
 
-export async function POST(
-  request: Request,
-  props: { params: Promise<{ roundId: string }> },
-) {
+export async function POST(request: Request, props: { params: Promise<{ roundId: string }> }) {
   try {
     const { roundId } = await props.params
     if (!roundId) {
@@ -14,7 +11,10 @@ export async function POST(
     }
 
     const supabase = await createSupabaseServerClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
     if (authError || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -83,10 +83,7 @@ export async function POST(
       (spot !== 'person2' && pair.person2_id === newMemberId) ||
       (spot !== 'person3' && pair.person3_id === newMemberId)
     ) {
-      return NextResponse.json(
-        { error: 'Member is already assigned to this pair' },
-        { status: 400 },
-      )
+      return NextResponse.json({ error: 'Member is already assigned to this pair' }, { status: 400 })
     }
 
     // Load new member and partners in pair
@@ -114,9 +111,7 @@ export async function POST(
       cc_interests: string[] | null
     }
 
-    const memberMap = new Map<number, MemberRecord>(
-      (members as MemberRecord[]).map((m) => [m.id, m]),
-    )
+    const memberMap = new Map<number, MemberRecord>((members as MemberRecord[]).map((m) => [m.id, m]))
 
     const newMember = memberMap.get(newMemberId)
     if (!newMember) {
@@ -126,10 +121,7 @@ export async function POST(
     const partner1 = partnerIds.length > 0 ? memberMap.get(partnerIds[0]) : null
     const partner2 = partnerIds.length > 1 ? memberMap.get(partnerIds[1]) : null
 
-    const partnerInterests = [
-      ...(partner1?.cc_interests ?? []),
-      ...(partner2?.cc_interests ?? []),
-    ]
+    const partnerInterests = [...(partner1?.cc_interests ?? []), ...(partner2?.cc_interests ?? [])]
 
     const [q1, q2, q3] = getQuestionsForPair(newMember.cc_interests ?? [], partnerInterests)
 
@@ -156,14 +148,16 @@ export async function POST(
     }
 
     if (!updatedPair) {
-      return NextResponse.json({ error: 'The pair changed. Refresh the round before replacing a member.' }, { status: 409 })
+      return NextResponse.json(
+        { error: 'The pair changed. Refresh the round before replacing a member.' },
+        { status: 409 },
+      )
     }
 
     // Ensure signup entry exists for new member
-    await admin.from('cc_signups').upsert(
-      { round_id: roundId, member_id: newMemberId },
-      { onConflict: 'round_id,member_id' },
-    )
+    await admin
+      .from('cc_signups')
+      .upsert({ round_id: roundId, member_id: newMemberId }, { onConflict: 'round_id,member_id' })
 
     // Trigger match email to newly replaced person
     let emailSent = false

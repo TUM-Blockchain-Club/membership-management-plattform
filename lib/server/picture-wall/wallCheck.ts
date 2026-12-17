@@ -32,7 +32,8 @@ export function isOnWall(photo: RawImage): boolean {
       let worst = 0
       for (let c = 0; c < 3; c++) {
         const at = (px: number, py: number) => plate[(py * WALL_PLATE_SIZE + px) * 3 + c]
-        const expected = (at(x0, y0) * (1 - tx) + at(x1, y0) * tx) * (1 - ty) + (at(x0, y1) * (1 - tx) + at(x1, y1) * tx) * ty
+        const expected =
+          (at(x0, y0) * (1 - tx) + at(x1, y0) * tx) * (1 - ty) + (at(x0, y1) * (1 - tx) + at(x1, y1) * tx) * ty
         worst = Math.max(worst, Math.abs(photo.data[(y * w + x) * 3 + c] - expected))
       }
       distances.push(worst)

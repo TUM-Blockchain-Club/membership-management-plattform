@@ -6,9 +6,5 @@ import { NewsletterPage } from '@/app/(dashboard)/newsletter/_components/Newslet
 
 export default function Page() {
   const d = use(DashboardContext)!
-  return (
-    <NewsletterPage
-      canManageNewsletter={d.showNewsletterTab}
-    />
-  )
+  return <NewsletterPage canManageNewsletter={d.showNewsletterTab} />
 }

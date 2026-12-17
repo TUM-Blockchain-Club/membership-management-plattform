@@ -11,24 +11,42 @@ const dir = mkdtempSync(join(tmpdir(), 'attendance-test-'))
 const env = { ...process.env, PGHOST: dir, PGPORT: '55439', PGDATABASE: 'postgres' }
 const docker = process.env.PG_TEST_DOCKER === 'true'
 let container
-const psql = () => docker ? ['docker', ['exec', '-i', container, 'psql', '-U', 'postgres']] : [join(bin, 'psql'), []]
+const psql = () => (docker ? ['docker', ['exec', '-i', container, 'psql', '-U', 'postgres']] : [join(bin, 'psql'), []])
 const sql = (query) => {
   const [command, args] = psql()
-  return execFileSync(command, [...args, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1'], { env, input: query, encoding: 'utf8' }).trim()
+  return execFileSync(command, [...args, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1'], {
+    env,
+    input: query,
+    encoding: 'utf8',
+  }).trim()
 }
 const lecture = '00000000-0000-4000-8000-000000000001'
-const asMember = (id, query) => `set role authenticated; set request.jwt.claims = '{"email":"member${id}@example.invalid"}'; ${query}`
+const asMember = (id, query) =>
+  `set role authenticated; set request.jwt.claims = '{"email":"member${id}@example.invalid"}'; ${query}`
 let started = false
 try {
   if (docker) {
-    container = execFileSync('docker', ['run', '--rm', '-d', '--network', 'none', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', 'postgres:17'], { encoding: 'utf8' }).trim()
+    container = execFileSync(
+      'docker',
+      ['run', '--rm', '-d', '--network', 'none', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', 'postgres:17'],
+      { encoding: 'utf8' },
+    ).trim()
     for (let attempt = 0; attempt < 30; attempt++) {
-      try { execFileSync('docker', ['exec', container, 'pg_isready', '-U', 'postgres'], { stdio: 'ignore' }); break } catch { await new Promise(resolve => setTimeout(resolve, 1000)) }
+      try {
+        execFileSync('docker', ['exec', container, 'pg_isready', '-U', 'postgres'], { stdio: 'ignore' })
+        break
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+      }
     }
   } else {
-  execFileSync(join(bin, 'initdb'), ['-D', join(dir, 'data'), '-A', 'trust', '--no-locale'], { stdio: 'ignore' })
-  execFileSync(join(bin, 'pg_ctl'), ['-D', join(dir, 'data'), '-l', join(dir, 'log'), '-o', `-F -k ${dir} -p 55439 -h ''`, '-w', 'start'], { stdio: 'ignore' })
-  started = true
+    execFileSync(join(bin, 'initdb'), ['-D', join(dir, 'data'), '-A', 'trust', '--no-locale'], { stdio: 'ignore' })
+    execFileSync(
+      join(bin, 'pg_ctl'),
+      ['-D', join(dir, 'data'), '-l', join(dir, 'log'), '-o', `-F -k ${dir} -p 55439 -h ''`, '-w', 'start'],
+      { stdio: 'ignore' },
+    )
+    started = true
   }
   sql(`create role authenticated; create role anon; create schema auth; create schema storage;
     create table storage.objects(id integer); create table public.events(id integer);
@@ -58,19 +76,28 @@ try {
   assert.equal(sql('select count(*) from public.attendance'), '1')
   sql(`update public.lectures set current_code_at = clock_timestamp() - interval '16 seconds';`)
   const command = asMember(1, `select public.attendance_lecture_code('${lecture}', false);`)
-  const results = await Promise.all(Array.from({ length: 6 }, () => promisify(execFile)(psql()[0], [...psql()[1], '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', command], { env })))
-  const tokens = results.map(r => JSON.parse(r.stdout.trim()).token)
+  const results = await Promise.all(
+    Array.from({ length: 6 }, () =>
+      promisify(execFile)(psql()[0], [...psql()[1], '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', command], { env }),
+    ),
+  )
+  const tokens = results.map((r) => JSON.parse(r.stdout.trim()).token)
   assert.equal(new Set(tokens).size, 1)
   assert.notEqual(tokens[0], first.token)
   assert.equal(rpc(2, 'attendance_check_in', `'${lecture}','${code}'`).alreadyCheckedIn, true)
-  sql("update public.lectures set previous_code_at=clock_timestamp()-interval '31 seconds',current_code_at=clock_timestamp()-interval '31 seconds';")
+  sql(
+    "update public.lectures set previous_code_at=clock_timestamp()-interval '31 seconds',current_code_at=clock_timestamp()-interval '31 seconds';",
+  )
   assert.equal(rpc(2, 'attendance_check_in', `'${lecture}','${code}'`).status, 410)
-  sql("update public.lectures set is_active=false;")
+  sql('update public.lectures set is_active=false;')
   assert.equal(rpc(2, 'attendance_check_in', `'${lecture}','${code}'`).status, 403)
   assert.equal(rpc(1, 'attendance_lecture_code', `'${lecture}',false`).status, 409)
-  console.log('PASS: permissions, board-only issuance, idempotent start/check-in, six concurrent displays, grace, expiry, stopped lecture, repeatable migration.')
+  console.log(
+    'PASS: permissions, board-only issuance, idempotent start/check-in, six concurrent displays, grace, expiry, stopped lecture, repeatable migration.',
+  )
 } finally {
   if (container) execFileSync('docker', ['rm', '-f', container], { stdio: 'ignore' })
-  if (started) execFileSync(join(bin, 'pg_ctl'), ['-D', join(dir, 'data'), '-m', 'immediate', '-w', 'stop'], { stdio: 'ignore' })
+  if (started)
+    execFileSync(join(bin, 'pg_ctl'), ['-D', join(dir, 'data'), '-m', 'immediate', '-w', 'stop'], { stdio: 'ignore' })
   rmSync(dir, { recursive: true, force: true })
 }

@@ -16,11 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  YEARBOOK_MAX_ENTRY_LENGTH,
-  type YearbookMemberSummary,
-  type YearbookWrittenEntry,
-} from '@/lib/yearbook'
+import { YEARBOOK_MAX_ENTRY_LENGTH, type YearbookMemberSummary, type YearbookWrittenEntry } from '@/lib/yearbook'
 import { YearbookMemberPhoto } from './YearbookMemberPhoto'
 import { EMPTY_PHOTO_VALUE, YearbookPhotoField, type YearbookPhotoValue } from './YearbookPhotoField'
 import { yearbookRequest } from './yearbookApi'
@@ -63,7 +59,7 @@ export function YearbookEntryDialog({
         id,
         subjectId: member.id,
         body: body.trim(),
-        photoUrl: keptPhoto ? entry?.photoUrl ?? null : null,
+        photoUrl: keptPhoto ? (entry?.photoUrl ?? null) : null,
         hasPhoto: photo.file ? true : keptPhoto && Boolean(entry?.hasPhoto),
         updatedAt: new Date().toISOString(),
       })
@@ -89,14 +85,21 @@ export function YearbookEntryDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose()
+      }}
+    >
       <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col gap-0 overflow-hidden p-0" showCloseButton={!busy}>
         <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-12">
           <div className="flex items-center gap-3">
             <YearbookMemberPhoto name={member.name} src={member.pictureUrl} className="size-10 text-sm" />
             <div className="min-w-0 flex-1 text-left">
               <div className="flex flex-wrap items-center gap-2">
-                <DialogTitle className="truncate">{entry ? 'Your message for' : 'Write for'} {member.name}</DialogTitle>
+                <DialogTitle className="truncate">
+                  {entry ? 'Your message for' : 'Write for'} {member.name}
+                </DialogTitle>
                 <Badge
                   variant="outline"
                   className={
@@ -122,7 +125,8 @@ export function YearbookEntryDialog({
             <Alert className="border-border bg-muted/30 px-3 py-2">
               <InfoIcon className="size-4 text-muted-foreground" />
               <AlertDescription className="text-xs leading-relaxed">
-                {firstName} hasn&apos;t joined the yearbook yet. Your message is saved and will only be printed if they join.
+                {firstName} hasn&apos;t joined the yearbook yet. Your message is saved and will only be printed if they
+                join.
               </AlertDescription>
             </Alert>
           )}
@@ -169,13 +173,17 @@ export function YearbookEntryDialog({
               <Trash2Icon data-icon="inline-start" />
               {deleting ? 'Deleting…' : 'Delete message'}
             </Button>
-          ) : <span />}
+          ) : (
+            <span />
+          )}
           {writable ? (
             <Button onClick={save} disabled={busy || trimmedLength === 0 || !dirty}>
               {saving ? 'Saving…' : entry ? 'Save changes' : 'Save message'}
             </Button>
           ) : (
-            <Button variant="outline" onClick={onClose}>Close</Button>
+            <Button variant="outline" onClick={onClose}>
+              Close
+            </Button>
           )}
         </DialogFooter>
       </DialogContent>

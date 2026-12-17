@@ -1,25 +1,15 @@
 'use client'
 
 import { useRef } from 'react'
-import {
-ImageIcon,RefreshCwIcon,Trash2Icon,
-UploadIcon
-} from 'lucide-react'
+import { ImageIcon, RefreshCwIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-Empty,
-EmptyDescription,
-EmptyHeader,
-EmptyMedia,
-EmptyTitle,
-} from '@/components/ui/empty'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import type { NewsletterAsset } from './types'
 import 'grapesjs/dist/css/grapes.min.css'
 import './grapesDark.css'
 import { formatBytes } from './newsletterFormat'
-
 
 export function AssetLibrary({
   assets,
@@ -91,11 +81,7 @@ export function AssetLibrary({
                   onClick={() => onInsert(asset)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- previews uploaded newsletter assets by their public URL. */}
-                  <img
-                    src={asset.src}
-                    alt={asset.name}
-                    className="h-20 w-full rounded-md object-contain"
-                  />
+                  <img src={asset.src} alt={asset.name} className="h-20 w-full rounded-md object-contain" />
                 </Button>
                 <div className="flex items-start justify-between gap-1 p-2">
                   <div className="min-w-0">

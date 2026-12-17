@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { describe } from 'node:test'
-import {
-  loadProvisioningModule,
-  runAdapterContractTests,
-} from './contract.helper.mjs'
+import { loadProvisioningModule, runAdapterContractTests } from './contract.helper.mjs'
 
 const { createInMemorySecretProvider } = loadProvisioningModule('secrets.ts')
 
@@ -169,7 +166,11 @@ describe('Pitch follows Google Workspace', () => {
 
   test('the only role is admin, and the adapter says it follows Google Workspace', () => {
     assert.deepEqual(plain(pitchAdapter.roles), [{ id: 'admin', label: 'Admin', privileged: true }])
-    assert.deepEqual(plain(pitchAdapter.derivedFrom), { platformId: 'google-workspace', role: 'admin', exceptRoles: ['SUSPENDED'] })
+    assert.deepEqual(plain(pitchAdapter.derivedFrom), {
+      platformId: 'google-workspace',
+      role: 'admin',
+      exceptRoles: ['SUSPENDED'],
+    })
     assert.deepEqual(plain(DERIVED_ACCESS[PITCH_ADAPTER_ID]), plain(pitchAdapter.derivedFrom))
   })
 
@@ -180,27 +181,77 @@ describe('Pitch follows Google Workspace', () => {
 
   test('everyone with a Google Workspace role is a Pitch admin; Pitch rules and grants are ignored', () => {
     const members = [
-      { id: 1, Name: 'Ada', Status: 'Active', Role: 'Core Member', Department: 'Research', 'TBC Email': 'ada@tum-blockchain.com' },
-      { id: 2, Name: 'Ben', Status: 'Alumni', Role: 'Member', Department: 'Research', 'TBC Email': 'ben@tum-blockchain.com' },
+      {
+        id: 1,
+        Name: 'Ada',
+        Status: 'Active',
+        Role: 'Core Member',
+        Department: 'Research',
+        'TBC Email': 'ada@tum-blockchain.com',
+      },
+      {
+        id: 2,
+        Name: 'Ben',
+        Status: 'Alumni',
+        Role: 'Member',
+        Department: 'Research',
+        'TBC Email': 'ben@tum-blockchain.com',
+      },
     ]
     const rule = (platform_id, subject_type, subject_value, target_role) => ({
-      id: `${platform_id}-${subject_type}-${subject_value}`, platform_id, subject_type, subject_value, target_role, metadata: {}, enabled: true, version: 1,
+      id: `${platform_id}-${subject_type}-${subject_value}`,
+      platform_id,
+      subject_type,
+      subject_value,
+      target_role,
+      metadata: {},
+      enabled: true,
+      version: 1,
     })
     const state = {
-      rules: [rule('google-workspace', 'default', '*', 'MEMBER'), rule('pitch', 'default', '*', 'member'), rule('pitch', 'status', 'Alumni', 'admin')],
-      grants: [{ id: 'g1', member_id: 2, platform_id: 'pitch', role: 'admin', metadata: {}, active: true, expires_at: null }],
+      rules: [
+        rule('google-workspace', 'default', '*', 'MEMBER'),
+        rule('pitch', 'default', '*', 'member'),
+        rule('pitch', 'status', 'Alumni', 'admin'),
+      ],
+      grants: [
+        { id: 'g1', member_id: 2, platform_id: 'pitch', role: 'admin', metadata: {}, active: true, expires_at: null },
+      ],
     }
     const desired = resolveDesiredEntitlements(members, state, pitchAdapter)
-    assert.deepEqual(plain(desired.map((entry) => [entry.memberId, entry.targetRole, entry.metadata.derivedFrom])), [[1, 'admin', 'google-workspace']])
+    assert.deepEqual(plain(desired.map((entry) => [entry.memberId, entry.targetRole, entry.metadata.derivedFrom])), [
+      [1, 'admin', 'google-workspace'],
+    ])
   })
 
   test('a member whose Google account should be suspended gets no Pitch', () => {
     const members = [
-      { id: 1, Name: 'Ada', Status: 'Active', Role: 'Core Member', Department: 'Research', 'TBC Email': 'ada@tum-blockchain.com' },
-      { id: 3, Name: 'Cy', Status: 'Left', Role: 'Member', Department: 'Research', 'TBC Email': 'cy@tum-blockchain.com' },
+      {
+        id: 1,
+        Name: 'Ada',
+        Status: 'Active',
+        Role: 'Core Member',
+        Department: 'Research',
+        'TBC Email': 'ada@tum-blockchain.com',
+      },
+      {
+        id: 3,
+        Name: 'Cy',
+        Status: 'Left',
+        Role: 'Member',
+        Department: 'Research',
+        'TBC Email': 'cy@tum-blockchain.com',
+      },
     ]
     const rule = (subject_type, subject_value, target_role) => ({
-      id: `${subject_type}-${subject_value}`, platform_id: 'google-workspace', subject_type, subject_value, target_role, metadata: {}, enabled: true, version: 1,
+      id: `${subject_type}-${subject_value}`,
+      platform_id: 'google-workspace',
+      subject_type,
+      subject_value,
+      target_role,
+      metadata: {},
+      enabled: true,
+      version: 1,
     })
     const state = { rules: [rule('default', '*', 'MEMBER'), rule('status', 'Left', 'SUSPENDED')], grants: [] }
     const desired = resolveDesiredEntitlements(members, state, pitchAdapter)

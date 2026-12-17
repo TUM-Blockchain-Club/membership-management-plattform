@@ -6,13 +6,24 @@ import { NftApplicationForm } from '../app/(dashboard)/nft-status/_components/Nf
 import type { NftStatusController } from '../app/(dashboard)/nft-status/_components/useNftStatus'
 
 const renderForm = (state: Partial<NftStatusController>) =>
-  renderToStaticMarkup(createElement(NftApplicationForm, {
-    state: {
-      batch: 'WS25', copiedPrompt: false, displayName: 'Ada L.', funFacts: '', hasConsented: false,
-      hasMintedNft: false, mintDestination: 'club', requestedWalletAddress: '', saving: false,
-      selectedFile: null, selectedFileName: null, ...state,
-    } as NftStatusController,
-  }))
+  renderToStaticMarkup(
+    createElement(NftApplicationForm, {
+      state: {
+        batch: 'WS25',
+        copiedPrompt: false,
+        displayName: 'Ada L.',
+        funFacts: '',
+        hasConsented: false,
+        hasMintedNft: false,
+        mintDestination: 'club',
+        requestedWalletAddress: '',
+        saving: false,
+        selectedFile: null,
+        selectedFileName: null,
+        ...state,
+      } as NftStatusController,
+    }),
+  )
 
 test('mint destination is a radio group that marks exactly the selected wallet as checked', () => {
   const html = renderForm({ mintDestination: 'member' })

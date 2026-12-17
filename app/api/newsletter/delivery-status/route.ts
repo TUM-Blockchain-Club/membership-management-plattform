@@ -19,9 +19,7 @@ type MailgunEventsResponse = {
 }
 
 const getMailgunBaseUrl = () =>
-  (process.env.MAILGUN_REGION || 'eu') === 'eu'
-    ? 'https://api.eu.mailgun.net'
-    : 'https://api.mailgun.net'
+  (process.env.MAILGUN_REGION || 'eu') === 'eu' ? 'https://api.eu.mailgun.net' : 'https://api.mailgun.net'
 
 const cleanMessageId = (messageId: string) => messageId.trim().replace(/^<|>$/g, '')
 
@@ -56,7 +54,7 @@ async function fetchMailgunEvents(messageId: string) {
       Authorization: `Basic ${Buffer.from(`api:${apiKey}`).toString('base64')}`,
     },
   })
-  const data = await response.json() as MailgunEventsResponse
+  const data = (await response.json()) as MailgunEventsResponse
 
   if (!response.ok) {
     throw new Error(data.message || `Mailgun events API ${response.status}`)
@@ -102,19 +100,15 @@ export async function GET(request: Request) {
           ...event,
           delivery_id: delivery.id,
         }))
-        const { error: upsertError } = await auth.dataClient
-          .from('newsletter_delivery_events')
-          .upsert(eventRows, {
-            onConflict: 'delivery_id,event,recipient,event_timestamp',
-          })
+        const { error: upsertError } = await auth.dataClient.from('newsletter_delivery_events').upsert(eventRows, {
+          onConflict: 'delivery_id,event,recipient,event_timestamp',
+        })
 
         if (upsertError) {
           return NextResponse.json({ error: upsertError.message }, { status: 500 })
         }
 
-        const latestEvent = [...events].sort((a, b) =>
-          b.event_timestamp.localeCompare(a.event_timestamp)
-        )[0]
+        const latestEvent = [...events].sort((a, b) => b.event_timestamp.localeCompare(a.event_timestamp))[0]
 
         const { error: updateError } = await auth.dataClient
           .from('newsletter_deliveries')
@@ -136,7 +130,9 @@ export async function GET(request: Request) {
 
     const { data, error } = await auth.dataClient
       .from('newsletter_deliveries')
-      .select('id, project_id, delivery_type, status, subject, recipient, mailgun_message_id, mailgun_message, last_event, last_event_at, event_summary, created_at, updated_at')
+      .select(
+        'id, project_id, delivery_type, status, subject, recipient, mailgun_message_id, mailgun_message, last_event, last_event_at, event_summary, created_at, updated_at',
+      )
       .order('created_at', { ascending: false })
       .limit(25)
 
