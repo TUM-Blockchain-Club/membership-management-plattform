@@ -1,3 +1,5 @@
+import 'server-only'
+
 import type { RawImage } from './imaging'
 import { WALL_PLATE_SIZE, wallPlateRgb } from './wallPlate'
 

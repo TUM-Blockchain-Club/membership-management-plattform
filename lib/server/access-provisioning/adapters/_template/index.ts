@@ -1,3 +1,5 @@
+import 'server-only'
+
 /**
  * Copy-paste starter template for a new Central Access Provisioning adapter.
  *

@@ -1,3 +1,5 @@
+import 'server-only'
+
 /** Where a member's picture lives in the public `member-pictures` bucket, and how new files are named. */
 
 export const MEMBER_PICTURES_BUCKET = 'member-pictures'

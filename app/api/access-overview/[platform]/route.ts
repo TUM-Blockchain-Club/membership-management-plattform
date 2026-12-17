@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { isCheckedPlatform } from '@/lib/accessOverview'
-import { AccessOverviewError, loadPlatformAccess } from '@/lib/server/accessOverview'
+import { AccessOverviewError, loadPlatformAccess, requireAccessOverviewManager } from '@/lib/server/accessOverview'
 
 export const maxDuration = 60
 
@@ -12,7 +12,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ plat
     if (!isCheckedPlatform(platform)) {
       return NextResponse.json({ error: 'Unknown platform.' }, { status: 404, headers })
     }
-    // Checks the caller's permission before anything else.
+    // Permission first: nothing below may touch the vault for anyone else.
+    await requireAccessOverviewManager()
     const refresh = new URL(request.url).searchParams.has('refresh')
     return NextResponse.json(await loadPlatformAccess(platform, { refresh }), { headers })
   } catch (error) {

@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { withAbortSignal } from "../../abort"
 import { computeAccessDiff, normalizeIdentifier } from "../../diff"
 import type {

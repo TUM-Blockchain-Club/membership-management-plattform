@@ -1,3 +1,5 @@
+import 'server-only'
+
 /**
  * Put the member in front of the shared wall.
  *

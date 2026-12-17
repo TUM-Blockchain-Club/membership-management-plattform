@@ -8,7 +8,7 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { openPhoto } from '@/lib/profilePhoto'
 import { cn } from '@/lib/utils'
-import { prepareYearbookPhoto } from './yearbookClient'
+import { prepareYearbookPhoto } from './yearbookPhoto'
 
 // Loaded on first use so the cropper adds nothing until a member crops their yearbook portrait.
 const PhotoCropDialog = dynamic(() =>

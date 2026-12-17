@@ -114,6 +114,7 @@ const resources = load('lib/server/accessResources.ts', {
 })
 const route = load('app/api/access-resources/[platform]/route.ts', {
   'next/server': { NextResponse: { json: Response.json } },
+  '@/lib/server/accessOverview': guard,
   '@/lib/server/accessResources': resources,
 })
 const call = (method, platform = 'google-workspace', body) =>

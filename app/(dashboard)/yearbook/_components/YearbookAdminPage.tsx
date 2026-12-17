@@ -40,7 +40,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { YEARBOOK_MAX_TITLE_LENGTH, type YearbookAdminData, type YearbookEdition } from '@/lib/yearbook'
-import { yearbookRequest } from './yearbookClient'
+import { yearbookRequest } from './yearbookApi'
 
 const localValue = (value: string | null) => (value ? format(new Date(value), "yyyy-MM-dd'T'HH:mm") : '')
 const toIso = (value: string) => (value ? new Date(value).toISOString() : null)

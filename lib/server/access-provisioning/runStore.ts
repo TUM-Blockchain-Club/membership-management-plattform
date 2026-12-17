@@ -1,3 +1,5 @@
+import 'server-only'
+
 // Storage for the run log (`supabase/migrations/2026-12-16_07_access_provisioning_runs.sql`). Every status
 // change is a compare-and-set: it applies only while the row still has one of the
 // expected statuses, so two requests can never both claim the same action.

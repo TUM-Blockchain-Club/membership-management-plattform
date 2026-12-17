@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { getLocalDevBypassMemberId, isLocalDevBypassEnabled } from "@/lib/devBypass"
 import { getSupabaseAdminClient } from "@/lib/server/supabaseAdmin"
 import { createSupabaseServerClient } from "@/lib/supabase/server"

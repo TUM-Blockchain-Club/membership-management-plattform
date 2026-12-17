@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { getSupabaseAdminClient } from "@/lib/server/supabaseAdmin"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { canManageBoardTools } from "@/lib/memberPermissions"

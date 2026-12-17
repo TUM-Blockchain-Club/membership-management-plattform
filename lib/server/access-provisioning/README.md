@@ -28,7 +28,7 @@ Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
 2. **Implement the `AccessAdapter` interface**:
    - Implement `listAccess(ctx)`, `dryRunDiff(desired, ctx)` (delegating to `computeAccessDiff`), `grantAccess(items, ctx)`, `revokeAccess(items, ctx)`, and optional `healthCheck(ctx)`.
    - Always pass break-glass accounts (such as `it@tum-blockchain.com`) in `protectedIdentifiers` and `["owner"]` in `protectedRoles`.
-   - Avoid `'server-only'` imports so Node tests and local CLI scripts can load your adapter directly.
+   - Start the module with `import 'server-only'` like every file in `lib/server/`. The Node test loaders (`tests/access-provisioning/contract.helper.mjs`, `tests/helpers/`) and the dry-run CLI stub it, so they can still load your adapter directly.
    - Use standard extensionless relative imports (e.g. `../../diff`, `../../types`).
 3. **Register in 1 line**: add `defaultAdapterRegistry.register(yourAdapter)` to `adapters/index.ts`.
 4. **Add contract tests**: create `tests/access-provisioning/<platform>.test.mjs` and call `runAdapterContractTests(...)` from `tests/access-provisioning/contract.helper.mjs`.

@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { normalizeIdentifier } from "../../diff"
 import type {
   AdapterRole,

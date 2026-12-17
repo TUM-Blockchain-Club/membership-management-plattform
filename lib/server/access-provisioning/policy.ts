@@ -1,3 +1,5 @@
+import 'server-only'
+
 import type { AdapterId, DesiredEntitlement } from "./types"
 
 export type GovernanceRole =

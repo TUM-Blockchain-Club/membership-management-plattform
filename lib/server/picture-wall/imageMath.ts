@@ -1,3 +1,5 @@
+import 'server-only'
+
 /**
  * Float32 image maths for the picture-wall pipeline. Pure functions, no I/O.
  *

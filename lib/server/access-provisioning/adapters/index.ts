@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { createAdapterRegistry, type AdapterRegistry } from "../registry"
 import { accessManagementAdapter } from "./access-management"
 import { ghostAdapter } from "./ghost"

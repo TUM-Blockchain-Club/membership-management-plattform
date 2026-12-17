@@ -20,7 +20,8 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { YEARBOOK_MAX_QUOTE_LENGTH, type YearbookHomeData, type YearbookParticipation } from '@/lib/yearbook'
 import { EMPTY_PHOTO_VALUE, YearbookPhotoField, type YearbookPhotoValue } from './YearbookPhotoField'
-import { getInitials, yearbookRequest } from './yearbookClient'
+import { yearbookRequest } from './yearbookApi'
+import { getInitials } from './yearbookPhoto'
 
 export function YearbookMyPage({
   viewer,

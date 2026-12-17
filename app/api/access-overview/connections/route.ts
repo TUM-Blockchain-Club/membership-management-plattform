@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { AccessOverviewError, loadAccessConnections } from '@/lib/server/accessOverview'
+import { AccessOverviewError, loadAccessConnections, requireAccessOverviewManager } from '@/lib/server/accessOverview'
 
 export const maxDuration = 60
 
@@ -7,7 +7,8 @@ export const maxDuration = 60
 export async function GET(request: Request) {
   const headers = { 'Cache-Control': 'private, no-store' }
   try {
-    // Checks the caller's permission before anything else.
+    // Permission first: nothing below may touch the vault for anyone else.
+    await requireAccessOverviewManager()
     const refresh = new URL(request.url).searchParams.has('refresh')
     return NextResponse.json(await loadAccessConnections({ refresh }), { headers })
   } catch (error) {

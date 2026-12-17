@@ -3,14 +3,6 @@
 import { decodePhoto, isHeicPhoto, openPhoto } from '@/lib/profilePhoto'
 import { YEARBOOK_MAX_UPLOAD_BYTES } from '@/lib/yearbook'
 
-/** Sends a request to the yearbook API and throws the server's message on failure. */
-export async function yearbookRequest<T = { ok: true }>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, { cache: 'no-store', ...init })
-  const data = (await response.json().catch(() => ({}))) as T & { error?: string }
-  if (!response.ok) throw new Error(data.error || 'Something went wrong. Please try again.')
-  return data
-}
-
 function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not prepare the photo.'))), 'image/jpeg', quality)

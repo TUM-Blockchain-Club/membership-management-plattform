@@ -1,3 +1,5 @@
+import 'server-only'
+
 import {
   ADAPTER_ID_PATTERN,
   isValidAdapterId,

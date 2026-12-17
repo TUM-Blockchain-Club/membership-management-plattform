@@ -1,3 +1,5 @@
+import 'server-only'
+
 /**
  * Person cut-out from the AI image alone, without an ML model.
  *

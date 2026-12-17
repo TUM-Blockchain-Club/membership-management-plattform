@@ -1,56 +1,53 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect,useRef,useState } from 'react'
 import dynamic from 'next/dynamic'
 import {
-  CheckCircle2Icon,
-  EyeIcon,
-  FilePlus2Icon,
-  ImageIcon,
-  LayoutTemplateIcon,
-  MailIcon,
-  RefreshCwIcon,
-  SaveIcon,
-  SendIcon,
-  Trash2Icon,
-  UploadIcon,
+EyeIcon,
+FilePlus2Icon,LayoutTemplateIcon,
+MailIcon,
+RefreshCwIcon,
+SaveIcon,
+SendIcon
 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
+Card,
+CardAction,
+CardContent,
+CardDescription,
+CardHeader,
+CardTitle,
 } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
+Dialog,
+DialogContent,
+DialogDescription,
+DialogHeader,
+DialogTitle,
 } from '@/components/ui/dialog'
 import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
+Empty,
+EmptyDescription,
+EmptyHeader,
+EmptyMedia,
+EmptyTitle,
 } from '@/components/ui/empty'
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field,FieldContent,FieldDescription,FieldGroup,FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import type { GrapesEditorHandle } from './GrapesEditor'
-import type { NewsletterAsset, NewsletterDelivery, NewsletterProject } from './types'
 import { TEMPLATES } from './templates'
 import { useNewsletter } from './useNewsletter'
 import 'grapesjs/dist/css/grapes.min.css'
 import './grapesDark.css'
+import { SaveStatusBadge } from './SaveStatusBadge'
+import { ProjectList } from './ProjectList'
+import { AssetLibrary } from './AssetLibrary'
+import { DeliveryHistory } from './DeliveryHistory'
 
 const GrapesEditor = dynamic(
   () => import('./GrapesEditor').then((module) => module.GrapesEditor),
@@ -66,304 +63,6 @@ const GrapesEditor = dynamic(
 
 type Props = {
   canManageNewsletter: boolean
-}
-
-const formatUpdatedAt = (value: string) =>
-  new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value))
-
-const formatBytes = (value?: number) => {
-  if (!value) return 'Unknown size'
-  if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function SaveStatusBadge({
-  dirty,
-  status,
-}: {
-  dirty: boolean
-  status: 'idle' | 'saving' | 'saved' | 'error'
-}) {
-  if (status === 'saving') {
-    return (
-      <Badge variant="secondary">
-        <Spinner data-icon="inline-start" />
-        Saving
-      </Badge>
-    )
-  }
-
-  if (status === 'saved') {
-    return (
-      <Badge variant="secondary">
-        <CheckCircle2Icon data-icon="inline-start" />
-        Saved
-      </Badge>
-    )
-  }
-
-  if (status === 'error') {
-    return <Badge variant="destructive">Save failed</Badge>
-  }
-
-  return <Badge variant={dirty ? 'outline' : 'secondary'}>{dirty ? 'Unsaved changes' : 'Ready'}</Badge>
-}
-
-function ProjectList({
-  currentProjectId,
-  loading,
-  projects,
-  onDelete,
-  onLoad,
-}: {
-  currentProjectId: string | null
-  loading: boolean
-  projects: NewsletterProject[]
-  onDelete: (project: NewsletterProject) => void
-  onLoad: (project: NewsletterProject) => void
-}) {
-  if (loading) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner />
-        Loading projects
-      </div>
-    )
-  }
-
-  if (projects.length === 0) {
-    return (
-      <Empty className="min-h-32">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <FilePlus2Icon />
-          </EmptyMedia>
-          <EmptyTitle>No saved projects</EmptyTitle>
-          <EmptyDescription>Save the current campaign to keep it here.</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      {projects.map((project) => (
-        <div key={project.id} className="rounded-lg border bg-muted/20 p-3">
-          <div className="flex items-start justify-between gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-auto min-w-0 flex-1 justify-start px-2 py-1 text-left"
-              onClick={() => onLoad(project)}
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{project.name}</span>
-                <span className="block text-xs text-muted-foreground">{formatUpdatedAt(project.updated_at)}</span>
-              </span>
-            </Button>
-            <div className="flex shrink-0 items-center gap-1">
-              {currentProjectId === project.id && <Badge variant="secondary">Open</Badge>}
-              <Button type="button" variant="ghost" size="icon-sm" onClick={() => onDelete(project)}>
-                <Trash2Icon />
-                <span className="sr-only">Delete project</span>
-              </Button>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function AssetLibrary({
-  assets,
-  loading,
-  uploading,
-  onDelete,
-  onInsert,
-  onRefresh,
-  onUpload,
-}: {
-  assets: NewsletterAsset[]
-  loading: boolean
-  uploading: boolean
-  onDelete: (asset: NewsletterAsset) => void
-  onInsert: (asset: NewsletterAsset) => void
-  onRefresh: () => void
-  onUpload: (file: File) => void
-}) {
-  const fileRef = useRef<HTMLInputElement>(null)
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()}>
-          {uploading ? <Spinner data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}
-          Upload
-        </Button>
-        <Button type="button" variant="ghost" size="icon-sm" disabled={loading} onClick={onRefresh}>
-          {loading ? <Spinner /> : <RefreshCwIcon />}
-          <span className="sr-only">Refresh assets</span>
-        </Button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/jpeg,image/png,image/gif,image/webp"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) onUpload(file)
-            event.target.value = ''
-          }}
-        />
-      </div>
-
-      {loading && assets.length === 0 ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner />
-          Loading assets
-        </div>
-      ) : assets.length === 0 ? (
-        <Empty className="min-h-32">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ImageIcon />
-            </EmptyMedia>
-            <EmptyTitle>No images yet</EmptyTitle>
-            <EmptyDescription>Upload email-ready images for reuse in campaigns.</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <ScrollArea className="h-80">
-          <div className="grid grid-cols-2 gap-2 pr-3">
-            {assets.map((asset) => (
-              <div key={asset.path} className="overflow-hidden rounded-lg border bg-muted/20">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-auto w-full rounded-none bg-background p-2"
-                  onClick={() => onInsert(asset)}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- previews uploaded newsletter assets by their public URL. */}
-                  <img
-                    src={asset.src}
-                    alt={asset.name}
-                    className="h-20 w-full rounded-md object-contain"
-                  />
-                </Button>
-                <div className="flex items-start justify-between gap-1 p-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium">{asset.name}</p>
-                    <p className="text-xs text-muted-foreground">{formatBytes(asset.size)}</p>
-                  </div>
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => onDelete(asset)}>
-                    <Trash2Icon />
-                    <span className="sr-only">Delete asset</span>
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </ScrollArea>
-      )}
-    </div>
-  )
-}
-
-function DeliveryBadge({ status }: { status: NewsletterDelivery['status'] }) {
-  if (status === 'failed') return <Badge variant="destructive">Failed</Badge>
-  if (status === 'delivered') return <Badge variant="secondary">Delivered</Badge>
-  return <Badge variant="outline">Sent</Badge>
-}
-
-function DeliveryHistory({
-  deliveries,
-  loading,
-  onRefresh,
-  onRefreshDelivery,
-}: {
-  deliveries: NewsletterDelivery[]
-  loading: boolean
-  onRefresh: () => void
-  onRefreshDelivery: (delivery: NewsletterDelivery) => void
-}) {
-  if (loading && deliveries.length === 0) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner />
-        Loading delivery history
-      </div>
-    )
-  }
-
-  if (deliveries.length === 0) {
-    return (
-      <Empty className="min-h-32">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <MailIcon />
-          </EmptyMedia>
-          <EmptyTitle>No sends yet</EmptyTitle>
-          <EmptyDescription>Test and campaign sends will appear here.</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex justify-end">
-        <Button type="button" variant="ghost" size="icon-sm" disabled={loading} onClick={onRefresh}>
-          {loading ? <Spinner /> : <RefreshCwIcon />}
-          <span className="sr-only">Refresh delivery history</span>
-        </Button>
-      </div>
-      {deliveries.map((delivery) => {
-        const opened = delivery.event_summary.opened ?? 0
-        const clicked = delivery.event_summary.clicked ?? 0
-        const failed = delivery.event_summary.failed ?? 0
-
-        return (
-          <div key={delivery.id} className="rounded-lg border bg-muted/20 p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <DeliveryBadge status={delivery.status} />
-                  <Badge variant="outline">{delivery.delivery_type === 'test' ? 'Test' : 'Campaign'}</Badge>
-                </div>
-                <p className="mt-2 truncate text-sm font-medium">{delivery.subject}</p>
-                <p className="truncate text-xs text-muted-foreground">{delivery.recipient}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{formatUpdatedAt(delivery.created_at)}</p>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={loading || !delivery.mailgun_message_id}
-                onClick={() => onRefreshDelivery(delivery)}
-              >
-                <RefreshCwIcon />
-                <span className="sr-only">Refresh delivery status</span>
-              </Button>
-            </div>
-            {(opened > 0 || clicked > 0 || failed > 0 || delivery.last_event) && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {delivery.last_event && <Badge variant="secondary">{delivery.last_event}</Badge>}
-                {opened > 0 && <Badge variant="outline">{opened} opened</Badge>}
-                {clicked > 0 && <Badge variant="outline">{clicked} clicked</Badge>}
-                {failed > 0 && <Badge variant="destructive">{failed} failed</Badge>}
-              </div>
-            )}
-          </div>
-        )
-      })}
-    </div>
-  )
 }
 
 export function NewsletterPage({ canManageNewsletter }: Props) {

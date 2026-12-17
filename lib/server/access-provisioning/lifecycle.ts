@@ -1,3 +1,5 @@
+import 'server-only'
+
 // Step 5: lifecycle automation. A trigger on members_main queues every change that
 // can change a member's platform access (supabase/migrations/2026-12-16_12_access_provisioning_lifecycle.sql).
 // `processLifecycleQueue` turns the settled changes into ONE run, and

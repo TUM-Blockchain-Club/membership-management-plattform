@@ -1,43 +1,44 @@
+import 'server-only'
+
 import { withAbortSignal } from "../../abort"
-import { computeAccessDiff, normalizeIdentifier } from "../../diff"
+import { computeAccessDiff,normalizeIdentifier } from "../../diff"
 import type {
-  AdapterRole,
-  AccessAdapter,
-  AccessDiff,
-  AccessDiffItem,
-  ActualAccessRecord,
-  ActualAccessStatus,
-  AdapterCapabilities,
-  AdapterContext,
-  AdapterHealthCheckResult,
-  DesiredEntitlement,
-  ProvisioningResult,
-  ProvisioningResultCode,
-  SecretRequirement,
+AdapterRole,
+AccessAdapter,
+AccessDiff,
+AccessDiffItem,
+ActualAccessRecord,AdapterCapabilities,
+AdapterContext,
+AdapterHealthCheckResult,
+DesiredEntitlement,
+ProvisioningResult,
+ProvisioningResultCode,
+SecretRequirement
 } from "../../types"
 import {
-  createGoogleWorkspaceClient,
-  DEFAULT_GOOGLE_DIRECTORY_API_BASE_URL,
-  DEFAULT_GOOGLE_JWT_TTL_SECONDS,
-  DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
-  DEFAULT_GOOGLE_WORKSPACE_SCOPES,
-  GOOGLE_JWT_BEARER_GRANT_TYPE,
-  GOOGLE_WORKSPACE_USER_WRITE_SCOPE,
-  GoogleWorkspaceApiError,
-  signGoogleServiceAccountJwt,
+createGoogleWorkspaceClient,
+DEFAULT_GOOGLE_DIRECTORY_API_BASE_URL,
+DEFAULT_GOOGLE_JWT_TTL_SECONDS,
+DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
+DEFAULT_GOOGLE_WORKSPACE_SCOPES,
+GOOGLE_JWT_BEARER_GRANT_TYPE,
+GOOGLE_WORKSPACE_USER_WRITE_SCOPE,
+GoogleWorkspaceApiError,
+signGoogleServiceAccountJwt,
 } from "./client"
 import type {
-  GoogleAccessToken,
-  GoogleDirectoryGroup,
-  GoogleDirectoryGroupMember,
-  GoogleDirectoryUser,
-  GoogleGroupMemberRole,
-  GoogleServiceAccountCredentials,
-  GoogleWorkspaceClient,
-  GoogleWorkspaceClientOptions,
-  GoogleWorkspaceFetchLike,
-  SignGoogleServiceAccountJwtInput,
+GoogleAccessToken,
+GoogleDirectoryGroup,
+GoogleDirectoryGroupMember,
+GoogleDirectoryUser,
+GoogleGroupMemberRole,
+GoogleServiceAccountCredentials,
+GoogleWorkspaceClient,
+GoogleWorkspaceClientOptions,
+GoogleWorkspaceFetchLike,
+SignGoogleServiceAccountJwtInput,
 } from "./client"
+import { ROLE_PRIORITY,ParsedGroupMembershipId,formatGroupMembershipId,parseGroupMembershipId,GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE,GOOGLE_WORKSPACE_SUSPENDED_ROLE,GOOGLE_WORKSPACE_NO_ACCOUNT_ROLE,isSuperAdminRole,isSuspendedRole,isSuspendItem,normalizeGoogleGroupRole,normalizeGoogleMemberStatus,dedupeEmails,expandDesiredEntitlements,expandProtectedIdentifiers,resolveItemMembershipTarget,isAlreadyExistsError,isNotFoundError } from './mapping'
 
 export {
   createGoogleWorkspaceClient,
@@ -67,7 +68,6 @@ const GOOGLE_WORKSPACE_DISPLAY_NAME =
   "Google Workspace (Groups, Shared Drives & Calendars)"
 const GOOGLE_WORKSPACE_DEFAULT_DOMAIN = "tum-blockchain.com"
 export const GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP = "members@tum-blockchain.com"
-const GROUP_MEMBERSHIP_SEPARATOR = "|"
 
 const GOOGLE_WORKSPACE_DEFAULT_DEPARTMENT_GROUPS = [
   "board@tum-blockchain.com",
@@ -166,17 +166,6 @@ const DEFAULT_GROUP_LOCAL_PARTS = [
   "web3talents",
 ] as const
 
-const ROLE_PRIORITY: Record<GoogleGroupMemberRole, number> = {
-  MEMBER: 1,
-  MANAGER: 2,
-  OWNER: 3,
-}
-
-interface ParsedGroupMembershipId {
-  memberEmail: string
-  groupEmail: string
-}
-
 export interface GoogleWorkspaceAdapterOptions {
   fetchFn?: GoogleWorkspaceFetchLike
   directoryApiBaseUrl?: string
@@ -201,57 +190,6 @@ export interface GoogleWorkspaceAdapterOptions {
   pageSize?: number
 }
 
-export function formatGroupMembershipId(
-  memberEmail: string,
-  groupEmail: string,
-): string {
-  const normalizedMember = normalizeIdentifier(memberEmail)
-  const normalizedGroup = normalizeIdentifier(groupEmail)
-  if (!normalizedMember || !normalizedGroup) {
-    throw new Error(
-      "Both memberEmail and groupEmail must be non-empty to format a Google Group membership identifier.",
-    )
-  }
-  return `${normalizedMember}${GROUP_MEMBERSHIP_SEPARATOR}${normalizedGroup}`
-}
-
-export function parseGroupMembershipId(
-  identifier: string,
-): ParsedGroupMembershipId | null {
-  if (typeof identifier !== "string") {
-    return null
-  }
-  const separatorIndex = identifier.indexOf(GROUP_MEMBERSHIP_SEPARATOR)
-  if (separatorIndex <= 0) {
-    return null
-  }
-  // Ensure there is only a single separator.
-  if (
-    identifier.indexOf(GROUP_MEMBERSHIP_SEPARATOR, separatorIndex + 1) !== -1
-  ) {
-    return null
-  }
-
-  const memberEmail = normalizeIdentifier(identifier.slice(0, separatorIndex))
-  const groupEmail = normalizeIdentifier(identifier.slice(separatorIndex + 1))
-  if (!memberEmail || !groupEmail) {
-    return null
-  }
-  return { memberEmail, groupEmail }
-}
-
-/** The Google Workspace admin role a rule can ask for. Group memberships stay MEMBER. */
-const GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE = "SUPER_ADMIN"
-
-/**
- * The account should be suspended (meant for the Left and Kicked out rows). The member joins
- * no group, and an existing, active account is suspended after a manager approves it. An
- * account is never created for it, and a suspended account is never reactivated automatically.
- */
-const GOOGLE_WORKSPACE_SUSPENDED_ROLE = "SUSPENDED"
-/** Shown as the current state of a member the rules give an account they do not have. */
-const GOOGLE_WORKSPACE_NO_ACCOUNT_ROLE = "NO_ACCOUNT"
-
 // A rule gives a member a plain account, a super admin account or a suspended account. With
 // the first two they join the rule's groups as MEMBER. Making someone super admin is a manual
 // task in Google Admin: the automation never changes admin roles.
@@ -260,59 +198,6 @@ const GOOGLE_WORKSPACE_ROLES: readonly AdapterRole[] = [
   { id: GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE, label: "Super admin (granted by hand in Google Admin)", privileged: true },
   { id: GOOGLE_WORKSPACE_SUSPENDED_ROLE, label: "Suspended account (no groups; suspended after approval)", privileged: false },
 ]
-
-const isSuperAdminRole = (role?: string | null) =>
-  typeof role === "string" && role.trim().toUpperCase() === GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE
-
-const isSuspendedRole = (role?: string | null) =>
-  typeof role === "string" && role.trim().toUpperCase() === GOOGLE_WORKSPACE_SUSPENDED_ROLE
-
-/** A planned account suspension: its identifier is the account, not "<member>|<group>". */
-const isSuspendItem = (item: AccessDiffItem) =>
-  item.metadata?.accountAction === "suspend" ||
-  (isSuspendedRole(item.desiredRole) && parseGroupMembershipId(item.identifier) === null)
-
-function normalizeGoogleGroupRole(
-  role?: string | null,
-): GoogleGroupMemberRole {
-  const normalized =
-    typeof role === "string" ? role.trim().toUpperCase() : ""
-  if (normalized === "OWNER") {
-    return "OWNER"
-  }
-  if (
-    normalized === "MANAGER" ||
-    normalized === "ADMIN" ||
-    normalized === "ADVISOR_MANAGER"
-  ) {
-    return "MANAGER"
-  }
-  return "MEMBER"
-}
-
-function normalizeGoogleMemberStatus(
-  status?: string | null,
-): ActualAccessStatus {
-  const normalized =
-    typeof status === "string" ? status.trim().toUpperCase() : ""
-  if (normalized === "SUSPENDED" || normalized === "ARCHIVED") {
-    return "inactive"
-  }
-  return "active"
-}
-
-function dedupeEmails(emails: readonly string[]): string[] {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const email of emails) {
-    const normalized = normalizeIdentifier(email)
-    if (normalized && !seen.has(normalized)) {
-      seen.add(normalized)
-      result.push(normalized)
-    }
-  }
-  return result
-}
 
 function buildDefaultManagedGroupsForDomain(domain: string): string[] {
   const normalizedDomain =
@@ -434,209 +319,6 @@ async function resolveGoogleWorkspaceConfig(
     allMembersGroupEmail,
     managedGroups,
   }
-}
-
-function extractDesiredGroupsForEntry(
-  entry: DesiredEntitlement,
-  allMembersGroupEmail: string,
-): string[] {
-  const metadata = entry.metadata
-  if (metadata && Array.isArray(metadata.groups)) {
-    const groups = dedupeEmails(
-      metadata.groups.filter((g): g is string => typeof g === "string"),
-    )
-    if (groups.length > 0) {
-      return groups
-    }
-  }
-
-  if (metadata && typeof metadata.group === "string" && metadata.group.trim()) {
-    return [normalizeIdentifier(metadata.group)]
-  }
-
-  if (
-    metadata &&
-    typeof metadata.groupEmail === "string" &&
-    metadata.groupEmail.trim()
-  ) {
-    return [normalizeIdentifier(metadata.groupEmail)]
-  }
-
-  return [allMembersGroupEmail]
-}
-
-function resolveRoleForGroup(
-  entry: DesiredEntitlement,
-  groupEmail: string,
-): GoogleGroupMemberRole {
-  const groupRoles = entry.metadata?.groupRoles
-  if (groupRoles && typeof groupRoles === "object" && !Array.isArray(groupRoles)) {
-    const roleMap = groupRoles as Record<string, unknown>
-    for (const [key, value] of Object.entries(roleMap)) {
-      if (
-        normalizeIdentifier(key) === groupEmail &&
-        typeof value === "string" &&
-        value.trim()
-      ) {
-        return normalizeGoogleGroupRole(value)
-      }
-    }
-  }
-  return normalizeGoogleGroupRole(entry.targetRole)
-}
-
-function expandDesiredEntitlements(
-  desired: readonly DesiredEntitlement[],
-  allMembersGroupEmail: string,
-  preserveUserAccounts: boolean,
-): DesiredEntitlement[] {
-  const byCompositeId = new Map<string, DesiredEntitlement>()
-  const unmappedPassthrough: DesiredEntitlement[] = []
-
-  const upsert = (
-    compositeId: string,
-    candidate: DesiredEntitlement,
-    role: GoogleGroupMemberRole,
-  ) => {
-    const existing = byCompositeId.get(compositeId)
-    if (!existing) {
-      byCompositeId.set(compositeId, candidate)
-      return
-    }
-    const existingRole = normalizeGoogleGroupRole(existing.targetRole)
-    if (ROLE_PRIORITY[role] > ROLE_PRIORITY[existingRole]) {
-      byCompositeId.set(compositeId, candidate)
-    }
-  }
-
-  for (const entry of desired) {
-    const rawEmail = typeof entry.email === "string" ? entry.email.trim() : ""
-    if (!rawEmail) {
-      unmappedPassthrough.push(entry)
-      continue
-    }
-
-    const alreadyComposite = parseGroupMembershipId(rawEmail)
-    if (alreadyComposite) {
-      const compositeId = formatGroupMembershipId(
-        alreadyComposite.memberEmail,
-        alreadyComposite.groupEmail,
-      )
-      const role = normalizeGoogleGroupRole(entry.targetRole)
-      upsert(
-        compositeId,
-        {
-          ...entry,
-          email: compositeId,
-          targetRole: role,
-          metadata: {
-            ...(entry.metadata ?? {}),
-            memberEmail: alreadyComposite.memberEmail,
-            groupEmail: alreadyComposite.groupEmail,
-            preserveUserAccounts,
-          },
-        },
-        role,
-      )
-      continue
-    }
-
-    const memberEmail = normalizeIdentifier(rawEmail)
-    const targetGroups = extractDesiredGroupsForEntry(
-      entry,
-      allMembersGroupEmail,
-    )
-    for (const groupEmail of targetGroups) {
-      const compositeId = formatGroupMembershipId(memberEmail, groupEmail)
-      const role = resolveRoleForGroup(entry, groupEmail)
-      upsert(
-        compositeId,
-        {
-          ...entry,
-          email: compositeId,
-          targetRole: role,
-          metadata: {
-            ...(entry.metadata ?? {}),
-            memberEmail,
-            groupEmail,
-            preserveUserAccounts,
-          },
-        },
-        role,
-      )
-    }
-  }
-
-  return [...unmappedPassthrough, ...byCompositeId.values()]
-}
-
-function expandProtectedIdentifiers(
-  baseProtectedIdentifiers: readonly string[],
-  knownGroups: readonly string[],
-): string[] {
-  const expanded = new Set<string>()
-  const normalizedGroups = dedupeEmails(knownGroups)
-
-  for (const rawId of baseProtectedIdentifiers) {
-    const normalized = normalizeIdentifier(rawId)
-    if (!normalized) {
-      continue
-    }
-    expanded.add(normalized)
-
-    // If the protected identifier is a bare member email (e.g. `it@tum-blockchain.com`),
-    // expand it across all known groups so composite `<email>|<groupEmail>` records are protected.
-    if (!parseGroupMembershipId(normalized)) {
-      for (const groupEmail of normalizedGroups) {
-        expanded.add(formatGroupMembershipId(normalized, groupEmail))
-      }
-    }
-  }
-
-  return [...expanded]
-}
-
-function resolveItemMembershipTarget(
-  item: AccessDiffItem,
-): ParsedGroupMembershipId | null {
-  const fromIdentifier = parseGroupMembershipId(item.identifier)
-  if (fromIdentifier) {
-    return fromIdentifier
-  }
-
-  const metaMember =
-    typeof item.metadata?.memberEmail === "string"
-      ? normalizeIdentifier(item.metadata.memberEmail)
-      : ""
-  const metaGroup =
-    typeof item.metadata?.groupEmail === "string"
-      ? normalizeIdentifier(item.metadata.groupEmail)
-      : ""
-  if (metaMember && metaGroup) {
-    return { memberEmail: metaMember, groupEmail: metaGroup }
-  }
-
-  return null
-}
-
-function isAlreadyExistsError(err: unknown): boolean {
-  if (!(err instanceof GoogleWorkspaceApiError)) {
-    return false
-  }
-  if (err.status === 409) {
-    return true
-  }
-  return (
-    err.reason?.toLowerCase() === "duplicate" ||
-    /member already exists/i.test(err.message)
-  )
-}
-
-function isNotFoundError(err: unknown): boolean {
-  if (!(err instanceof GoogleWorkspaceApiError)) {
-    return false
-  }
-  return err.status === 404 || err.reason?.toLowerCase() === "notfound"
 }
 
 export function createGoogleWorkspaceAdapter(
@@ -1330,3 +1012,5 @@ export function createGoogleWorkspaceAdapter(
 
 export const googleWorkspaceAdapter: AccessAdapter =
   createGoogleWorkspaceAdapter()
+
+export { formatGroupMembershipId, parseGroupMembershipId } from './mapping'

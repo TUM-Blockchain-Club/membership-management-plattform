@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import type { YearbookEdition } from '@/lib/yearbook'
-import { yearbookRequest } from './yearbookClient'
+import { yearbookRequest } from './yearbookApi'
 
 type Choice = 'join' | 'skip'
 

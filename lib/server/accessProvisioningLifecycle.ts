@@ -72,9 +72,14 @@ export function hasCronSecret(request: Request, secret = process.env.CRON_SECRET
   return timingSafeEqual(given, wanted)
 }
 
+/** The lifecycle cron's guard: `Authorization: Bearer ${CRON_SECRET}`. */
+export function requireLifecycleCron(request: Request) {
+  if (!hasCronSecret(request)) throw new AccessOverviewError('Unauthorized.', 401)
+}
+
 /** Vercel Cron. A run it starts has started_by NULL and trigger `lifecycle`. */
 export async function processLifecycleQueueFromCron(request: Request) {
-  if (!hasCronSecret(request)) throw new AccessOverviewError('Unauthorized.', 401)
+  requireLifecycleCron(request)
   const admin = requireAdminClient()
   return afterRun(await reconcilerFor(admin, admin).processLifecycleQueue({ startedBy: null }))
 }

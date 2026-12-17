@@ -1,3 +1,5 @@
+import 'server-only'
+
 import sharp from 'sharp'
 
 /** An 8-bit image as raw, row-major, interleaved bytes. */

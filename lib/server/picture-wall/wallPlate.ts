@@ -1,3 +1,5 @@
+import 'server-only'
+
 /**
  * The shared wall: a 64x64 RGB sample of the onboarding-weekend wall (colour and light fall-off).
  * The blend only ever uses it after a very wide blur, so this resolution matches the full-size plate to

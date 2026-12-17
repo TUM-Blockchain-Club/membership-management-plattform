@@ -1,3 +1,5 @@
+import 'server-only'
+
 /**
  * Member picture -> the same picture in front of the shared wall. Pure image work: the OpenAI call is
  * injected, so tests (and a dry run) never spend money. See docs/architecture/member-picture-wall.md.

@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { computeAccessDiff } from "../../diff"
 import type {
   AdapterRole,

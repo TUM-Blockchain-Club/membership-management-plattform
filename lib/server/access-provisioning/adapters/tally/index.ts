@@ -1,17 +1,22 @@
-import { computeAccessDiff, normalizeIdentifier } from "../../diff"
+import 'server-only'
+
+import { computeAccessDiff,normalizeIdentifier } from "../../diff"
 import type {
-  AdapterRole,
-  AccessAdapter,
-  AccessDiff,
-  AccessDiffItem,
-  ActualAccessRecord,
-  AdapterCapabilities,
-  AdapterContext,
-  AdapterHealthCheckResult,
-  DesiredEntitlement,
-  ProvisioningResult,
-  SecretRequirement,
+AdapterRole,
+AccessAdapter,
+AccessDiff,
+AccessDiffItem,
+ActualAccessRecord,
+AdapterCapabilities,
+AdapterContext,
+AdapterHealthCheckResult,
+DesiredEntitlement,
+ProvisioningResult,
+SecretRequirement,
 } from "../../types"
+import { TALLY_SECRET_NAMES,TALLY_ENV_VARS } from './constants'
+import { USER_EXTERNAL_ID_PREFIX,INVITE_EXTERNAL_ID_PREFIX,dedupeStrings,extractItemWorkspaceIds,parseExternalIdTarget } from './mapping'
+import { DEFAULT_MAX_WORKSPACE_PAGES,USER_AGENT,TallyFetchLike,TallyUser,TallyOrganizationInvite,TallyWorkspace,TallyAdapterOptions,TallyApiError,readResponseTextSafe,extractTallyErrorMessage,formatErrorDetails,extractArrayPayload,ResolvedTallyConfig,resolveTallyConfig } from './client'
 
 /**
  * Tally Forms AccessAdapter — backed by Tally's verified public REST API
@@ -67,20 +72,6 @@ const TALLY_ROLES: readonly AdapterRole[] = [
 export const TALLY_OWNERSHIP_PREREQUISITE_NOTE =
   "Prerequisite: Tally organization ownership must be transferred from a personal account to the club role account (it@tum-blockchain.com), and tally.api_key must be created under it@tum-blockchain.com so DELETE /organizations/{organizationId}/users/{userId} is authorized by Tally."
 
-const TALLY_SECRET_NAMES = {
-  apiKey: "tally.api_key",
-  workspaceId: "tally.workspace_id",
-  organizationId: "tally.organization_id",
-  protectedEmails: "tally.protected_emails",
-} as const
-
-const TALLY_ENV_VARS = {
-  apiKey: "TALLY_API_KEY",
-  workspaceId: "TALLY_WORKSPACE_ID",
-  organizationId: "TALLY_ORGANIZATION_ID",
-  protectedEmails: "TALLY_PROTECTED_EMAILS",
-} as const
-
 const TALLY_DEFAULT_PROTECTED_IDENTIFIERS = [
   "it@tum-blockchain.com",
 ] as const
@@ -122,269 +113,6 @@ const TALLY_CAPABILITIES: AdapterCapabilities = {
   canRevoke: true,
   canUpdateRole: false,
   supportsDryRun: true,
-}
-
-const DEFAULT_MAX_WORKSPACE_PAGES = 50
-const USER_AGENT = "tbc-membership-access-provisioning"
-const USER_EXTERNAL_ID_PREFIX = "user:"
-const INVITE_EXTERNAL_ID_PREFIX = "invite:"
-
-type TallyFetchLike = (
-  input: string,
-  init?: RequestInit,
-) => Promise<Response>
-
-interface TallyUser {
-  id?: string
-  firstName?: string | null
-  lastName?: string | null
-  fullName?: string | null
-  email?: string
-  avatarUrl?: string | null
-  organizationId?: string
-  isDeleted?: boolean
-  hasTwoFactorEnabled?: boolean
-  subscriptionPlan?: string
-  createdAt?: string
-  updatedAt?: string
-  [key: string]: unknown
-}
-
-interface TallyOrganizationInvite {
-  id?: string
-  organizationId?: string
-  email?: string
-  createdAt?: string
-  updatedAt?: string
-  [key: string]: unknown
-}
-
-interface TallyWorkspace {
-  id?: string
-  name?: string
-  index?: number
-  createdByUserId?: string
-  createdAt?: string
-  updatedAt?: string
-  members?: TallyUser[]
-  [key: string]: unknown
-}
-
-export interface TallyAdapterOptions {
-  fetchFn?: TallyFetchLike
-  baseUrl?: string
-  organizationId?: string
-  workspaceIds?: readonly string[]
-  protectedIdentifiers?: readonly string[]
-  protectedRoles?: readonly string[]
-  bulkRevokeApprovalThreshold?: number
-  requiresApproval?: (item: AccessDiffItem) => boolean
-  maxWorkspacePages?: number
-  now?: () => Date
-}
-
-export class TallyApiError extends Error {
-  readonly status: number
-  readonly responseBody?: string
-
-  constructor(
-    message: string,
-    details: { status: number; responseBody?: string },
-  ) {
-    super(message)
-    this.name = "TallyApiError"
-    this.status = details.status
-    this.responseBody = details.responseBody
-    Object.setPrototypeOf(this, new.target.prototype)
-  }
-}
-
-function dedupeStrings(values: readonly string[]): string[] {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const val of values) {
-    const trimmed = val.trim()
-    if (trimmed && !seen.has(trimmed)) {
-      seen.add(trimmed)
-      result.push(trimmed)
-    }
-  }
-  return result
-}
-
-export function parseTallyWorkspaceIds(raw: string): string[] {
-  const trimmed = raw.trim()
-  if (!trimmed) {
-    return []
-  }
-
-  if (trimmed.startsWith("[")) {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(trimmed)
-    } catch (err) {
-      throw new Error(
-        `Invalid ${TALLY_SECRET_NAMES.workspaceId} JSON array: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      )
-    }
-    if (!Array.isArray(parsed)) {
-      throw new Error(
-        `${TALLY_SECRET_NAMES.workspaceId} must be a workspace ID string, comma-separated list, or JSON array.`,
-      )
-    }
-    return dedupeStrings(
-      parsed.filter((entry): entry is string => typeof entry === "string"),
-    )
-  }
-
-  return dedupeStrings(trimmed.split(/[,;]/))
-}
-
-function extractItemWorkspaceIds(metadata?: Record<string, unknown>): string[] {
-  if (!metadata) {
-    return []
-  }
-  if (Array.isArray(metadata.workspaceIds)) {
-    const ids = dedupeStrings(
-      metadata.workspaceIds.filter(
-        (entry): entry is string => typeof entry === "string",
-      ),
-    )
-    if (ids.length > 0) {
-      return ids
-    }
-  }
-  if (
-    typeof metadata.workspaceId === "string" &&
-    metadata.workspaceId.trim()
-  ) {
-    return parseTallyWorkspaceIds(metadata.workspaceId)
-  }
-  return []
-}
-
-async function readResponseTextSafe(response: Response): Promise<string> {
-  try {
-    return await response.text()
-  } catch {
-    return ""
-  }
-}
-
-function extractTallyErrorMessage(bodyText: string, fallback: string): string {
-  const trimmed = bodyText.trim()
-  if (!trimmed) {
-    return fallback
-  }
-  try {
-    const parsed = JSON.parse(trimmed) as {
-      message?: unknown
-      error?: unknown
-    }
-    if (typeof parsed.message === "string" && parsed.message.trim()) {
-      return parsed.message.trim()
-    }
-    if (Array.isArray(parsed.message)) {
-      const joined = parsed.message
-        .filter((part): part is string => typeof part === "string")
-        .join("; ")
-      if (joined) {
-        return joined
-      }
-    }
-    if (typeof parsed.error === "string" && parsed.error.trim()) {
-      return parsed.error.trim()
-    }
-  } catch {
-    // Non-JSON error body; fall back to raw snippet.
-  }
-  return trimmed.slice(0, 300)
-}
-
-function formatErrorDetails(err: unknown): string {
-  if (err instanceof TallyApiError) {
-    return err.message
-  }
-  if (err instanceof Error) {
-    return err.message
-  }
-  return String(err)
-}
-
-function extractArrayPayload<T>(payload: unknown): T[] {
-  if (Array.isArray(payload)) {
-    return payload as T[]
-  }
-  if (
-    payload &&
-    typeof payload === "object" &&
-    Array.isArray((payload as { items?: unknown }).items)
-  ) {
-    return (payload as { items: T[] }).items
-  }
-  return []
-}
-
-function parseExternalIdTarget(
-  externalId?: string,
-): { kind: "user" | "invite"; id: string } | null {
-  if (typeof externalId !== "string") {
-    return null
-  }
-  const trimmed = externalId.trim()
-  if (trimmed.startsWith(USER_EXTERNAL_ID_PREFIX)) {
-    const id = trimmed.slice(USER_EXTERNAL_ID_PREFIX.length).trim()
-    return id ? { kind: "user", id } : null
-  }
-  if (trimmed.startsWith(INVITE_EXTERNAL_ID_PREFIX)) {
-    const id = trimmed.slice(INVITE_EXTERNAL_ID_PREFIX.length).trim()
-    return id ? { kind: "invite", id } : null
-  }
-  return null
-}
-
-interface ResolvedTallyConfig {
-  apiKey: string
-  organizationId?: string
-  workspaceIds: string[]
-}
-
-async function resolveTallyConfig(
-  ctx: AdapterContext,
-  options: TallyAdapterOptions,
-): Promise<ResolvedTallyConfig> {
-  const [apiKey, secretOrgId, secretWorkspaceId] = await Promise.all([
-    ctx.secrets.requireSecret(
-      TALLY_SECRET_NAMES.apiKey,
-      TALLY_ENV_VARS.apiKey,
-    ),
-    ctx.secrets.getSecret(
-      TALLY_SECRET_NAMES.organizationId,
-      TALLY_ENV_VARS.organizationId,
-    ),
-    ctx.secrets.getSecret(
-      TALLY_SECRET_NAMES.workspaceId,
-      TALLY_ENV_VARS.workspaceId,
-    ),
-  ])
-
-  const organizationId =
-    (options.organizationId ?? secretOrgId ?? "").trim() || undefined
-
-  let workspaceIds: string[] = []
-  if (options.workspaceIds && options.workspaceIds.length > 0) {
-    workspaceIds = dedupeStrings(options.workspaceIds)
-  } else if (secretWorkspaceId && secretWorkspaceId.trim()) {
-    workspaceIds = parseTallyWorkspaceIds(secretWorkspaceId)
-  }
-
-  return {
-    apiKey: apiKey.trim(),
-    organizationId,
-    workspaceIds,
-  }
 }
 
 export function createTallyAdapter(
@@ -1051,3 +779,8 @@ export function createTallyAdapter(
 }
 
 export const tallyAdapter: AccessAdapter = createTallyAdapter()
+
+export { parseTallyWorkspaceIds } from './mapping'
+
+export { TallyApiError } from './client'
+export type { TallyAdapterOptions } from './client'

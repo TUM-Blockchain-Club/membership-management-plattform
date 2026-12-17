@@ -1,4 +1,6 @@
 import { defineConfig } from '@playwright/test'
+// Unit tests import lib/server modules, which start with `import 'server-only'`.
+import './tests/helpers/server-only-stub.cjs'
 
 export default defineConfig({
   testDir: './tests',

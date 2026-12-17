@@ -23,7 +23,7 @@ import {
 } from '@/lib/yearbook'
 import { YearbookMemberPhoto } from './YearbookMemberPhoto'
 import { EMPTY_PHOTO_VALUE, YearbookPhotoField, type YearbookPhotoValue } from './YearbookPhotoField'
-import { yearbookRequest } from './yearbookClient'
+import { yearbookRequest } from './yearbookApi'
 
 export function YearbookEntryDialog({
   member,

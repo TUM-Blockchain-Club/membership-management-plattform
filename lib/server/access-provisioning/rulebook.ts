@@ -1,3 +1,5 @@
+import 'server-only'
+
 import {
   BOARD_ROW,
   LEADERSHIP_SEATS,

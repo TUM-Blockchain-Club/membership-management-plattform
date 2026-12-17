@@ -1,3 +1,5 @@
+import 'server-only'
+
 import sharp from 'sharp';
 import type { OverlayOptions } from 'sharp';
 import path from 'path';

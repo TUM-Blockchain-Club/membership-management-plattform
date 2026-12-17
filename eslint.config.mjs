@@ -24,6 +24,11 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // CommonJS files (test preload hooks) can only load modules with require().
+    files: ["**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

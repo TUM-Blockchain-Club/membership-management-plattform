@@ -1,3 +1,5 @@
+import 'server-only'
+
 // The only code that calls an adapter's grantAccess or revokeAccess. Everything
 // else plans (dryRunDiff) or reads. A change runs only when it was planned into the
 // run log, is `auto` or approved by a manager, and is still needed according to a

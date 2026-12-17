@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
-import { getInitials } from './yearbookClient'
+import { getInitials } from './yearbookPhoto'
 
 /**
  * Lazy member portrait with an initials fallback. A plain lazy <img> keeps the

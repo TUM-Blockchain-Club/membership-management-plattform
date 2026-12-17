@@ -1,3 +1,5 @@
+import 'server-only'
+
 /**
  * Adds an AbortSignal to every request a fetch-like function makes, so a timed-out
  * write stops on the wire instead of finishing after the caller has moved on.

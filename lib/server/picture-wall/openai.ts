@@ -1,3 +1,5 @@
+import 'server-only'
+
 /**
  * The one OpenAI call of the picture-wall pipeline: replace the background of a square portrait.
  * The key is passed in by the caller and never logged; error text is scrubbed of anything key-shaped.

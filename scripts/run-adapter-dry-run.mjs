@@ -93,6 +93,8 @@ function loadTsModule(entryFile) {
         return loadFile(resolved)
       }
 
+      // lib/server modules import 'server-only', which throws outside a Next.js server build.
+      if (specifier === 'server-only') return {}
       return require(specifier)
     }
 

@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { getLocalDevBypassMemberId, isLocalDevBypassEnabled } from '@/lib/devBypass'
 import { canManageNftRequests, isActiveItBoardMember } from '@/lib/memberPermissions'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'

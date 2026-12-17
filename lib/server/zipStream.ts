@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { deflateRawSync } from 'node:zlib'
 
 export type ZipEntry = {
