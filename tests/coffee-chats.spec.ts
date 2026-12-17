@@ -20,9 +20,9 @@ import {
   parseCoffeeChatSpots,
   runPairing,
   validateSelfieUpload,
-} from '../lib/coffee-chats'
-import { getDashboardTabForPathname, TAB_ROUTES } from '../app/dashboard/lib/routes'
-import { getQuestionsForPair } from '../lib/coffee-chat-icebreakers'
+} from '../lib/coffeeChats'
+import { getDashboardTabForPathname, TAB_ROUTES } from '../app/(dashboard)/_shell/routes'
+import { getQuestionsForPair } from '../lib/coffeeChatIcebreakers'
 
 test('empty optional Coffee Chat spots are stored as an empty list', () => {
   expect(parseCoffeeChatSpots('')).toEqual([])

@@ -41,7 +41,7 @@ loopback URLs and non-secret placeholder keys; those checks do not establish
 that production credentials or services work.
 
 Before deployment, verify the target database prerequisites and apply
-`supabase/coffee_chats.sql` as described in `coffee-chats-integration.md`.
+`supabase/migrations/2026-09-05_01_coffee_chats.sql` as described in `coffee-chats-integration.md`.
 Run `tests/coffee-chats-db.sql` against the target test database and follow the
 protected production E2E procedure in `coffee-chats-production-e2e.md`.
 Verify Mailgun configuration and leave `NEXT_PUBLIC_COFFEE_CHATS_DEMO=false`

@@ -5,7 +5,7 @@ import {
   canEditDashboardMember,
   canEditProfileField,
   getEditableMemberPayload,
-} from '../app/dashboard/lib/memberUtils.ts'
+} from '../lib/memberUtils.ts'
 
 test('board members can edit members from every department', () => {
   const boardMember = { id: 1 }

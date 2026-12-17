@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
-import { runPairing } from '@/lib/coffee-chats'
-import { getQuestionsForPair } from '@/lib/coffee-chat-icebreakers'
+import { runPairing } from '@/lib/coffeeChats'
+import { getQuestionsForPair } from '@/lib/coffeeChatIcebreakers'
 import { getCoffeeChatAdminClient, sendMatchEmail } from '@/lib/server/coffeeChats'
 
 export async function POST(request: Request) {

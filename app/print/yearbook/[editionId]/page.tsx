@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { format } from 'date-fns'
 import { isUuid } from '@/lib/yearbook'
 import { getYearbookViewer, loadYearbookExport, YearbookSetupError } from '@/lib/server/yearbook'
-import { YearbookUnavailable } from '@/app/dashboard/tabs/yearbook/YearbookUnavailable'
+import { YearbookUnavailable } from '@/app/(dashboard)/yearbook/_components/YearbookUnavailable'
 import { PrintButton } from './PrintButton'
 
 export const metadata: Metadata = {

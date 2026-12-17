@@ -1,5 +1,5 @@
 import 'server-only'
-import { getPictureUrl } from '@/app/dashboard/lib/memberUtils'
+import { getPictureUrl } from '@/lib/memberUtils'
 
 import { cache } from 'react'
 import { getRequestMember } from '@/lib/server/requestMember'
@@ -18,7 +18,7 @@ import {
   type CoffeeChatHomeData,
   type CoffeeChatMatch,
   type CoffeeChatRoundSummary,
-} from '@/lib/coffee-chats'
+} from '@/lib/coffeeChats'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function getCoffeeChatAdminClient(): SupabaseClient<any, 'public', any> | null {

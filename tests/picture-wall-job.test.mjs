@@ -95,19 +95,19 @@ function setup({ pictureName = '7.jpg', render } = {}) {
     files: { [pictureName]: original },
   })
   const calls = { render: 0 }
-  const storagePath = load('lib/server/picture-wall/storage-path.ts', {})
+  const storagePath = load('lib/server/picture-wall/storagePath.ts', {})
   const job = load('lib/server/picture-wall/job.ts', {
     'server-only': {},
     'node:crypto': { createHash },
     '@supabase/supabase-js': {},
-    '@/app/dashboard/lib/memberUtils': { getPictureUrl: decodeHex },
+    '@/lib/memberUtils': { getPictureUrl: decodeHex },
     './imaging': { PictureWallInputError },
     './openai': { OpenAiSpendLimitError, createWallEditRequest: () => async () => ({ png: new Uint8Array(), costUsd: 0.033 }), redactSecrets: (text) => text.replace(/sk-[A-Za-z0-9_-]+/g, 'sk-…') },
     './pipeline': {
       PictureRejectedError, PictureSkippedError,
       renderWallPicture: async (bytes, edit) => { calls.render++; return (render ?? (async () => { await edit(new Uint8Array()); return { jpeg: Buffer.from('wall-jpeg'), width: 600, height: 600, metrics: { personShare: 0.4, drift: 5 }, costUsd: 0.033 } }))(bytes, edit, admin) },
     },
-    './storage-path': storagePath,
+    './storagePath': storagePath,
   })
   return { admin, job, calls, original }
 }

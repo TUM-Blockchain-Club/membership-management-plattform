@@ -58,9 +58,9 @@ The current Supabase schema is documented in:
 
 Supabase SQL scripts live in:
 
-- `supabase/events_external_metadata.sql`
-- `supabase/event_interest.sql`
-- `supabase/nft_requests.sql`
+- `supabase/migrations/2026-05-27_01_events_external_metadata.sql`
+- `supabase/migrations/2026-05-27_02_event_interest.sql`
+- `supabase/migrations/2026-04-21_01_nft_requests.sql`
 
 Supabase operational notes live in:
 

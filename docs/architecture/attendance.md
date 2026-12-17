@@ -23,9 +23,9 @@ control expiry despite client clock skew; expired QR images are hidden.
 
 ## Migration and verification
 
-For an existing lectures installation apply `supabase/attendance_secure_check_in.sql`
+For an existing lectures installation apply `supabase/migrations/2026-09-13_01_attendance_secure_check_in.sql`
 before deploying this code. This transaction is repeatable and preserves records.
-Never rerun `supabase/lectures.sql` on a populated installation: it is a legacy
+Never rerun `supabase/migrations/2026-06-08_01_lectures.sql` on a populated installation: it is a legacy
 conversion that deletes the former attendance table.
 
 - `pnpm test`: token and safe login redirect regressions, plus the existing suite.

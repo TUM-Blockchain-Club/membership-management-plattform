@@ -1,5 +1,5 @@
 // Step 5: lifecycle automation. A trigger on members_main queues every change that
-// can change a member's platform access (supabase/access_provisioning_lifecycle.sql).
+// can change a member's platform access (supabase/migrations/2026-12-16_12_access_provisioning_lifecycle.sql).
 // `processLifecycleQueue` turns the settled changes into ONE run, and
 // `reconcileMembers` is the single entry point that plans for given members and runs
 // the safe changes. Neither ever calls an adapter's

@@ -1,6 +1,6 @@
 # Default membership role
 
-Apply `supabase/members_default_role.sql` to set the database and auth-provisioning default to `Core Member`. The migration changes existing case-insensitive Guest and empty roles only; it does not change status, department, Board Member or Ex-Core Member assignments.
+Apply `supabase/migrations/2026-09-13_05_members_default_role.sql` to set the database and auth-provisioning default to `Core Member`. The migration changes existing case-insensitive Guest and empty roles only; it does not change status, department, Board Member or Ex-Core Member assignments.
 
 The auth trigger now uses the column default, preserving explicit existing roles when an auth identity links to a pre-existing membership record. This does not change the allowed email domain or authentication provider.
 

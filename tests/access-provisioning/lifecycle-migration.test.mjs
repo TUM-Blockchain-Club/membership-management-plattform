@@ -9,7 +9,7 @@ import { upgradeStatements } from './lifecycle-upgrade.helper.mjs'
 
 // LF everywhere, as applied: a CRLF checkout would otherwise change the function bodies compared below.
 const readSql = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
-const migration = readSql('supabase/access_provisioning_lifecycle.sql')
+const migration = readSql('supabase/migrations/2026-12-16_12_access_provisioning_lifecycle.sql')
 // The first version, as applied to production on 2026-12-15.
 const firstVersion = readSql('tests/access-provisioning/fixtures/access_provisioning_lifecycle.v1.sql')
 const productionUpgrade = upgradeStatements(migration)

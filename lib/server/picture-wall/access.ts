@@ -1,5 +1,5 @@
 import 'server-only'
-import { canManageBoardTools } from '@/lib/member-permissions'
+import { canManageBoardTools } from '@/lib/memberPermissions'
 import { getRequestMember } from '@/lib/server/requestMember'
 
 export class PictureWallAccessError extends Error {

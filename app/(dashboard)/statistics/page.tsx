@@ -1,10 +1,10 @@
 'use client'
 
 import { use } from 'react'
-import { DashboardContext } from '@/app/dashboard/DashboardContext'
-import { StatsPage } from '@/app/dashboard/tabs/stats/StatsPage'
+import { DashboardContext } from '@/app/(dashboard)/_shell/DashboardContext'
+import { StatisticsPage } from '@/app/(dashboard)/statistics/_components/StatisticsPage'
 
-export default function StatisticsPage() {
+export default function Page() {
   const d = use(DashboardContext)!
-  return <StatsPage stats={d.stats} membersVisibleByRole={d.membersVisibleByRole} />
+  return <StatisticsPage statistics={d.statistics} membersVisibleByRole={d.membersVisibleByRole} />
 }

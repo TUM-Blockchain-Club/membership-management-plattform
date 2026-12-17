@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { MemberHomePage } from '@/app/dashboard/tabs/home/MemberHomePage'
+import { MemberHomePage } from '@/app/(dashboard)/home/_components/MemberHomePage'
 import { loadHomeEvents } from '@/lib/server/dashboardData'
 import { loadCoffeeChatHome } from '@/lib/server/coffeeChats'
 

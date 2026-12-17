@@ -10,7 +10,7 @@
  *  5. blend: original inside, AI outside, soft in between.
  * A TypeScript port of the offline script used for the first 126 pictures (see docs/architecture/member-picture-wall.md).
  */
-import { averageOver, blur, extremeFilter, median, type Plane } from './image-math'
+import { averageOver, blur, extremeFilter, median, type Plane } from './imageMath'
 import { resizeRaw, type RawImage } from './imaging'
 
 export type BlendInput = {

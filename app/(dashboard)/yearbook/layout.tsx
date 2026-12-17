@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { redirect } from 'next/navigation'
-import { YearbookHeader } from '@/app/dashboard/tabs/yearbook/YearbookHeader'
+import { YearbookHeader } from '@/app/(dashboard)/yearbook/_components/YearbookHeader'
 import { getRequestMember } from '@/lib/server/requestMember'
 
 export default async function YearbookLayout({ children }: { children: ReactNode }) {

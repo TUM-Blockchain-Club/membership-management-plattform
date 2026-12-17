@@ -6,11 +6,11 @@ Refactor the large NFT status page and modal implementations into smaller compos
 
 ## Priority Files
 
-- `app/dashboard/tabs/nft-status/NftStatusPage.tsx`
-- `app/dashboard/tabs/nft-status/useNftStatus.ts`
-- `app/components/dashboard/MemberEditorModal.tsx`
-- `app/dashboard/tabs/RejectModal.tsx`
-- `app/dashboard/tabs/MintPreviewModal.tsx`
+- `app/(dashboard)/nft-status/_components/NftStatusPage.tsx`
+- `app/(dashboard)/nft-status/_components/useNftStatus.ts`
+- `components/dashboard/MemberEditorModal.tsx`
+- `app/(dashboard)/nft-status/_components/approvals/RejectModal.tsx`
+- `app/(dashboard)/nft-status/_components/approvals/MintPreviewModal.tsx`
 
 ## Proposed Component Split
 
@@ -43,7 +43,7 @@ Refactor the large NFT status page and modal implementations into smaller compos
 - Migrated `MemberEditorModal`, `RejectModal`, and `MintPreviewModal` to shadcn `Dialog` composition with explicit titles/descriptions and existing submit/cancel behavior preserved.
 - Kept modal loading actions composed from shadcn `Button` and `Spinner`.
 - Reduced `NftStatusPage.tsx` to a thin container that calls `useNftStatus` and renders the status hero plus request panel.
-- Added `app/dashboard/tabs/nft-status/components/` for the Step 3 UI split:
+- Added `app/(dashboard)/nft-status/_components/` for the Step 3 UI split:
   - `nft-status-hero.tsx` owns the hero copy and NFT preview frame.
   - `nft-request-panel.tsx` owns the panel shell, status alerts, and loading skeleton.
   - `nft-request-summary.tsx` owns the submitted/minted request summary.
@@ -54,7 +54,7 @@ Refactor the large NFT status page and modal implementations into smaller compos
 
 ## Verification
 
-- `rg -n "<button|<input|<select|<textarea|animate-pulse|space-y-|space-x-|role=\"dialog|aria-modal" app/dashboard/tabs/nft-status app/components/dashboard/MemberEditorModal.tsx app/dashboard/tabs/RejectModal.tsx app/dashboard/tabs/MintPreviewModal.tsx` returned no matches.
+- `rg -n "<button|<input|<select|<textarea|animate-pulse|space-y-|space-x-|role=\"dialog|aria-modal" app/(dashboard)/nft-status/_components components/dashboard/MemberEditorModal.tsx app/(dashboard)/nft-status/_components/approvals/RejectModal.tsx app/(dashboard)/nft-status/_components/approvals/MintPreviewModal.tsx` returned no matches.
 - `pnpm exec tsc --noEmit` passed.
 - `pnpm lint` passed.
 - `pnpm build` passed.

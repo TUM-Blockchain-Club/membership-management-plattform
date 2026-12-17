@@ -5,7 +5,7 @@ import test, { after, before, beforeEach } from 'node:test'
 
 import { PGlite } from '@electric-sql/pglite'
 
-const migration = readFileSync('supabase/members_board_access.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/2026-09-09_01_members_board_access.sql', 'utf8')
 const MEMBER = 'member@example.invalid'
 const EX_CORE = 'ex-core@example.invalid'
 const BOARD = 'board@example.invalid'

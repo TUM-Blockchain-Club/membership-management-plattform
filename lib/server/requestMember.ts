@@ -1,7 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { headers } from 'next/headers'
-import type { DashboardMember } from '@/app/components/dashboard/types'
+import type { DashboardMember } from '@/components/dashboard/types'
 import { createSupabaseServerClient, getSupabaseUser } from '@/lib/supabase/server'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { getLocalDevBypassMemberId, isLocalDevBypassEnabled } from '@/lib/devBypass'

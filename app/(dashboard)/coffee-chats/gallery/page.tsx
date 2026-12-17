@@ -1,7 +1,7 @@
-import { coffeeChatsDemoEnabled, demoGallery } from '@/lib/coffee-chats'
+import { coffeeChatsDemoEnabled, demoGallery } from '@/lib/coffeeChats'
 import { getCoffeeChatAdminClient } from '@/lib/server/coffeeChats'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { CoffeeChatsGalleryView, type GalleryItem } from '@/app/dashboard/tabs/coffee-chats/CoffeeChatsGalleryView'
+import { CoffeeChatsGalleryView, type GalleryItem } from '@/app/(dashboard)/coffee-chats/_components/CoffeeChatsGalleryView'
 
 interface GalleryPair {
   id: string

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { redirect } from 'next/navigation'
-import { CoffeeChatsHeader } from '@/app/dashboard/tabs/coffee-chats/CoffeeChatsHeader'
-import { coffeeChatsDemoEnabled } from '@/lib/coffee-chats'
+import { CoffeeChatsHeader } from '@/app/(dashboard)/coffee-chats/_components/CoffeeChatsHeader'
+import { coffeeChatsDemoEnabled } from '@/lib/coffeeChats'
 import { getCoffeeChatViewer } from '@/lib/server/coffeeChats'
 
 export default async function CoffeeChatsLayout({ children }: { children: ReactNode }) {

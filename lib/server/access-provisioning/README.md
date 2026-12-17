@@ -36,7 +36,7 @@ Adding a new platform **never** requires editing `types.ts` or `diff.ts`.
 ## Secret Naming Conventions
 
 - Secret names must match `^[a-z0-9][a-z0-9._-]{1,127}$` (e.g. `vercel.team.token`, `github.org.pat`, `supabase.management_pat`).
-- Secrets are owned by club role accounts (never personal accounts) and stored in a **dedicated, isolated Access Provisioning Vault Supabase project** provisioned with `supabase/access_provisioning_secrets.sql` (`get_provisioning_secret`).
+- Secrets are owned by club role accounts (never personal accounts) and stored in a **dedicated, isolated Access Provisioning Vault Supabase project** provisioned with `supabase/migrations/2026-12-16_13_access_provisioning_secrets.sql` (`get_provisioning_secret`).
 - Configure the isolated Vault connection via server-only `ACCESS_VAULT_SUPABASE_URL` and `ACCESS_VAULT_SUPABASE_SERVICE_ROLE_KEY`. `getAccessVaultAdminClient()` intentionally **never** falls back to the main membership database's `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`.
 - In **production** (`NODE_ENV=production` or `allowEnvFallback: false`), `createSupabaseVaultSecretProvider()` fails closed if the isolated Vault client is unconfigured or Vault RPC errors.
 - In **non-production** local development, when Vault returns `null` or is unavailable, `createSupabaseVaultSecretProvider()` can fall back to the requirement's explicit `envVar` or `ACCESS_PROVISIONING_SECRET_<UPPER_SNAKE>` (e.g. `ACCESS_PROVISIONING_SECRET_VERCEL_TEAM_TOKEN`).

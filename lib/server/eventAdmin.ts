@@ -1,6 +1,6 @@
 import { getSupabaseAdminClient } from "@/lib/server/supabaseAdmin"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { canManageBoardTools } from "@/lib/member-permissions"
+import { canManageBoardTools } from "@/lib/memberPermissions"
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { AccessOverviewPage } from '@/app/dashboard/tabs/access-overview/AccessOverviewPage'
+import { AccessOverviewPage } from '@/app/(dashboard)/access-overview/_components/AccessOverviewPage'
 import { AccessOverviewError, requireAccessOverviewManager } from '@/lib/server/accessOverview'
 
 export const metadata = { title: 'Access Management – TBC Member Portal' }

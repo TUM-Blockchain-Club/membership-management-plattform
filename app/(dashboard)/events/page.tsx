@@ -1,8 +1,8 @@
 'use client'
 
 import { use } from 'react'
-import { DashboardContext } from '@/app/dashboard/DashboardContext'
-import { EventsPage } from '@/app/dashboard/tabs/events/EventsPage'
+import { DashboardContext } from '@/app/(dashboard)/_shell/DashboardContext'
+import { EventsPage } from '@/app/(dashboard)/events/_components/EventsPage'
 
 export default function EventsPageRoute() {
   const d = use(DashboardContext)!

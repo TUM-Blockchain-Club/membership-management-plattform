@@ -1,4 +1,4 @@
-import { requestPictureWall } from './picture-wall-client'
+import { requestPictureWall } from './pictureWall'
 import { supabase } from './supabase'
 import type { Member } from './types/database.types'
 
@@ -101,7 +101,7 @@ export const memberService = {
 
   uploadProfilePicture: async (userId: string, file: File, existingPictureUrl?: string) => {
     // The cropper already produces a JPEG of at most 800px; this guards every
-    // other path. Mirrors supabase/member_pictures_limits.sql.
+    // other path. Mirrors supabase/migrations/2026-12-10_01_member_pictures_limits.sql.
     if (!MEMBER_PICTURE_TYPES.includes(file.type)) {
       return { data: null, error: new Error('Profile photos must be JPEG, PNG or WebP.') }
     }

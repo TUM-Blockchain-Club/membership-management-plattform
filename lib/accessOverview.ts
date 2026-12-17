@@ -17,7 +17,7 @@ export const PLATFORMS = [
   { id: 'ghost', name: 'Ghost' },
   { id: 'whatsapp', name: 'WhatsApp' },
   { id: 'pitch', name: 'Pitch' },
-  // This page. Its rules decide who can open it (supabase/access_management_permission.sql).
+  // This page. Its rules decide who can open it (supabase/migrations/2026-12-16_09_access_management_permission.sql).
   { id: 'access-management', name: 'Access Management' },
 ] as const
 

@@ -219,7 +219,7 @@ test('batch decisions validate ids and decisions, deduplicate, and format outcom
 })
 
 test('runEvents notifies subscribers only for finished or cancelled runs', () => {
-  const runEvents = load('app/dashboard/tabs/access-overview/runEvents.ts')
+  const runEvents = load('app/(dashboard)/access-overview/_components/runEvents.ts')
   const seen = []
   const unsubscribe = runEvents.subscribeClosedRuns((ids) => seen.push([...ids]))
   runEvents.notifyRunsLoaded([{ id: 'r-planned', status: 'planned' }, { id: 'r-exec', status: 'executing' }])

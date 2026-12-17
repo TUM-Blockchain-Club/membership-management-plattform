@@ -4,7 +4,7 @@ import {
   buildMeetingUpdate,
   MAX_SELFIE_BYTES,
   validateSelfieUpload,
-} from '@/lib/coffee-chats'
+} from '@/lib/coffeeChats'
 import { getCoffeeChatAdminClient } from '@/lib/server/coffeeChats'
 
 export async function POST(request: Request) {

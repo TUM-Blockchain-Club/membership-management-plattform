@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
-import { averageOver, blur, extremeFilter, fillHoles, largestRegion, median } from '@/lib/server/picture-wall/image-math'
+import { averageOver, blur, extremeFilter, fillHoles, largestRegion, median } from '@/lib/server/picture-wall/imageMath'
 import { PictureWallInputError, decodeRgb, type RawImage } from '@/lib/server/picture-wall/imaging'
 import { toPlanes, wallMatte } from '@/lib/server/picture-wall/matte'
 import {
@@ -18,9 +18,9 @@ import {
   checkQualityGates,
   renderWallPicture,
 } from '@/lib/server/picture-wall/pipeline'
-import { memberPictureObjectName, wallPictureObjectName } from '@/lib/server/picture-wall/storage-path'
-import { isOnWall } from '@/lib/server/picture-wall/wall-check'
-import { WALL_PLATE_SIZE, wallPlateRgb } from '@/lib/server/picture-wall/wall-plate'
+import { memberPictureObjectName, wallPictureObjectName } from '@/lib/server/picture-wall/storagePath'
+import { isOnWall } from '@/lib/server/picture-wall/wallCheck'
+import { WALL_PLATE_SIZE, wallPlateRgb } from '@/lib/server/picture-wall/wallPlate'
 
 // --- synthetic portraits: no real member photo ever enters the repository -------------------------------
 

@@ -9,7 +9,7 @@
  * The soft coverage matters: a solid blob over the gaps between wisps would make the blend darken the
  * wall there and leave a grey halo around the hair.
  */
-import { blur, fillHoles, largestRegion, median, type Plane } from './image-math'
+import { blur, fillHoles, largestRegion, median, type Plane } from './imageMath'
 
 export type RgbPlanes = { w: number; h: number; planes: [Plane, Plane, Plane] }
 

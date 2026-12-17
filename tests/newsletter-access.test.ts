@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
-import type { DashboardController } from '../app/dashboard/DashboardContext'
+import type { DashboardController } from '../app/(dashboard)/_shell/DashboardContext'
 
 // Styles have no behavior in this server-rendered route regression test.
 require.extensions['.css'] = () => {}
 // Load synchronously after the CSS handler, using Playwright's TS path resolution.
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { DashboardContext } = require('../app/dashboard/DashboardContext')
+const { DashboardContext } = require('../app/(dashboard)/_shell/DashboardContext')
 const { default: NewsletterRoute } = require('../app/(dashboard)/newsletter/page')
 /* eslint-enable @typescript-eslint/no-require-imports */
 

@@ -27,7 +27,7 @@ entry carries `memberKey` (`members_main.id`, or `null` for a platform account t
 summary carries `correctMemberKeys`: members who should have access and have exactly that. Nothing else personal
 was added. The page joins the keys with the member directory the dashboard already loads for the Members page, so
 names and statuses for correct members never travel through this API. The transforms live in
-`app/dashboard/tabs/access-overview/platform/accessViews.ts` and are unit-tested.
+`app/(dashboard)/access-overview/_components/platform/accessViews.ts` and are unit-tested.
 
 ## Cache
 

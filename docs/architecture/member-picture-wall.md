@@ -12,7 +12,7 @@ three that were missing). This document describes the automatic version for new 
 1. The browser saves the picture as before: it uploads to `member-pictures` and sets `members_main."Picture"`
    (`memberService.uploadProfilePicture`, `memberService.updateMember`).
 2. `updateMember` sees a `Picture` in the update and calls `requestPictureWall(memberId)`
-   (`lib/picture-wall-client.ts`). It is fire and forget and can never fail a profile save.
+   (`lib/pictureWall.ts`). It is fire and forget and can never fail a profile save.
 3. `POST /api/member-pictures/wall` (`app/api/member-pictures/wall/route.ts`) checks that the caller is that
    member or a board member (`canManageBoardTools`), claims a job in `member_picture_jobs` and answers `202`.
    The work continues after the response with `after()`; the route has `maxDuration = 300`.
@@ -31,11 +31,11 @@ three that were missing). This document describes the automatic version for new 
 | `openai.ts` | The one OpenAI request (`/v1/images/edits`, model `gpt-image-2.6-sunburst`, 1024x1024, quality `low`, about 3 cents). Retries rate limits, classifies "out of budget", scrubs key-shaped text from errors. |
 | `matte.ts` | Person cut-out from the **AI image alone**: its wall is flat, so the wall colour is fitted from the border and the person is whatever differs from it. No ML model, no native add-ons, nothing to download. |
 | `blend.ts` | Original person pixels inside, AI wall and outline outside, wall colour locked to the shared plate. |
-| `image-math.ts` | Float blur, min/max filters, connected regions on typed arrays (no extra dependency beyond `sharp`). |
+| `imageMath.ts` | Float blur, min/max filters, connected regions on typed arrays (no extra dependency beyond `sharp`). |
 | `imaging.ts` | `sharp` decode (EXIF rotation, transparency on white, sRGB, long edge at most 1200 px), resize and JPEG encode (quality 92, 4:4:4). |
-| `wall-plate.ts` | The shared wall colour and light, a 64x64 sample embedded as base64 (the blend only uses it after a very wide blur). |
-| `wall-check.ts` | `isOnWall`: a picture whose border already matches the wall is skipped without an AI call. |
-| `storage-path.ts` | Maps a stored URL to an object name (only our own bucket, only plain file names) and names new files. |
+| `wallPlate.ts` | The shared wall colour and light, a 64x64 sample embedded as base64 (the blend only uses it after a very wide blur). |
+| `wallCheck.ts` | `isOnWall`: a picture whose border already matches the wall is skipped without an AI call. |
+| `storagePath.ts` | Maps a stored URL to an object name (only our own bucket, only plain file names) and names new files. |
 | `job.ts` | Claim, limits, run, swap, job row. |
 | `access.ts` | Who may start a run. |
 
@@ -96,7 +96,7 @@ photo is in the repository.
 
 ## Setup
 
-1. Apply `supabase/member_picture_wall.sql` (creates `member_picture_jobs`; safe to re-run).
+1. Apply `supabase/migrations/2026-12-11_01_member_picture_wall.sql` (creates `member_picture_jobs`; safe to re-run).
 2. Set `OPENAI_API_KEY` in the Vercel project (Production and Preview). Without it the route answers
    `{ "status": "skipped", "reason": "disabled" }`.
 3. Pictures still show the upload until the job finishes; a page reload shows the new one.

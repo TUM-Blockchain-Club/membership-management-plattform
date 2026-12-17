@@ -75,7 +75,7 @@ test('only selects the Gmail alias matching the signed-in platform account', () 
 
 test('does not persist signature form data in browser storage', () => {
   const source = readFileSync(
-    'app/dashboard/tabs/email-signature/EmailSignaturePage.tsx',
+    'app/(dashboard)/email-signature/_components/EmailSignaturePage.tsx',
     'utf8',
   )
 

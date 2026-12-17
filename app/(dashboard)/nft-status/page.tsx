@@ -1,9 +1,9 @@
 'use client'
 
 import { use } from 'react'
-import { DashboardContext } from '@/app/dashboard/DashboardContext'
-import { NftStatusTabs } from '@/app/dashboard/tabs/nft-status/NftStatusTabs'
-import { NftStatusPage } from '@/app/dashboard/tabs/nft-status/NftStatusPage'
+import { DashboardContext } from '@/app/(dashboard)/_shell/DashboardContext'
+import { NftStatusTabs } from '@/app/(dashboard)/nft-status/_components/NftStatusTabs'
+import { NftStatusPage } from '@/app/(dashboard)/nft-status/_components/NftStatusPage'
 
 export default function NftStatusPageRoute() {
   const d = use(DashboardContext)!

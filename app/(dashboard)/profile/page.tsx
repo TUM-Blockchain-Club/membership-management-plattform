@@ -1,8 +1,8 @@
 'use client'
 
 import { use } from 'react'
-import { DashboardContext } from '@/app/dashboard/DashboardContext'
-import { ProfilePage } from '@/app/dashboard/tabs/profile/ProfilePage'
+import { DashboardContext } from '@/app/(dashboard)/_shell/DashboardContext'
+import { ProfilePage } from '@/app/(dashboard)/profile/_components/ProfilePage'
 
 export default function ProfilePageRoute() {
   const d = use(DashboardContext)!

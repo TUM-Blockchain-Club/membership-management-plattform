@@ -5,7 +5,7 @@ import test, { after, before } from 'node:test'
 
 import { PGlite } from '@electric-sql/pglite'
 
-const migration = readFileSync('supabase/access_provisioning_runs.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/2026-12-16_07_access_provisioning_runs.sql', 'utf8')
 
 const STUBS = `
   create role authenticated; create role anon; create role service_role bypassrls;

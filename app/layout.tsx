@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { WebVitalsReporter } from "@/app/components/WebVitalsReporter";
+import { WebVitalsReporter } from "@/components/shared/WebVitalsReporter";
 import "./globals.css";
 
 const geistSans = Geist({

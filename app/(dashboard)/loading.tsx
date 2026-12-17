@@ -1,4 +1,4 @@
-import { DashboardPageSkeleton } from '@/app/components/dashboard/DashboardPageSkeleton'
+import { DashboardPageSkeleton } from '@/components/dashboard/DashboardPageSkeleton'
 
 // Shown as the Suspense fallback while the page chunk streams in.
 // The persistent DashboardShell (header + nav) stays mounted around this.

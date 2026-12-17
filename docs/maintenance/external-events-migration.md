@@ -11,7 +11,7 @@ The events page renders these categories in separate sections with different sha
 
 ## Supabase Migration
 
-Apply `supabase/events_external_metadata.sql` before deploying this code. The local environment only has Supabase API keys, not a direct Postgres connection or SQL RPC, so the DDL could not be applied from this workspace.
+Apply `supabase/migrations/2026-05-27_01_events_external_metadata.sql` before deploying this code. The local environment only has Supabase API keys, not a direct Postgres connection or SQL RPC, so the DDL could not be applied from this workspace.
 
 The migration adds:
 

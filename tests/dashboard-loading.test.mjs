@@ -44,7 +44,7 @@ test('lazy endpoint loads only requested data using the authenticated client, ne
 })
 test('shell loads no collections and reuses own special access instead of querying it twice', async () => {
   const rpcCalls = []
-  const initial = load('app/dashboard/lib/loadDashboardInitialData.ts', {
+  const initial = load('app/(dashboard)/_shell/loadDashboardInitialData.ts', {
     'server-only': {}, react: { cache: fn => fn },
     '@/lib/server/requestMember': { getRequestMember: async () => ({
       member: { id: 7, 'TBC Email': 'synthetic@example.invalid' }, user: { email: 'synthetic@example.invalid' },
@@ -52,8 +52,8 @@ test('shell loads no collections and reuses own special access instead of queryi
       supabase: { rpc: async name => { rpcCalls.push(name); return { data: name !== 'can_manage_access_provisioning' } } },
     }) },
     '@/lib/devBypass': { hasLocalDevBypassSpecialAccess: () => false },
-    '@/lib/member-permissions': load('lib/member-permissions.ts', {}),
-    '@/lib/coffee-chats': { coffeeChatsDemoEnabled: false },
+    '@/lib/memberPermissions': load('lib/memberPermissions.ts', {}),
+    '@/lib/coffeeChats': { coffeeChatsDemoEnabled: false },
   })
   const data = await initial.loadDashboardInitialData()
   assert.equal(data.allMembers.length, 0); assert.equal(data.events.length, 0)

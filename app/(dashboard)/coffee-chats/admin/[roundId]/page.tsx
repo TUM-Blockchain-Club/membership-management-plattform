@@ -1,4 +1,4 @@
-import { CoffeeChatRoundDetailView } from '@/app/dashboard/tabs/coffee-chats/CoffeeChatRoundDetailView'
+import { CoffeeChatRoundDetailView } from '@/app/(dashboard)/coffee-chats/_components/CoffeeChatRoundDetailView'
 
 type PageProps = {
   params: Promise<{

@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { NftApplicationForm } from '../app/dashboard/tabs/nft-status/components/nft-application-form'
-import type { NftStatusController } from '../app/dashboard/tabs/nft-status/useNftStatus'
+import { NftApplicationForm } from '../app/(dashboard)/nft-status/_components/NftApplicationForm'
+import type { NftStatusController } from '../app/(dashboard)/nft-status/_components/useNftStatus'
 
 const renderForm = (state: Partial<NftStatusController>) =>
   renderToStaticMarkup(createElement(NftApplicationForm, {

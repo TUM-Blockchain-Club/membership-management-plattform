@@ -39,7 +39,7 @@ changes their rights; stale UI cannot bypass the API/database checks.
 
 ## Migration and rollout
 
-Apply `supabase/admin_access.sql` after the legacy Coffee Chats, NFT and newsletter
+Apply `supabase/migrations/2026-09-13_03_admin_access.sql` after the legacy Coffee Chats, NFT and newsletter
 setup scripts. Run it before deploying the central administration code.
 It migrates existing explicit assignments and snapshots non-board Special Access
 members' Coffee Chats/Mail privileges as explicit grants. Existing Board Members

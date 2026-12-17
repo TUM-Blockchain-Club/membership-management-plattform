@@ -1,4 +1,4 @@
-// Storage for the lifecycle queue (`supabase/access_provisioning_lifecycle.sql`).
+// Storage for the lifecycle queue (`supabase/migrations/2026-12-16_12_access_provisioning_lifecycle.sql`).
 // Only the trigger on members_main adds events. The server claims, finishes and
 // releases them, each with a compare-and-set, so two processors never plan the same
 // event and a change merged in while one was planning is never lost.

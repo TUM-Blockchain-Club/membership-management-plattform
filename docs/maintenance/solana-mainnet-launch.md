@@ -33,8 +33,8 @@ marks requests awaiting approval. Requests approved in the earlier workflow
 can still be minted from the same tab. The IT & Development board role
 authorizes transfers and revocations.
 
-Apply `supabase/nft_approval_permissions.sql` and
-`supabase/nft_single_step_publication.sql` in the membership database.
+Apply `supabase/migrations/2026-12-15_01_nft_approval_permissions.sql` and
+`supabase/migrations/2026-12-15_02_nft_single_step_publication.sql` in the membership database.
 The publication function reserves the reviewed submission while the IT
 wallet signs. If Solana confirms a transaction and saving the request fails,
 check the reported signature and reconcile the request before clearing the

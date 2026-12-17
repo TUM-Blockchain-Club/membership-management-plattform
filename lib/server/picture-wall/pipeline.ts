@@ -5,8 +5,8 @@
 import { BlendError, blendWall, type BlendMetrics } from './blend'
 import { decodeRgb, encodeJpeg, encodePng, resizeRaw, type RawImage } from './imaging'
 import { matteToBytes, toPlanes, wallMatte } from './matte'
-import { isOnWall } from './wall-check'
-import { WALL_PLATE_SIZE, wallPlateRgb } from './wall-plate'
+import { isOnWall } from './wallCheck'
+import { WALL_PLATE_SIZE, wallPlateRgb } from './wallPlate'
 
 /** The AI edit is requested and returned at this size, whatever the picture's shape. */
 export const AI_EDIT_SIZE = 1024

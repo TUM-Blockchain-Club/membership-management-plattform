@@ -17,7 +17,7 @@ Verify locally after a build by inspecting rendered HTML or by checking the depl
 
 ## Web Vitals (real-user performance)
 
-`app/components/WebVitalsReporter.tsx` sends each visit's final LCP, CLS and INP as a `Web Vitals` custom event with three props:
+`components/shared/WebVitalsReporter.tsx` sends each visit's final LCP, CLS and INP as a `Web Vitals` custom event with three props:
 
 | Prop | Values |
 | --- | --- |

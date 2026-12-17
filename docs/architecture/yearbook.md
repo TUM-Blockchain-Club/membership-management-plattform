@@ -84,7 +84,7 @@ author is also a participant. Photo links in CSV/JSON are signed for 7 days.
 
 ## Deployment
 
-Apply `supabase/yearbook.sql` before deploying. It adds the Yearbook scope to
+Apply `supabase/migrations/2026-11-26_01_yearbook.sql` before deploying. It adds the Yearbook scope to
 the central admin functions and is safe to re-run.
 
 Applied to the production Supabase project on 2026-11-26. The server needs

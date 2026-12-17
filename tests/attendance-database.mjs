@@ -38,10 +38,10 @@ try {
     create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
     create function public.current_member_id() returns integer language sql stable security definer set search_path='' as $$ select id from public.members_main where "TBC Email" = auth.jwt()->>'email' $$;
     grant usage on schema auth to authenticated; grant select on public.members_main to authenticated;`)
-  sql(readFileSync('supabase/lectures.sql', 'utf8'))
-  sql(readFileSync('supabase/attendance_secure_check_in.sql', 'utf8'))
+  sql(readFileSync('supabase/migrations/2026-06-08_01_lectures.sql', 'utf8'))
+  sql(readFileSync('supabase/migrations/2026-09-13_01_attendance_secure_check_in.sql', 'utf8'))
   // Applying the security migration twice preserves existing schema and data.
-  sql(readFileSync('supabase/attendance_secure_check_in.sql', 'utf8'))
+  sql(readFileSync('supabase/migrations/2026-09-13_01_attendance_secure_check_in.sql', 'utf8'))
   sql(`insert into public.lectures(id,title,kind,scheduled_at) values ('${lecture}','Test lecture','core',now());`)
   assert.equal(sql("select has_table_privilege('authenticated','public.attendance','insert')"), 'f')
   assert.equal(sql("select has_column_privilege('authenticated','public.lectures','current_code','select')"), 'f')

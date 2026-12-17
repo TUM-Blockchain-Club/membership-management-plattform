@@ -101,7 +101,7 @@ same values for the intended Vercel preview environment before testing minting.
 
 ## Deployment sequence
 
-1. Apply `supabase/nft_requests.sql`, then `supabase/nft_publication_consent.sql` to the platform Supabase project.
+1. Apply `supabase/migrations/2026-04-21_01_nft_requests.sql`, then `supabase/migrations/2026-09-13_02_nft_publication_consent.sql` to the platform Supabase project.
 2. Configure the signer, RPC, `CRON_SECRET`, and existing Supabase variables locally.
 3. Fund the signer with devnet SOL.
 4. Run `pnpm solana:create-collection` once and save the printed collection address.
@@ -138,7 +138,7 @@ action compare the stored owner and metadata URI with Solana.
 
 ## In-app artwork previews
 
-Home and NFT Status share `components/nft-preview.tsx`. NFT Status puts the
+Home and NFT Status share `components/shared/NftPreview.tsx`. NFT Status puts the
 application or request summary beside a single turnable preview on desktop,
 with the preview above the form on smaller screens. Before minting, the
 club-branded collectible is explicitly labeled as a preview; it does not imply

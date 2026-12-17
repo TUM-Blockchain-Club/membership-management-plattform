@@ -75,13 +75,13 @@ The cron needs `CRON_SECRET` set in Vercel, and a Vercel plan that allows a sche
 
 ## Merge order
 
-1. Merge `feat/access-provisioning` first, and apply its migrations: `supabase/access_provisioning_runs.sql`, then `supabase/access_provisioning_lifecycle.sql`.
+1. Merge `feat/access-provisioning` first, and apply its migrations: `supabase/migrations/2026-12-16_07_access_provisioning_runs.sql`, then `supabase/migrations/2026-12-16_12_access_provisioning_lifecycle.sql`.
 2. Merge that branch **into** `new_joiner_funnel`, not the other way round. Expect conflicts in the files both branches change:
    - `docs/database/schema.md`
    - `lib/server/access-provisioning/README.md`
    - `package.json` and `pnpm-lock.yaml`
-   - `app/dashboard/lib/routes.ts`
-   - `app/dashboard/useDashboardController.tsx`
-   - `app/dashboard/lib/loadDashboardInitialData.ts`
-   - `app/components/dashboard/DashboardSidebar.tsx`, `EditableProfileForm.tsx` and `types.ts`
+   - `app/(dashboard)/_shell/routes.ts`
+   - `app/(dashboard)/_shell/useDashboardController.tsx`
+   - `app/(dashboard)/_shell/loadDashboardInitialData.ts`
+   - `components/dashboard/DashboardSidebar.tsx`, `EditableProfileForm.tsx` and `types.ts`
 3. On the funnel branch, remove step 4 as above, in the same change as the merge. Until then, `tests/access-provisioning/orchestrator.test.mjs` ("the orchestrator is the only caller of grantAccess and revokeAccess") fails. It scans `app/`, `lib/`, `components/` and `scripts/` for `.grantAccess(` and `.revokeAccess(` outside the orchestrator and the adapters, and `lib/server/joiners/access.ts` still has those calls. Then run `pnpm test`.

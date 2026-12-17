@@ -6,7 +6,7 @@ import { REPO_ROOT, loadProvisioningModule } from './contract.helper.mjs'
 
 const { defaultAdapterRegistry } = loadProvisioningModule('index.ts')
 
-// Copied from the seed in supabase/access_provisioning_rules.sql:
+// Copied from the seed in supabase/migrations/2026-12-16_03_access_provisioning_rules.sql:
 // [platform_id, subject_type, subject_value, target_role]. The last test keeps it in sync.
 const SEEDED_RULES = [
   // github
@@ -86,7 +86,7 @@ const SEEDED_RULES = [
   ['ghost', 'explicit_grant', '*', 'author'],
 ]
 
-// supabase/access_provisioning_rule_hierarchy.sql narrows Mailgun to basic or admin and
+// supabase/migrations/2026-12-16_08_access_provisioning_rule_hierarchy.sql narrows Mailgun to basic or admin and
 // Tally to member; the rules as they are after it.
 const MIGRATED_ROLES = { mailgun: { developer: 'basic', support: 'basic', billing: 'basic' }, tally: { admin: 'member' } }
 const CURRENT_RULES = SEEDED_RULES.map(([platform, subjectType, subjectValue, targetRole]) => [
@@ -129,8 +129,8 @@ test('every seeded platform has a catalog and leadership roles are marked privil
   }
 })
 
-test('the fixture matches the seed in supabase/access_provisioning_rules.sql', () => {
-  const sql = readFileSync(path.join(REPO_ROOT, 'supabase/access_provisioning_rules.sql'), 'utf8').replace(/\r\n/g, '\n')
+test('the fixture matches the seed in supabase/migrations/2026-12-16_03_access_provisioning_rules.sql', () => {
+  const sql = readFileSync(path.join(REPO_ROOT, 'supabase/migrations/2026-12-16_03_access_provisioning_rules.sql'), 'utf8').replace(/\r\n/g, '\n')
   const start = sql.indexOf('with seeded as (')
   const end = sql.indexOf('on conflict (platform_id, subject_type, subject_value) do nothing', start)
   assert.ok(start > 0 && end > start, 'seed statement not found')

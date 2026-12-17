@@ -5,7 +5,7 @@ should have on each platform. It changes only the stored rules. Nothing is sent 
 Platform access tab then shows the difference between the rules and each platform.
 
 The role list lives in TypeScript, and every write goes through the `upsert_access_provisioning_rule` RPC,
-which versions the rule and writes the audit row. `supabase/access_provisioning_rule_hierarchy.sql` adds the
+which versions the rule and writes the audit row. `supabase/migrations/2026-12-16_08_access_provisioning_rule_hierarchy.sql` adds the
 `status` and `member` rule subjects and the tables behind the group and team pickers.
 
 ## Pieces
@@ -18,7 +18,7 @@ which versions the rule and writes the audit row. `supabase/access_provisioning_
 | Data access and the RPC call | `lib/server/accessRules.ts` |
 | API | `app/api/access-rules/route.ts` (GET, PUT), `app/api/access-rules/preview/route.ts` (POST), `app/api/access-resources/[platform]/route.ts` (GET stored list, POST read from the platform) |
 | Group and team pickers | `lib/server/accessResources.ts`, each adapter's `listResources` |
-| UI | `app/dashboard/tabs/access-overview/rules/` |
+| UI | `app/(dashboard)/access-overview/_components/rules/` |
 | Tests | `tests/access-provisioning/{role-catalog,rulebook,access-rules-api}.test.mjs` |
 
 ## Permissions
@@ -31,7 +31,7 @@ the board permission.
 ### Access Management is its own row
 
 Who has the Platform Access permission is decided by the rulebook itself: the platform `access-management`
-(role `manager`, adapter `adapters/access-management`), applied by `supabase/access_management_permission.sql`.
+(role `manager`, adapter `adapters/access-management`), applied by `supabase/migrations/2026-12-16_09_access_management_permission.sql`.
 
 - Its rules may only name the President, Vice President or Head of IT seat, or a single member. Every other
   cell in its column is read-only (`ruleSubjectAllowed`), and the API and a database trigger refuse them too.

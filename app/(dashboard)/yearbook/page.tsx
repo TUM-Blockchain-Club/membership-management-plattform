@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { YearbookPage } from '@/app/dashboard/tabs/yearbook/YearbookPage'
-import { YearbookUnavailable } from '@/app/dashboard/tabs/yearbook/YearbookUnavailable'
+import { YearbookPage } from '@/app/(dashboard)/yearbook/_components/YearbookPage'
+import { YearbookUnavailable } from '@/app/(dashboard)/yearbook/_components/YearbookUnavailable'
 import { loadYearbookHome, YearbookSetupError } from '@/lib/server/yearbook'
 
 export const metadata: Metadata = {

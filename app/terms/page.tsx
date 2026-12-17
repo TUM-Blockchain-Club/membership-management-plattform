@@ -1,4 +1,4 @@
-import { LegalPageLayout } from '@/components/legal/LegalPageLayout'
+import { LegalPageLayout } from '@/components/shared/LegalPageLayout'
 import { NFT_TERMS, NFT_LEGAL_VERSION } from '@/lib/nftLegal'
 
 export const metadata = { title: 'Membership NFT Terms | TBC Member Portal' }

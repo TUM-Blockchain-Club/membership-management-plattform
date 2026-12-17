@@ -6,7 +6,7 @@
 
 - Library: [`react-easy-crop`](https://github.com/ValentinH/react-easy-crop) (MIT, about 7 kB gzipped, one small dependency). It handles drag, pinch, wheel, keyboard and a round mask. It was chosen over `react-image-crop` (smaller, but drag-a-rectangle rather than pan-and-zoom) and `cropperjs` (about twice the size).
 - The cropper is loaded only when a member chooses a file.
-- The stored file is a square JPEG of at most 800px (`lib/profile-photo.ts`). EXIF orientation is applied and transparency becomes white. Smaller selections are not upscaled.
+- The stored file is a square JPEG of at most 800px (`lib/profilePhoto.ts`). EXIF orientation is applied and transparency becomes white. Smaller selections are not upscaled.
 - Nothing is uploaded until the profile is saved. Cancelling the crop keeps the current picture.
 - HEIC/HEIF photos (the iPhone default) are accepted. Safari opens them itself. Other browsers convert them to JPEG with [`heic-to`](https://github.com/hoppergee/heic-to), a build of libheif that runs in a web worker. It is about 785 kB gzipped and is only downloaded when such a file is chosen. Nothing is sent to a server for conversion.
 - `heic-to` and libheif are LGPL-3.0, unlike the MIT cropper. We use the package unmodified. Keep it updated: it decodes untrusted files, and it follows libheif releases.

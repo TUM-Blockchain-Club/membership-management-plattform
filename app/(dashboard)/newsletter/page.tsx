@@ -1,8 +1,8 @@
 'use client'
 
 import { use } from 'react'
-import { DashboardContext } from '@/app/dashboard/DashboardContext'
-import { NewsletterPage } from '@/app/dashboard/tabs/newsletter/NewsletterPage'
+import { DashboardContext } from '@/app/(dashboard)/_shell/DashboardContext'
+import { NewsletterPage } from '@/app/(dashboard)/newsletter/_components/NewsletterPage'
 
 export default function Page() {
   const d = use(DashboardContext)!

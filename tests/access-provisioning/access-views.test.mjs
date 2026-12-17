@@ -3,7 +3,7 @@ import test, { describe } from 'node:test'
 import { load } from '../helpers/load-ts-module.mjs'
 
 const platforms = load('lib/accessOverview.ts')
-const views = load('app/dashboard/tabs/access-overview/platform/accessViews.ts', { '@/lib/accessOverview': platforms })
+const views = load('app/(dashboard)/access-overview/_components/platform/accessViews.ts', { '@/lib/accessOverview': platforms })
 const plain = (value) => JSON.parse(JSON.stringify(value))
 
 const entry = (fields) => ({ memberKey: null, name: null, memberStatus: null, account: null, ...fields })

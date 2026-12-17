@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { LinkAnalyticsDetail } from '@/app/dashboard/tabs/link-analytics/LinkAnalyticsDashboard'
+import { LinkAnalyticsDetail } from '@/app/(dashboard)/link-analytics/_components/LinkAnalyticsDashboard'
 import { loadLinkAnalytics } from '@/lib/server/linkAnalytics'
 import {
   LinkAnalyticsAdminError,

@@ -84,4 +84,4 @@ The detail view can generate PNG QR codes with:
 
 ## Database Migration
 
-Apply `supabase/link_redirect_assets.sql` before deploying the image upload UI. It adds the board-managed fields and creates the private `link-redirect-images` bucket. Link images are served through `/api/link-redirects/[year]/[slug]/image`, which uses the same board-only server-side guard as the analytics page.
+Apply `supabase/migrations/2026-05-27_03_link_redirect_assets.sql` before deploying the image upload UI. It adds the board-managed fields and creates the private `link-redirect-images` bucket. Link images are served through `/api/link-redirects/[year]/[slug]/image`, which uses the same board-only server-side guard as the analytics page.

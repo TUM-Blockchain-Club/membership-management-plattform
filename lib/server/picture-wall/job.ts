@@ -1,11 +1,11 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { getPictureUrl } from '@/app/dashboard/lib/memberUtils'
+import { getPictureUrl } from '@/lib/memberUtils'
 import { PictureWallInputError } from './imaging'
 import { OpenAiSpendLimitError, createWallEditRequest, redactSecrets } from './openai'
 import { PictureRejectedError, PictureSkippedError, renderWallPicture } from './pipeline'
-import { MEMBER_PICTURES_BUCKET, memberPictureObjectName, wallPictureObjectName } from './storage-path'
+import { MEMBER_PICTURES_BUCKET, memberPictureObjectName, wallPictureObjectName } from './storagePath'
 
 // The job table is not part of the generated database types.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -22,7 +22,7 @@ try {
       ('guest@example.invalid','GUEST','Passive'),('guest2@example.invalid','Guest',null),
       ('empty@example.invalid',null,null),('blank@example.invalid','   ',null),
       ('board@example.invalid','Board Member','Active'),('ex@example.invalid','Ex-Core Member','Left');`)
-  const migration = readFileSync('supabase/members_default_role.sql', 'utf8')
+  const migration = readFileSync('supabase/migrations/2026-09-13_05_members_default_role.sql', 'utf8')
   sql(migration)
   sql(`create trigger guard before update on public.members_main for each row execute function public.block_guest_core_updates_email();
        create trigger provision after insert on auth.users for each row execute function public.handle_new_user_members_main();

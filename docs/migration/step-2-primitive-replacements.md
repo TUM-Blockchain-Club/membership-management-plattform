@@ -7,18 +7,18 @@ Replace hand-built buttons, inputs, selects, textareas, checkboxes, alerts, badg
 ## Priority Files
 
 - `app/signin/page.tsx`
-- `app/components/dashboard/DashboardHeader.tsx`
-- `app/components/dashboard/EditableProfileForm.tsx`
-- `app/components/dashboard/ProfileDisplay.tsx`
-- `app/components/dashboard/MemberCard.tsx`
-- `app/components/dashboard/StatCard.tsx`
-- `app/components/dashboard/Breakdowns.tsx`
-- `app/components/dashboard/Separators.tsx`
-- `app/dashboard/DashboardFrame.tsx`
-- `app/dashboard/DashboardLoading.tsx`
-- `app/dashboard/tabs/members/MembersPage.tsx`
-- `app/dashboard/tabs/NftRequestCard.tsx`
-- `app/dashboard/tabs/nft-approvals/NftApprovalsPage.tsx`
+- `components/dashboard/DashboardHeader.tsx`
+- `components/dashboard/EditableProfileForm.tsx`
+- `components/dashboard/ProfileDisplay.tsx`
+- `components/dashboard/MemberCard.tsx`
+- `components/dashboard/StatCard.tsx`
+- `components/dashboard/Breakdowns.tsx`
+- `components/dashboard/Separators.tsx`
+- `app/(dashboard)/_shell/DashboardFrame.tsx`
+- `app/(dashboard)/_shell/DashboardLoading.tsx`
+- `app/(dashboard)/members/_components/MembersPage.tsx`
+- `app/(dashboard)/nft-status/_components/approvals/NftRequestCard.tsx`
+- `app/(dashboard)/nft-status/_components/approvals/NftApprovalsPage.tsx`
 
 ## shadcn Rules to Recheck
 

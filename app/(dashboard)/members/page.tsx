@@ -1,13 +1,13 @@
 'use client'
 
 import { use } from 'react'
-import { DashboardContext } from '@/app/dashboard/DashboardContext'
-import { MembersPageV2 } from '@/app/dashboard/tabs/members/MembersPageV2'
+import { DashboardContext } from '@/app/(dashboard)/_shell/DashboardContext'
+import { MembersPage } from '@/app/(dashboard)/members/_components/MembersPage'
 
-export default function MembersPage() {
+export default function Page() {
   const d = use(DashboardContext)!
   return (
-    <MembersPageV2
+    <MembersPage
       boardMembers={d.boardMembers}
       coreMembers={d.coreMembers}
       exCoreHonorary={d.exCoreHonorary}

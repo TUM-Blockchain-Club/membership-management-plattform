@@ -7,7 +7,7 @@ import {
   parseMonthValue,
   withDatePart,
   withTimePart,
-} from '../lib/date-picker-values'
+} from '../lib/datePickerValues'
 
 test('date values round-trip without a timezone shift', () => {
   const date = parseDateValue('2026-07-28')

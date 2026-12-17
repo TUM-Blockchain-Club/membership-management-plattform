@@ -57,10 +57,10 @@ Coffee Chats admin table links each month to the Production round detail page,
 while the row's round dialog keeps deadline editing on the same round API.
 
 A read-only inspection of the production database showed every SQL file this
-branch needs is already applied: `nft_requests.sql` (central `nft_admins`
-view), `nft_publication_consent.sql`, `admin_access.sql`, `event_grants.sql`,
-`members_default_role.sql` and `attendance_secure_check_in.sql`. No migration is
-pending for this release. Do not rerun `members_default_role.sql`: production's
+branch needs is already applied: `2026-04-21_01_nft_requests.sql` (central `nft_admins`
+view), `2026-09-13_02_nft_publication_consent.sql`, `2026-09-13_03_admin_access.sql`, `2026-09-13_04_event_grants.sql`,
+`2026-09-13_05_members_default_role.sql` and `2026-09-13_01_attendance_secure_check_in.sql`. No migration is
+pending for this release. Do not rerun `2026-09-13_05_members_default_role.sql`: production's
 `handle_new_user_members_main()` has a later conference-account guard that the
 repository copy would overwrite. Because direct browser writes to `nft_requests`
 and the legacy `cc_admins`/`nft_admins` tables were already retired, the older

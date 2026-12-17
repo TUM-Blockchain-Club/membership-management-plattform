@@ -10,7 +10,7 @@ This document defines the architecture and finalized governance policies for aut
 
 Within the Membership Management Platform, internal feature permissions are centralized in `public.admin_assignments` and `public.admin_access_audit` (see [admin-access.md](../../docs/architecture/admin-access.md) and [schema.md](../../docs/database/schema.md)):
 
-- Board Members (`members_main.Role = 'Board Member'`) inherit in-app administrative controls automatically via `canManageBoardTools` in [lib/member-permissions.ts](../../lib/member-permissions.ts).
+- Board Members (`members_main.Role = 'Board Member'`) inherit in-app administrative controls automatically via `canManageBoardTools` in [lib/memberPermissions.ts](../../lib/memberPermissions.ts).
 - Delegated internal scopes (`coffee_chats`, `nfts`, `newsletter`) are mutated atomically through the `set_admin_access` security-definer RPC.
 - `public.members_main` serves as the canonical identity and status directory (`id`, `"TBC Email"`, `"GitHub"`, `Role`, `Status`, `Department`).
 
@@ -100,7 +100,7 @@ All integration credentials, API tokens, OAuth/GitHub Apps, and service accounts
 Adapter credentials are isolated from the main membership database in a **dedicated Supabase project**:
 
 - **Live Vault Project**: `tbc-access-vault`
-- **Standalone Schema**: [supabase/access_provisioning_secrets.sql](../../supabase/access_provisioning_secrets.sql) (zero dependency on `members_main`, `admin_access.sql`, or `can_manage_admin_access()`).
+- **Standalone Schema**: [supabase/migrations/2026-12-16_13_access_provisioning_secrets.sql](../../supabase/migrations/2026-12-16_13_access_provisioning_secrets.sql) (zero dependency on `members_main`, `2026-09-13_03_admin_access.sql`, or `can_manage_admin_access()`).
 
 | Layer | Mechanism | What Lives Here | Why |
 | --- | --- | --- | --- |
@@ -240,9 +240,9 @@ Adapter credentials are isolated from the main membership database in a **dedica
 
 1. **Completed — Core Engine, Isolated Vault, Policy Engine, & All Adapters**:
    - Plug-and-play core (`types.ts`, `diff.ts`, `secrets.ts`, `registry.ts`, `policy.ts`, `adapters/manual-task`, `adapters/_template`).
-   - Standalone Vault SQL migration (`supabase/access_provisioning_secrets.sql`) deployed on isolated project `tbc-access-vault` with strict `ACCESS_VAULT_SUPABASE_*` isolation.
+   - Standalone Vault SQL migration (`supabase/migrations/2026-12-16_13_access_provisioning_secrets.sql`) deployed on isolated project `tbc-access-vault` with strict `ACCESS_VAULT_SUPABASE_*` isolation.
    - All 6 core infrastructure adapters (`github`, `vercel`, `vaultwarden`, `supabase`, `mailgun`, `plausible`) plus additional platform adapters (`google-workspace`, `notion`, `tally`, `whatsapp`, `ghost`, `pitch`) + `manual-task`, contract test harness (`tests/access-provisioning/`), and read-only CLI (`scripts/run-adapter-dry-run.mjs`).
-   - Member `GitHub` handle column (`supabase/members_github_username.sql`), profile editor, and membership card links.
+   - Member `GitHub` handle column (`supabase/migrations/2026-12-16_01_members_github_username.sql`), profile editor, and membership card links.
 2. **Next — Database Persistence & Admin Dashboard UI**:
    - Add main-DB tables for explicit access grants (`access_provisioning_grants`), manual task tracking, and append-only provisioning execution audit logs.
    - Done: the read-only Platform Access section of `/access-overview` shows the differences per platform. See "Access Management Page" in `lib/server/access-provisioning/README.md`.

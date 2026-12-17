@@ -5,7 +5,7 @@ import test, { after, before, beforeEach } from 'node:test'
 
 import { PGlite } from '@electric-sql/pglite'
 
-const migration = readFileSync('supabase/public_members.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/2026-12-09_02_public_members.sql', 'utf8')
 const EXPECTED_COLUMNS = [
   'id',
   'name',

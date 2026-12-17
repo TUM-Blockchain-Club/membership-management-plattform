@@ -4,7 +4,7 @@ import {
   getCoffeeChatProfileError,
   getSignupError,
   isCoffeeChatProfileComplete,
-} from '@/lib/coffee-chats'
+} from '@/lib/coffeeChats'
 import { sendSignupConfirmEmail } from '@/lib/server/coffeeChats'
 
 export async function POST() {

@@ -1,5 +1,5 @@
 import 'server-only'
-import type { DashboardEvent, DashboardMember } from '@/app/components/dashboard/types'
+import type { DashboardEvent, DashboardMember } from '@/components/dashboard/types'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getRequestMember, MEMBER_COLUMNS } from '@/lib/server/requestMember'
 

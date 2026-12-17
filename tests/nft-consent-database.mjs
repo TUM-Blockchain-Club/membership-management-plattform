@@ -15,10 +15,10 @@ try {
     create table storage.objects(id uuid,bucket_id text,name text);
     create table public.members_main(id integer primary key,"TBC Email" text,"Role" text,"Department" text,"Batch" text,"Status" text);
     insert into public.members_main values(1,'test@example.invalid','Core Member','IT','1','Active');`)
-  sql(readFileSync('supabase/nft_requests.sql','utf8'))
+  sql(readFileSync('supabase/migrations/2026-04-21_01_nft_requests.sql','utf8'))
   sql(`insert into public.nft_requests(member_id,display_name,image_path,image_url) values(1,'Test','1/source.png','private');`)
-  sql(readFileSync('supabase/nft_publication_consent.sql','utf8'))
-  sql(readFileSync('supabase/nft_publication_consent.sql','utf8'))
+  sql(readFileSync('supabase/migrations/2026-09-13_02_nft_publication_consent.sql','utf8'))
+  sql(readFileSync('supabase/migrations/2026-09-13_02_nft_publication_consent.sql','utf8'))
   assert.equal(sql('select consent_receipt_id is null from public.nft_requests'), 't')
   for (const role of ['anon','authenticated']) {
     for (const verb of ['insert','update','delete']) assert.equal(sql(`select has_table_privilege('${role}','public.nft_requests','${verb}')`),'f')

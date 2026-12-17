@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
     '/api/nft-requests/**/*': ['./lib/server/fonts/**/*'],
   },
   allowedDevOrigins: ['178.105.221.156'],
+  // The legacy /dashboard entry point now lives in the (dashboard) route group.
+  async redirects() {
+    return [{ source: '/dashboard', destination: '/home', permanent: false }]
+  },
   images: {
     // Uploads get a new `?t=` URL when replaced, so optimized copies can be kept long.
     minimumCacheTTL: 2678400, // 31 days

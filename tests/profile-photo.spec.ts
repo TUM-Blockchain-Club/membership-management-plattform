@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { getProfileCrop, isHeicPhoto, openPhoto, PROFILE_PHOTO_MAX_EDGE } from '../lib/profile-photo'
+import { getProfileCrop, isHeicPhoto, openPhoto, PROFILE_PHOTO_MAX_EDGE } from '../lib/profilePhoto'
 
 test('a large selection is scaled down to the stored portrait size', () => {
   expect(getProfileCrop({ x: 400, y: 120, width: 2400, height: 2400 })).toEqual({

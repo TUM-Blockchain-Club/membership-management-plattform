@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { YearbookAdminPage } from '@/app/dashboard/tabs/yearbook/YearbookAdminPage'
-import { YearbookUnavailable } from '@/app/dashboard/tabs/yearbook/YearbookUnavailable'
+import { YearbookAdminPage } from '@/app/(dashboard)/yearbook/_components/YearbookAdminPage'
+import { YearbookUnavailable } from '@/app/(dashboard)/yearbook/_components/YearbookUnavailable'
 import type { YearbookAdminData } from '@/lib/yearbook'
 import { getYearbookViewer, loadYearbookAdminData, YearbookSetupError } from '@/lib/server/yearbook'
 

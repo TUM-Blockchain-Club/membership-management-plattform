@@ -8,7 +8,7 @@ const args=()=>['exec','-i',container,'psql','-U','postgres','-X','-qAt','-v','O
 const sql=q=>execFileSync('docker',args(),{input:q,encoding:'utf8',stdio:['pipe','pipe','pipe']}).trim()
 const actor=id=>`set role authenticated; set request.jwt.claims='{"email":"member${id}@example.invalid","sub":"00000000-0000-4000-8000-${String(id).padStart(12,'0')}"}'; `
 const change=(id,target,scope,enabled)=>sql(actor(id)+`select public.set_admin_access(${target},'${scope}',${enabled});`)
-const migration=readFileSync('supabase/admin_access.sql','utf8')
+const migration=readFileSync('supabase/migrations/2026-09-13_03_admin_access.sql','utf8')
 try {
   container=execFileSync('docker',['run','--rm','-d','--network','none','-e','POSTGRES_HOST_AUTH_METHOD=trust','postgres:17'],{encoding:'utf8'}).trim()
   for(let i=0;i<30;i++){try{execFileSync('docker',['exec',container,'pg_isready','-h','127.0.0.1','-U','postgres'],{stdio:'ignore'});break}catch{await new Promise(r=>setTimeout(r,1000))}}
@@ -66,13 +66,13 @@ try {
     insert into public.events values(1,'external',now()+interval '1 day');
     create schema storage;
     create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);`)
-  sql(readFileSync('supabase/event_grants.sql','utf8'))
+  sql(readFileSync('supabase/migrations/2026-09-13_04_event_grants.sql','utf8'))
   sql("insert into public.event_grant_applications(event_id,member_id) values(1,2)")
   change(1,6,'grants',true)
-  const yearbookMigration = readFileSync('supabase/yearbook.sql','utf8')
+  const yearbookMigration = readFileSync('supabase/migrations/2026-11-26_01_yearbook.sql','utf8')
     .replaceAll("'newsletter','grants','yearbook'", "'newsletter','grants','yearbook','recruiting'")
     .replaceAll("'newsletter','yearbook'", "'newsletter','grants','yearbook','recruiting'")
-  const retirement = readFileSync('supabase/retire_event_grants.sql','utf8')
+  const retirement = readFileSync('supabase/migrations/2026-12-14_02_retire_event_grants.sql','utf8')
   sql(yearbookMigration)
   change(1,6,'recruiting',true)
   sql(retirement)

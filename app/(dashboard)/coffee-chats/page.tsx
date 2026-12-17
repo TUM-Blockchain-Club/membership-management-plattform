@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { CoffeeChatsPage } from '@/app/dashboard/tabs/coffee-chats/CoffeeChatsPage'
-import { coffeeChatsDemoEnabled } from '@/lib/coffee-chats'
+import { CoffeeChatsPage } from '@/app/(dashboard)/coffee-chats/_components/CoffeeChatsPage'
+import { coffeeChatsDemoEnabled } from '@/lib/coffeeChats'
 import { loadCoffeeChatHome } from '@/lib/server/coffeeChats'
 
 export const metadata: Metadata = {

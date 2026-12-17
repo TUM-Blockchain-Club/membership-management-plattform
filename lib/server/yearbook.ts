@@ -3,7 +3,7 @@ import 'server-only'
 import { cache } from 'react'
 import sharp from 'sharp'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { getPictureUrl } from '@/app/dashboard/lib/memberUtils'
+import { getPictureUrl } from '@/lib/memberUtils'
 import { getRequestMember } from '@/lib/server/requestMember'
 import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import {
@@ -51,7 +51,7 @@ const MISSING_TABLE_CODES = new Set(['PGRST205', '42P01'])
 
 function editionLoadError(error: { code?: string }): YearbookError {
   return MISSING_TABLE_CODES.has(error.code ?? '')
-    ? new YearbookSetupError('yearbook tables are missing; apply supabase/yearbook.sql')
+    ? new YearbookSetupError('yearbook tables are missing; apply supabase/migrations/2026-11-26_01_yearbook.sql')
     : new YearbookError('Could not load the yearbook.', 503)
 }
 

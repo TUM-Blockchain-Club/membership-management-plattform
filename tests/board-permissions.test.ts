@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import ts from 'typescript'
-import type { DashboardController } from '../app/dashboard/DashboardContext'
-import { canManageNftRequests, isActiveItBoardMember } from '../lib/member-permissions'
+import type { DashboardController } from '../app/(dashboard)/_shell/DashboardContext'
+import { canManageNftRequests, isActiveItBoardMember } from '../lib/memberPermissions'
 
 require.extensions['.css'] = () => {}
 /* eslint-disable @typescript-eslint/no-require-imports -- Load after the stylesheet handler. */
-const { DashboardContext } = require('../app/dashboard/DashboardContext')
+const { DashboardContext } = require('../app/(dashboard)/_shell/DashboardContext')
 const { default: AttendanceRoute } = require('../app/(dashboard)/attendance/page')
 const { default: MembersRoute } = require('../app/(dashboard)/members/page')
 const { default: EventsRoute } = require('../app/(dashboard)/events/page')

@@ -27,7 +27,7 @@ optional and progressively disclosed.
 
 ## Data and authorization
 
-- Apply `supabase/coffee_chats.sql` before deploying the routes.
+- Apply `supabase/migrations/2026-09-05_01_coffee_chats.sql` before deploying the routes.
 - The migration adds the `members_main.cc_*` profile columns and creates
   `cc_admins`, `cc_rounds`, `cc_signups`, and `cc_pairs`.
 - Only one round can be open at a time. Pair creation and the transition to

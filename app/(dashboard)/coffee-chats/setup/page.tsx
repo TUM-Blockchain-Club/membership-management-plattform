@@ -1,6 +1,6 @@
 'use client'
 
-import { CoffeeChatsPreferencesView } from '@/app/dashboard/tabs/coffee-chats/CoffeeChatsPreferencesView'
+import { CoffeeChatsPreferencesView } from '@/app/(dashboard)/coffee-chats/_components/CoffeeChatsPreferencesView'
 
 export default function Page() {
   return <CoffeeChatsPreferencesView />
