@@ -21,9 +21,9 @@ export const VAULTWARDEN_ENV_VARS = {
   organizationId: "VAULTWARDEN_ORGANIZATION_ID",
 } as const
 export const TOKEN_REFRESH_BUFFER_MS = 60_000
-export const DEFAULT_TOKEN_LIFETIME_SECONDS = 3600
+const DEFAULT_TOKEN_LIFETIME_SECONDS = 3600
 
-export interface VaultwardenCredentials {
+interface VaultwardenCredentials {
   baseUrl: string
   clientId: string
   clientSecret: string
@@ -31,7 +31,7 @@ export interface VaultwardenCredentials {
   apiMode: VaultwardenApiMode
 }
 
-export interface TokenResponsePayload {
+interface TokenResponsePayload {
   access_token?: unknown
   expires_in?: unknown
   token_type?: unknown
@@ -39,7 +39,7 @@ export interface TokenResponsePayload {
   error_description?: unknown
 }
 
-export interface ProfileOrganizationSummary {
+interface ProfileOrganizationSummary {
   id?: unknown
   name?: unknown
   type?: unknown
@@ -111,7 +111,7 @@ export async function readResponseTextSafe(response: Response): Promise<string> 
   }
 }
 
-export async function readJsonOptional(response: Response): Promise<unknown> {
+async function readJsonOptional(response: Response): Promise<unknown> {
   const text = await readResponseTextSafe(response)
   const trimmed = text.trim()
   if (!trimmed) {
@@ -124,7 +124,7 @@ export async function readJsonOptional(response: Response): Promise<unknown> {
   }
 }
 
-export function extractApiErrorMessage(bodyText: string, fallback: string): string {
+function extractApiErrorMessage(bodyText: string, fallback: string): string {
   const trimmed = bodyText.trim()
   if (!trimmed) {
     return fallback
@@ -161,7 +161,7 @@ export function extractApiErrorMessage(bodyText: string, fallback: string): stri
   return trimmed.slice(0, 300)
 }
 
-export function buildVaultwardenApiError(
+function buildVaultwardenApiError(
   method: string,
   url: string,
   response: Response,
@@ -205,8 +205,8 @@ export function formatErrorDetails(err: unknown): string {
   return String(err)
 }
 
-export const NATIVE_DEVICE_NAME = "tbc-access-provisioning"
-export const NATIVE_DEVICE_TYPE = "21" // Bitwarden SDK / automated client
+const NATIVE_DEVICE_NAME = "tbc-access-provisioning"
+const NATIVE_DEVICE_TYPE = "21" // Bitwarden SDK / automated client
 
 export function detectVaultwardenApiMode(
   clientId: string,
@@ -264,7 +264,7 @@ export async function resolveVaultwardenCredentials(
   }
 }
 
-export function extractListData<T>(payload: unknown): T[] {
+function extractListData<T>(payload: unknown): T[] {
   if (Array.isArray(payload)) {
     return payload as T[]
   }

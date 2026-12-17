@@ -21,7 +21,7 @@ import { VAULTWARDEN_SECRET_NAMES,VAULTWARDEN_ENV_VARS,VaultwardenApiClient,Vaul
 const VAULTWARDEN_ADAPTER_ID = "vaultwarden"
 const VAULTWARDEN_DISPLAY_NAME = "Vaultwarden (Role-Scoped Collections)"
 
-export const VAULTWARDEN_REQUIRED_SECRETS: readonly SecretRequirement[] = [
+const VAULTWARDEN_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: VAULTWARDEN_SECRET_NAMES.baseUrl,
     description:

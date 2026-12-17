@@ -114,7 +114,7 @@ export function ReviewStep({
   )
 }
 
-export function PreviewEntry({ platform, entry }: { platform: RulebookPlatform; entry: RulePreviewEntry }) {
+function PreviewEntry({ platform, entry }: { platform: RulebookPlatform; entry: RulePreviewEntry }) {
   // A member state, not a rule value: this member really has no access before or after.
   const before = entry.beforeRole === null ? 'No access' : roleLabel(platform, entry.beforeRole)
   const after = entry.afterRole === null ? 'No access' : roleLabel(platform, entry.afterRole)

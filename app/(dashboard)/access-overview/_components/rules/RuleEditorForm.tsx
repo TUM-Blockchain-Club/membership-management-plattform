@@ -344,7 +344,7 @@ export function RuleEditorForm({ platform, row, rule, cell, followers = [], onSa
   )
 }
 
-export function ResourceStatus({
+function ResourceStatus({
   platform,
   list,
   loading,

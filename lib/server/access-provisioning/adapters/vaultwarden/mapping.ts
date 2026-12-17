@@ -133,7 +133,7 @@ export function mapVaultwardenMemberStatus(
   return "active"
 }
 
-export function normalizeCollectionAssignment(
+function normalizeCollectionAssignment(
   entry: unknown,
 ): VaultwardenCollectionAssignment | null {
   if (typeof entry === "string") {
@@ -271,7 +271,7 @@ export function resolveCollectionAssignmentForItem(
   }
 }
 
-export const BITWARDEN_CIPHER_STRING_PATTERN =
+const BITWARDEN_CIPHER_STRING_PATTERN =
   /^[0-8]\.[A-Za-z0-9+/=]+\|[A-Za-z0-9+/=]+(?:\|[A-Za-z0-9+/=]+)?$/
 
 export function isBitwardenCipherString(value: string): boolean {

@@ -25,7 +25,7 @@ import { platformName } from './ChangeDisplay'
 import { NothingHere } from './ChangeLists'
 
 
-export function CancelRunButton({ run, disabled, cancel }: { run: ProvisioningRun; disabled: boolean; cancel: (run: ProvisioningRun) => void }) {
+function CancelRunButton({ run, disabled, cancel }: { run: ProvisioningRun; disabled: boolean; cancel: (run: ProvisioningRun) => void }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>

@@ -42,21 +42,21 @@ export const isTargetMismatch = (link: LinkAnalyticsSummary) =>
   Boolean(link.definition.hardcoded_target_url) &&
   link.definition.hardcoded_target_url !== link.definition.target_url
 
-export const emptyWeekdayBuckets = () =>
+const emptyWeekdayBuckets = () =>
   ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label, index) => ({
     key: String(index),
     label,
     count: 0,
   }))
 
-export const emptyHourBuckets = () =>
+const emptyHourBuckets = () =>
   Array.from({ length: 24 }, (_, hour) => ({
     key: String(hour),
     label: `${String(hour).padStart(2, '0')}:00`,
     count: 0,
   }))
 
-export const emptyDailyBuckets = (windowDays: number) =>
+const emptyDailyBuckets = (windowDays: number) =>
   Array.from({ length: windowDays }, (_, index) => {
     const date = new Date()
     date.setDate(date.getDate() - (windowDays - index - 1))

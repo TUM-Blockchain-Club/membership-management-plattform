@@ -10,7 +10,7 @@ import type {
 GoogleGroupMemberRole
 } from "./client"
 
-export const GROUP_MEMBERSHIP_SEPARATOR = "|"
+const GROUP_MEMBERSHIP_SEPARATOR = "|"
 
 export const ROLE_PRIORITY: Record<GoogleGroupMemberRole, number> = {
   MEMBER: 1,
@@ -127,7 +127,7 @@ export function dedupeEmails(emails: readonly string[]): string[] {
   return result
 }
 
-export function extractDesiredGroupsForEntry(
+function extractDesiredGroupsForEntry(
   entry: DesiredEntitlement,
   allMembersGroupEmail: string,
 ): string[] {
@@ -156,7 +156,7 @@ export function extractDesiredGroupsForEntry(
   return [allMembersGroupEmail]
 }
 
-export function resolveRoleForGroup(
+function resolveRoleForGroup(
   entry: DesiredEntitlement,
   groupEmail: string,
 ): GoogleGroupMemberRole {

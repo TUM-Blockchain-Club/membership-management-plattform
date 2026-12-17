@@ -28,7 +28,7 @@ export function NothingHere({ title, description }: { title: string; description
   )
 }
 
-export function personLabelFor(action: PlannedAction, members: MemberNames) {
+function personLabelFor(action: PlannedAction, members: MemberNames) {
   const name = action.member_id === null ? null : members.get(action.member_id)?.Name?.trim() || null
   return name ?? action.identifier.split('|')[0]
 }

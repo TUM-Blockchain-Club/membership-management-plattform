@@ -20,7 +20,7 @@ import './grapesDark.css'
 import { formatUpdatedAt } from './newsletterFormat'
 
 
-export function DeliveryBadge({ status }: { status: NewsletterDelivery['status'] }) {
+function DeliveryBadge({ status }: { status: NewsletterDelivery['status'] }) {
   if (status === 'failed') return <Badge variant="destructive">Failed</Badge>
   if (status === 'delivered') return <Badge variant="secondary">Delivered</Badge>
   return <Badge variant="outline">Sent</Badge>

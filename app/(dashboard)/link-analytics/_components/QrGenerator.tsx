@@ -19,13 +19,13 @@ import { Spinner } from '@/components/ui/spinner'
 import type { LinkAnalyticsSummary } from '@/lib/server/linkAnalytics'
 
 
-export type QrBackground = 'white' | 'transparent'
+type QrBackground = 'white' | 'transparent'
 
-export const QR_EXPORT_SIZE = 1440
-export const QR_PREVIEW_SIZE = 320
-export const QR_LOGO_SIZE = QR_EXPORT_SIZE / 5
-export const QR_LOGO_PADDING = QR_EXPORT_SIZE / 36
-export const QR_LOGO_RADIUS = QR_EXPORT_SIZE / 20
+const QR_EXPORT_SIZE = 1440
+const QR_PREVIEW_SIZE = 320
+const QR_LOGO_SIZE = QR_EXPORT_SIZE / 5
+const QR_LOGO_PADDING = QR_EXPORT_SIZE / 36
+const QR_LOGO_RADIUS = QR_EXPORT_SIZE / 20
 
 export function QrGenerator({ link }: { link: LinkAnalyticsSummary }) {
   const exportCanvasRef = useRef<HTMLCanvasElement | null>(null)
