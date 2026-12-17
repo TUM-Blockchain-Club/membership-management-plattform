@@ -1,0 +1,25 @@
+# Generated or vendored files
+pnpm-lock.yaml
+.next/
+out/
+build/
+coverage/
+playwright-report/
+test-results/
+next-env.d.ts
+*.tsbuildinfo
+
+# SQL migrations are applied as written; never reformat them
+supabase/**/*.sql
+tests/**/*.sql
+
+# Static assets and prose
+public/
+docs/
+*.md
+
+# shadcn components stay as generated so `shadcn add` updates apply cleanly
+components/ui/
+
+# Supabase edge functions are deployed with the Supabase CLI
+supabase/functions/

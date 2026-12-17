@@ -181,7 +181,7 @@ have no system fonts, so text rendered as missing-glyph boxes. The renderer now
 sets `FONTCONFIG_FILE` to `lib/server/fonts/fonts.conf`, which lists only the
 bundled Raleway Regular/Bold (SIL OFL, `lib/server/fonts/OFL.txt`).
 `next.config.ts` traces that folder into the NFT API routes because native code
-loads it. `tests/nft-artwork-text.test.ts` renders with an empty fontconfig and
+loads it. `tests/nft-artwork-text.test.mts` renders with an empty fontconfig and
 asserts real glyphs at legible size.
 
 ## Brand source assets
