@@ -12,7 +12,7 @@ export interface GitHubAppCredentials {
   org: string
 }
 
-export interface GitHubClientOptions {
+interface GitHubClientOptions {
   fetchFn?: GitHubFetchLike
   apiBaseUrl?: string
   apiVersion?: string
@@ -102,9 +102,9 @@ export interface GitHubClient {
   cancelOrgInvitation(invitationId: string | number): Promise<void>
 }
 
-export const DEFAULT_GITHUB_API_BASE_URL = "https://api.github.com"
-export const DEFAULT_GITHUB_API_VERSION = "2022-11-28"
-export const DEFAULT_GITHUB_JWT_TTL_SECONDS = 540
+const DEFAULT_GITHUB_API_BASE_URL = "https://api.github.com"
+const DEFAULT_GITHUB_API_VERSION = "2022-11-28"
+const DEFAULT_GITHUB_JWT_TTL_SECONDS = 540
 const DEFAULT_MAX_PAGES = 100
 const TOKEN_REFRESH_BUFFER_MS = 60_000
 const DEFAULT_TOKEN_LIFETIME_MS = 55 * 60_000

@@ -8,7 +8,7 @@ import { PictureRejectedError, PictureSkippedError, renderWallPicture } from './
 import { MEMBER_PICTURES_BUCKET, memberPictureObjectName, wallPictureObjectName } from './storagePath'
 
 // The job table is not part of the generated database types.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- lib/types/database.types.ts does not model every table and RPC used here.
 export type PictureWallAdmin = SupabaseClient<any, 'public', any>
 
 /** Cost and abuse limits. One run costs about 3 cents; the OpenAI project also has its own spending cap. */
@@ -22,17 +22,17 @@ export const PICTURE_WALL_LIMITS = {
   maxSourceBytes: 15 * 1024 * 1024,
 } as const
 
-export type ClaimResult =
+type ClaimResult =
   | { jobId: string }
   | { blocked: 'disabled' | 'busy' | 'member-limit' | 'daily-limit' | 'cooldown' }
 
-export type PictureWallOutcome = {
+type PictureWallOutcome = {
   status: 'done' | 'skipped' | 'rejected' | 'failed'
   reason?: string
   resultUrl?: string
 }
 
-export const isPictureWallConfigured = () =>
+const isPictureWallConfigured = () =>
   Boolean(process.env.OPENAI_API_KEY) && process.env.PICTURE_WALL_ENABLED !== 'false'
 
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()

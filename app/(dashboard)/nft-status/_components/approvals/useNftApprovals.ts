@@ -9,7 +9,7 @@ import {
 } from "@/lib/nftRequests"
 import type { NFTRequest } from "./NftRequestCard"
 
-export type SortOrder = "newest" | "oldest"
+type SortOrder = "newest" | "oldest"
 
 const formatSubmittedAt = (value: string) =>
   new Intl.DateTimeFormat("en-US", {

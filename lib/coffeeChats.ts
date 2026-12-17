@@ -4,7 +4,7 @@ import type { Database } from '@/lib/types/database.types'
    1. Access Control Helpers (Client & Server Safe)
    ========================================================================== */
 
-export type CoffeeChatAdminViewInput = {
+type CoffeeChatAdminViewInput = {
   forceMemberView: boolean
   isBoardMember: boolean
   isCoffeeChatAdmin?: boolean
@@ -103,7 +103,7 @@ export function parseCoffeeChatSpots(value: string): string[] {
    3. Member Experience & Step State
    ========================================================================== */
 
-export type CoffeeChatNextStep =
+type CoffeeChatNextStep =
   | { kind: 'preferences'; label: 'Set matching preferences'; href: '/coffee-chats/setup' }
   | { kind: 'join'; label: 'Join this round'; href: null }
   | { kind: 'waiting'; label: 'Waiting for match'; href: null }
@@ -216,7 +216,7 @@ export function validateSelfieUpload(
 type PairUpdate = Database['public']['Tables']['cc_pairs']['Update']
 type SignOffField = 'person1_signed_off' | 'person2_signed_off' | 'person3_signed_off'
 
-export type MeetingUpdateInput = {
+type MeetingUpdateInput = {
   intent: 'complete-meeting' | 'upload-selfie'
   signOffField: SignOffField
   selfiePath: string | null
@@ -243,14 +243,14 @@ export function buildMeetingUpdate(input: MeetingUpdateInput): PairUpdate {
    5. Pairing Algorithm
    ========================================================================== */
 
-export interface PairingMember {
+interface PairingMember {
   id: number
   interests: string[]
   alreadyKnow: number[]
   priorPartners: number[]
 }
 
-export interface PairingResult {
+interface PairingResult {
   person1Id: number
   person2Id: number
   person3Id?: number

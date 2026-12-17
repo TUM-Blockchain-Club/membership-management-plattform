@@ -1,13 +1,7 @@
 import { safeAuthRedirect } from './authRedirect'
 import { supabase } from './supabase'
-import type { User, Session, AuthError } from '@supabase/supabase-js'
+import type { Session } from '@supabase/supabase-js'
 import { GMAIL_SETTINGS_SCOPE } from './email-signature/constants'
-
-export interface AuthResponse {
-  user: User | null;
-  session: Session | null;
-  error: AuthError | null;
-}
 
 export const auth = {
   signUp: async (email: string, password: string) => {

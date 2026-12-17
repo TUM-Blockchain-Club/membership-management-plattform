@@ -9,11 +9,6 @@ import { getInitialNftDisplayName, getSuggestedNftDisplayName } from "@/lib/nftD
 import { nftRequestService, type CurrentNftRequestResponse, type NftRequestRow } from "@/lib/nftRequests"
 import { isSolanaPublicKey } from "@/lib/solanaAddress"
 
-export const getLabel = (value: string | null | undefined, fallback: string) => {
-  const trimmed = value?.trim()
-  return trimmed || fallback
-}
-
 export const formatSubmittedAt = (value: string) =>
   new Intl.DateTimeFormat("en-US", {
     month: "short",

@@ -19,7 +19,7 @@ export const ACCESS_MANAGEMENT_MANAGER_ROLE = "manager"
  */
 export const ACCESS_MANAGEMENT_SEATS = ["president", "vice_president", "head_of_it"] as const
 
-export const ACCESS_MANAGEMENT_ROLES: readonly AdapterRole[] = [
+const ACCESS_MANAGEMENT_ROLES: readonly AdapterRole[] = [
   { id: ACCESS_MANAGEMENT_MANAGER_ROLE, label: "Manager", privileged: true },
 ]
 

@@ -47,8 +47,9 @@ retain automatic rights. Imported rows receive a `migrated` audit event.
 
 The old `cc_admins` and `nft_admins` tables become read-only security-invoker views
 of the central table. Existing operational access readers keep working; old role
-editors cannot mutate these views. The old role API endpoints return 410 in the
-new release, directing callers to Admin Access. Deploy the new UI in the same
+editors cannot mutate these views. The old role API endpoints
+(`/api/coffee-chats/admins`, `/api/nft-requests/admins`) first returned 410 and were
+removed in December 2026; they now 404 like any unknown route. Deploy the new UI in the same
 release window as this migration: older deployments may still display retired
 role controls. No email or NFT chain action is part of migration or testing.
 

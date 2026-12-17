@@ -11,7 +11,7 @@ export class PictureWallInputError extends Error {
 }
 
 /** Longest side processed. Pictures are shown small, and the blend is memory-heavy beyond this. */
-export const MAX_EDGE = 1200
+const MAX_EDGE = 1200
 const MAX_INPUT_PIXELS = 64_000_000
 const MIN_EDGE = 64
 

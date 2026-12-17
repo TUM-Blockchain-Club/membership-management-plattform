@@ -19,7 +19,7 @@ import type { ProfileEditor } from './PlatformDetailCard'
 import { CELL_DISPLAY, isNonActive } from './StatusDisplay'
 import type { PlatformAccess } from './usePlatformAccess'
 
-export type MemberDirectory = {
+type MemberDirectory = {
   members: readonly DirectoryMember[]
   loaded: boolean
   error: string | null

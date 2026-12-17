@@ -49,3 +49,6 @@ next-env.d.ts
 .agents/
 
 .claude/
+
+# design-tool output
+.impeccable/

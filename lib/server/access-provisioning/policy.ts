@@ -905,7 +905,7 @@ export function evaluateAllPlatformEntitlements(
 }
 
 /** Every value of `members_main."Status"`, in the order the rulebook shows them. */
-export const MEMBER_STATUSES = [
+const MEMBER_STATUSES = [
   "Active",
   "Passive",
   "Honorary",
@@ -933,7 +933,7 @@ export function resolveMemberStatus(
 }
 
 /** `head_of_<department>` for the board seat a department head holds, e.g. `head_of_marketing`. */
-export function headPositionForDepartment(department: string): string | null {
+function headPositionForDepartment(department: string): string | null {
   if (isItDepartment(department)) return "head_of_it"
   const slug = normalizeText(department)
     .replace(/&/g, " and ")

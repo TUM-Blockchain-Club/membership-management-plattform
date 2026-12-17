@@ -29,7 +29,7 @@ export function CoffeeChatsGalleryView({ pairs }: { pairs: GalleryItem[] }) {
             <Card key={pair.id} className="overflow-hidden py-0">
               <CardContent className="p-0 relative">
                 {/* Private, short-lived Supabase URL cannot use a static Next Image host allowlist. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL; the image optimizer would cache it past expiry. */}
                 <img
                   src={pair.selfieUrl}
                   alt={`Coffee Chat from ${pair.round?.month ?? 'a past round'}`}

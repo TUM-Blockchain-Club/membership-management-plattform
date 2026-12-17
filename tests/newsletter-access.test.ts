@@ -6,7 +6,7 @@ import type { DashboardController } from '../app/(dashboard)/_shell/DashboardCon
 // Styles have no behavior in this server-rendered route regression test.
 require.extensions['.css'] = () => {}
 // Load synchronously after the CSS handler, using Playwright's TS path resolution.
-/* eslint-disable @typescript-eslint/no-require-imports */
+/* eslint-disable @typescript-eslint/no-require-imports -- load after the stylesheet handler, using Playwright's TS loader. */
 const { DashboardContext } = require('../app/(dashboard)/_shell/DashboardContext')
 const { default: NewsletterRoute } = require('../app/(dashboard)/newsletter/page')
 /* eslint-enable @typescript-eslint/no-require-imports */

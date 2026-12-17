@@ -14,7 +14,7 @@ declare global {
 const REPORTED_METRICS = new Set(['LCP', 'CLS', 'INP'])
 
 /** `/coffee-chats/admin/rounds/42` → `/coffee-chats/admin/rounds/:id`, so routes group without identifiers. */
-export function routeTemplate(pathname: string) {
+function routeTemplate(pathname: string) {
   if (pathname.startsWith('/link-analytics/')) return '/link-analytics/:year/:slug'
   return pathname
     .split('/')

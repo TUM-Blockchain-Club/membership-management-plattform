@@ -13,7 +13,7 @@ import {
   type DayKey,
 } from './calendarUtils'
 
-export type CalendarAttendanceRow = {
+type CalendarAttendanceRow = {
   id: string
   checked_in_at: string
   lecture: {

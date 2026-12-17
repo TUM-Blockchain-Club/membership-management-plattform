@@ -20,22 +20,22 @@ export const NOTION_DISPLAY_NAME =
 export const NOTION_BOARD_GROUP_ROLE = "board_group"
 export const NOTION_TEAMSPACE_MEMBER_ROLE = "teamspace_member"
 
-export const NOTION_ROLES: readonly AdapterRole[] = [
+const NOTION_ROLES: readonly AdapterRole[] = [
   { id: "teamspace_member", label: "Teamspace member", privileged: false },
   { id: "board_group", label: "Board group (all teamspaces)", privileged: true },
 ]
 export const NOTION_AUDIT_FALLBACK_ROLE = "workspace_member"
 
 export const NOTION_DEFAULT_OWNER_ROLE = "Board / Head of IT"
-export const NOTION_DEFAULT_RUNBOOK_URL = "https://www.notion.so"
+const NOTION_DEFAULT_RUNBOOK_URL = "https://www.notion.so"
 export const NOTION_DEFAULT_PROTECTED_IDENTIFIERS = [
   "it@tum-blockchain.com",
 ] as const
 
 export const NOTION_API_BASE_URL = "https://api.notion.com"
 export const NOTION_API_VERSION = "2022-06-28"
-export const NOTION_DEFAULT_PAGE_SIZE = 100
-export const NOTION_DEFAULT_MAX_PAGES = 100
+const NOTION_DEFAULT_PAGE_SIZE = 100
+const NOTION_DEFAULT_MAX_PAGES = 100
 
 export const NOTION_SECRET_NAMES = {
   apiToken: "notion.api_token",
@@ -55,15 +55,15 @@ export const NOTION_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   },
 ] as const
 
-export const NOTION_API_LIMITATION_NOTE =
+const NOTION_API_LIMITATION_NOTE =
   "Notion's public API cannot invite/remove workspace members or edit group/teamspace membership (SCIM requires Enterprise); execute membership changes manually in Notion Settings & members."
 
-export interface NotionApiPerson {
+interface NotionApiPerson {
   email?: string | null
   [key: string]: unknown
 }
 
-export interface NotionApiUser {
+interface NotionApiUser {
   object?: string
   id?: string
   type?: string
@@ -73,7 +73,7 @@ export interface NotionApiUser {
   [key: string]: unknown
 }
 
-export interface NotionUsersPageResponse {
+interface NotionUsersPageResponse {
   object?: string
   results?: NotionApiUser[]
   has_more?: boolean

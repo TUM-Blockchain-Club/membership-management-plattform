@@ -59,7 +59,7 @@ export interface MemberEventStore {
   markSuperseded(runIds: readonly string[], memberIds: readonly number[], supersededBy: string): Promise<void>
 }
 
-export class MemberEventStoreError extends Error {
+class MemberEventStoreError extends Error {
   constructor(readonly operation: string) {
     super(`Could not ${operation} lifecycle events.`)
     this.name = "MemberEventStoreError"
@@ -158,7 +158,7 @@ const IDENTIFIER_SNAPSHOTS = [
 ] as const satisfies readonly (readonly [IdentifierColumn, keyof MemberEventRow])[]
 
 /** A members_main change as the trigger sees it, for the in-memory store. */
-export interface MemberChange {
+interface MemberChange {
   memberId: number
   kind: MemberEventKind
   changedColumns?: readonly string[]

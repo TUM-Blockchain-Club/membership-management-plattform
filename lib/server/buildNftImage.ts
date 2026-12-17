@@ -3,7 +3,10 @@ import type { OverlayOptions } from 'sharp';
 import path from 'path';
 import fs from 'fs';
 
-const ASSETS_DIR = path.join(process.cwd(), 'public', 'assets');
+// Render inputs are served from public/images too; next.config.ts traces them into the NFT routes.
+const IMAGES_DIR = path.join(process.cwd(), 'public', 'images');
+const NFT_ASSETS_DIR = path.join(IMAGES_DIR, 'nft');
+const BRAND_ASSETS_DIR = path.join(IMAGES_DIR, 'brand');
 
 // librsvg ignores embedded SVG fonts and resolves font-family through fontconfig,
 // and serverless hosts such as Vercel ship no system fonts (text renders as tofu).
@@ -28,16 +31,16 @@ const UNI_Y   = 1414;
 const PROG_Y  = 1558;  
 
 export const DEPT_MAP: Record<string, string> = {
-  "Marketing":         "overlay_marketing.png",
-  "IT":                "overlay_it&dev.png",
-  "IT & Dev":          "overlay_it&dev.png",
-  "IT & Development":  "overlay_it&dev.png",
-  "Legal":             "overlay_legal&finance.png",
-  "Education":         "overlay_education.png",
-  "Industry":          "overlay_industry.png",
-  "Board":             "overlay_board.png",
-  "Web3 Talents":      "overlay_web3_talents.png",
-  "External Relations":"overlay_external_relations.png",
+  "Marketing":         "overlay-marketing.png",
+  "IT":                "overlay-it-dev.png",
+  "IT & Dev":          "overlay-it-dev.png",
+  "IT & Development":  "overlay-it-dev.png",
+  "Legal":             "overlay-legal-finance.png",
+  "Education":         "overlay-education.png",
+  "Industry":          "overlay-industry.png",
+  "Board":             "overlay-board.png",
+  "Web3 Talents":      "overlay-web3-talents.png",
+  "External Relations":"overlay-external-relations.png",
 };
 
 // ─── SHARED IMAGE BUILDER ────────────────────────────────────────────────────
@@ -64,7 +67,7 @@ export async function buildNftImage(params: {
     imageUrl,
   } = params;
 
-  const deptOverlay = DEPT_MAP[department] || "overlay_board.png";
+  const deptOverlay = DEPT_MAP[department] || "overlay-board.png";
 
   // ── 1. Base canvas: ALWAYS resize to exact fixed dimensions ──────────────
   const baseCanvasBuffer = await sharp({ create: { width: CANVAS_W, height: CANVAS_H, channels: 4, background: '#000000' } })
@@ -88,7 +91,7 @@ export async function buildNftImage(params: {
 
   // ── 3. Department overlay ─────────────────────────────────────────────────
   let deptBuffer: Buffer | null = null;
-  const overlayPath = path.join(ASSETS_DIR, deptOverlay);
+  const overlayPath = path.join(NFT_ASSETS_DIR, deptOverlay);
   if (fs.existsSync(overlayPath)) {
     deptBuffer = await sharp(overlayPath)
       .resize(CANVAS_W, CANVAS_H, { fit: 'fill' })
@@ -97,7 +100,7 @@ export async function buildNftImage(params: {
 
   // ── 4. Icons ──────────────────────────────────────────────────────────────
   const resizeIcon = async (filename: string, customSize: number): Promise<Buffer | null> => {
-    const p = path.join(ASSETS_DIR, filename);
+    const p = path.join(NFT_ASSETS_DIR, filename);
     if (!fs.existsSync(p)) return null;
     
     return sharp(p)
@@ -114,9 +117,9 @@ export async function buildNftImage(params: {
   const CUBE_SIZE = 100;
 
   const [hexIcon, uniIcon, cubeIcon] = await Promise.all([
-    resizeIcon('icon_hexagon.png', HEX_SIZE),
-    resizeIcon('icon_uni.png', UNI_SIZE),
-    resizeIcon('icon_cube.png', CUBE_SIZE),
+    resizeIcon('icon-hexagon.png', HEX_SIZE),
+    resizeIcon('icon-uni.png', UNI_SIZE),
+    resizeIcon('icon-cube.png', CUBE_SIZE),
   ]);
 
   // ── 5. SVG text layer ─────────────────────────────────────────────────────
@@ -219,7 +222,7 @@ export async function buildNftImage(params: {
   }
 
   // Rasterize the supplied vector at output resolution, above the portrait.
-  const wordmark = await sharp(path.join(ASSETS_DIR, 'tbc-wordmark-vector-white.svg'), { density: 288 })
+  const wordmark = await sharp(path.join(BRAND_ASSETS_DIR, 'tbc-wordmark-vector-white.svg'), { density: 288 })
     .resize(270).png().toBuffer();
   layers.push({ input: wordmark, left: CANVAS_W - 330, top: 60 });
 

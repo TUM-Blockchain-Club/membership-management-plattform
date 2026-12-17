@@ -14,7 +14,7 @@ export const canEditDashboardMember = ({
   isBoardMember: boolean
 }) => Boolean(actor && target && (hasSpecialAccess || isBoardMember || actor.id === target.id))
 
-export const ADMIN_FIELDS = ['Role', 'Status', 'Department', 'Semester Joined'] as const
+const ADMIN_FIELDS = ['Role', 'Status', 'Department', 'Semester Joined'] as const
 
 export const canEditProfileField = ({
   fieldKey,
@@ -53,7 +53,7 @@ export const canEditProfileField = ({
   return true
 }
 
-export const EDITABLE_MEMBER_FIELDS = [
+const EDITABLE_MEMBER_FIELDS = [
   'Name',
   'Degree',
   'Uni',

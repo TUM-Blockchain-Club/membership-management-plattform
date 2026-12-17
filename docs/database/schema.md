@@ -32,8 +32,6 @@ Last inspected against the live Supabase project: 2026-05-26.
   - `supabase/migrations/2026-12-16_13_access_provisioning_secrets.sql` (standalone; applied to the dedicated isolated Access Provisioning Vault Supabase project, not the main membership database)
   - `supabase/migrations/2026-12-09_02_public_members.sql`
   - `supabase/migrations/2026-12-14_01_cms_external_relations.sql`
-- Import tooling:
-  - `scripts/import-external-events-csv.mjs`
 
 There is no active `mmp` schema and no current `supabase/schema.sql` in this repository. The app uses the `public` schema.
 
@@ -142,7 +140,7 @@ App behavior:
 - Internal events use registration, participant count, capacity, organizer, and check-in flows.
 - External events use structured metadata from CSV/admin edits.
 - Events page defaults to P1/P2/P3 priorities and hides events that ended before the UTC day boundary seven days ago unless `Past Events` is enabled. Home independently loads only the next two P1/P2 events whose end time has not passed, ordered by start time.
-- Full external CSV imports use `scripts/import-external-events-csv.mjs`.
+- External events were first bulk-imported from CSV; they are now created and edited on the Events page.
 
 ### `public.event_interest`
 
@@ -887,12 +885,6 @@ Indexes: `(member_id, created_at desc)`, `(created_at desc)`, `(member_id, resul
 - If you regenerate Supabase types, include all `public` tables and update imports that currently rely on hand-written interfaces.
 
 ## Maintenance Commands
-
-Import recent external events from a CSV:
-
-```bash
-pnpm exec node scripts/import-external-events-csv.mjs --file=/absolute/path/events.csv --months-back=1
-```
 
 Run checks after schema-sensitive UI/API changes:
 

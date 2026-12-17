@@ -16,8 +16,8 @@ import type {
   SecretProvider,
 } from "./types"
 
-export const PLATFORM_CHECK_TIMEOUT_MS = 30_000
-export const CONNECTION_CHECK_TIMEOUT_MS = 10_000
+const PLATFORM_CHECK_TIMEOUT_MS = 30_000
+const CONNECTION_CHECK_TIMEOUT_MS = 10_000
 
 export type OverviewMember = PolicyMember & { Name?: string | null }
 
@@ -27,7 +27,7 @@ export interface PlatformCheckErrorDetails {
   httpStatus?: number
 }
 
-export interface CheckPlatformAccessOptions {
+interface CheckPlatformAccessOptions {
   adapter: AccessAdapter
   secrets: SecretProvider
   members: readonly OverviewMember[]

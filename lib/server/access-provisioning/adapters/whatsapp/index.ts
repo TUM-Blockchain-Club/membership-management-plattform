@@ -16,7 +16,7 @@ export const WHATSAPP_ADAPTER_ID = "whatsapp"
 export const WHATSAPP_DISPLAY_NAME = "WhatsApp Community & Groups"
 
 // No API to check against: the rulebook lists the roles the seeded rules use.
-export const WHATSAPP_ROLES: readonly AdapterRole[] = [
+const WHATSAPP_ROLES: readonly AdapterRole[] = [
   { id: "community_member", label: "Community member", privileged: false },
   { id: "admin", label: "Community and group admin", privileged: true },
 ]

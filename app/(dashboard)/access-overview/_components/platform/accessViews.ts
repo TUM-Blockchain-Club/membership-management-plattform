@@ -36,7 +36,7 @@ export type PersonRow = {
 }
 
 /** Stable across checks: the member id, or the platform account for people who are not members. */
-export const personKey = (entry: Pick<AccessOverviewEntry, 'memberKey' | 'account' | 'name'>) =>
+const personKey = (entry: Pick<AccessOverviewEntry, 'memberKey' | 'account' | 'name'>) =>
   entry.memberKey !== null
     ? `member:${entry.memberKey}`
     : `account:${(entry.account ?? entry.name ?? '').trim().toLowerCase()}`
@@ -67,7 +67,7 @@ export function groupByPerson(entries: readonly AccessOverviewEntry[]): PersonRo
   return [...rows.values()]
 }
 
-export type PlatformCounts = Record<IssueCategory, number> & { correct: number }
+type PlatformCounts = Record<IssueCategory, number> & { correct: number }
 
 /** People, not memberships: someone missing three Google groups counts once. */
 export function countPeople(summary: AccessOverviewSummary): PlatformCounts {

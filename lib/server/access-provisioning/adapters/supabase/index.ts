@@ -21,25 +21,25 @@ export const SUPABASE_SECRET_NAMES = {
   orgSlug: "supabase.org_slug",
 } as const
 
-export const SUPABASE_ENV_VARS = {
+const SUPABASE_ENV_VARS = {
   managementPat: "SUPABASE_MANAGEMENT_PAT",
   orgSlug: "SUPABASE_ORG_SLUG",
 } as const
 
-export const SUPABASE_DEFAULT_PROTECTED_IDENTIFIERS = [
+const SUPABASE_DEFAULT_PROTECTED_IDENTIFIERS = [
   "it@tum-blockchain.com",
 ] as const
 
-export const SUPABASE_PROTECTED_ROLES = ["Owner"] as const
+const SUPABASE_PROTECTED_ROLES = ["Owner"] as const
 
 // Organization roles accepted by the Management API, in the casing the rules use. Owner is protected.
-export const SUPABASE_ROLES: readonly AdapterRole[] = [
+const SUPABASE_ROLES: readonly AdapterRole[] = [
   { id: "Read-only", label: "Read-only", privileged: false },
   { id: "Developer", label: "Developer", privileged: false },
   { id: "Administrator", label: "Administrator", privileged: true },
 ]
 
-export const SUPABASE_MANUAL_TASK_OWNER_ROLE = "Head of IT"
+const SUPABASE_MANUAL_TASK_OWNER_ROLE = "Head of IT"
 
 /** Role names accepted by the Management API v2 invitation and role endpoints. */
 const SUPABASE_API_ROLES = new Set([

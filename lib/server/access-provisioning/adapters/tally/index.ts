@@ -45,15 +45,15 @@ import type {
  */
 
 export const TALLY_ADAPTER_ID = "tally"
-export const TALLY_DISPLAY_NAME = "Tally Forms"
+const TALLY_DISPLAY_NAME = "Tally Forms"
 export const TALLY_DEFAULT_BASE_URL = "https://api.tally.so"
-export const TALLY_DEFAULT_MEMBER_ROLE = "member"
+const TALLY_DEFAULT_MEMBER_ROLE = "member"
 
-export const TALLY_OWNER_ROLE = "owner"
+const TALLY_OWNER_ROLE = "owner"
 
 // Tally has one membership level, so rules grant "member". The workspace is not owned by the
 // club and nobody can be made owner, so that option is listed but disabled.
-export const TALLY_ROLES: readonly AdapterRole[] = [
+const TALLY_ROLES: readonly AdapterRole[] = [
   { id: "member", label: "Member", privileged: false },
   {
     id: TALLY_OWNER_ROLE,
@@ -64,32 +64,28 @@ export const TALLY_ROLES: readonly AdapterRole[] = [
   },
 ]
 
-/** Removing someone is a task for a person; adding is automatic. */
-export const TALLY_MANUAL_REMOVAL_NOTE =
-  "Removing someone from Tally is a manual task: the workspace is not owned by the club, and Tally lets only the organization's creator remove users through the API."
-
 export const TALLY_OWNERSHIP_PREREQUISITE_NOTE =
   "Prerequisite: Tally organization ownership must be transferred from a personal account to the club role account (it@tum-blockchain.com), and tally.api_key must be created under it@tum-blockchain.com so DELETE /organizations/{organizationId}/users/{userId} is authorized by Tally."
 
-export const TALLY_SECRET_NAMES = {
+const TALLY_SECRET_NAMES = {
   apiKey: "tally.api_key",
   workspaceId: "tally.workspace_id",
   organizationId: "tally.organization_id",
   protectedEmails: "tally.protected_emails",
 } as const
 
-export const TALLY_ENV_VARS = {
+const TALLY_ENV_VARS = {
   apiKey: "TALLY_API_KEY",
   workspaceId: "TALLY_WORKSPACE_ID",
   organizationId: "TALLY_ORGANIZATION_ID",
   protectedEmails: "TALLY_PROTECTED_EMAILS",
 } as const
 
-export const TALLY_DEFAULT_PROTECTED_IDENTIFIERS = [
+const TALLY_DEFAULT_PROTECTED_IDENTIFIERS = [
   "it@tum-blockchain.com",
 ] as const
 
-export const TALLY_REQUIRED_SECRETS: readonly SecretRequirement[] = [
+const TALLY_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: TALLY_SECRET_NAMES.apiKey,
     description:
@@ -133,12 +129,12 @@ const USER_AGENT = "tbc-membership-access-provisioning"
 const USER_EXTERNAL_ID_PREFIX = "user:"
 const INVITE_EXTERNAL_ID_PREFIX = "invite:"
 
-export type TallyFetchLike = (
+type TallyFetchLike = (
   input: string,
   init?: RequestInit,
 ) => Promise<Response>
 
-export interface TallyUser {
+interface TallyUser {
   id?: string
   firstName?: string | null
   lastName?: string | null
@@ -154,7 +150,7 @@ export interface TallyUser {
   [key: string]: unknown
 }
 
-export interface TallyOrganizationInvite {
+interface TallyOrganizationInvite {
   id?: string
   organizationId?: string
   email?: string
@@ -163,7 +159,7 @@ export interface TallyOrganizationInvite {
   [key: string]: unknown
 }
 
-export interface TallyWorkspace {
+interface TallyWorkspace {
   id?: string
   name?: string
   index?: number

@@ -105,7 +105,7 @@ export function CoffeeChatMatchPanel({ initialMatch }: { initialMatch: CoffeeCha
           </CardHeader>
           <CardContent>
             {/* Private, short-lived Supabase URL cannot use a static Next Image host allowlist. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL; the image optimizer would cache it past expiry. */}
             <img
               src={match.pair.selfieUrl}
               alt={`Coffee Chat from the ${match.round.month} round`}

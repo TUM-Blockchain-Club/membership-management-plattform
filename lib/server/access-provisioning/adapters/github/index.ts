@@ -39,7 +39,7 @@ export type {
   GitHubRepoPermission,
 }
 
-export const GITHUB_ADAPTER_ID = "github"
+const GITHUB_ADAPTER_ID = "github"
 export const GITHUB_BRAIN_REPOS = ["plugin", "board", "brain"] as const
 export const GITHUB_MEMBERS_TEAM_SLUG = "members"
 
@@ -48,7 +48,7 @@ export interface GitHubRepoGrant {
   permission: GitHubRepoPermission
 }
 
-export const GITHUB_SECRET_NAMES = {
+const GITHUB_SECRET_NAMES = {
   appId: "github.app_id",
   appInstallationId: "github.app_installation_id",
   appPrivateKey: "github.app_private_key",
@@ -57,7 +57,7 @@ export const GITHUB_SECRET_NAMES = {
   protectedLogins: "github.protected_logins",
 } as const
 
-export const GITHUB_REQUIRED_SECRETS: readonly SecretRequirement[] = [
+const GITHUB_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: GITHUB_SECRET_NAMES.appId,
     description: "Org-owned GitHub App ID",
@@ -129,7 +129,7 @@ function normalizeInvitationRole(invitation: GitHubInvitation): string {
 }
 
 // Mirrors parseDesiredGitHubRole. "admin" is an organization owner.
-export const GITHUB_ROLES: readonly AdapterRole[] = [
+const GITHUB_ROLES: readonly AdapterRole[] = [
   { id: "member", label: "Member", privileged: false },
   { id: "outside_collaborator", label: "Outside collaborator", privileged: false },
   { id: "admin", label: "admin / owner (removal is manual)", privileged: true },

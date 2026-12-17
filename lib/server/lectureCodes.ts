@@ -1,6 +1,6 @@
 import 'server-only'
 
-export const LECTURE_ACTIVE_WINDOW_MS = 3 * 60 * 60 * 1000
+const LECTURE_ACTIVE_WINDOW_MS = 3 * 60 * 60 * 1000
 
 export const isLectureWindowActive = (startedAt: string | null | undefined): boolean => {
   if (!startedAt) return false

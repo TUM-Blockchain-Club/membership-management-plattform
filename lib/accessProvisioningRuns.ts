@@ -175,19 +175,6 @@ export const ACTION_LABELS: Record<PlannedAction['action'], string> = {
   update: 'Change role',
 }
 
-export const STATUS_LABELS: Record<ActionStatus, string> = {
-  pending_approval: 'Waiting for approval',
-  approved: 'Ready to run',
-  rejected: 'Rejected',
-  executing: 'Running',
-  succeeded: 'Done',
-  failed: 'Failed',
-  skipped: 'Skipped',
-  open: 'Manual task',
-  done: 'Done by hand',
-  cancelled: 'Cancelled',
-}
-
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
   planned: 'Planned',
   executing: 'Running',

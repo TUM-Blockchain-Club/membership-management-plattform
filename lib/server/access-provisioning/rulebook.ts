@@ -645,7 +645,7 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value) ?? "null"
 }
 
-export interface RuleSavePlan {
+interface RuleSavePlan {
   /** The rule as it would be stored, with the subject spelled as the stored row spells it. */
   proposed: StoredAccessRule
   unchanged: boolean

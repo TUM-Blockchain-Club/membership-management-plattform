@@ -16,7 +16,7 @@ export const PLAUSIBLE_ADAPTER_ID = "plausible"
 export const PLAUSIBLE_DISPLAY_NAME = "Plausible Analytics (Self-Hosted CE)"
 
 // No API to check against: the rulebook lists Plausible's site roles (owner excluded).
-export const PLAUSIBLE_ROLES: readonly AdapterRole[] = [
+const PLAUSIBLE_ROLES: readonly AdapterRole[] = [
   { id: "viewer", label: "Viewer", privileged: false },
   { id: "editor", label: "Editor", privileged: false },
   { id: "admin", label: "Admin", privileged: true },

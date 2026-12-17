@@ -3,7 +3,7 @@ import 'server-only'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
-export type NftChainOperation = 'mint' | 'update' | 'claim' | 'burn' | 'reconcile'
+type NftChainOperation = 'mint' | 'update' | 'claim' | 'burn' | 'reconcile'
 
 export function startNftChainOperation(
   supabase: SupabaseServerClient,

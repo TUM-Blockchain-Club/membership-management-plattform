@@ -1,4 +1,4 @@
-export const isLocalDevelopmentHost = (hostname: string | null | undefined) => {
+const isLocalDevelopmentHost = (hostname: string | null | undefined) => {
   if (!hostname) return false
 
   const normalizedHostname = hostname.trim().toLowerCase()

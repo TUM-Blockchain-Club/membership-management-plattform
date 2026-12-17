@@ -7,31 +7,30 @@ import type {
   SecretRequirement,
 } from "../../types"
 import {
-  VAULTWARDEN_REQUIRED_SECRETS,
   createVaultwardenCollectionAdapter,
   type VaultwardenFetchLike,
 } from "../vaultwarden"
 
-export type VercelFetchLike = VaultwardenFetchLike
+type VercelFetchLike = VaultwardenFetchLike
 
-export const VERCEL_ADAPTER_ID = "vercel"
-export const VERCEL_DISPLAY_NAME = "Vercel (via Vaultwarden Shared Seat)"
-export const DEFAULT_VERCEL_API_BASE_URL = "https://api.vercel.com"
-export const VERCEL_EXPECTED_SINGLE_SEAT_EMAIL = "it@tum-blockchain.com"
+const VERCEL_ADAPTER_ID = "vercel"
+const VERCEL_DISPLAY_NAME = "Vercel (via Vaultwarden Shared Seat)"
+const DEFAULT_VERCEL_API_BASE_URL = "https://api.vercel.com"
+const VERCEL_EXPECTED_SINGLE_SEAT_EMAIL = "it@tum-blockchain.com"
 
-export const VERCEL_SECRET_NAMES = {
+const VERCEL_SECRET_NAMES = {
   vercelCollectionId: "vaultwarden.vercel_collection_id",
   apiToken: "vercel.api_token",
   teamId: "vercel.team_id",
 } as const
 
-export const VERCEL_ENV_VARS = {
+const VERCEL_ENV_VARS = {
   vercelCollectionId: "VAULTWARDEN_VERCEL_COLLECTION_ID",
   apiToken: "VERCEL_API_TOKEN",
   teamId: "VERCEL_TEAM_ID",
 } as const
 
-export const VERCEL_OPTIONAL_AUDIT_SECRETS: readonly SecretRequirement[] = [
+const VERCEL_OPTIONAL_AUDIT_SECRETS: readonly SecretRequirement[] = [
   {
     name: VERCEL_SECRET_NAMES.apiToken,
     description:
@@ -48,23 +47,11 @@ export const VERCEL_OPTIONAL_AUDIT_SECRETS: readonly SecretRequirement[] = [
   },
 ] as const
 
-export const VERCEL_REQUIRED_SECRETS: readonly SecretRequirement[] = [
-  ...VAULTWARDEN_REQUIRED_SECRETS,
-  {
-    name: VERCEL_SECRET_NAMES.vercelCollectionId,
-    description:
-      "Vaultwarden collection UUID containing the shared Vercel Pro login (it@tum-blockchain.com)",
-    envVar: VERCEL_ENV_VARS.vercelCollectionId,
-    required: true,
-  },
-  ...VERCEL_OPTIONAL_AUDIT_SECRETS,
-] as const
-
 const DEFAULT_PROTECTED_IDENTIFIERS = [VERCEL_EXPECTED_SINGLE_SEAT_EMAIL] as const
 const DEFAULT_PROTECTED_ROLES = ["owner"] as const
 const DEFAULT_MAX_PAGES = 100
 
-export interface VercelTeamMember {
+interface VercelTeamMember {
   uid: string
   email: string
   username?: string
@@ -100,7 +87,7 @@ export interface VercelSingleSeatAuditResult {
 
 // The rules assign "vaultwarden_collection_member"; the collection adapter maps
 // the other two to Vaultwarden's read-only and manage collection access.
-export const VERCEL_ROLES: readonly AdapterRole[] = [
+const VERCEL_ROLES: readonly AdapterRole[] = [
   { id: "vaultwarden_collection_member", label: "Shared login", privileged: false },
   { id: "read_only", label: "Shared login, view only", privileged: false },
   { id: "manage", label: "Manage the shared login", privileged: true },
@@ -122,7 +109,7 @@ export interface VercelAdapterOptions {
   maxPages?: number
 }
 
-export class VercelApiError extends Error {
+class VercelApiError extends Error {
   readonly status: number
   readonly retryAfterSeconds?: number
   readonly rateLimitRemaining?: number

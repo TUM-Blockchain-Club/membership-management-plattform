@@ -5,11 +5,6 @@ const pad = (n: number) => n.toString().padStart(2, '0')
 export const toDayKey = (date: Date): DayKey =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
-export const fromDayKey = (key: DayKey): Date => {
-  const [y, m, d] = key.split('-').map(Number)
-  return new Date(y, (m ?? 1) - 1, d ?? 1)
-}
-
 // Returns Monday 00:00 of the week containing `date`.
 export const startOfWeek = (date: Date): Date => {
   const d = new Date(date.getFullYear(), date.getMonth(), date.getDate())
@@ -40,8 +35,6 @@ export const formatWeekRange = (anchor: Date): string => {
   }
   return `${fmtMonth(start)} ${start.getDate()} – ${fmtMonth(end)} ${end.getDate()}, ${end.getFullYear()}`
 }
-
-export const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 
 export const formatDayHeader = (date: Date): string =>
   `${date.toLocaleString('en-US', { weekday: 'short' })} ${date.getDate()}`

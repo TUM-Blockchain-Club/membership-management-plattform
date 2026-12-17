@@ -23,12 +23,12 @@ import type { AdapterLogger } from "./types"
 export const LIFECYCLE_SETTLE_MS = 2 * 60_000
 /** A processor that died holding a claim loses it after this long. */
 export const LIFECYCLE_CLAIM_EXPIRES_MS = 15 * 60_000
-export const LIFECYCLE_BATCH_SIZE = 200
+const LIFECYCLE_BATCH_SIZE = 200
 /**
  * When a platform cannot be read, the member's change stays queued and is planned
  * again next cycle, for up to this long after the change.
  */
-export const LIFECYCLE_RETRY_WINDOW_MS = 24 * 60 * 60_000
+const LIFECYCLE_RETRY_WINDOW_MS = 24 * 60 * 60_000
 
 export interface ReconcileOptions {
   trigger: RunTrigger
@@ -48,12 +48,12 @@ export interface ReconcileResult {
   notExecuted: string | null
 }
 
-export interface ProcessQueueResult extends ReconcileResult {
+interface ProcessQueueResult extends ReconcileResult {
   /** Changes still settling, left for a later cycle. */
   waiting: number
 }
 
-export interface ReconcilerDeps {
+interface ReconcilerDeps {
   orchestrator: ProvisioningOrchestrator
   events: MemberEventStore
   loadMembers(): Promise<readonly OverviewMember[]>
@@ -84,7 +84,7 @@ function formerIdentifiers(event: MemberEventRow): Partial<Pick<OverviewMember, 
  * The member under the identifiers they had before an update, so their old accounts
  * are planned for removal. Null when no identifier changed or none had a value.
  */
-export function formerIdentity(event: MemberEventRow): OverviewMember | null {
+function formerIdentity(event: MemberEventRow): OverviewMember | null {
   const former = formerIdentifiers(event)
   if (!Object.values(former).some((value) => value?.trim())) return null
   return {
@@ -100,7 +100,7 @@ export function formerIdentity(event: MemberEventRow): OverviewMember | null {
 }
 
 /** A deleted member, rebuilt from the identifiers the trigger kept. */
-export function snapshotMember(event: MemberEventRow): OverviewMember {
+function snapshotMember(event: MemberEventRow): OverviewMember {
   return {
     id: event.member_id,
     Name: null,
@@ -119,7 +119,7 @@ export function snapshotMember(event: MemberEventRow): OverviewMember {
  * the Status, Role and Department of the deleted row; a changed identifier had its
  * old value.
  */
-export function baselineMember(event: MemberEventRow, current: OverviewMember | undefined): OverviewMember | null {
+function baselineMember(event: MemberEventRow, current: OverviewMember | undefined): OverviewMember | null {
   if (event.kind === "delete") {
     return { ...snapshotMember(event), Status: event.old_status, Role: event.old_role, Department: event.old_department }
   }
@@ -268,5 +268,3 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
 
   return { reconcileMembers, processLifecycleQueue, queueSummary }
 }
-
-export type AccessReconciler = ReturnType<typeof createAccessReconciler>

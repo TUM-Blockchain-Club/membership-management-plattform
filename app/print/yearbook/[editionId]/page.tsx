@@ -70,8 +70,8 @@ export default async function YearbookPrintPage({ params }: { params: Promise<{ 
       <main className="flex flex-col items-center gap-8 py-8">
         <section className="sheet flex min-h-[297mm] w-[210mm] flex-col items-center justify-center gap-4 bg-white p-[14mm] text-center shadow-lg">
           {/* Static asset bundled with the app. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/tbc-logo.png" alt="" className="size-28 rounded-2xl" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- the print view uses plain images so every page prints without lazy loading. */}
+          <img src="/images/brand/tbc-logo.png" alt="" className="size-28 rounded-2xl" />
           <h1 className="text-5xl font-bold tracking-tight">{data.edition.title}</h1>
           <p className="text-lg text-neutral-500">TUM Blockchain Club</p>
           <p className="mt-8 text-sm text-neutral-400">
@@ -88,7 +88,7 @@ export default async function YearbookPrintPage({ params }: { params: Promise<{ 
             <div className="flex items-center gap-6 border-b border-neutral-200 pb-6">
               {page.portraitUrl ? (
                 // Signed storage URLs and member pictures come from several hosts; keep original aspect ratio for print.
-                // eslint-disable-next-line @next/next/no-img-element
+                // eslint-disable-next-line @next/next/no-img-element -- the print view uses plain images so every page prints without lazy loading.
                 <img src={page.portraitUrl} alt="" className="max-h-48 max-w-48 h-auto w-auto shrink-0 rounded-xl object-contain" />
               ) : (
                 <div className="flex size-40 shrink-0 items-center justify-center rounded-xl bg-neutral-200 text-4xl font-semibold text-neutral-500">
@@ -110,7 +110,7 @@ export default async function YearbookPrintPage({ params }: { params: Promise<{ 
                   <article key={message.id} className="message mb-5 rounded-lg border border-neutral-200 p-4">
                     <p className="whitespace-pre-line text-sm leading-relaxed">{message.body}</p>
                     {message.photoUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
+                      // eslint-disable-next-line @next/next/no-img-element -- the print view uses plain images so every page prints without lazy loading.
                       <img src={message.photoUrl} alt="" className="mt-3 h-auto w-full rounded-md" />
                     )}
                     <p className="mt-3 text-right text-xs font-medium text-neutral-500">– {message.authorName}</p>

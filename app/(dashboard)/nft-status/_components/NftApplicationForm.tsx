@@ -203,13 +203,13 @@ function NftGenerationKit({
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 @sm:flex-row">
           <Button asChild variant="outline" className="flex-1 border-gray-600 bg-gray-800 text-gray-200 hover:bg-gray-700 hover:text-white">
-            <a href="/assets/tbc-logo.png" download="TBC_Logo.png">
+            <a href="/images/brand/tbc-logo.png" download="TBC_Logo.png">
               <FileImageIcon data-icon="inline-start" />
               Download TBC Logo
             </a>
           </Button>
           <Button asChild variant="outline" className="flex-1 border-gray-600 bg-gray-800 text-gray-200 hover:bg-gray-700 hover:text-white">
-            <a href="/assets/style-reference.jpeg" download="style-reference.jpeg">
+            <a href="/images/nft/style-reference.jpeg" download="style-reference.jpeg">
               <FileImageIcon data-icon="inline-start" />
               Download Style Reference
             </a>

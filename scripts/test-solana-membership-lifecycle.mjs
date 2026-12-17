@@ -71,7 +71,7 @@ const imagePath = `${basePath}/image.png`
 const activeMetadataPath = `${basePath}/active.json`
 const alumniMetadataPath = `${basePath}/alumni.json`
 const storagePaths = [imagePath, activeMetadataPath, alumniMetadataPath]
-const logo = await readFile(path.join(process.cwd(), 'public', 'assets', 'tbc-logo.png'))
+const logo = await readFile(path.join(process.cwd(), 'public', 'images', 'brand', 'tbc-logo.png'))
 const { error: imageError } = await supabase.storage
   .from('nft-public-assets')
   .upload(imagePath, logo, { contentType: 'image/png' })

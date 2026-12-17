@@ -2,7 +2,7 @@
 export const PROFILE_PHOTO_MAX_EDGE = 800
 
 /** A selection in the photo's own pixels, as reported by the cropper. */
-export type CropArea = { x: number; y: number; width: number; height: number }
+type CropArea = { x: number; y: number; width: number; height: number }
 
 export function getProfileCrop(area: CropArea) {
   // The cropper rounds each side on its own, so take the shorter one to stay square.

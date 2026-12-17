@@ -429,7 +429,7 @@ export function EventsPage({
                   <li key={m.member_id} className="flex items-center gap-3 border-b py-2.5 last:border-b-0">
                     <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-semibold text-muted-foreground">
                       {pictureUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+                        // eslint-disable-next-line @next/next/no-img-element -- getResponsiveImageProps already returns optimizer srcset props.
                         <img {...getResponsiveImageProps(pictureUrl, 36)} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
                       ) : (
                         initial

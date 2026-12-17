@@ -16,7 +16,7 @@ export const GHOST_ADAPTER_ID = "ghost"
 export const GHOST_DISPLAY_NAME = "Ghost Blog (blog.tum-blockchain.com)"
 
 // No API to check against: the rulebook lists Ghost's staff roles (owner excluded).
-export const GHOST_ROLES: readonly AdapterRole[] = [
+const GHOST_ROLES: readonly AdapterRole[] = [
   { id: "contributor", label: "Contributor", privileged: false },
   { id: "author", label: "Author", privileged: false },
   { id: "editor", label: "Editor", privileged: false },

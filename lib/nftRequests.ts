@@ -3,7 +3,7 @@ import type { SolanaNetwork } from './nftLifecycle'
 
 export type NftRequestStatus = 'pending' | 'approved' | 'rejected'
 
-export type NftRequestUpsert = {
+type NftRequestUpsert = {
   publication_consent: boolean
   legal_version: string
   member_id: number | string
@@ -62,14 +62,6 @@ export type NftRequestRow = {
   reconciled_at?: string | null
 }
 
-export type NftRequestMemberRow = {
-  ID: number
-  Name: string | null
-  Picture: unknown | null
-  Department?: string | null
-  'TBC Email': string | null
-}
-
 export type AdminQueueMember = {
   id: number
   name: string | null
@@ -84,14 +76,14 @@ export type AdminQueueRequestRow = NftRequestRow & {
   member: AdminQueueMember | null
 }
 
-export type MintRequestResponse = {
+type MintRequestResponse = {
   request: NftRequestRow
   transactionSignature: string
   assetAddress: string
   operation: 'mint' | 'update'
 }
 
-export type DeleteRequestResponse = {
+type DeleteRequestResponse = {
   storageWarning: string | null
 }
 

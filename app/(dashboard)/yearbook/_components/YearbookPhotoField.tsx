@@ -167,7 +167,7 @@ export function YearbookPhotoField({
           )}
         >
           {/* Local object URLs and signed Supabase URLs cannot use next/image. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- shows a local blob preview or a signed URL. */}
           <img
             src={shownUrl}
             alt=""

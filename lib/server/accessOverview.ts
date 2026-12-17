@@ -48,7 +48,7 @@ export async function requireAccessOverviewSession() {
  * public.access_management_allows(): the Access Management rules for one member. Only the
  * service role can call it, so this is for the local bypass, whose data client is the admin client.
  */
-export async function memberHasAccessManagement(client: SupabaseRpcClient, memberId: number) {
+async function memberHasAccessManagement(client: SupabaseRpcClient, memberId: number) {
   const { data, error } = await client.rpc('access_management_allows', { p_member_id: memberId })
   if (error) throw new AccessOverviewError('Could not verify your access.', 503)
   return data === true

@@ -209,7 +209,7 @@ export async function completeAccessAction(id: string) {
   return { action }
 }
 
-export function describeAccessRunError(error: unknown, action: string) {
+function describeAccessRunError(error: unknown, action: string) {
   if (error instanceof AccessOverviewError) return { status: error.status, body: { error: error.message } }
   if (error instanceof ProvisioningRunError) {
     return { status: error.status, body: { error: error.message, code: error.code } }

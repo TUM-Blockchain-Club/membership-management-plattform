@@ -29,7 +29,11 @@ SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 STORAGE_BUCKET_NAME = os.getenv("STORAGE_BUCKET")
 
 # File System Paths
-ASSETS_DIR = Path("assets")
+# Legacy Python generator, superseded by lib/server/buildNftImage.ts. The base layers
+# live next to this script; overlays and icons are shared with the app in public/images/nft.
+SCRIPT_DIR = Path(__file__).resolve().parent
+BASE_DIR = SCRIPT_DIR
+ASSETS_DIR = SCRIPT_DIR.parent.parent / "public" / "images" / "nft"
 OUTPUT_IMG_DIR = Path("output/images")
 OUTPUT_JSON_DIR = Path("output/json")
 FONT_PATH = "fonts/Raleway-Regular.ttf"
@@ -67,15 +71,15 @@ POS_ICON_LINE3 = (82, 784) # Cube icon for Programs/Winner
 
 # Department Mapping
 DEPT_MAP = {
-    "Marketing": "overlay_marketing.png",
-    "IT": "overlay_it&dev.png",
-    "IT & Dev": "overlay_it&dev.png",
-    "Legal": "overlay_legal&finance.png",
-    "Education": "overlay_education.png",
-    "Industry": "overlay_industry.png",
-    "Board": "overlay_board.png",
-    "Web3 Talents": "overlay_web3_talents.png",
-    "External Relations": "overlay_external_relations.png"
+    "Marketing": "overlay-marketing.png",
+    "IT": "overlay-it-dev.png",
+    "IT & Dev": "overlay-it-dev.png",
+    "Legal": "overlay-legal-finance.png",
+    "Education": "overlay-education.png",
+    "Industry": "overlay-industry.png",
+    "Board": "overlay-board.png",
+    "Web3 Talents": "overlay-web3-talents.png",
+    "External Relations": "overlay-external-relations.png"
 }
 
 # ==========================================
@@ -157,10 +161,10 @@ def create_nft(member: Dict[str, Any]):
 
     # --- LAYER 1: BASE BACKGROUND ---
     try:
-        base1_path = ASSETS_DIR / "base1.png"
+        base1_path = BASE_DIR / "base1.png"
         canvas = Image.open(base1_path).convert("RGBA")
     except FileNotFoundError:
-        logger.critical("Layer 1 missing: assets/base1.png")
+        logger.critical(f"Layer 1 missing: {BASE_DIR / 'base1.png'}")
         return
 
     # --- LAYER 2: AVATAR ---
@@ -171,14 +175,14 @@ def create_nft(member: Dict[str, Any]):
 
     # --- LAYER 3: BASE 2 (MASK / TEXT BACKGROUND) ---
     try:
-        base2_path = ASSETS_DIR / "base2.png"
+        base2_path = BASE_DIR / "base2.png"
         base2 = Image.open(base2_path).convert("RGBA")
         
         # Calculate dynamic bottom coordinate
         base2_y_pos = canvas.height - base2.height
         canvas.paste(base2, (0, base2_y_pos), base2)
     except FileNotFoundError:
-        logger.critical("Layer 3 missing: assets/base2.png")
+        logger.critical(f"Layer 3 missing: {BASE_DIR / 'base2.png'}")
         return
 
     # --- LAYER 4: DEPARTMENT OVERLAY ---
@@ -232,17 +236,17 @@ def create_nft(member: Dict[str, Any]):
 
     # Draw Line 1 (Nickname + Hexagon)
     if text_nickname and text_nickname != "NEW MEMBER":
-        paste_icon("icon_hexagon.png", POS_ICON_LINE1)
+        paste_icon("icon-hexagon.png", POS_ICON_LINE1)
         draw.text(POS_TEXT_LINE1, text_nickname, font=font_line1, fill="white", anchor="lm")
 
     # Draw Line 2 (Degree/Uni + Bank Building)
     if text_degree_uni:
-        paste_icon("icon_uni.png", POS_ICON_LINE2)
+        paste_icon("icon-uni.png", POS_ICON_LINE2)
         draw.text(POS_TEXT_LINE2, text_degree_uni, font=font_line2, fill="white", anchor="lm")
 
     # Draw Line 3 (Programs + 3D Cube)
     if text_programs:
-        paste_icon("icon_cube.png", POS_ICON_LINE3)
+        paste_icon("icon-cube.png", POS_ICON_LINE3)
         
         # Break the line before "WINNER" to match the reference design
         if " WINNER" in text_programs:

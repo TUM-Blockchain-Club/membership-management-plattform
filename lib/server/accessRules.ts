@@ -33,7 +33,7 @@ class LoadError extends Error {
   }
 }
 
-export function rulebookPlatforms(): RulebookPlatform[] {
+function rulebookPlatforms(): RulebookPlatform[] {
   return PLATFORMS.map(({ id, name }) => {
     const adapter = defaultAdapterRegistry.require(id)
     return {

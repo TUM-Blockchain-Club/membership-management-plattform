@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import vm from 'node:vm'
 const require=createRequire(import.meta.url)
@@ -38,9 +38,7 @@ test('only supported scopes, real booleans and numeric member ids reach the muta
   const call=calls.find(c=>c.name==='set_admin_access')
   assert.equal(JSON.stringify(call.args),JSON.stringify({p_member_id:2,p_scope:'newsletter',p_enabled:true}))
 })
-test('old feature-specific endpoints cannot assign or expose administrators',async()=>{
-  for(const file of ['app/api/coffee-chats/admins/route.ts','app/api/nft-requests/admins/route.ts']){
-    const retired=load(file,{'next/server':{NextResponse:{json:Response.json}}})
-    for(const method of ['GET','POST','DELETE'])assert.equal((await retired[method]()).status,410)
-  }
+test('old feature-specific endpoints cannot assign or expose administrators',()=>{
+  // The retired 410 stubs were removed; these URLs now 404 like any unknown route.
+  for(const file of ['app/api/coffee-chats/admins/route.ts','app/api/nft-requests/admins/route.ts'])assert.equal(existsSync(file),false)
 })

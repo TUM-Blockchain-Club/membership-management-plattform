@@ -2,9 +2,9 @@
 // (a Google Cloud setup problem) apart from a missing or expired user grant.
 // Pure and server/client neutral so tests can import it.
 
-export type GmailFailureKind = 'api_disabled' | 'insufficient_scope' | 'unauthenticated' | 'other'
+type GmailFailureKind = 'api_disabled' | 'insufficient_scope' | 'unauthenticated' | 'other'
 
-export type GmailFailure = {
+type GmailFailure = {
   kind: GmailFailureKind
   status: number
   // Google's machine-readable reasons, for server logs. Never contains the token.

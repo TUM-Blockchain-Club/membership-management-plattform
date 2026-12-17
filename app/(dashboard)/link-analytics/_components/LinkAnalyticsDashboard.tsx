@@ -319,7 +319,7 @@ function QrGenerator({ link }: { link: LinkAnalyticsSummary }) {
       if (!context) return
 
       const logo = new Image()
-      logo.src = '/assets/tbc-logo.png'
+      logo.src = '/images/brand/tbc-logo.png'
       await logo.decode().catch(() => null)
 
       if (!cancelled && logo.complete && logo.naturalWidth > 0) {

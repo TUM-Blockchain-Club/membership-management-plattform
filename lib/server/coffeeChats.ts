@@ -20,13 +20,13 @@ import {
   type CoffeeChatRoundSummary,
 } from '@/lib/coffeeChats'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- lib/types/database.types.ts does not model every table and RPC used here.
 export function getCoffeeChatAdminClient(): SupabaseClient<any, 'public', any> | null {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- lib/types/database.types.ts does not model every table and RPC used here.
   return getSupabaseAdminClient() as SupabaseClient<any, 'public', any> | null
 }
 
-export type CoffeeChatViewer = {
+type CoffeeChatViewer = {
   email: string | null
   isDevBypass: boolean
   memberId: number | null

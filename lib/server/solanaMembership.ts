@@ -79,7 +79,7 @@ const assertConfiguredNetwork = async (rpcUrl: string, network: SolanaNetwork) =
   }
 }
 
-export const getSolanaMembershipConfig = () => {
+const getSolanaMembershipConfig = () => {
   const network = getConfiguredSolanaNetwork()
   const isMainnet = network === 'mainnet-beta'
   return {
@@ -254,5 +254,3 @@ export const reconcileMembershipAsset = async ({ assetAddress, network }: AssetO
     network: config.network,
   }
 }
-
-export type MembershipAssetPublicKey = PublicKey

@@ -14,7 +14,7 @@ export class AttendanceAuthError extends Error {
   }
 }
 
-export type AttendanceMember = {
+type AttendanceMember = {
   id: number
   name: string | null
   email: string | null

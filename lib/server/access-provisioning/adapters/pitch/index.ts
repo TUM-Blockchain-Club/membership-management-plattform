@@ -22,10 +22,10 @@ export const PITCH_DEFAULT_RUNBOOK_URL = "https://app.pitch.com"
 export const PITCH_PROVISIONING_NOTE =
   "Pitch (pitch.com) follows Google Workspace: everyone with a @tum-blockchain.com Google Workspace account signs in with Google and is an Admin, because the club's Pitch workspace is on the free plan. Pitch has no rules, credentials or provisioning of its own."
 
-export const PITCH_ADMIN_ROLE = "admin"
+const PITCH_ADMIN_ROLE = "admin"
 
 // Informational only: Pitch access follows Google sign-in, and everyone is an admin.
-export const PITCH_ROLES: readonly AdapterRole[] = [
+const PITCH_ROLES: readonly AdapterRole[] = [
   { id: PITCH_ADMIN_ROLE, label: "Admin", privileged: true },
 ]
 

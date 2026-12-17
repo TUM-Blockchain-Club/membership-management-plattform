@@ -4,7 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
-export type CurrentNftRequestMember = {
+type CurrentNftRequestMember = {
   ID: number
   Name: string | null
   Batch: string | null

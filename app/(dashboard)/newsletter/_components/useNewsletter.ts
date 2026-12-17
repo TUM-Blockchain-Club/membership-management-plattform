@@ -7,7 +7,7 @@ import type { RefObject } from 'react'
 import type { GrapesEditorHandle } from './GrapesEditor'
 import type { MailingList, NewsletterAsset, NewsletterDelivery, NewsletterProject } from './types'
 
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 async function readApiResponse<T extends { error?: string }>(response: Response): Promise<T> {
   const text = await response.text()

@@ -92,7 +92,7 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
 
     if (requestError) {
-      console.error("🚨 NFT REQUEST DB ERROR:", requestError.message, requestError.details, requestError.hint);
+      console.error("[nft-admin-queue] request query failed:", requestError.message, requestError.details, requestError.hint);
       return NextResponse.json({ error: requestError.message || "Could not load NFT requests." }, { status: 500 })
     }
 
@@ -111,7 +111,7 @@ export async function GET(request: Request) {
         .in("id", memberIds)
 
       if (memberError) {
-        console.error("🚨 MEMBER DB ERROR:", memberError.message, memberError.details, memberError.hint);
+        console.error("[nft-admin-queue] member query failed:", memberError.message, memberError.details, memberError.hint);
         return NextResponse.json(
           { error: memberError.message || "Could not load member details for NFT requests." },
           { status: 500 }
@@ -135,7 +135,7 @@ export async function GET(request: Request) {
       })),
     }, { headers })
   } catch (error) {
-    console.error("🚨 GLOBAL QUEUE CRASH:", error);
+    console.error("[nft-admin-queue] unexpected error:", error);
     if (error instanceof NftRequestAdminError) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }

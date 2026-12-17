@@ -13,8 +13,8 @@ import type {
   SecretRequirement,
 } from "../../types"
 
-export const MAILGUN_ADAPTER_ID = "mailgun"
-export const MAILGUN_DISPLAY_NAME = "Mailgun (EU Account Users)"
+const MAILGUN_ADAPTER_ID = "mailgun"
+const MAILGUN_DISPLAY_NAME = "Mailgun (EU Account Users)"
 
 export const MAILGUN_API_KEY_SECRET_NAME = "mailgun.api_key"
 export const MAILGUN_API_KEY_ENV_VAR = "MAILGUN_API_KEY"
@@ -24,14 +24,14 @@ export const MAILGUN_REGION_ENV_VAR = "MAILGUN_REGION"
 
 export const MAILGUN_EU_BASE_URL = "https://api.eu.mailgun.net"
 export const MAILGUN_US_BASE_URL = "https://api.mailgun.net"
-export const MAILGUN_DEFAULT_REGION = "eu"
-export const MAILGUN_DEFAULT_PAGE_LIMIT = 100
-export const MAILGUN_DEFAULT_MAX_PAGES = 100
-export const MAILGUN_DEFAULT_OWNER_ROLE = "Head of IT"
-export const MAILGUN_CONTROL_PANEL_USERS_URL =
+const MAILGUN_DEFAULT_REGION = "eu"
+const MAILGUN_DEFAULT_PAGE_LIMIT = 100
+const MAILGUN_DEFAULT_MAX_PAGES = 100
+const MAILGUN_DEFAULT_OWNER_ROLE = "Head of IT"
+const MAILGUN_CONTROL_PANEL_USERS_URL =
   "https://app.mailgun.com/settings/users"
 
-export const MAILGUN_DEFAULT_PROTECTED_IDENTIFIERS = [
+const MAILGUN_DEFAULT_PROTECTED_IDENTIFIERS = [
   "it@tum-blockchain.com",
 ] as const
 
@@ -45,15 +45,14 @@ export const MAILGUN_ACCOUNT_ROLES = [
 
 // The roles rules may assign. Mailgun has more account roles (MAILGUN_ACCOUNT_ROLES), which
 // are still read and shown, but the club only hands out Basic or Admin.
-export const MAILGUN_ROLES: readonly AdapterRole[] = [
+const MAILGUN_ROLES: readonly AdapterRole[] = [
   { id: "basic", label: "Basic", privileged: false },
   { id: "admin", label: "Admin", privileged: true },
 ]
 
-export type MailgunAccountRole = (typeof MAILGUN_ACCOUNT_ROLES)[number]
-export type MailgunRegion = "eu" | "us"
+type MailgunRegion = "eu" | "us"
 
-export interface MailgunApiUser {
+interface MailgunApiUser {
   id?: string | number
   email?: string
   role?: string
@@ -61,7 +60,7 @@ export interface MailgunApiUser {
   [key: string]: unknown
 }
 
-export interface MailgunUsersPageResponse {
+interface MailgunUsersPageResponse {
   users?: MailgunApiUser[]
   items?: MailgunApiUser[]
   total?: number
@@ -80,7 +79,7 @@ export interface MailgunAdapterOptions {
   now?: () => Date
 }
 
-export const MAILGUN_REQUIRED_SECRETS: readonly SecretRequirement[] = [
+const MAILGUN_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: MAILGUN_API_KEY_SECRET_NAME,
     description:
@@ -105,7 +104,7 @@ const MAILGUN_CAPABILITIES: AdapterCapabilities = {
   supportsDryRun: true,
 }
 
-export function resolveMailgunRegion(region?: string | null): MailgunRegion {
+function resolveMailgunRegion(region?: string | null): MailgunRegion {
   if (typeof region === "string" && region.trim().toLowerCase() === "us") {
     return "us"
   }

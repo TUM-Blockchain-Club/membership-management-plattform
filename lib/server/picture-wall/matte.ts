@@ -11,9 +11,9 @@
  */
 import { blur, fillHoles, largestRegion, median, type Plane } from './imageMath'
 
-export type RgbPlanes = { w: number; h: number; planes: [Plane, Plane, Plane] }
+type RgbPlanes = { w: number; h: number; planes: [Plane, Plane, Plane] }
 
-export const MATTE_THRESHOLD = 9
+const MATTE_THRESHOLD = 9
 const COVERAGE_RAMP: [number, number] = [4, 12]
 
 export function toPlanes(rgb: Uint8Array | Uint8ClampedArray, w: number, h: number): RgbPlanes {
@@ -94,7 +94,7 @@ function solve3(m: number[], v: number[]): [number, number, number] {
   return [det(column(0)) / d, det(column(1)) / d, det(column(2)) / d]
 }
 
-export type Matte = { solid: Uint8Array; coverage: Plane }
+type Matte = { solid: Uint8Array; coverage: Plane }
 
 export function wallMatte(image: RgbPlanes, threshold = MATTE_THRESHOLD): Matte {
   const { w, h, planes } = image

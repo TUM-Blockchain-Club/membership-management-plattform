@@ -41,8 +41,8 @@ import type {
 
 /** Changes after the 20th in one run need approval, however safe each one is. */
 export const MAX_ACTIONS_PER_RUN = 20
-export const PLAN_READ_TIMEOUT_MS = 30_000
-export const WRITE_TIMEOUT_MS = 20_000
+const PLAN_READ_TIMEOUT_MS = 30_000
+const WRITE_TIMEOUT_MS = 20_000
 /**
  * A run still `executing` after this long has stopped (a server function lives at most
  * 5 minutes), so it may be cancelled. Its change that was running is marked
@@ -50,7 +50,7 @@ export const WRITE_TIMEOUT_MS = 20_000
  */
 export const STUCK_RUN_AFTER_MS = 15 * 60_000
 
-export type ClassificationReason =
+type ClassificationReason =
   | "manual_platform"
   | "manual_task"
   | "manual_result"
@@ -75,9 +75,9 @@ export class ProvisioningRunError extends Error {
   }
 }
 
-export type IdentifierSource = "github_username" | "university_email" | "club_email"
+type IdentifierSource = "github_username" | "university_email" | "club_email"
 
-export function identifierSource(
+function identifierSource(
   adapter: Pick<AccessAdapter, "id" | "identityKey">,
 ): IdentifierSource {
   if (adapter.identityKey === "externalHandle") return "github_username"
@@ -90,7 +90,7 @@ export function identifierSource(
  * email is not here: row-level security and the role trigger on `members_main`
  * stop members from changing it (checked against production on 2026-12-14).
  */
-export const MEMBER_EDITABLE_IDENTIFIERS: ReadonlySet<IdentifierSource> = new Set([
+const MEMBER_EDITABLE_IDENTIFIERS: ReadonlySet<IdentifierSource> = new Set([
   "github_username",
   "university_email",
 ])
@@ -98,7 +98,7 @@ export const MEMBER_EDITABLE_IDENTIFIERS: ReadonlySet<IdentifierSource> = new Se
 type ChangeShape = Pick<AccessDiffItem, "action" | "identifier" | "desiredRole" | "currentRole" | "metadata">
 
 /** Privileged roles come from the adapter's role catalog; a role it does not list counts as privileged. */
-export function privilegeReasons(
+function privilegeReasons(
   adapter: Pick<AccessAdapter, "roles" | "isPrivilegedItem">,
   item: ChangeShape,
 ): ClassificationReason[] {
@@ -119,7 +119,7 @@ export function privilegeReasons(
  * makes the change on the platform. `nextIsOverLimit` is called once for every
  * change that is not manual, in plan order.
  */
-export function classifyChange(
+function classifyChange(
   adapter: Pick<AccessAdapter, "id" | "mode" | "identityKey" | "roles" | "isPrivilegedItem">,
   item: AccessDiffItem,
   nextIsOverLimit: () => boolean,
@@ -165,7 +165,7 @@ export interface PlatformPlan {
   unmatched: number
 }
 
-export interface PlanRunInput {
+interface PlanRunInput {
   platformIds: readonly string[]
   memberIds?: readonly number[]
   trigger?: RunTrigger
@@ -195,7 +195,7 @@ export interface PlanRunInput {
   plannedSince?: ReadonlyMap<number, string>
 }
 
-export interface PlanRunResult {
+interface PlanRunResult {
   run: RunRow | null
   actions: ActionRow[]
   platforms: PlatformPlan[]
@@ -210,21 +210,21 @@ export interface ExecuteRunResult {
   blocked: { platformId: string; reason: "diff_failed" | "manual_platform" }[]
 }
 
-export interface SupersedeResult {
+interface SupersedeResult {
   /** Actions cancelled with error_code `superseded`. */
   cancelled: ActionRow[]
   /** The runs they belonged to. */
   runIds: string[]
 }
 
-export interface CancelRunResult {
+interface CancelRunResult {
   run: RunRow
   cancelledActions: number
   /** Changes that were running when the run stopped: check each on the platform by hand. */
   interruptedActions: number
 }
 
-export interface OrchestratorDeps {
+interface OrchestratorDeps {
   store: RunStore
   adapters: { require(id: string): AccessAdapter }
   secrets: SecretProvider

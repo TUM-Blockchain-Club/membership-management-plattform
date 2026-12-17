@@ -8,7 +8,7 @@ import {
 import { PITCH_ADAPTER_ID, PITCH_DERIVED_FROM } from "./adapters/pitch"
 import type { AccessAdapter, AdapterId, DerivedAccess, DesiredEntitlement } from "./types"
 
-export interface DesiredAccessDependency {
+interface DesiredAccessDependency {
   /** The platform whose access lives inside the host platform's account. */
   platformId: AdapterId
   /** The host role a member needs to keep that access. Never privileged. */

@@ -13,7 +13,7 @@
 import { averageOver, blur, extremeFilter, median, type Plane } from './imageMath'
 import { resizeRaw, type RawImage } from './imaging'
 
-export type BlendInput = {
+type BlendInput = {
   /** The member's picture, RGB. */
   photo: RawImage
   /** The AI edit, RGB, already scaled to the photo's size. */

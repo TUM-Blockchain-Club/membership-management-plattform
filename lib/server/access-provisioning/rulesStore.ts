@@ -325,7 +325,7 @@ export interface ResolvedMemberAccess {
   metadata: Record<string, unknown>
 }
 
-export interface RuleIndex {
+interface RuleIndex {
   platformId: string
   byKey: Map<string, StoredAccessRule>
   grantsByMember: Map<number, StoredAccessGrant[]>

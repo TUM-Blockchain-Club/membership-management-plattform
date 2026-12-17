@@ -20,9 +20,9 @@ export type LectureRow = {
   updated_at: string
 }
 
-export type LecturesResponse = { lectures: LectureRow[] }
+type LecturesResponse = { lectures: LectureRow[] }
 
-export type MyAttendanceRow = {
+type MyAttendanceRow = {
   id: string
   lecture_id: string
   checked_in_at: string
@@ -35,13 +35,13 @@ export type MyAttendanceRow = {
   } | null
 }
 
-export type MyAttendanceResponse = {
+type MyAttendanceResponse = {
   member: { id: number; name: string | null }
   attendance: MyAttendanceRow[]
   totalLectures: number
 }
 
-export type OverviewAttendanceRow = {
+type OverviewAttendanceRow = {
   id: string
   lecture_id: string
   member_id: number
@@ -50,9 +50,9 @@ export type OverviewAttendanceRow = {
   lecture: { id: string; title: string | null; kind: string | null; scheduled_at: string | null } | null
 }
 
-export type OverviewResponse = { attendance: OverviewAttendanceRow[] }
+type OverviewResponse = { attendance: OverviewAttendanceRow[] }
 
-export type ByMemberResponse = {
+type ByMemberResponse = {
   member: { id: number; name: string | null; department: string | null; role: string | null }
   attendance: MyAttendanceRow[]
 }

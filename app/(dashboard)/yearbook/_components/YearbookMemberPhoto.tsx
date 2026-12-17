@@ -42,7 +42,7 @@ export function YearbookMemberPhoto({
 
   return (
     // Member pictures and signed Supabase URLs come from several hosts.
-    // eslint-disable-next-line @next/next/no-img-element
+    // eslint-disable-next-line @next/next/no-img-element -- member pictures and signed Supabase URLs come from several hosts.
     <img
       src={src}
       alt=""

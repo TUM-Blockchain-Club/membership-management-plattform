@@ -204,7 +204,6 @@ export const LEADERSHIP_SEATS = [
 
 export const BOARD_ROW = { value: 'board_member', label: 'Board members' } as const
 
-export const memberSubjectKey = (memberId: number | string) => `member:${memberId}`
 export const subjectKeyOf = (subjectType: StoredRuleSubjectType, subjectValue: string) =>
   `${subjectType}:${subjectType === 'department' ? subjectValue.trim().toLowerCase() : subjectValue}`
 

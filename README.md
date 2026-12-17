@@ -66,13 +66,9 @@ Supabase operational notes live in:
 
 - `supabase/README.md`
 
-## External Event Imports
+## External Events
 
-Use the reusable CSV importer:
-
-```bash
-pnpm exec node scripts/import-external-events-csv.mjs --file=/absolute/path/events.csv --months-back=1
-```
+The one-off CSV importer (`scripts/import-external-events-csv.mjs`) was removed in December 2026; event admins create and edit external events on the Events page. Recover the script from git history if a bulk import is ever needed again.
 
 The Events page defaults to future events plus events from the last seven days. The `Past Events` toggle reveals older stored events.
 

@@ -5,8 +5,8 @@
 import type { WallEditRequest } from './pipeline'
 
 export const WALL_EDIT_ENDPOINT = 'https://api.openai.com/v1/images/edits'
-export const WALL_EDIT_MODEL = 'gpt-image-2.6-sunburst'
-export const WALL_EDIT_PROMPT =
+const WALL_EDIT_MODEL = 'gpt-image-2.6-sunburst'
+const WALL_EDIT_PROMPT =
   'Replace only the background with a plain flat off-white wall, colour about RGB 229 233 216, ' +
   'soft even light, no cast shadow, nothing else on the wall. Keep the person exactly as they are: ' +
   'identical face, hair including loose strands, clothing, pose, position, scale and framing. ' +

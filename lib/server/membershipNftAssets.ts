@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
-export type MembershipNftRecord = {
+type MembershipNftRecord = {
   request: {
     consent_receipt_id: string | null
     id: string

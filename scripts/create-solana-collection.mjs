@@ -124,7 +124,7 @@ async function uploadCollectionMetadata() {
     required('SUPABASE_SERVICE_ROLE_KEY'),
     { auth: { persistSession: false, autoRefreshToken: false } },
   )
-  const logo = await readFile(path.join(process.cwd(), 'public', 'assets', 'tbc-logo.png'))
+  const logo = await readFile(path.join(process.cwd(), 'public', 'images', 'brand', 'tbc-logo.png'))
   const bucket = supabase.storage.from('nft-public-assets')
   const { error: logoError } = await bucket.upload('collection/logo.png', logo, { contentType: 'image/png', upsert: true })
   if (logoError) throw new Error(logoError.message)

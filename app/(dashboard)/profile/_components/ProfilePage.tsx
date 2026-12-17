@@ -97,14 +97,14 @@ export function ProfilePage({
   //   • when editedMember is cleared after a successful save
   useEffect(() => {
     if (viewedMember) setEditedMember({ ...viewedMember })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reseed only when the viewed member changes, not on every edit.
   }, [viewedMember?.id])
 
   useEffect(() => {
     if (editedMember === null && viewedMember) {
       setEditedMember({ ...viewedMember })
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reseed only after a save clears the draft.
   }, [editedMember])
 
   const roleLabel       = viewedMember?.Role?.trim()       || 'Member'

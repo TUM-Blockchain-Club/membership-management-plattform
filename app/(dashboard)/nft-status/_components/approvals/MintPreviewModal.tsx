@@ -1,4 +1,4 @@
-/* eslint-disable @next/next/no-img-element */
+/* eslint-disable @next/next/no-img-element -- previews private request images through signed and blob URLs. */
 "use client"
 
 import { useMemo, useState } from "react"

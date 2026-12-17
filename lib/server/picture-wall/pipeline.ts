@@ -9,7 +9,7 @@ import { isOnWall } from './wallCheck'
 import { WALL_PLATE_SIZE, wallPlateRgb } from './wallPlate'
 
 /** The AI edit is requested and returned at this size, whatever the picture's shape. */
-export const AI_EDIT_SIZE = 1024
+const AI_EDIT_SIZE = 1024
 
 export type WallEditResult = { png: Uint8Array; costUsd: number }
 /** Sends the square picture (PNG) to the image model and returns the edited PNG. */
@@ -72,10 +72,10 @@ export function checkQualityGates(metrics: BlendMetrics): string | null {
   return null
 }
 
-export type WallPicture = { rgb: RawImage; metrics: BlendMetrics }
+type WallPicture = { rgb: RawImage; metrics: BlendMetrics }
 
 /** Everything after the AI call: cut out the person from the AI image, blend, check. */
-export async function blendWithAiImage(photo: RawImage, aiImage: RawImage): Promise<WallPicture> {
+async function blendWithAiImage(photo: RawImage, aiImage: RawImage): Promise<WallPicture> {
   const { w, h } = photo
   const matte = wallMatte(toPlanes(aiImage.data, aiImage.w, aiImage.h))
   const bytes = matteToBytes(matte, aiImage.w, aiImage.h)
@@ -91,7 +91,7 @@ export async function blendWithAiImage(photo: RawImage, aiImage: RawImage): Prom
   return { rgb: { w, h, channels: 3, data: rgb }, metrics }
 }
 
-export type RenderedPicture = {
+type RenderedPicture = {
   jpeg: Buffer
   width: number
   height: number

@@ -114,7 +114,7 @@ export function YearbookAllMessages({ messages }: { messages: YearbookAllMessage
                     <p className="whitespace-pre-line text-sm leading-relaxed">{message.body}</p>
                     {message.photoUrl && (
                       // Signed Supabase URLs cannot use the static next/image allowlist.
-                      // eslint-disable-next-line @next/next/no-img-element
+                      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL; the image optimizer would cache it past expiry.
                       <img
                         src={message.photoUrl}
                         alt={`Photo from ${message.author.name} for ${message.subject.name}`}

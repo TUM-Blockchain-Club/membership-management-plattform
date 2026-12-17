@@ -159,7 +159,7 @@ export function YearbookMyPage({
           <div className="flex flex-col items-center gap-3.5 rounded-xl border border-border bg-background/60 p-6 text-center">
             {previewPortrait ? (
               // Signed Supabase URLs and member pictures come from several hosts.
-              // eslint-disable-next-line @next/next/no-img-element
+              // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL; the image optimizer would cache it past expiry.
               <img
                 src={previewPortrait}
                 alt={viewer.name}

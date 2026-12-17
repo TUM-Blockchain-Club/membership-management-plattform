@@ -21,19 +21,19 @@ export type VaultwardenFetchLike = (
   init?: RequestInit,
 ) => Promise<Response>
 
-export type VaultwardenApiMode = "native" | "public"
+type VaultwardenApiMode = "native" | "public"
 
-export const VAULTWARDEN_ADAPTER_ID = "vaultwarden"
-export const VAULTWARDEN_DISPLAY_NAME = "Vaultwarden (Role-Scoped Collections)"
+const VAULTWARDEN_ADAPTER_ID = "vaultwarden"
+const VAULTWARDEN_DISPLAY_NAME = "Vaultwarden (Role-Scoped Collections)"
 
-export const VAULTWARDEN_SECRET_NAMES = {
+const VAULTWARDEN_SECRET_NAMES = {
   baseUrl: "vaultwarden.base_url",
   clientId: "vaultwarden.client_id",
   clientSecret: "vaultwarden.client_secret",
   organizationId: "vaultwarden.organization_id",
 } as const
 
-export const VAULTWARDEN_ENV_VARS = {
+const VAULTWARDEN_ENV_VARS = {
   baseUrl: "VAULTWARDEN_BASE_URL",
   clientId: "VAULTWARDEN_CLIENT_ID",
   clientSecret: "VAULTWARDEN_CLIENT_SECRET",
@@ -70,24 +70,24 @@ export const VAULTWARDEN_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   },
 ] as const
 
-export const VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS = [
+const VAULTWARDEN_DEFAULT_PROTECTED_IDENTIFIERS = [
   "it@tum-blockchain.com",
 ] as const
 
-export const VAULTWARDEN_DEFAULT_PROTECTED_ROLES = ["owner"] as const
+const VAULTWARDEN_DEFAULT_PROTECTED_ROLES = ["owner"] as const
 
 const VAULTWARDEN_APPROVAL_ROLES = new Set(["owner", "admin"])
 const TOKEN_REFRESH_BUFFER_MS = 60_000
 const DEFAULT_TOKEN_LIFETIME_SECONDS = 3600
 
-export type VaultwardenMemberRole =
+type VaultwardenMemberRole =
   | "owner"
   | "admin"
   | "user"
   | "manager"
   | "custom"
 
-export type VaultwardenCollectionRole =
+type VaultwardenCollectionRole =
   | "member"
   | "read_only"
   | "manage"
@@ -100,7 +100,7 @@ export interface VaultwardenCollectionAssignment {
   manage: boolean
 }
 
-export interface VaultwardenPublicMember {
+interface VaultwardenPublicMember {
   id: string
   userId?: string | null
   name?: string | null
@@ -121,7 +121,7 @@ export interface VaultwardenPublicMember {
   [key: string]: unknown
 }
 
-export interface VaultwardenPublicCollection {
+interface VaultwardenPublicCollection {
   id: string
   externalId?: string | null
   name?: string | null
@@ -143,13 +143,13 @@ export interface VaultwardenAdapterOptions {
   now?: () => Date
 }
 
-export interface VaultwardenCollectionHelperOptions {
+interface VaultwardenCollectionHelperOptions {
   fetchFn?: VaultwardenFetchLike
   now?: () => Date
   includeAccessAllMembers?: boolean
 }
 
-export interface VaultwardenGrantCollectionOptions {
+interface VaultwardenGrantCollectionOptions {
   fetchFn?: VaultwardenFetchLike
   adapterId?: string
   protectedIdentifiers?: readonly string[]
@@ -161,7 +161,7 @@ export interface VaultwardenGrantCollectionOptions {
   now?: () => Date
 }
 
-export interface VaultwardenRevokeCollectionOptions {
+interface VaultwardenRevokeCollectionOptions {
   fetchFn?: VaultwardenFetchLike
   adapterId?: string
   protectedIdentifiers?: readonly string[]
@@ -170,14 +170,14 @@ export interface VaultwardenRevokeCollectionOptions {
 }
 
 // Organization member types from mapVaultwardenRoleToMemberType. Owner is protected and custom needs per-permission setup, so rules cannot assign either.
-export const VAULTWARDEN_ROLES: readonly AdapterRole[] = [
+const VAULTWARDEN_ROLES: readonly AdapterRole[] = [
   { id: "user", label: "User", privileged: false },
   { id: "manager", label: "Manager", privileged: true },
   { id: "admin", label: "Admin", privileged: true },
 ]
 
 // Collection access levels from normalizeCollectionDesiredRole.
-export const VAULTWARDEN_COLLECTION_ROLES: readonly AdapterRole[] = [
+const VAULTWARDEN_COLLECTION_ROLES: readonly AdapterRole[] = [
   { id: "member", label: "Can use", privileged: false },
   { id: "read_only", label: "View only", privileged: false },
   { id: "manage", label: "Can manage", privileged: true },

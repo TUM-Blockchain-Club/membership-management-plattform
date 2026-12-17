@@ -2,7 +2,7 @@ import type { RawImage } from './imaging'
 import { WALL_PLATE_SIZE, wallPlateRgb } from './wallPlate'
 
 /** A finished wall picture sits within 3 levels of the plate along its border; unprocessed pictures almost never do. */
-export const ON_WALL_MAX_MEDIAN_DISTANCE = 5
+const ON_WALL_MAX_MEDIAN_DISTANCE = 5
 
 /**
  * True when the picture already has the shared wall behind it (processed earlier, or shot on the

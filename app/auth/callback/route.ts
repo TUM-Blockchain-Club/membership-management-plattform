@@ -45,7 +45,7 @@ export async function GET(request: Request) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
 
     if (error) {
-      console.error("🚨 SUPABASE AUTH ERROR:", error.message, error.name)
+      console.error("[auth-callback] Supabase auth error:", error.message, error.name)
     }
 
     if (!error) {

@@ -227,7 +227,7 @@ export function sortYearbookDirectoryMembers<
   })
 }
 
-export type YearbookMessageGroup = {
+type YearbookMessageGroup = {
   subject: YearbookAllMessage['subject']
   messages: YearbookAllMessage[]
 }
@@ -323,7 +323,7 @@ export function csvCell(value: string | number | null | undefined): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
-export const YEARBOOK_CSV_HEADER = [
+const YEARBOOK_CSV_HEADER = [
   'page_member_id',
   'page_name',
   'page_department',
@@ -336,7 +336,7 @@ export const YEARBOOK_CSV_HEADER = [
   'message_created_at',
 ] as const
 
-export const YEARBOOK_BUNDLE_CSV_HEADER = [
+const YEARBOOK_BUNDLE_CSV_HEADER = [
   ...YEARBOOK_CSV_HEADER.slice(0, 5),
   'page_portrait_file',
   ...YEARBOOK_CSV_HEADER.slice(5, 9),
@@ -386,7 +386,7 @@ export function toYearbookCsv(pages: YearbookExportPage[], options?: { includeLo
   return `\uFEFF${rows.join('\r\n')}\r\n`
 }
 
-export function yearbookSlug(value: string, fallback = 'yearbook'): string {
+function yearbookSlug(value: string, fallback = 'yearbook'): string {
   return (
     value
       .normalize('NFKD')

@@ -249,7 +249,7 @@ function AssetLibrary({
                   className="h-auto w-full rounded-none bg-background p-2"
                   onClick={() => onInsert(asset)}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {/* eslint-disable-next-line @next/next/no-img-element -- previews uploaded newsletter assets by their public URL. */}
                   <img
                     src={asset.src}
                     alt={asset.name}

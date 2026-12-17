@@ -29,7 +29,7 @@ import {
 } from '@/lib/yearbook'
 import { createZipStream, type ZipEntry } from '@/lib/server/zipStream'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- lib/types/database.types.ts does not model every table and RPC used here.
 type AdminClient = SupabaseClient<any, 'public', any>
 
 export class YearbookError extends Error {
@@ -56,7 +56,7 @@ function editionLoadError(error: { code?: string }): YearbookError {
 }
 
 const PHOTO_URL_SECONDS = 60 * 60
-export const EXPORT_PHOTO_URL_SECONDS = 7 * 24 * 60 * 60
+const EXPORT_PHOTO_URL_SECONDS = 7 * 24 * 60 * 60
 
 type EditionRow = { id: string; title: string; status: YearbookEditionStatus; closes_at: string | null; created_at: string }
 type ParticipantRow = { member_id: number; quote: string | null; portrait_path: string | null; joined_at: string }
@@ -84,7 +84,7 @@ function getAdminClient(): AdminClient {
   return admin
 }
 
-export type YearbookViewer = {
+type YearbookViewer = {
   admin: AdminClient
   memberId: number
   name: string
@@ -125,7 +125,7 @@ export async function requireYearbookAdmin(): Promise<YearbookViewer> {
 }
 
 /** The open edition, or the most recent closed one so members can still read it. */
-export async function loadCurrentEdition(admin: AdminClient): Promise<YearbookEdition | null> {
+async function loadCurrentEdition(admin: AdminClient): Promise<YearbookEdition | null> {
   const { data, error } = await admin
     .from('yb_editions')
     .select(EDITION_COLUMNS)
@@ -156,7 +156,7 @@ export async function isParticipant(admin: AdminClient, editionId: string, membe
   return Boolean(data)
 }
 
-export async function signPhotoPaths(
+async function signPhotoPaths(
   admin: AdminClient,
   paths: Array<string | null | undefined>,
   expiresIn = PHOTO_URL_SECONDS,

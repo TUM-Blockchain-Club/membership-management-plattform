@@ -45,7 +45,7 @@ export function YearbookReceived({ entries }: { entries: YearbookReceivedEntry[]
             <p className="whitespace-pre-line text-sm leading-relaxed">{entry.body}</p>
             {entry.photoUrl && (
               // Signed Supabase URLs cannot use the static next/image allowlist.
-              // eslint-disable-next-line @next/next/no-img-element
+              // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL; the image optimizer would cache it past expiry.
               <img
                 src={entry.photoUrl}
                 alt={`Photo from ${entry.author.name}`}

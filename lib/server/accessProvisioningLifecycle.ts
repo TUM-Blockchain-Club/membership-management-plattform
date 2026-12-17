@@ -21,7 +21,7 @@ import { getSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 // queue with the service role, only after their check.
 
 /** Every platform a lifecycle run plans. Manual ones plan from the member's change. */
-export const LIFECYCLE_PLATFORM_IDS: readonly string[] = PLATFORMS.map((platform) => platform.id)
+const LIFECYCLE_PLATFORM_IDS: readonly string[] = PLATFORMS.map((platform) => platform.id)
 
 type DataClient = Parameters<typeof createRunOrchestrator>[0]
 

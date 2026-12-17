@@ -154,12 +154,6 @@ pnpm test:coffee-chats
 pnpm build
 ```
 
-For external event CSV imports, use:
-
-```bash
-pnpm exec node scripts/import-external-events-csv.mjs --file=/absolute/path/events.csv --months-back=1
-```
-
 ## Attendance QR security
 
 Existing lecture installations must apply `2026-09-13_01_attendance_secure_check_in.sql` before

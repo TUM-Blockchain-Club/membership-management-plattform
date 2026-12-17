@@ -105,7 +105,7 @@ function getSidebarTab(tab: DashboardTab): DashboardTab {
   return tab
 }
 
-export function getDashboardTabLabel(tab: DashboardTab) {
+function getDashboardTabLabel(tab: DashboardTab) {
   if (tab === 'profile') return 'My Profile'
   return NAVIGATION_ITEMS.find((item) => item.key === getSidebarTab(tab))?.label ?? 'Dashboard'
 }
@@ -165,7 +165,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
               onClick={onTitleClick}
             >
               <Image
-                src="/assets/tbc-logo.png"
+                src="/images/brand/tbc-logo.png"
                 alt=""
                 width={32}
                 height={32}

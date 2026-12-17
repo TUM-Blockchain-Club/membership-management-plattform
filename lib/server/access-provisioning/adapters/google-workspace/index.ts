@@ -63,13 +63,13 @@ export type {
 }
 
 export const GOOGLE_WORKSPACE_ADAPTER_ID = "google-workspace"
-export const GOOGLE_WORKSPACE_DISPLAY_NAME =
+const GOOGLE_WORKSPACE_DISPLAY_NAME =
   "Google Workspace (Groups, Shared Drives & Calendars)"
-export const GOOGLE_WORKSPACE_DEFAULT_DOMAIN = "tum-blockchain.com"
+const GOOGLE_WORKSPACE_DEFAULT_DOMAIN = "tum-blockchain.com"
 export const GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP = "members@tum-blockchain.com"
-export const GROUP_MEMBERSHIP_SEPARATOR = "|"
+const GROUP_MEMBERSHIP_SEPARATOR = "|"
 
-export const GOOGLE_WORKSPACE_DEFAULT_DEPARTMENT_GROUPS = [
+const GOOGLE_WORKSPACE_DEFAULT_DEPARTMENT_GROUPS = [
   "board@tum-blockchain.com",
   "it@tum-blockchain.com",
   "marketing@tum-blockchain.com",
@@ -80,14 +80,14 @@ export const GOOGLE_WORKSPACE_DEFAULT_DEPARTMENT_GROUPS = [
 ] as const
 
 /** Board-only drives, calendars and mail: membership is privileged even as MEMBER. */
-export const GOOGLE_WORKSPACE_PRIVILEGED_GROUPS = ["board@tum-blockchain.com"] as const
+const GOOGLE_WORKSPACE_PRIVILEGED_GROUPS = ["board@tum-blockchain.com"] as const
 
 export const GOOGLE_WORKSPACE_DEFAULT_MANAGED_GROUPS = [
   GOOGLE_WORKSPACE_ALL_MEMBERS_GROUP,
   ...GOOGLE_WORKSPACE_DEFAULT_DEPARTMENT_GROUPS,
 ] as const
 
-export const GOOGLE_WORKSPACE_SECRET_NAMES = {
+const GOOGLE_WORKSPACE_SECRET_NAMES = {
   serviceAccountEmail: "google.service_account_email",
   serviceAccountPrivateKey: "google.service_account_private_key",
   delegatedAdminEmail: "google.delegated_admin_email",
@@ -95,7 +95,7 @@ export const GOOGLE_WORKSPACE_SECRET_NAMES = {
   managedGroups: "google.managed_groups",
 } as const
 
-export const GOOGLE_WORKSPACE_ENV_VARS = {
+const GOOGLE_WORKSPACE_ENV_VARS = {
   serviceAccountEmail: "GOOGLE_SERVICE_ACCOUNT_EMAIL",
   serviceAccountPrivateKey: "GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY",
   delegatedAdminEmail: "GOOGLE_DELEGATED_ADMIN_EMAIL",
@@ -103,13 +103,13 @@ export const GOOGLE_WORKSPACE_ENV_VARS = {
   managedGroups: "GOOGLE_MANAGED_GROUPS",
 } as const
 
-export const GOOGLE_WORKSPACE_DEFAULT_PROTECTED_IDENTIFIERS = [
+const GOOGLE_WORKSPACE_DEFAULT_PROTECTED_IDENTIFIERS = [
   "it@tum-blockchain.com",
 ] as const
 
-export const GOOGLE_WORKSPACE_DEFAULT_PROTECTED_ROLES = ["OWNER"] as const
+const GOOGLE_WORKSPACE_DEFAULT_PROTECTED_ROLES = ["OWNER"] as const
 
-export const GOOGLE_WORKSPACE_REQUIRED_SECRETS: readonly SecretRequirement[] = [
+const GOOGLE_WORKSPACE_REQUIRED_SECRETS: readonly SecretRequirement[] = [
   {
     name: GOOGLE_WORKSPACE_SECRET_NAMES.serviceAccountEmail,
     description:
@@ -172,7 +172,7 @@ const ROLE_PRIORITY: Record<GoogleGroupMemberRole, number> = {
   OWNER: 3,
 }
 
-export interface ParsedGroupMembershipId {
+interface ParsedGroupMembershipId {
   memberEmail: string
   groupEmail: string
 }
@@ -241,21 +241,21 @@ export function parseGroupMembershipId(
 }
 
 /** The Google Workspace admin role a rule can ask for. Group memberships stay MEMBER. */
-export const GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE = "SUPER_ADMIN"
+const GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE = "SUPER_ADMIN"
 
 /**
  * The account should be suspended (meant for the Left and Kicked out rows). The member joins
  * no group, and an existing, active account is suspended after a manager approves it. An
  * account is never created for it, and a suspended account is never reactivated automatically.
  */
-export const GOOGLE_WORKSPACE_SUSPENDED_ROLE = "SUSPENDED"
+const GOOGLE_WORKSPACE_SUSPENDED_ROLE = "SUSPENDED"
 /** Shown as the current state of a member the rules give an account they do not have. */
-export const GOOGLE_WORKSPACE_NO_ACCOUNT_ROLE = "NO_ACCOUNT"
+const GOOGLE_WORKSPACE_NO_ACCOUNT_ROLE = "NO_ACCOUNT"
 
 // A rule gives a member a plain account, a super admin account or a suspended account. With
 // the first two they join the rule's groups as MEMBER. Making someone super admin is a manual
 // task in Google Admin: the automation never changes admin roles.
-export const GOOGLE_WORKSPACE_ROLES: readonly AdapterRole[] = [
+const GOOGLE_WORKSPACE_ROLES: readonly AdapterRole[] = [
   { id: "MEMBER", label: "Member", privileged: false },
   { id: GOOGLE_WORKSPACE_SUPER_ADMIN_ROLE, label: "Super admin (granted by hand in Google Admin)", privileged: true },
   { id: GOOGLE_WORKSPACE_SUSPENDED_ROLE, label: "Suspended account (no groups; suspended after approval)", privileged: false },
@@ -272,7 +272,7 @@ const isSuspendItem = (item: AccessDiffItem) =>
   item.metadata?.accountAction === "suspend" ||
   (isSuspendedRole(item.desiredRole) && parseGroupMembershipId(item.identifier) === null)
 
-export function normalizeGoogleGroupRole(
+function normalizeGoogleGroupRole(
   role?: string | null,
 ): GoogleGroupMemberRole {
   const normalized =

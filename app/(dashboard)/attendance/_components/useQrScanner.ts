@@ -16,7 +16,7 @@ declare global {
   }
 }
 
-export type ScannerStatus = 'idle' | 'starting' | 'scanning' | 'error'
+type ScannerStatus = 'idle' | 'starting' | 'scanning' | 'error'
 
 export type ScannerError =
   | 'permission-denied'

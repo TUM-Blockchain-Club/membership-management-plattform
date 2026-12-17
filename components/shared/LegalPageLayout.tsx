@@ -23,7 +23,7 @@ export function LegalPageLayout({ description, sections, title }: LegalPageLayou
         <header className="flex items-center justify-between gap-4">
           <Link href="/" aria-label="TUM Blockchain Club member portal">
             <Image
-              src="/tbc-wordmark.png"
+              src="/images/brand/tbc-wordmark.png"
               alt="TUM Blockchain Club"
               width={180}
               height={50}

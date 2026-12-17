@@ -38,7 +38,7 @@ export default function SignIn() {
           <div className="text-center mb-6 sm:mb-8">
             <Link href="/" className="inline-block mb-4 sm:mb-6">
               <Image
-                src="/tbc-wordmark.png"
+                src="/images/brand/tbc-wordmark.png"
                 alt="TUM Blockchain Club"
                 width={180}
                 height={50}
