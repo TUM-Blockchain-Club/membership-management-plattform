@@ -1,14 +1,16 @@
 # Repository Instructions
 
-- Use `pnpm` for all Node.js commands.
+- Use `pnpm` for all Node.js commands, on Node.js 22 (`.nvmrc`).
+- Layout: a dashboard feature lives in `app/(dashboard)/<feature>/` with its UI, hooks and helpers in `_components/`; the persistent shell is `app/(dashboard)/_shell/`; route handlers are `app/api/<feature>/` and call the feature's guard (`require…()`) first. Shared components go in `components/dashboard/` or `components/shared/`, shadcn components in `components/ui/`. `lib/` is client-safe; every `lib/server/` module starts with `import 'server-only'`. SQL goes into a new `supabase/migrations/YYYY-MM-DD_NN_name.sql`; served images into `public/images/{brand,nft}/` with kebab-case names.
+- Naming (ESLint enforces it): folders kebab-case (route groups, `[params]` and `_private` folders allowed); React component files `PascalCase.tsx`; hooks `useThing.ts(x)`; other modules `camelCase.ts`; tests `kebab-case.test.mjs`/`.test.mts` (node:test) or `.spec.ts`/`.test.ts` (Playwright). `components/ui/` keeps shadcn's names. Format with Prettier (`pnpm format`); see `docs/maintenance/codebase-cleanup-2026-12.md`.
 - `Prod` is the production branch; `main` feeds Preview. After a production merge, merge `Prod` into `main` so Preview contains all released changes. Preserve Preview-only work; never promote `main` into `Prod` automatically.
 - Board tool permissions live in `lib/memberPermissions.ts`. Use the controller's effective board-tool permission for dashboard admin controls so Normal Member View hides them. NFT API authorization and dashboard visibility must use the same NFT permission predicate; data and storage operations remain server-side.
 - Keep migration and implementation notes in Markdown under `docs/`, especially `docs/migration/` for shadcn migration work.
 - Prefer sustainable component structure over one-off compatibility fallbacks. If a fallback seems necessary, document the tradeoff before implementing it.
-- For shadcn work, use the project components under `components/ui/` and keep feature-level composition near the route or tab that owns it.
+- For shadcn work, use the project components under `components/ui/` and keep feature-level composition in the owning route's `_components/` folder.
 - Keep `@import "shadcn/tailwind.css"` in `app/globals.css`. The `radix-nova` components' `data-open:`, `data-checked:`, `data-horizontal:`, etc. variants only match Radix's `data-state`/`data-orientation` through it; see `docs/migration/shadcn-state-variants.md`.
 - Size `DialogContent` with unprefixed `max-w-*`/`max-h-*` classes (not `sm:max-w-*`); the base dialog keeps a viewport margin, caps height and scrolls. Long dialogs keep their primary action in a non-scrolling footer.
-- Run `pnpm lint`, `pnpm exec tsc --noEmit`, and `pnpm build` before handing off UI migration steps.
+- Run `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm format:check` and `pnpm build` before handing off UI migration steps.
 - Run `pnpm test` for the complete local test suite. Production Coffee Chats E2E is manual-only through the protected `production-e2e` GitHub environment; never place its credentials in local or committed files.
 - Do not commit `.env.local` or other local secret files.
 - For local performance profiling, use the server-only `DEV_AUTH_BYPASS=true` with `DEV_AUTH_BYPASS_MEMBER_ID=<members_main.id>`. It is guarded to localhost/127.0.0.1.

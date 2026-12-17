@@ -1,12 +1,63 @@
 # Supabase
 
-This directory contains SQL migration/setup scripts for the live Supabase-backed app.
+This directory contains the SQL migration/setup scripts for the live Supabase-backed app
+(`migrations/`), the Edge Functions (`functions/`) and SQL tests (`tests/`).
 
 The current app uses the `public` schema. There is no current `mmp` schema setup in this repository, and there is no active `supabase/schema.sql` file.
 
 For the live schema overview, table columns, relationships, RLS summary, storage buckets, and maintenance commands, see:
 
 - `docs/database/schema.md`
+
+## Migrations
+
+The scripts in `migrations/` are named `YYYY-MM-DD_NN_name.sql`: the date the script was added and
+its position that day, so sorting by name gives the order they were applied in production.
+They are applied by hand through the SQL editor, not by `supabase db push`; the Supabase CLI skips
+these names on purpose, because some scripts are historical or target another project:
+
+- `2026-06-08_01_lectures.sql` is the destructive legacy lecture setup; never rerun it on a populated database.
+- `2026-09-13_04_event_grants.sql` is historical; `2026-12-14_02_retire_event_grants.sql` retires it.
+- `2026-12-16_13_access_provisioning_secrets.sql` targets the isolated Access Provisioning Vault project, not the main database.
+
+The files were renamed from `supabase/<name>.sql` in December 2026 without changing their content, so
+comments inside them still use the old names. Apply order:
+
+1. `2026-04-21_01_nft_requests.sql`
+2. `2026-05-27_01_events_external_metadata.sql`
+3. `2026-05-27_02_event_interest.sql`
+4. `2026-05-27_03_link_redirect_assets.sql`
+5. `2026-06-08_01_lectures.sql`
+6. `2026-07-03_01_newsletter_projects.sql`
+7. `2026-09-05_01_coffee_chats.sql`
+8. `2026-09-09_01_members_board_access.sql`
+9. `2026-09-13_01_attendance_secure_check_in.sql`
+10. `2026-09-13_02_nft_publication_consent.sql`
+11. `2026-09-13_03_admin_access.sql`
+12. `2026-09-13_04_event_grants.sql`
+13. `2026-09-13_05_members_default_role.sql`
+14. `2026-11-26_01_yearbook.sql`
+15. `2026-12-09_01_members_passive_ex_core.sql`
+16. `2026-12-09_02_public_members.sql`
+17. `2026-12-10_01_member_pictures_limits.sql`
+18. `2026-12-11_01_member_picture_wall.sql`
+19. `2026-12-14_01_cms_external_relations.sql`
+20. `2026-12-14_02_retire_event_grants.sql`
+21. `2026-12-15_01_nft_approval_permissions.sql`
+22. `2026-12-15_02_nft_single_step_publication.sql`
+23. `2026-12-16_01_members_github_username.sql`
+24. `2026-12-16_02_members_university_email.sql`
+25. `2026-12-16_03_access_provisioning_rules.sql`
+26. `2026-12-16_04_access_provisioning_tally_active_members.sql`
+27. `2026-12-16_05_access_provisioning_notion_active_members.sql`
+28. `2026-12-16_06_access_provisioning_remove_strapi.sql`
+29. `2026-12-16_07_access_provisioning_runs.sql`
+30. `2026-12-16_08_access_provisioning_rule_hierarchy.sql`
+31. `2026-12-16_09_access_management_permission.sql`
+32. `2026-12-16_10_access_provisioning_remove_it_dev.sql`
+33. `2026-12-16_11_access_provisioning_pitch_follows_google.sql`
+34. `2026-12-16_12_access_provisioning_lifecycle.sql`
+35. `2026-12-16_13_access_provisioning_secrets.sql`
 
 ## SQL Files
 
@@ -142,7 +193,7 @@ If email/password or magic-link login should be unavailable outside the UI too, 
 
 For simple SQL changes:
 
-1. Add or update a SQL file in this directory.
+1. Add a new `migrations/YYYY-MM-DD_NN_name.sql` file (dated today), or update an existing idempotent script in `migrations/`.
 2. Apply it to Supabase through the SQL editor or a direct Postgres migration runner.
 3. Update `docs/database/schema.md` if tables, columns, policies, functions, buckets, or operational behavior changed.
 4. Run:
