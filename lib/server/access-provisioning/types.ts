@@ -92,6 +92,18 @@ export type ProvisioningResultCode =
   | "protected"
   | "protected_list_missing"
   | "timeout"
+  /** The platform refused the request as invalid (HTTP 4xx other than below). */
+  | "platform_rejected"
+  /** The platform refused our credentials (HTTP 401/403). */
+  | "platform_denied"
+  /** The platform does not know the account or resource (HTTP 404). */
+  | "platform_not_found"
+  /** The platform failed (HTTP 5xx). */
+  | "platform_error"
+  | "rate_limited"
+  /** A shared login's collection holds other items too, so access would expose them. */
+  | "shared_collection"
+  | "adapter_failed"
 
 export interface ProvisioningResult {
   adapterId: AdapterId

@@ -992,8 +992,17 @@ function createStatefulNativeVaultwardenMock({
   ],
   accessToken = 'vw_native_access_token',
   expiresIn = 3600,
+  ciphers = [],
 } = {}) {
+  // Vaultwarden stores Custom as Manager (3); access_all comes from the three collection permissions.
+  const MANAGE_ALL = ['editAnyCollection', 'deleteAnyCollection', 'createNewCollections']
+  const storedTypeAndAccess = (body) => {
+    const type = body.type === 4 ? 3 : body.type
+    const managesAll = body.type === 4 && MANAGE_ALL.every((key) => body.permissions?.[key] === true)
+    return { type, accessAll: type <= 1 || managesAll }
+  }
   const state = {
+    ciphers: ciphers.map((c) => ({ ...c })),
     members: members.map((m) => ({
       ...m,
       groups: Array.isArray(m.groups) ? [...m.groups] : [],
@@ -1070,21 +1079,33 @@ function createStatefulNativeVaultwardenMock({
     if (method === 'GET' && parsed.pathname === `${orgPrefix}/users`) {
       const includeCollections =
         parsed.searchParams.get('includeCollections') === 'true'
+      const includeGroups = parsed.searchParams.get('includeGroups') === 'true'
       return jsonResponse({
         object: 'list',
         data: state.members.map((m) => ({
           id: m.id,
           userId: m.userId ?? null,
           email: m.email,
-          type: m.type,
+          // Upstream Vaultwarden reports a Manager as Custom (type 4).
+          type: m.type === 3 ? 4 : m.type,
           status: m.status,
-          groups: m.groups ?? [],
-          permissions: m.permissions ?? null,
+          ...(includeGroups ? { groups: m.groups ?? [] } : {}),
+          permissions:
+            m.type === 3
+              ? Object.fromEntries(MANAGE_ALL.map((key) => [key, m.accessAll === true]))
+              : (m.permissions ?? null),
           // Upstream Vaultwarden omits `accessAll` and only returns direct collections for non-full-access members
           collections: includeCollections ? m.collections : [],
         })),
         continuationToken: null,
       })
+    }
+
+    if (method === 'GET' && parsed.pathname === '/api/ciphers/organization-details') {
+      if (parsed.searchParams.get('organizationId') !== NATIVE_ORG_ID) {
+        return jsonResponse({ message: 'Organization not found' }, { status: 404 })
+      }
+      return jsonResponse({ object: 'list', data: state.ciphers, continuationToken: null })
     }
 
     if (method === 'GET' && parsed.pathname === `${orgPrefix}/collections`) {
@@ -1102,7 +1123,7 @@ function createStatefulNativeVaultwardenMock({
           id: `mem_native_invited_${state.nextInviteSeq++}`,
           userId: null,
           email,
-          type: body.type,
+          ...storedTypeAndAccess(body),
           status: 0,
           groups: body.groups ?? [],
           permissions: body.permissions ?? null,
@@ -1127,7 +1148,8 @@ function createStatefulNativeVaultwardenMock({
         const body = JSON.parse(bodyText ?? '{}')
         state.members[idx] = {
           ...state.members[idx],
-          type: body.type,
+          ...storedTypeAndAccess(body),
+          // Upstream replaces every group membership with the ones sent.
           groups: Array.isArray(body.groups) ? body.groups : [],
           permissions: body.permissions ?? null,
           collections: Array.isArray(body.collections) ? body.collections : [],
@@ -1301,7 +1323,7 @@ describe('Vaultwarden Adapter — native dani-garcia/vaultwarden API mode', () =
     const usersReq = mock.requests.find(
       (r) => r.pathname === `/api/organizations/${NATIVE_ORG_ID}/users`,
     )
-    assert.equal(usersReq.search, '?includeCollections=true')
+    assert.equal(usersReq.search, '?includeCollections=true&includeGroups=true')
 
     // Grant: update Alice (adds col_vercel while preserving col_finance + grp_it) and invite Bob
     const grantRes = await adapter.grantAccess(
@@ -1561,5 +1583,106 @@ describe('Vaultwarden owner protection on role changes', () => {
     assert.equal(result.code, 'protected')
     assert.deepEqual(mock.state.members[0].collections, owner().collections)
     assert.deepEqual(mutations(mock), [])
+  })
+})
+
+describe('Vaultwarden native: Managers reported as Custom, groups, error codes and dedicated collections', () => {
+  const manager = (overrides = {}) => ({
+    id: 'mem_manager',
+    email: 'head@tum-blockchain.com',
+    type: 3,
+    status: 2,
+    groups: ['grp_board'],
+    collections: [{ id: 'col_it', readOnly: false, hidePasswords: false, manage: true }],
+    ...overrides,
+  })
+  const desiredManager = [{ memberId: 7, email: 'head@tum-blockchain.com', targetRole: 'manager', reason: 'Head of department' }]
+
+  test('a Manager that Vaultwarden reports as Custom matches a Manager rule, so no role change is planned', async () => {
+    const mock = createStatefulNativeVaultwardenMock({ members: [manager()] })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const ctx = createNativeTestContext()
+
+    const [record] = await adapter.listAccess(ctx)
+    assert.equal(record.role, 'manager')
+    const diff = await adapter.dryRunDiff(desiredManager, ctx)
+    assert.deepEqual(diff.toUpdate, [])
+    assert.equal(diff.unchangedCount, 1)
+  })
+
+  test('promoting to Manager converges: after the write the next diff is empty', async () => {
+    const mock = createStatefulNativeVaultwardenMock({ members: [manager({ type: 2 })] })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const ctx = createNativeTestContext()
+
+    const before = await adapter.dryRunDiff(desiredManager, ctx)
+    assert.deepEqual(before.toUpdate.map((item) => [item.currentRole, item.desiredRole]), [['user', 'manager']])
+    const [result] = await adapter.grantAccess(before.toUpdate, ctx)
+    assert.equal(result.outcome, 'applied')
+    assert.equal(mock.state.members[0].type, 3)
+    assert.deepEqual(mock.state.members[0].groups, ['grp_board'], 'groups are read and sent back, not wiped')
+    const after = await adapter.dryRunDiff(desiredManager, ctx)
+    assert.deepEqual(after.toUpdate, [])
+  })
+
+  test('a Manager who manages every collection keeps that access when a collection is added', async () => {
+    const mock = createStatefulNativeVaultwardenMock({ members: [manager({ accessAll: true })] })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const [result] = await adapter.grantAccess(
+      [{ action: 'update', identifier: 'head@tum-blockchain.com', currentRole: 'manager', desiredRole: 'manager', reason: 'Add collection', metadata: { collectionIds: ['col_finance'] } }],
+      createNativeTestContext(),
+    )
+    assert.equal(result.outcome, 'applied')
+    const put = mock.requests.find((r) => r.method === 'PUT')
+    assert.equal(put.bodyJson.type, 4)
+    assert.deepEqual(put.bodyJson.permissions, { editAnyCollection: true, deleteAnyCollection: true, createNewCollections: true })
+    assert.equal(mock.state.members[0].type, 3)
+    assert.equal(mock.state.members[0].accessAll, true)
+  })
+
+  test('a refused write fails with a short code, never only the platform text', async () => {
+    const mock = createStatefulNativeVaultwardenMock({ members: [manager({ type: 2 })] })
+    const fetchFn = async (url, init = {}) =>
+      (init.method ?? 'GET').toUpperCase() === 'PUT'
+        ? jsonResponse({ message: 'Only owners can grant this role' }, { status: 400 })
+        : mock.fetchFn(url, init)
+    const adapter = createVaultwardenAdapter({ fetchFn })
+    const [result] = await adapter.grantAccess(
+      [{ action: 'update', identifier: 'head@tum-blockchain.com', currentRole: 'user', desiredRole: 'manager', reason: 'Promote' }],
+      createNativeTestContext(),
+    )
+    assert.equal(result.outcome, 'failed')
+    assert.equal(result.code, 'platform_rejected')
+  })
+
+  test('a dedicated collection refuses grants while it holds other items too', async () => {
+    const shared = createStatefulNativeVaultwardenMock({
+      members: [manager({ type: 2, collections: [] })],
+      ciphers: [
+        { id: 'c1', collectionIds: ['col_vercel'] },
+        { id: 'c2', collectionIds: ['col_vercel', 'col_it'] },
+        { id: 'c3', collectionIds: ['col_it'] },
+      ],
+    })
+    const config = {
+      id: 'vercel-dedicated-test',
+      displayName: 'Vercel',
+      collectionIdSecretName: 'vaultwarden.vercel_collection_id',
+      dedicatedCollection: true,
+    }
+    const ctx = createNativeTestContext({ secrets: { 'vaultwarden.vercel_collection_id': 'col_vercel' } })
+    const grant = [{ action: 'grant', identifier: 'head@tum-blockchain.com', desiredRole: 'member', reason: 'Head of IT' }]
+
+    const refused = await createVaultwardenCollectionAdapter({ ...config, fetchFn: shared.fetchFn }).grantAccess(grant, ctx)
+    assert.deepEqual(refused.map((r) => [r.outcome, r.code]), [['failed', 'shared_collection']])
+    assert.equal(shared.requests.some((r) => r.method === 'PUT' || r.method === 'POST' && r.pathname !== '/identity/connect/token'), false)
+
+    const dedicated = createStatefulNativeVaultwardenMock({
+      members: [manager({ type: 2, collections: [] })],
+      ciphers: [{ id: 'c1', collectionIds: ['col_vercel'] }, { id: 'c3', collectionIds: ['col_it'] }],
+    })
+    const [applied] = await createVaultwardenCollectionAdapter({ ...config, fetchFn: dedicated.fetchFn }).grantAccess(grant, ctx)
+    assert.equal(applied.outcome, 'applied')
+    assert.deepEqual(dedicated.state.members[0].collections.map((c) => c.id), ['col_vercel'])
   })
 })

@@ -13,6 +13,7 @@ import type {
   AdapterHealthCheckResult,
   DesiredEntitlement,
   ProvisioningResult,
+  ProvisioningResultCode,
   SecretRequirement,
 } from "../../types"
 
@@ -200,6 +201,11 @@ export interface VaultwardenCollectionAdapterConfig {
   hidePasswords?: boolean
   manage?: boolean
   includeAccessAllMembers?: boolean
+  /**
+   * The collection holds one shared login and nothing else. Grants are refused while it
+   * holds more items, so access to it never exposes other passwords (native API only).
+   */
+  dedicatedCollection?: boolean
   now?: () => Date
   requiresApproval?: (item: AccessDiffItem) => boolean
   extraHealthCheck?: (
@@ -256,6 +262,8 @@ interface VaultwardenApiClient {
     },
   ): Promise<VaultwardenPublicMember | null>
   deleteMember(ctx: AdapterContext, memberId: string): Promise<void>
+  /** Items in a collection, or null where the API cannot tell (Bitwarden Public API). */
+  countCollectionItems(ctx: AdapterContext, collectionId: string): Promise<number | null>
 }
 
 const VAULTWARDEN_CAPABILITIES: AdapterCapabilities = {
@@ -390,6 +398,19 @@ function buildVaultwardenApiError(
       responseBody: bodyText || undefined,
     },
   )
+}
+
+/**
+ * A short code for a failed write, stored in the run log in place of the API response
+ * (which may contain platform text). The dashboard turns it into a sentence.
+ */
+export function vaultwardenErrorCode(err: unknown): ProvisioningResultCode {
+  if (!(err instanceof VaultwardenApiError)) return "adapter_failed"
+  if (err.status === 429) return "rate_limited"
+  if (err.status === 401 || err.status === 403) return "platform_denied"
+  if (err.status === 404) return "platform_not_found"
+  if (err.status >= 500) return "platform_error"
+  return "platform_rejected"
 }
 
 function formatErrorDetails(err: unknown): string {
@@ -744,18 +765,42 @@ function resolveMemberAccessAll(member: VaultwardenPublicMember): boolean {
   return false
 }
 
-function buildNativeCustomPermissions(
+const MANAGE_ALL_COLLECTIONS = {
+  editAnyCollection: true,
+  deleteAnyCollection: true,
+  createNewCollections: true,
+} as const
+
+/**
+ * Vaultwarden has no Custom role. It stores a Manager and reports it as Custom (type 4),
+ * with the three collection permissions set when the Manager may manage every
+ * collection; a write of type 4 is stored as Manager again. Read as a Manager here, a
+ * member the rules make a Manager matches instead of showing "Custom → Manager" after
+ * every run.
+ */
+function normalizeNativeMember(member: VaultwardenPublicMember): VaultwardenPublicMember {
+  if (mapVaultwardenMemberTypeToRole(member.type) !== "custom") return member
+  const permissions = isRecord(member.permissions) ? member.permissions : {}
+  const accessAll =
+    typeof member.accessAll === "boolean"
+      ? member.accessAll
+      : Object.keys(MANAGE_ALL_COLLECTIONS).every((key) => permissions[key] === true)
+  return { ...member, type: 3, accessAll }
+}
+
+/**
+ * The type and permissions of a native write. A Manager who may manage every
+ * collection can only be written the way Vaultwarden's web vault writes one: as
+ * Custom with the three collection permissions. A plain type 3 would drop that access.
+ */
+function nativeTypeAndPermissions(
   type: number,
   accessAll: boolean,
-): Record<string, boolean> {
-  if (type === 4 && accessAll) {
-    return {
-      editAnyCollection: true,
-      deleteAnyCollection: true,
-      createNewCollections: true,
-    }
+): { type: number; permissions: Record<string, boolean> } {
+  if ((type === 3 || type === 4) && accessAll) {
+    return { type: 4, permissions: { ...MANAGE_ALL_COLLECTIONS } }
   }
-  return {}
+  return { type: type === 4 ? 3 : type, permissions: {} }
 }
 
 function normalizeBaseUrl(rawBaseUrl: string): string {
@@ -1015,7 +1060,15 @@ function createVaultwardenApiClient(options: {
     publicPath: string,
     nativePathBuilder: (encodedOrgId: string) => string,
     body?: { publicBody?: unknown; nativeBody?: unknown },
-  ): Promise<Response> => {
+  ): Promise<Response> => (await requestApiWithMode(ctx, method, publicPath, nativePathBuilder, body)).response
+
+  const requestApiWithMode = async (
+    ctx: AdapterContext,
+    method: string,
+    publicPath: string,
+    nativePathBuilder: (encodedOrgId: string) => string,
+    body?: { publicBody?: unknown; nativeBody?: unknown },
+  ): Promise<{ response: Response; apiMode: VaultwardenApiMode }> => {
     const creds = await resolveVaultwardenCredentials(ctx)
     // Every request of an operation, the token included, stops when the caller aborts.
     const signal = ctx.signal
@@ -1024,7 +1077,7 @@ function createVaultwardenApiClient(options: {
     if (creds.apiMode === "native") {
       const orgId = await resolveNativeOrganizationId(creds, accessToken, signal)
       const encodedOrgId = encodeURIComponent(orgId)
-      return requestWithToken(
+      const response = await requestWithToken(
         creds.baseUrl,
         accessToken,
         method,
@@ -1032,9 +1085,10 @@ function createVaultwardenApiClient(options: {
         body?.nativeBody,
         signal,
       )
+      return { response, apiMode: creds.apiMode }
     }
 
-    return requestWithToken(
+    const response = await requestWithToken(
       creds.baseUrl,
       accessToken,
       method,
@@ -1042,18 +1096,49 @@ function createVaultwardenApiClient(options: {
       body?.publicBody,
       signal,
     )
+    return { response, apiMode: creds.apiMode }
   }
 
   return {
     async listRawMembers(ctx: AdapterContext): Promise<VaultwardenPublicMember[]> {
-      const response = await requestApi(
+      // Groups are read too: a native member update replaces the member's groups.
+      const { response, apiMode } = await requestApiWithMode(
         ctx,
         "GET",
         "/public/members",
-        (orgId) => `/api/organizations/${orgId}/users?includeCollections=true`,
+        (orgId) =>
+          `/api/organizations/${orgId}/users?includeCollections=true&includeGroups=true`,
       )
       const payload = await readJsonOptional(response)
-      return extractListData<VaultwardenPublicMember>(payload)
+      const members = extractListData<VaultwardenPublicMember>(payload)
+      return apiMode === "native" ? members.map(normalizeNativeMember) : members
+    },
+
+    async countCollectionItems(
+      ctx: AdapterContext,
+      collectionId: string,
+    ): Promise<number | null> {
+      const creds = await resolveVaultwardenCredentials(ctx)
+      // The Bitwarden Public API lists no items; only the native API can count them.
+      if (creds.apiMode !== "native") return null
+      const response = await requestApi(
+        ctx,
+        "GET",
+        "",
+        (orgId) => `/api/ciphers/organization-details?organizationId=${orgId}`,
+      )
+      const items = extractListData<{ collectionIds?: unknown; deletedDate?: unknown }>(
+        await readJsonOptional(response),
+      )
+      const target = collectionId.trim().toLowerCase()
+      return items.filter(
+        (item) =>
+          !item.deletedDate &&
+          Array.isArray(item.collectionIds) &&
+          item.collectionIds.some(
+            (id) => typeof id === "string" && id.trim().toLowerCase() === target,
+          ),
+      ).length
     },
 
     async listCollections(
@@ -1082,12 +1167,8 @@ function createVaultwardenApiClient(options: {
       const nativeBody = {
         emails: [payload.email],
         groups: [],
-        type: payload.type,
+        ...nativeTypeAndPermissions(payload.type, payload.accessAll),
         collections: payload.collections,
-        permissions: buildNativeCustomPermissions(
-          payload.type,
-          payload.accessAll,
-        ),
       }
       const response = await requestApi(
         ctx,
@@ -1123,13 +1204,9 @@ function createVaultwardenApiClient(options: {
           : {}),
       }
       const nativeBody = {
-        type: payload.type,
+        ...nativeTypeAndPermissions(payload.type, payload.accessAll),
         collections: payload.collections,
         groups: payload.groups ?? [],
-        permissions: buildNativeCustomPermissions(
-          payload.type,
-          payload.accessAll,
-        ),
       }
       const response = await requestApi(
         ctx,
@@ -1474,6 +1551,7 @@ async function grantCollectionAccessWithClient(
         action: item.action,
         identifier: item.identifier,
         outcome: "failed",
+        code: vaultwardenErrorCode(err),
         details: message,
       })
     }
@@ -1628,6 +1706,7 @@ async function revokeCollectionAccessWithClient(
         action: item.action,
         identifier: item.identifier,
         outcome: "failed",
+        code: vaultwardenErrorCode(err),
         details: message,
       })
     }
@@ -1822,6 +1901,29 @@ export function createVaultwardenCollectionAdapter(
         }))
       }
       const collectionId = await resolveCollectionId(ctx)
+      if (config.dedicatedCollection) {
+        const refuse = (code: ProvisioningResultCode, details: string) =>
+          items.map((item): ProvisioningResult => ({
+            adapterId: config.id,
+            action: item.action,
+            identifier: item.identifier,
+            outcome: "failed",
+            code,
+            details,
+          }))
+        let itemCount: number | null
+        try {
+          itemCount = await client.countCollectionItems(ctx, collectionId)
+        } catch (err) {
+          return refuse(vaultwardenErrorCode(err), `Could not check what collection "${collectionId}" holds: ${formatErrorDetails(err)}`)
+        }
+        if (itemCount !== null && itemCount > 1) {
+          return refuse(
+            "shared_collection",
+            `Vaultwarden collection "${collectionId}" holds ${itemCount} items, not only the ${config.displayName} login. Move the login into its own collection and store that collection's ID.`,
+          )
+        }
+      }
       return grantCollectionAccessWithClient(client, collectionId, items, ctx, {
         adapterId: config.id,
         protectedIdentifiers,
@@ -2264,6 +2366,7 @@ export function createVaultwardenAdapter(
             action: item.action,
             identifier: item.identifier,
             outcome: "failed",
+            code: vaultwardenErrorCode(err),
             details: message,
           })
         }
@@ -2390,6 +2493,7 @@ export function createVaultwardenAdapter(
             action: item.action,
             identifier: item.identifier,
             outcome: "failed",
+            code: vaultwardenErrorCode(err),
             details: message,
           })
         }
