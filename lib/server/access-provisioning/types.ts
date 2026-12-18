@@ -101,6 +101,8 @@ export type ProvisioningResultCode =
   /** The platform failed (HTTP 5xx). */
   | "platform_error"
   | "rate_limited"
+  /** The member can open every collection, so one collection cannot be taken away. */
+  | "access_all"
   /** A shared login's collection holds other items too, so access would expose them. */
   | "shared_collection"
   | "adapter_failed"

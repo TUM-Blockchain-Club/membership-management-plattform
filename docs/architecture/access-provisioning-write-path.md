@@ -42,6 +42,8 @@ The Vercel collection (`vaultwarden.vercel_collection_id`) must hold the Vercel 
 
 Vaultwarden has no Custom role: it stores a Manager and reports it as Custom (type 4), with `editAnyCollection`, `deleteAnyCollection` and `createNewCollections` set when the Manager may manage every collection. The native client reads type 4 as Manager, and writes a Manager who manages every collection the way the web vault does (type 4 with those three permissions). Without this, a "Custom → Manager" change succeeded and showed up again on the next check. The member list is read with `includeGroups=true`, because a native member update replaces the member's groups.
 
+A Manager who can open every collection (Vaultwarden's `access_all`) has the role `manager_all_collections`, so a rule that makes someone a plain `manager` plans taking that access away instead of matching. Only the role a write names decides `access_all`: owners and admins always have it, a Manager only with `manager_all_collections`. Access an old role implied is never carried into a new one, so an Admin made Manager loses it (it was carried over until 2026-12-18, which left a demoted Admin able to open every collection). A collection cannot be taken from a member with `access_all`; that revoke fails with `access_all` until their organization role is changed.
+
 ## Data
 
 `supabase/access_provisioning_runs.sql` creates `access_provisioning_runs` and `access_provisioning_actions` (see `docs/database/schema.md`). Managers read them through row-level security; only the server writes them, with the service-role client after its own permission check. No raw API responses, error text or secrets are stored: only `error_code`.

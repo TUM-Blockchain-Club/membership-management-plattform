@@ -1629,7 +1629,7 @@ describe('Vaultwarden native: Managers reported as Custom, groups, error codes a
     const mock = createStatefulNativeVaultwardenMock({ members: [manager({ accessAll: true })] })
     const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
     const [result] = await adapter.grantAccess(
-      [{ action: 'update', identifier: 'head@tum-blockchain.com', currentRole: 'manager', desiredRole: 'manager', reason: 'Add collection', metadata: { collectionIds: ['col_finance'] } }],
+      [{ action: 'update', identifier: 'head@tum-blockchain.com', currentRole: 'manager_all_collections', desiredRole: 'manager_all_collections', reason: 'Add collection', metadata: { collectionIds: ['col_finance'] } }],
       createNativeTestContext(),
     )
     assert.equal(result.outcome, 'applied')
@@ -1638,6 +1638,50 @@ describe('Vaultwarden native: Managers reported as Custom, groups, error codes a
     assert.deepEqual(put.bodyJson.permissions, { editAnyCollection: true, deleteAnyCollection: true, createNewCollections: true })
     assert.equal(mock.state.members[0].type, 3)
     assert.equal(mock.state.members[0].accessAll, true)
+  })
+
+  test('a Manager with every collection is its own role, so a plain Manager rule plans taking that access away', async () => {
+    const mock = createStatefulNativeVaultwardenMock({ members: [manager({ accessAll: true })] })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const ctx = createNativeTestContext()
+
+    const [record] = await adapter.listAccess(ctx)
+    assert.equal(record.role, 'manager_all_collections')
+    const diff = await adapter.dryRunDiff(desiredManager, ctx)
+    assert.deepEqual(diff.toUpdate.map((item) => [item.currentRole, item.desiredRole]), [['manager_all_collections', 'manager']])
+    await adapter.grantAccess(diff.toUpdate, ctx)
+    assert.deepEqual([mock.state.members[0].type, mock.state.members[0].accessAll], [3, false])
+    assert.deepEqual(mock.state.members[0].collections.map((c) => c.id), ['col_it'], 'assigned collections stay')
+    assert.deepEqual((await adapter.dryRunDiff(desiredManager, ctx)).toUpdate, [])
+  })
+
+  test('an Admin made Manager loses the access to every collection that only Admin gave', async () => {
+    const mock = createStatefulNativeVaultwardenMock({ members: [manager({ type: 1, collections: [] })] })
+    const adapter = createVaultwardenAdapter({ fetchFn: mock.fetchFn })
+    const ctx = createNativeTestContext()
+
+    const diff = await adapter.dryRunDiff(desiredManager, ctx)
+    assert.deepEqual(diff.toUpdate.map((item) => [item.currentRole, item.desiredRole]), [['admin', 'manager']])
+    await adapter.grantAccess(diff.toUpdate, ctx)
+    const put = mock.requests.find((r) => r.method === 'PUT')
+    assert.deepEqual([put.bodyJson.type, put.bodyJson.permissions], [3, {}])
+    assert.deepEqual([mock.state.members[0].type, mock.state.members[0].accessAll], [3, false])
+    assert.deepEqual((await adapter.dryRunDiff(desiredManager, ctx)).toUpdate, [])
+  })
+
+  test('a collection cannot be taken from someone who can open every collection; the failure says why', async () => {
+    const mock = createStatefulNativeVaultwardenMock({ members: [manager({ accessAll: true, collections: [] })] })
+    const vercel = createVaultwardenCollectionAdapter({
+      id: 'vercel-access-all-test',
+      displayName: 'Vercel',
+      collectionIdSecretName: 'vaultwarden.vercel_collection_id',
+      fetchFn: mock.fetchFn,
+    })
+    const ctx = createNativeTestContext({ secrets: { 'vaultwarden.vercel_collection_id': 'col_vercel' } })
+    const listed = await vercel.listAccess(ctx)
+    assert.deepEqual(listed.map((r) => [r.email, r.raw.viaAccessAll]), [['head@tum-blockchain.com', true]])
+    const [result] = await vercel.revokeAccess([{ action: 'revoke', identifier: 'head@tum-blockchain.com', reason: 'Not a Vercel user' }], ctx)
+    assert.deepEqual([result.outcome, result.code], ['failed', 'access_all'])
   })
 
   test('a refused write fails with a short code, never only the platform text', async () => {

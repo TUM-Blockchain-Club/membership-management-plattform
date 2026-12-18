@@ -75,7 +75,7 @@ rule and fails when a seeded role is missing from its platform's catalog.
 | GitHub | `member`, `outside_collaborator`, **`admin`** ("admin / owner (removal is manual)") | teams (picked from the organization's teams) |
 | Google Workspace | `MEMBER`, **`SUPER_ADMIN`** ("Super admin (granted by hand in Google Admin)"), `SUSPENDED` ("Suspended account", for the Left and Kicked out rows) | groups (picked from the domain's groups) |
 | Tally | `member`, ~~`owner`~~ (listed disabled: the workspace is not the club's) | |
-| Vaultwarden | `user`, **`manager`**, **`admin`** | collections |
+| Vaultwarden | `user`, **`manager`**, **`manager_all_collections`**, **`admin`** | collections |
 | Vercel | `vaultwarden_collection_member`, `read_only`, **`manage`** | |
 | Supabase | `Read-only`, `Developer`, **`Administrator`** | |
 | Mailgun | `basic`, **`admin`** | |

@@ -170,10 +170,17 @@ export interface VaultwardenRevokeCollectionOptions {
   now?: () => Date
 }
 
+/**
+ * A Manager who may open and manage every collection (Vaultwarden's access_all), not
+ * only the collections assigned to them. Admins and owners always have it.
+ */
+export const VAULTWARDEN_MANAGER_ALL_ROLE = "manager_all_collections"
+
 // Organization member types from mapVaultwardenRoleToMemberType. Owner is protected and custom needs per-permission setup, so rules cannot assign either.
 export const VAULTWARDEN_ROLES: readonly AdapterRole[] = [
   { id: "user", label: "User", privileged: false },
   { id: "manager", label: "Manager", privileged: true },
+  { id: VAULTWARDEN_MANAGER_ALL_ROLE, label: "Manager, every collection", privileged: true },
   { id: "admin", label: "Admin", privileged: true },
 ]
 
@@ -493,6 +500,7 @@ export function mapVaultwardenRoleToMemberType(
       return 2
     case "manager":
     case "manage":
+    case VAULTWARDEN_MANAGER_ALL_ROLE:
     case "3":
       return 3
     case "custom":
@@ -1233,6 +1241,32 @@ function createVaultwardenApiClient(options: {
   }
 }
 
+/**
+ * The member's organization role as rules see it: a Manager who manages every
+ * collection is a role of its own, so a rule that makes someone a plain Manager plans
+ * taking that access away instead of matching.
+ */
+function memberOrganizationRole(member: VaultwardenPublicMember): string {
+  const role = mapVaultwardenMemberTypeToRole(member.type)
+  return role === "manager" && resolveMemberAccessAll(member) ? VAULTWARDEN_MANAGER_ALL_ROLE : role
+}
+
+/**
+ * Whether a member gets access to every collection. Only a write that names the role
+ * decides it: owners and admins always have it, a Manager only with the
+ * every-collection role. Access an old role implied is never carried into a new one,
+ * so an Admin made Manager loses it.
+ */
+function accessAllForRole(
+  desiredRole: string | undefined,
+  nextType: number,
+  existingMember?: VaultwardenPublicMember,
+): boolean {
+  if (nextType <= 1) return true
+  if (desiredRole) return normalizeIdentifier(desiredRole) === VAULTWARDEN_MANAGER_ALL_ROLE
+  return existingMember ? resolveMemberAccessAll(existingMember) : false
+}
+
 function mapRawMemberToActualRecord(
   member: VaultwardenPublicMember,
 ): ActualAccessRecord | null {
@@ -1251,7 +1285,7 @@ function mapRawMemberToActualRecord(
   return {
     externalId,
     ...(email ? { email } : {}),
-    role: mapVaultwardenMemberTypeToRole(member.type),
+    role: memberOrganizationRole(member),
     status: mapVaultwardenMemberStatus(member.status),
     raw: {
       ...member,
@@ -1648,6 +1682,7 @@ async function revokeCollectionAccessWithClient(
             action: item.action,
             identifier: item.identifier,
             outcome: "failed",
+            code: "access_all",
             details: `Member "${existingMember.email}" has org-wide accessAll=true in Vaultwarden; cannot revoke collection "${normalizedCollectionId}" individually without modifying org-wide accessAll.`,
           })
         } else {
@@ -2293,7 +2328,8 @@ export function createVaultwardenAdapter(
               continue
             }
             const nextAccessAll =
-              requestedAccessAll ?? resolveMemberAccessAll(existingMember)
+              requestedAccessAll ??
+              accessAllForRole(item.desiredRole, nextType, existingMember)
 
             const updated = await client.updateMember(ctx, existingMember.id, {
               type: nextType,
@@ -2336,7 +2372,8 @@ export function createVaultwardenAdapter(
             const created = await client.inviteMember(ctx, {
               email,
               type: inviteType,
-              accessAll: requestedAccessAll ?? false,
+              accessAll:
+                requestedAccessAll ?? accessAllForRole(item.desiredRole, inviteType),
               collections: requestedCollections,
             })
 

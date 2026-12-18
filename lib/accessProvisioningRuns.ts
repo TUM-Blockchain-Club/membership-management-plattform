@@ -188,6 +188,7 @@ export const ERROR_LABELS: Record<string, string> = {
   platform_error: 'the platform had an error',
   rate_limited: 'rate limited, try again later',
   shared_collection: 'the collection holds other passwords too',
+  access_all: 'they can open every collection; change their Vaultwarden role first',
   adapter_error: 'the request failed',
   adapter_failed: 'the request failed',
   no_result: 'no answer from the platform',
