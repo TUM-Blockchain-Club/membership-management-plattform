@@ -113,6 +113,15 @@ body {
 /* Keyboard focus is always visible. Components that draw their own ring
    (focus-visible:ring-*) set outline-none in the utilities layer, which wins. */
 @layer base {
+  /* Tailwind's preflight draws a bare `border`/`divide-*` in currentColor, which
+     is near-white text here. shadcn components expect the theme's border colour;
+     a utility such as border-destructive still wins over this base rule. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+
   :where(a, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;

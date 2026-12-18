@@ -402,6 +402,9 @@ export function createVercelAdapter(
     hidePasswords: options.hidePasswords,
     manage: options.manage,
     includeAccessAllMembers: options.includeAccessAllMembers,
+    // The Vercel login gets its own collection (e.g. "IT & Development/Vercel"):
+    // access to a collection that also holds IT passwords would expose them.
+    dedicatedCollection: true,
     now: options.now,
     extraHealthCheck: async (
       ctx: AdapterContext,

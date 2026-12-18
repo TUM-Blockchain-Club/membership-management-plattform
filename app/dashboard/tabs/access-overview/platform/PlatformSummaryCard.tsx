@@ -2,7 +2,7 @@
 
 import { RefreshCwIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -70,7 +70,6 @@ export function PlatformSummaryCard({ access, onOpen }: { access: PlatformAccess
     <Card aria-busy={busy}>
       <CardHeader>
         <CardTitle>Summary</CardTitle>
-        <CardDescription>People per platform. Each row fills in when its platform answers; select one to see who.</CardDescription>
         <CardAction>
           <Button variant="outline" size="sm" disabled={busy} onClick={access.refreshAll}>
             <RefreshCwIcon aria-hidden className={busy ? 'animate-spin' : undefined} />

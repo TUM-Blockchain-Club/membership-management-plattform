@@ -499,7 +499,7 @@ One planned batch of platform changes (`supabase/access_provisioning_runs.sql`).
 | `started_by` | `bigint` | yes | none | `members_main.id` of the manager who planned the run. No foreign key, so the log outlives a deleted member. |
 | `platform_ids` | `text[]` | no | none | 1–32 platform slugs. |
 | `status` | `text` | no | `'planned'` | `planned`, `executing`, `finished`, or `cancelled`. |
-| `action_count`, `auto_count`, `approval_count`, `manual_count` | `integer` | no | `0` | Planned actions by classification. |
+| `action_count`, `auto_count`, `approval_count`, `manual_count` | `integer` | no | `0` | Planned actions by classification (`auto_count` is 0 for new runs). |
 | `succeeded_count`, `failed_count`, `skipped_count` | `integer` | no | `0` | Execution results so far. |
 | `created_at`, `updated_at` | `timestamptz` | no | `now()` | |
 | `started_at`, `finished_at`, `cancelled_at` | `timestamptz` | yes | none | `started_at` is when the latest execution began; a run still `executing` 15 minutes later has stopped and may be cancelled. `finished_at` and `cancelled_at` are required for those statuses. |
@@ -521,8 +521,8 @@ One change of one account on one platform inside a run (`supabase/access_provisi
 | `role` | `text` | yes | none | Role to grant or update to; for a revoke, the role being removed. |
 | `previous_role` | `text` | yes | none | For an update, the role before the change. |
 | `identifier` | `text` | no | none | Platform identifier (club email, university email or GitHub username). |
-| `classification` | `text` | no | none | `auto`, `approval`, or `manual`. |
-| `classification_reasons` | `text[]` | no | `'{}'` | Snake-case reasons, e.g. `revoke`, `privileged_role`, `member_editable_identifier`, `over_run_limit`. |
+| `classification` | `text` | no | none | `approval` or `manual`. `auto` appears only on rows planned before 2026-12-18, when plain grants ran without approval. |
+| `classification_reasons` | `text[]` | no | `'{}'` | Snake-case reasons, e.g. `revoke`, `privileged_role`, `member_editable_identifier` (`over_run_limit` on old rows). |
 | `status` | `text` | no | none | `pending_approval`, `approved`, `rejected`, `executing`, `succeeded`, `failed`, `skipped`, `open`, `done`, or `cancelled`. |
 | `reason` | `text` | yes | none | Why the change is needed (max 500 characters). |
 | `decided_by`, `decided_at` | `bigint`, `timestamptz` | yes | none | Approval, rejection or manual completion. |
