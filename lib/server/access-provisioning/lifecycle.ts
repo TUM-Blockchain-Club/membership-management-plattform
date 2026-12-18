@@ -1,13 +1,12 @@
 // Step 5: lifecycle automation. A trigger on members_main queues every change that
 // can change a member's platform access (supabase/access_provisioning_lifecycle.sql).
 // `processLifecycleQueue` turns the settled changes into ONE run, and
-// `reconcileMembers` is the single entry point that plans for given members and runs
-// the safe changes. Neither ever calls an adapter's
-// grantAccess or revokeAccess itself: only the orchestrator does.
+// `reconcileMembers` is the single entry point that plans for given members. Every
+// planned change waits for a manager's approval and for someone to run it, so
+// neither ever writes to a platform: only the orchestrator's executeRun does.
 
 import type { MemberEventRow, MemberEventStore } from "./lifecycleStore"
 import {
-  ProvisioningRunError,
   type ExecuteRunResult,
   type PlatformPlan,
   type ProvisioningOrchestrator,
@@ -43,8 +42,9 @@ export interface ReconcileResult {
   /** Earlier waiting actions of these members cancelled as `superseded`. */
   superseded: number
   events: { processed: number; requeued: number }
+  /** Always null: lifecycle runs wait for approval and are started by a manager. */
   execution: ExecuteRunResult | null
-  /** Why no change ran: nothing was safe to run, or an execution error code. */
+  /** Why no change ran: `nothing_to_run`, or `needs_approval` when a run was planned. */
   notExecuted: string | null
 }
 
@@ -214,28 +214,14 @@ export function createAccessReconciler(deps: ReconcilerDeps) {
     }
     await events.release(giveBack, run?.id ?? null)
 
-    let execution: ExecuteRunResult | null = null
-    let notExecuted: string | null = null
-    if (!run || run.auto_count === 0) {
-      notExecuted = "nothing_to_run"
-    } else {
-      try {
-        execution = await orchestrator.executeRun(run.id, { executedBy: startedBy })
-      } catch (error) {
-        notExecuted = error instanceof ProvisioningRunError ? error.code : "execute_failed"
-        // Only the code: an error message could carry platform response text.
-        deps.logger?.error("Lifecycle run could not execute", { runId: run.id, code: notExecuted })
-      }
-    }
-
     return {
-      run: execution?.run ?? run,
+      run,
       actionCount: plan.actions.length,
       platforms: plan.platforms,
       superseded: superseded.cancelled.length,
       events: { processed, requeued: giveBack.length },
-      execution,
-      notExecuted,
+      execution: null,
+      notExecuted: run ? "needs_approval" : "nothing_to_run",
     }
   }
 

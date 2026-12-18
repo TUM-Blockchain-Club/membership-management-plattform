@@ -1,7 +1,7 @@
 // The only code that calls an adapter's grantAccess or revokeAccess. Everything
 // else plans (dryRunDiff) or reads. A change runs only when it was planned into the
-// run log, is `auto` or approved by a manager, and is still needed according to a
-// fresh diff.
+// run log, approved by a manager, still needed according to a fresh diff, and a
+// manager started its run. Approving never runs anything.
 
 import { isAbortError } from "./abort"
 import { resolveDesiredEntitlements } from "./desired"
@@ -39,8 +39,6 @@ import type {
   SecretProvider,
 } from "./types"
 
-/** Changes after the 20th in one run need approval, however safe each one is. */
-export const MAX_ACTIONS_PER_RUN = 20
 export const PLAN_READ_TIMEOUT_MS = 30_000
 export const WRITE_TIMEOUT_MS = 20_000
 /**
@@ -60,7 +58,6 @@ export type ClassificationReason =
   | "unknown_role"
   | "adapter_requires_approval"
   | "member_editable_identifier"
-  | "over_run_limit"
 
 const PRIVILEGE_REASONS = new Set<string>(["privileged_role", "privileged_access", "unknown_role"])
 
@@ -115,14 +112,14 @@ export function privilegeReasons(
 }
 
 /**
- * auto: runs without a decision. approval: waits for a manager. manual: a person
- * makes the change on the platform. `nextIsOverLimit` is called once for every
- * change that is not manual, in plan order.
+ * approval: waits for a manager, then for someone to run it. manual: a person makes
+ * the change on the platform. Every automated change needs approval; the reasons only
+ * flag what deserves a closer look (a removal, a privileged role, ...).
+ * The `auto` classification is no longer produced; old rows may still carry it.
  */
 export function classifyChange(
   adapter: Pick<AccessAdapter, "id" | "mode" | "identityKey" | "roles" | "isPrivilegedItem">,
   item: AccessDiffItem,
-  nextIsOverLimit: () => boolean,
 ): { classification: ActionClassification; reasons: ClassificationReason[] } {
   if (adapter.mode === "manual") return { classification: "manual", reasons: ["manual_platform"] }
   if (item.action === "manual_task") return { classification: "manual", reasons: ["manual_task"] }
@@ -132,12 +129,11 @@ export function classifyChange(
   for (const reason of privilegeReasons(adapter, item)) reasons.add(reason)
   if (item.requiresApproval) reasons.add("adapter_requires_approval")
   if (MEMBER_EDITABLE_IDENTIFIERS.has(identifierSource(adapter))) reasons.add("member_editable_identifier")
-  if (nextIsOverLimit()) reasons.add("over_run_limit")
-  return { classification: reasons.size > 0 ? "approval" : "auto", reasons: [...reasons] }
+  return { classification: "approval", reasons: [...reasons] }
 }
 
 const INITIAL_STATUS: Record<ActionClassification, ActionStatus> = {
-  auto: "approved",
+  auto: "pending_approval",
   approval: "pending_approval",
   manual: "open",
 }
@@ -201,11 +197,21 @@ export interface PlanRunResult {
   platforms: PlatformPlan[]
 }
 
+/** What happened to one change in an execution. */
+export interface ExecutedChange {
+  id: string
+  platformId: string
+  identifier: string
+  status: ActionStatus
+  errorCode: string | null
+}
+
 export interface ExecuteRunResult {
   run: RunRow | null
   succeeded: number
   failed: number
   skipped: number
+  changes: ExecutedChange[]
   /** Platforms left untouched, and why. Their approved changes stay approved. */
   blocked: { platformId: string; reason: "diff_failed" | "manual_platform" }[]
 }
@@ -232,7 +238,6 @@ export interface OrchestratorDeps {
   /** Rules and grants that decide who should have the platform (see `loadDesiredAccessState`). */
   loadState(platformId: string): Promise<AccessProvisioningState>
   now?: () => Date
-  maxActionsPerRun?: number
   readTimeoutMs?: number
   writeTimeoutMs?: number
   logger?: AdapterLogger
@@ -250,7 +255,6 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
   const { store, adapters, secrets } = deps
   const now = deps.now ?? (() => new Date())
-  const maxActions = deps.maxActionsPerRun ?? MAX_ACTIONS_PER_RUN
   const readTimeoutMs = deps.readTimeoutMs ?? PLAN_READ_TIMEOUT_MS
   const writeTimeoutMs = deps.writeTimeoutMs ?? WRITE_TIMEOUT_MS
   const iso = () => now().toISOString()
@@ -516,9 +520,8 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
 
       if (drafts.length === 0) return { run: null, actions: [], platforms }
 
-      let changes = 0
       const rows: NewActionRow[] = drafts.map(({ adapter, item, row }) => {
-        const { classification, reasons } = classifyChange(adapter, item, () => ++changes > maxActions)
+        const { classification, reasons } = classifyChange(adapter, item)
         return { ...row, classification, classification_reasons: reasons, status: INITIAL_STATUS[classification] }
       })
       const count = (classification: ActionClassification) =>
@@ -547,8 +550,7 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
     },
 
     /**
-     * Runs the run's approved changes (auto ones are approved from the start), one at a
-     * time and never twice. Each change is claimed before it runs and its result is
+     * Runs the run's approved changes, one at a time and never twice. Each change is claimed before it runs and its result is
      * recorded right after. Nothing is retried.
      */
     async executeRun(runId: string, { executedBy }: { executedBy: number | null }): Promise<ExecuteRunResult> {
@@ -560,7 +562,7 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
       const claimed = await store.updateRun(runId, ["planned"], { status: "executing", started_at: iso() })
       if (!claimed) throw new ProvisioningRunError("The run changed. Reload and try again.", 409, "run_changed")
 
-      const result: ExecuteRunResult = { run: null, succeeded: 0, failed: 0, skipped: 0, blocked: [] }
+      const result: ExecuteRunResult = { run: null, succeeded: 0, failed: 0, skipped: 0, changes: [], blocked: [] }
       try {
         const approved = await store.listActions({ runId, statuses: ["approved"], limit: 1000 })
         const byPlatform = new Map<string, ActionRow[]>()
@@ -610,6 +612,13 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
               ...("manual" in outcome && outcome.manual
                 ? { classification: "manual", classification_reasons: [...action.classification_reasons, "manual_result"] }
                 : {}),
+            })
+            result.changes.push({
+              id: action.id,
+              platformId,
+              identifier: action.identifier,
+              status: outcome.status,
+              errorCode: outcome.errorCode,
             })
             if (outcome.status === "succeeded") result.succeeded += 1
             else if (outcome.status === "failed") result.failed += 1
@@ -704,7 +713,7 @@ export function createProvisioningOrchestrator(deps: OrchestratorDeps) {
 
     listActions: (
       statuses: readonly ActionStatus[],
-      options: Pick<ActionFilter, "errorCode" | "newestFirst" | "limit" | "memberIds"> = {},
+      options: Pick<ActionFilter, "errorCode" | "newestFirst" | "limit" | "memberIds" | "runId"> = {},
     ) => store.listActions({ statuses, limit: 200, ...options }),
     listRuns: (limit = 20) => store.listRuns(limit),
   }

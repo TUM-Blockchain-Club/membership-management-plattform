@@ -192,6 +192,39 @@ test('interrupted changes can be listed, newest first', async () => {
   assert.deepEqual(JSON.parse(JSON.stringify([statuses, options])), [['failed'], { errorCode: 'interrupted', newestFirst: true, limit: 50 }])
 })
 
+test("one run's change log lists every change of that run, whatever its status", async () => {
+  assert.equal((await actions.GET(new Request('http://localhost/x?runId=not-a-run'))).status, 404)
+  const response = await actions.GET(new Request(`http://localhost/x?runId=${ID.toUpperCase()}`))
+  assert.equal(response.status, 200)
+  const [, statuses, options] = calls.findLast(([name]) => name === 'actions')
+  assert.deepEqual(JSON.parse(JSON.stringify(statuses)), ['pending_approval', 'approved', 'rejected', 'executing', 'succeeded', 'failed', 'skipped', 'open', 'done', 'cancelled'])
+  assert.deepEqual(JSON.parse(JSON.stringify(options)), { runId: ID, limit: 1000 })
+})
+
+test('a run with failures names the platform and the reason, never platform text', () => {
+  const name = (id) => ({ vaultwarden: 'Vaultwarden', vercel: 'Vercel' })[id] ?? id
+  assert.deepEqual(JSON.parse(JSON.stringify(shared.describeExecuteResult([{ succeeded: 2, failed: 0, skipped: 0, blocked: [] }], name))), { ok: true, message: '2 done.' })
+  const failed = shared.describeExecuteResult([
+    {
+      succeeded: 1,
+      failed: 2,
+      skipped: 0,
+      blocked: [],
+      changes: [
+        { id: 'a', platformId: 'vaultwarden', identifier: 'x', status: 'failed', errorCode: 'platform_rejected' },
+        { id: 'b', platformId: 'vaultwarden', identifier: 'y', status: 'failed', errorCode: 'platform_rejected' },
+        { id: 'c', platformId: 'vaultwarden', identifier: 'z', status: 'succeeded', errorCode: null },
+      ],
+    },
+    { succeeded: 0, failed: 0, skipped: 0, blocked: [{ platformId: 'vercel', reason: 'diff_failed' }] },
+  ], name)
+  assert.deepEqual(JSON.parse(JSON.stringify(failed)), {
+    ok: false,
+    message: '1 done, 2 failed.',
+    detail: 'Vaultwarden: the platform rejected the request · Vercel could not be read, nothing ran',
+  })
+})
+
 test('batch decisions validate ids and decisions, deduplicate, and format outcomes', async () => {
   for (const body of [{}, { actionIds: [], decision: 'approve' }, { actionIds: ['not-a-uuid'], decision: 'approve' }, { actionIds: [ID], decision: 'maybe' }]) {
     assert.equal((await batchDecision.POST(post(body))).status, 400)

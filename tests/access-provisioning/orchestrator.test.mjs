@@ -7,7 +7,6 @@ import test, { describe } from 'node:test'
 import { REPO_ROOT, loadProvisioningModule } from './contract.helper.mjs'
 
 const {
-  MAX_ACTIONS_PER_RUN,
   STUCK_RUN_AFTER_MS,
   createProvisioningOrchestrator,
 } = loadProvisioningModule('orchestrator.ts')
@@ -131,10 +130,13 @@ function setup({ platforms, members, rules, grants = [], writeTimeoutMs, clock }
 }
 
 const decider = (memberId, identifiers = []) => ({ memberId, identifiers })
+/** Every change waits for approval; tests that run changes approve them first. */
+const approveAll = (orchestrator, actions) =>
+  orchestrator.decideActions(actions.filter((a) => a.status === 'pending_approval').map((a) => a.id), 'approve', decider(MANAGER))
 const byIdentifier = (actions) => Object.fromEntries(actions.map((a) => [a.identifier, a]))
 
 describe('classification', () => {
-  test('safe grants are auto; revokes, privileged roles and member-editable identifiers need approval', async () => {
+  test('every automated change needs approval; reasons flag revokes, privileged roles and member-editable identifiers', async () => {
     const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
     const members = [member(1), member(2, { Department: 'IT & Development' })]
     const { orchestrator, store } = setup({
@@ -144,14 +146,15 @@ describe('classification', () => {
     })
     const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     const rows = byIdentifier(actions)
-    assert.equal(rows['m1@tum-blockchain.com'].classification, 'auto')
-    assert.equal(rows['m1@tum-blockchain.com'].status, 'approved')
+    assert.equal(rows['m1@tum-blockchain.com'].classification, 'approval')
+    assert.equal(rows['m1@tum-blockchain.com'].status, 'pending_approval')
+    assert.deepEqual(plain(rows['m1@tum-blockchain.com'].classification_reasons), [])
     assert.equal(rows['m2@tum-blockchain.com'].classification, 'approval')
     assert.deepEqual(plain(rows['m2@tum-blockchain.com'].classification_reasons), ['privileged_role'])
     assert.equal(rows['former@tum-blockchain.com'].classification, 'approval')
     assert.ok(rows['former@tum-blockchain.com'].classification_reasons.includes('revoke'))
     assert.equal(rows['former@tum-blockchain.com'].member_id, null)
-    assert.deepEqual([run.action_count, run.auto_count, run.approval_count, run.manual_count], [3, 1, 2, 0])
+    assert.deepEqual([run.action_count, run.auto_count, run.approval_count, run.manual_count], [3, 0, 3, 0])
     assert.equal(mock.state.writes.length, 0, 'planning never writes')
     assert.equal(store.runs.length, 1)
   })
@@ -170,7 +173,8 @@ describe('classification', () => {
     const rows = byIdentifier(actions)
     assert.deepEqual(plain(rows['m1-gh'].classification_reasons), ['member_editable_identifier'])
     assert.deepEqual(plain(rows['m1@tum.de'].classification_reasons), ['member_editable_identifier'])
-    assert.equal(rows['m1@tum-blockchain.com'].classification, 'auto')
+    assert.equal(rows['m1@tum-blockchain.com'].classification, 'approval')
+    assert.deepEqual(plain(rows['m1@tum-blockchain.com'].classification_reasons), [])
   })
 
   test('privileged access beyond the role flag, adapter approval and unknown roles need approval', async () => {
@@ -199,14 +203,14 @@ describe('classification', () => {
     assert.equal(run.manual_count, 1)
   })
 
-  test('changes after the 20th in one run need approval', async () => {
-    const members = Array.from({ length: MAX_ACTIONS_PER_RUN + 3 }, (_, i) => member(i + 1))
+  test('approving never runs anything: only executing the run writes', async () => {
     const mock = mockPlatform()
-    const { orchestrator } = setup({ platforms: [mock], members, rules: [rule('mock', 'default', '*', 'member')] })
+    const { orchestrator, store } = setup({ platforms: [mock], members: [member(1), member(2)], rules: [rule('mock', 'default', '*', 'member')] })
     const { actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
-    assert.equal(actions.length, MAX_ACTIONS_PER_RUN + 3)
-    assert.equal(actions.filter((a) => a.classification === 'auto').length, MAX_ACTIONS_PER_RUN)
-    assert.ok(actions.slice(MAX_ACTIONS_PER_RUN).every((a) => plain(a.classification_reasons).includes('over_run_limit')))
+    await approveAll(orchestrator, actions)
+    assert.ok(store.actions.every((a) => a.status === 'approved'))
+    assert.equal(mock.state.writes.length, 0)
+    assert.equal(store.runs[0].status, 'planned')
   })
 
   test('a member filter plans only those members', async () => {
@@ -233,14 +237,21 @@ describe('approval and execution', () => {
     return { mock, ...setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] }) }
   }
 
-  test('approve, then execute: only auto and approved changes run, one at a time', async () => {
+  test('approve, then execute: only approved changes run, one at a time', async () => {
     const { orchestrator, mock, store } = twoKinds()
     const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
     const revoke = actions.find((a) => a.action === 'revoke')
-    assert.equal(revoke.status, 'pending_approval')
+    const grantAction = actions.find((a) => a.action === 'grant')
+    assert.deepEqual([revoke.status, grantAction.status], ['pending_approval', 'pending_approval'])
 
     let result = await orchestrator.executeRun(run.id, { executedBy: MANAGER })
+    assert.equal(result.succeeded, 0)
+    assert.equal(mock.state.writes.length, 0, 'nothing approved, nothing runs')
+
+    await orchestrator.decideAction(grantAction.id, 'approve', decider(MANAGER))
+    result = await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     assert.equal(result.succeeded, 1)
+    assert.deepEqual(plain(result.changes), [{ id: grantAction.id, platformId: 'mock', identifier: 'm1@tum-blockchain.com', status: 'succeeded', errorCode: null }])
     assert.deepEqual(plain(mock.state.writes.map((w) => w.kind)), ['grant'], 'the waiting revoke did not run')
     assert.equal(store.runs[0].status, 'planned')
 
@@ -343,7 +354,7 @@ describe('approval and execution', () => {
   test('re-executing is idempotent: nothing runs twice, and a stale change is skipped without a write', async () => {
     const { orchestrator, mock, store } = twoKinds()
     const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
-    await orchestrator.decideAction(actions.find((a) => a.action === 'revoke').id, 'approve', decider(MANAGER))
+    await approveAll(orchestrator, actions)
     // Someone already removed the account by hand before the run.
     mock.state.accounts = []
     const result = await orchestrator.executeRun(run.id, { executedBy: MANAGER })
@@ -358,7 +369,8 @@ describe('approval and execution', () => {
 
   test('two executions at once: the second is refused', async () => {
     const { orchestrator, mock } = twoKinds()
-    const { run } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    await orchestrator.decideAction(actions.find((a) => a.action === 'grant').id, 'approve', decider(MANAGER))
     const [first, second] = await Promise.allSettled([
       orchestrator.executeRun(run.id, { executedBy: MANAGER }),
       orchestrator.executeRun(run.id, { executedBy: MANAGER }),
@@ -381,13 +393,15 @@ describe('approval and execution', () => {
   test('a failed write is recorded with a code and never retried', async () => {
     const mock = mockPlatform({ onWrite: () => ({ outcome: 'failed', details: 'HTTP 500 {"secret":"x"}' }) })
     const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] })
-    const { run } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    await approveAll(orchestrator, actions)
     const result = await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     assert.equal(result.failed, 1)
     assert.equal(mock.state.writes.length, 1)
     const [action] = store.actions
     assert.equal(action.status, 'failed')
     assert.equal(action.error_code, 'adapter_failed')
+    assert.deepEqual(plain(result.changes.map((c) => [c.status, c.errorCode])), [['failed', 'adapter_failed']])
     assert.equal(JSON.stringify(store.actions).includes('secret'), false, 'no API response is stored')
     assert.equal(store.runs[0].status, 'finished')
   })
@@ -401,7 +415,8 @@ describe('approval and execution', () => {
       onWrite: (_item, ctx) => new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(ctx.signal.reason))),
     })
     const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')], writeTimeoutMs: 20 })
-    const { run } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    await approveAll(orchestrator, actions)
     const result = await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     assert.equal(result.failed, 1)
     assert.equal(store.actions[0].error_code, 'timeout')
@@ -410,7 +425,8 @@ describe('approval and execution', () => {
   test('a platform that asks for a person turns the change into a manual task', async () => {
     const mock = mockPlatform({ onWrite: () => ({ outcome: 'queued_manual', details: 'Plan required' }) })
     const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] })
-    const { run } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    await approveAll(orchestrator, actions)
     await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     const [action] = store.actions
     assert.deepEqual([action.status, action.classification], ['open', 'manual'])
@@ -432,7 +448,7 @@ describe('cancel', () => {
       rules: [rule('mock', 'default', '*', 'member'), rule('manualp', 'default', '*', 'member')],
     })
     const { run, actions } = await orchestrator.planRun({ platformIds: ['mock', 'manualp'], startedBy: MANAGER })
-    assert.deepEqual(plain(actions.map((a) => a.status).sort()), ['approved', 'open', 'pending_approval'])
+    assert.deepEqual(plain(actions.map((a) => a.status).sort()), ['open', 'pending_approval', 'pending_approval'])
     const result = await orchestrator.cancelRun(run.id, { cancelledBy: MANAGER })
     assert.equal(result.cancelledActions, 3)
     assert.equal(store.runs[0].status, 'cancelled')
@@ -450,7 +466,8 @@ describe('cancel', () => {
   test('executed changes keep their result', async () => {
     const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
     const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')] })
-    const { run } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    await orchestrator.decideAction(actions.find((a) => a.action === 'grant').id, 'approve', decider(MANAGER))
     await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     await orchestrator.cancelRun(run.id, { cancelledBy: MANAGER })
     assert.deepEqual(plain(store.actions.map((a) => a.status).sort()), ['cancelled', 'succeeded'])
@@ -465,7 +482,7 @@ describe('a stuck run', () => {
     const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
     const ctx = setup({ platforms: [mock], members: [member(1), member(2)], rules: [rule('mock', 'default', '*', 'member')], clock })
     const { run, actions } = await ctx.orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
-    const [first, second] = actions.filter((a) => a.status === 'approved')
+    const [first, second] = actions.filter((a) => a.action === 'grant')
     Object.assign(ctx.store.runs[0], { status: 'executing', started_at: clock.now.toISOString() })
     Object.assign(ctx.store.actions.find((a) => a.id === first.id), { status: 'succeeded', executed_at: clock.now.toISOString() })
     Object.assign(ctx.store.actions.find((a) => a.id === second.id), { status: 'executing' })
@@ -511,6 +528,7 @@ describe('a stuck run', () => {
     const mock = mockPlatform({ accounts: [{ account: 'former@tum-blockchain.com', role: 'member' }] })
     const { orchestrator, store } = setup({ platforms: [mock], members: [member(1)], rules: [rule('mock', 'default', '*', 'member')], clock })
     const { run, actions } = await orchestrator.planRun({ platformIds: ['mock'], startedBy: MANAGER })
+    await orchestrator.decideAction(actions.find((a) => a.action === 'grant').id, 'approve', decider(MANAGER))
     await orchestrator.executeRun(run.id, { executedBy: MANAGER })
     clock.now = new Date(clock.now.getTime() + STUCK_RUN_AFTER_MS * 2)
     await orchestrator.decideAction(actions.find((a) => a.action === 'revoke').id, 'approve', decider(MANAGER))
@@ -563,11 +581,13 @@ describe('Vercel and Vaultwarden through the orchestrator', () => {
     })
 
     const first = await orchestrator.planRun({ platformIds: ['vercel'], startedBy: MANAGER })
+    await approveAll(orchestrator, first.actions)
     await orchestrator.executeRun(first.run.id, { executedBy: MANAGER })
     assert.deepEqual(plain(org), [{ account: 'm1@tum-blockchain.com', role: 'user', vercel: true }])
 
     const second = await orchestrator.planRun({ platformIds: ['vaultwarden'], startedBy: MANAGER })
     assert.deepEqual(plain(second.actions.map((a) => [a.action, a.identifier])), [['grant', 'm2@tum-blockchain.com']])
+    await approveAll(orchestrator, second.actions)
     await orchestrator.executeRun(second.run.id, { executedBy: MANAGER })
     assert.ok(store.actions.every((a) => a.action !== 'revoke'))
     assert.deepEqual(plain(org.map((a) => a.account).sort()), ['m1@tum-blockchain.com', 'm2@tum-blockchain.com'])
