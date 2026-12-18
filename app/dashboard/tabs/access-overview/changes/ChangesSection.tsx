@@ -28,7 +28,7 @@ import {
   type ProvisioningRun,
 } from '@/lib/accessProvisioningRuns'
 import { formatCheckTime } from '../loadAccessData'
-import { notifyRunsLoaded } from '../runEvents'
+import { notifyChangesRan, notifyRunsLoaded } from '../runEvents'
 import { ChangePerson, NothingHere, describeChange, describeReasons, platformName, type MemberNames } from './changeDisplay'
 import { RecentRuns } from './RecentRuns'
 
@@ -353,7 +353,10 @@ export function ChangesSection() {
     } catch (error) {
       toast.error('A run could not start.', { description: error instanceof Error ? error.message : undefined, duration: Infinity, closeButton: true })
     } finally {
-      if (results.length > 0) reportExecution(results)
+      if (results.length > 0) {
+        reportExecution(results)
+        notifyChangesRan()
+      }
       setRunning(false)
       await reload({ silent: true })
     }

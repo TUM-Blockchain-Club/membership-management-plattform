@@ -149,9 +149,9 @@ test('ids must be UUIDs; decisions must be approve or reject', async () => {
   assert.deepEqual(JSON.parse(JSON.stringify(decider)), { memberId: 145, identifiers: ['me@tum-blockchain.com', 'me@tum.de', 'me-gh'] })
 })
 
-test('executing a run refreshes the overview of its platforms', async () => {
+test('executing a run clears every cached platform check', async () => {
   assert.equal((await execute.POST(post({}), ctx())).status, 200)
-  assert.deepEqual(calls.filter(([name]) => name === 'invalidate'), [['invalidate', 'github']])
+  assert.deepEqual(calls.filter(([name]) => name === 'invalidate'), [['invalidate', undefined]], 'every platform is checked again, not only the run\'s')
 })
 
 test('known errors keep their status; unknown errors hide their details', async () => {
@@ -266,4 +266,15 @@ test('runEvents notifies subscribers only for finished or cancelled runs', () =>
   unsubscribe()
   runEvents.notifyRunsLoaded([{ id: 'r-after', status: 'finished' }])
   assert.deepEqual(seen, [['r-done', 'r-cancel']])
+})
+
+test('running changes tells the platform checks to refresh', () => {
+  const runEvents = load('app/dashboard/tabs/access-overview/runEvents.ts')
+  let refreshed = 0
+  const unsubscribe = runEvents.subscribeChangesRan(() => { refreshed += 1 })
+  runEvents.notifyChangesRan()
+  assert.equal(refreshed, 1)
+  unsubscribe()
+  runEvents.notifyChangesRan()
+  assert.equal(refreshed, 1)
 })

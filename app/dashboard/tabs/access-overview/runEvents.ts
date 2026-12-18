@@ -15,6 +15,20 @@ export function notifyRunsLoaded(runs: readonly Pick<ProvisioningRun, 'id' | 'st
   for (const listener of listeners) listener(closed)
 }
 
+const ranListeners = new Set<() => void>()
+
+/** Changes were just run: every platform's status may differ now. */
+export function notifyChangesRan() {
+  for (const listener of ranListeners) listener()
+}
+
+export function subscribeChangesRan(listener: () => void) {
+  ranListeners.add(listener)
+  return () => {
+    ranListeners.delete(listener)
+  }
+}
+
 export function subscribeClosedRuns(listener: Listener) {
   listeners.add(listener)
   return () => {

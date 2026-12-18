@@ -8,6 +8,7 @@ import {
   type CheckedPlatformId,
 } from '@/lib/accessOverview'
 import { loadAccessData } from '../loadAccessData'
+import { subscribeChangesRan } from '../runEvents'
 
 export type CheckState<T> = {
   data?: T
@@ -101,6 +102,9 @@ export function usePlatformAccess() {
     refresh('connections')
     for (const { id } of CHECKED_PLATFORMS) refresh(id)
   }, [refresh])
+
+  // Running changes in the Changes tab checks every platform again straight away.
+  useEffect(() => subscribeChangesRan(refreshAll), [refreshAll])
 
   return { ...state, refresh, refreshAll }
 }

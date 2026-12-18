@@ -166,8 +166,9 @@ export async function executeAccessRun(id: string) {
   const runId = parseId(id)
   const { client, decider } = await requireManager({ write: true })
   const result = await orchestratorFor(client, { write: true }).executeRun(runId, { executedBy: decider.memberId })
-  // The overview must compare against what the platforms look like now.
-  for (const platformId of result.run?.platform_ids ?? []) invalidateAccessChecks(platformId)
+  // Every platform's status is checked again after a run, and none may come from the
+  // cache: Vercel and Vaultwarden share one organization, for example.
+  invalidateAccessChecks()
   return result
 }
 

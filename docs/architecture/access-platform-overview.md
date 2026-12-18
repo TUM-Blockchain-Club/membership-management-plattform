@@ -41,6 +41,7 @@ for 2 minutes (`ACCESS_CHECK_CACHE_MS`):
 - Only completed comparisons are kept. A failure, a timeout or missing credentials are checked again next time;
   the connections list is kept only when no platform failed.
 - Saving a rule clears that platform's cached result, so the next check uses the new rule.
+- Running changes clears every cached result, and the open page checks every platform again right away.
 - Two requests at the same time share one check.
 - The cache lives in one server instance. Another instance may run its own check; that costs time, not
   correctness, because every result shows when it was checked.
