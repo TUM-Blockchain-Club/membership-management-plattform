@@ -3,16 +3,17 @@
 import { use, useEffect, useMemo, useState } from 'react'
 import { DashboardContext } from '@/app/dashboard/DashboardContext'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { CHECKED_PLATFORMS, type CheckedPlatformId } from '@/lib/accessOverview'
-import { ConnectionsCard } from '../ConnectionsCard'
+import { CHECKED_PLATFORMS, type AccessOverviewResult, type CheckedPlatformId } from '@/lib/accessOverview'
 import { ACTION_CATEGORIES, countPeople } from './accessViews'
 import { MemberAccessTable } from './MemberAccessTable'
-import { PlanChangesPanel } from './PlanChangesPanel'
+import { PlanChangesButton } from './PlanChangesButton'
 import { PlatformDetailCard, type ProfileEditor } from './PlatformDetailCard'
 import { PlatformSummaryCard } from './PlatformSummaryCard'
 import { usePlatformAccess, type PlatformAccess } from './usePlatformAccess'
 
 type View = 'platform' | 'member'
+
+const checkTime = (data: AccessOverviewResult | null | undefined) => (data?.status === 'checked' ? data.checkedAt : undefined)
 
 /** One sentence for screen readers: "checking" while anything runs, then the outcome. */
 function describeOutcome(access: PlatformAccess) {
@@ -90,10 +91,10 @@ export function PlatformAccessSection() {
             state={access.platforms[id]}
             onRefresh={() => access.refresh(id)}
             profiles={profiles}
-            planPanel={<PlanChangesPanel platformId={id} name={name} members={membersById} />}
+            // Keyed by the check time: a refreshed comparison is planned again.
+            planAction={<PlanChangesButton key={checkTime(access.platforms[id].data)} platformId={id} name={name} />}
           />
         ))}
-        <ConnectionsCard state={access.connections} onRefresh={() => access.refresh('connections')} />
       </div>
       <div hidden={view !== 'member'}>
         <MemberAccessTable

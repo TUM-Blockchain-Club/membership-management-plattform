@@ -26,14 +26,6 @@ import {
 import { describeRole, isNonActive } from './statusDisplay'
 import type { CheckState } from './usePlatformAccess'
 
-const CATEGORY_HINTS: Record<IssueCategory, string> = {
-  missing: 'The rules give them access, but they do not have it yet.',
-  remove: 'They have access the rules no longer give them.',
-  wrongRole: 'They have access, with a different role than the rules give.',
-  unmatched: "The rules give them access, but their profile lacks the field this platform is matched on. Add it, then press Refresh.",
-  protectedAccounts: 'Owner and admin accounts. The automation never changes them.',
-}
-
 const EMPTY_MESSAGES: Record<IssueCategory, string> = {
   missing: 'Nobody is missing access.',
   remove: 'Nobody has access they should lose.',
@@ -154,13 +146,12 @@ function Results({ name, data, profiles }: { name: string; data: AccessOverviewS
     )
   }
 
-  // Open the first list that needs action, until someone picks a tab.
-  const category = chosen ?? ISSUE_CATEGORIES.find((key) => counts[key] > 0) ?? 'missing'
+  // Every platform opens on Missing until someone picks another list.
+  const category = chosen ?? 'missing'
   const rows = filterPersonRows(people[category], query)
 
   return (
     <div className="flex flex-col gap-3">
-      {allCorrect && <p className="text-sm text-muted-foreground">Everyone has the access they should have.</p>}
       <Tabs value={category} onValueChange={(value) => setChosen(value as IssueCategory)} className="gap-3">
         <div className="-mx-1 overflow-x-auto px-1 pb-1">
           <TabsList aria-label={`${name} lists`}>
@@ -176,9 +167,8 @@ function Results({ name, data, profiles }: { name: string; data: AccessOverviewS
         </div>
         {/* One panel: the open list. Search applies to whichever list is open. */}
         <TabsContent value={category} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">{CATEGORY_HINTS[category]}</p>
-            {people[category].length > 0 && (
+          {people[category].length > 0 && (
+            <div className="flex sm:justify-end">
               <InputGroup className="h-8 sm:w-64">
                 <InputGroupAddon align="inline-start"><SearchIcon aria-hidden /></InputGroupAddon>
                 <InputGroupInput
@@ -190,8 +180,8 @@ function Results({ name, data, profiles }: { name: string; data: AccessOverviewS
                   className="text-sm"
                 />
               </InputGroup>
-            )}
-          </div>
+            </div>
+          )}
           {people[category].length === 0
             ? (
               <Empty className="border">
@@ -225,7 +215,7 @@ export function PlatformDetailCard({
   state,
   onRefresh,
   profiles,
-  planPanel,
+  planAction,
 }: {
   id: CheckedPlatformId
   name: string
@@ -233,14 +223,14 @@ export function PlatformDetailCard({
   onRefresh: () => void
   profiles?: ProfileEditor
   /** Shown under a completed comparison: planning needs a connected platform. */
-  planPanel?: ReactNode
+  planAction?: ReactNode
 }) {
   const { data, failure, loading } = state
   const checked = data?.status === 'checked' ? data : null
   const notConnected = data?.status === 'not_connected' && !failure
 
   return (
-    <Card id={`platform-${id}`} tabIndex={-1} aria-busy={loading} className="scroll-mt-6 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Card id={`platform-${id}`} tabIndex={-1} aria-busy={loading} className="scroll-mt-6 outline-none">
       <CardHeader>
         <CardTitle><h4>{name}</h4></CardTitle>
         <CardDescription>
@@ -250,7 +240,7 @@ export function PlatformDetailCard({
               ? 'Check failed'
               : checked
                 ? `${countPeople(checked).correct} correct · checked ${formatCheckTime(checked.checkedAt)}`
-                : 'No credentials are stored for this platform.'}
+                : 'Not connected'}
         </CardDescription>
         {!notConnected && (
           <CardAction>
@@ -270,7 +260,7 @@ export function PlatformDetailCard({
               <EmptyHeader>
                 <EmptyMedia variant="icon"><PlugZapIcon /></EmptyMedia>
                 <EmptyTitle>Not connected</EmptyTitle>
-                <EmptyDescription>No credentials for {name} are stored in the vault. Once they are added, check again.</EmptyDescription>
+                <EmptyDescription>No credentials for {name} are stored in the vault.</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button variant="outline" size="sm" disabled={loading} onClick={onRefresh}>
@@ -284,7 +274,7 @@ export function PlatformDetailCard({
           : checked
             ? <Results name={name} data={checked} profiles={profiles} />
             : loading && <Skeleton className="h-24 w-full" />}
-        {checked && planPanel}
+        {checked && planAction && <div className="flex justify-end pt-1">{planAction}</div>}
       </CardContent>
     </Card>
   )

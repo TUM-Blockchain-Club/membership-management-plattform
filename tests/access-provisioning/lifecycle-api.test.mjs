@@ -189,11 +189,11 @@ test('Process now explains what happened', () => {
   assert.equal(shared.describeProcessResult(base), 'Nothing to process yet.')
   assert.equal(
     shared.describeProcessResult({ ...base, run: {}, actionCount: 3, superseded: 1, notExecuted: 'nothing_to_run', waiting: 2 }),
-    'Planned 3 changes in one run. 1 older change was replaced. 2 changes are still settling.',
+    'Planned 3 changes; they wait for approval. 1 older change was replaced. 2 changes are still settling.',
   )
   assert.equal(
     shared.describeProcessResult({ ...base, run: {}, actionCount: 1, execution: { succeeded: 1, failed: 0, skipped: 0 }, events: { processed: 1, requeued: 1 } }),
-    'Planned 1 change in one run. 1 done, 0 failed, 0 skipped. 1 member change stays queued for the next cycle.',
+    'Planned 1 change; it waits for approval. 1 done, 0 failed, 0 skipped. 1 member change stays queued for the next cycle.',
   )
 })
 

@@ -1,10 +1,11 @@
 'use client'
 
+import { CircleCheckIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { PLATFORMS } from '@/lib/accessOverview'
 import {
   ACTION_LABELS,
-  CLASSIFICATION_LABELS,
   REASON_LABELS,
   type PlannedAction,
 } from '@/lib/accessProvisioningRuns'
@@ -39,7 +40,14 @@ export function describeReasons(action: PlannedAction) {
   return action.classification_reasons.map((reason) => REASON_LABELS[reason] ?? reason).join(', ')
 }
 
-export function ClassificationBadge({ action }: { action: PlannedAction }) {
-  const variant = action.classification === 'auto' ? 'secondary' : action.classification === 'approval' ? 'default' : 'outline'
-  return <Badge variant={variant}>{CLASSIFICATION_LABELS[action.classification]}</Badge>
+export function NothingHere({ title, description }: { title: string; description?: string }) {
+  return (
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon"><CircleCheckIcon className="text-success" /></EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        {description && <EmptyDescription>{description}</EmptyDescription>}
+      </EmptyHeader>
+    </Empty>
+  )
 }

@@ -69,7 +69,7 @@ const actionsOf = (w, runId) => plain(w.runs.actions.filter((a) => a.run_id === 
 const summary = (actions) => actions.map((a) => [a.platform_id, a.action, a.identifier, a.classification, a.status])
 
 describe('lifecycle queue', () => {
-  test('a new member: grants are planned and the safe ones run', async () => {
+  test('a new member: grants are planned and wait for approval; nothing runs on its own', async () => {
     const mock = mockPlatform()
     const w = world({ platforms: [mock], rules: [rule('mock', 'default', '*', 'member')] })
     w.edit.insert(member(1))
@@ -77,9 +77,10 @@ describe('lifecycle queue', () => {
     const result = await w.reconciler.processLifecycleQueue()
     assert.equal(result.run.trigger, 'lifecycle')
     assert.equal(result.run.started_by, null, 'a cron run has no starter')
-    assert.deepEqual(summary(actionsOf(w, result.run.id)), [['mock', 'grant', 'm1@tum-blockchain.com', 'auto', 'succeeded']])
-    assert.equal(result.execution.succeeded, 1)
-    assert.deepEqual(plain(mock.state.writes), [{ kind: 'grant', identifier: 'm1@tum-blockchain.com', role: 'member' }])
+    assert.deepEqual(summary(actionsOf(w, result.run.id)), [['mock', 'grant', 'm1@tum-blockchain.com', 'approval', 'pending_approval']])
+    assert.equal(result.execution, null)
+    assert.equal(result.notExecuted, 'needs_approval')
+    assert.deepEqual(plain(mock.state.writes), [])
     const [event] = w.events.events
     assert.equal(event.run_id, result.run.id)
     assert.ok(event.processed_at)
@@ -102,7 +103,7 @@ describe('lifecycle queue', () => {
       ['github', 'revoke', 'm1-gh', 'approval', 'pending_approval'],
     ])
     assert.ok(actions.every((a) => a.classification_reasons.includes('revoke') && a.member_id === 1))
-    assert.equal(result.notExecuted, 'nothing_to_run')
+    assert.equal(result.notExecuted, 'needs_approval')
     assert.equal(mock.state.writes.length + github.state.writes.length, 0)
   })
 
@@ -182,11 +183,11 @@ describe('lifecycle queue', () => {
     w.settle()
     const result = await w.reconciler.processLifecycleQueue()
     assert.deepEqual(summary(actionsOf(w, result.run.id)), [
-      ['mock', 'grant', 'renamed1@tum-blockchain.com', 'auto', 'succeeded'],
+      ['mock', 'grant', 'renamed1@tum-blockchain.com', 'approval', 'pending_approval'],
       ['mock', 'revoke', 'm1@tum-blockchain.com', 'approval', 'pending_approval'],
     ])
     assert.ok(actionsOf(w, result.run.id).every((a) => a.member_id === 1))
-    assert.deepEqual(plain(mock.state.writes), [{ kind: 'grant', identifier: 'renamed1@tum-blockchain.com', role: 'member' }], 'the removal waits for approval')
+    assert.deepEqual(plain(mock.state.writes), [], 'both wait for approval')
     const [event] = w.events.events
     assert.deepEqual([event.snapshot_tbc_email, event.snapshot_university_email, event.snapshot_github], [null, null, null])
   })
@@ -271,9 +272,9 @@ describe('lifecycle queue', () => {
     const again = await w.reconciler.processLifecycleQueue()
     assert.equal(again.run, null)
     const direct = await w.reconciler.reconcileMembers([1], { trigger: 'manual', startedBy: MANAGER })
-    assert.equal(direct.run, null, 'the waiting GitHub approval is already queued')
+    assert.equal(direct.run, null, 'the waiting approvals are already queued')
     assert.equal(w.runs.actions.length, actionsBefore)
-    assert.equal(mock.state.writes.length, 1)
+    assert.equal(mock.state.writes.length, 0)
   })
 
   test('a change waits until it has settled', async () => {
@@ -348,7 +349,7 @@ describe('lifecycle queue', () => {
     flaky.state.failReads = false
     w.advance(LIFECYCLE_SETTLE_MS)
     const second = await w.reconciler.processLifecycleQueue()
-    assert.deepEqual(summary(actionsOf(w, second.run.id)), [['flaky', 'grant', 'm1@tum-blockchain.com', 'auto', 'succeeded']])
+    assert.deepEqual(summary(actionsOf(w, second.run.id)), [['flaky', 'grant', 'm1@tum-blockchain.com', 'approval', 'pending_approval']])
     assert.equal(second.superseded, 0, 'the first run planned the same change, so nothing is stale')
     assert.equal(w.events.events[0].run_id, second.run.id)
   })

@@ -1,144 +1,65 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ListChecksIcon, PlayIcon } from 'lucide-react'
+import { ArrowRightIcon, ListChecksIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import {
-  sendRunRequest,
-  type ExecuteResponse,
-  type PlanResponse,
-} from '@/lib/accessProvisioningRuns'
-import {
-  ChangePerson,
-  ClassificationBadge,
-  describeChange,
-  describeReasons,
-  type MemberNames,
-} from '../changes/changeDisplay'
-import { notifyRunsLoaded, subscribeClosedRuns } from '../runEvents'
+import { sendRunRequest, type PlanResponse } from '@/lib/accessProvisioningRuns'
+import { subscribeClosedRuns } from '../runEvents'
 import { showTab } from '../showTab'
-
-function PlanOutcome({ plan, name }: { plan: PlanResponse; name: string }) {
-  const [platform] = plan.platforms
-  if (platform?.status === 'not_connected') return <p className="text-sm text-muted-foreground">{name} is not connected, so nothing was planned.</p>
-  if (platform?.status === 'failed') {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>{platform.reason === 'timeout' ? `${name} took too long to answer.` : `${name} could not be read.`} Nothing was planned.</AlertDescription>
-      </Alert>
-    )
-  }
-  const queued = platform?.alreadyQueued ?? 0
-  return (
-    <p className="text-sm text-muted-foreground">
-      Nothing new to change on {name}.
-      {queued > 0 && ` ${queued} ${queued === 1 ? 'change is' : 'changes are'} already waiting in the Changes tab.`}
-    </p>
-  )
-}
 
 /**
  * Plans changes for one platform: the server reads the platform again and records
- * what it needs. Nothing changes on the platform until someone runs the plan.
+ * what it needs. Nothing changes on the platform until a manager approves the
+ * changes and runs them in the Changes tab. Once something is planned, the button
+ * leads there instead.
  */
-export function PlanChangesPanel({ platformId, name, members }: { platformId: string; name: string; members: MemberNames }) {
-  const [plan, setPlan] = useState<PlanResponse | null>(null)
-  const [busy, setBusy] = useState<'plan' | 'run' | null>(null)
+export function PlanChangesButton({ platformId, name }: { platformId: string; name: string }) {
+  // Changes waiting in the Changes tab for this platform after the last plan.
+  const [waiting, setWaiting] = useState<{ runId: string | null; count: number } | null>(null)
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => subscribeClosedRuns((closedRunIds) => {
-    setPlan((prev) => (prev?.run && closedRunIds.has(prev.run.id) ? null : prev))
+    setWaiting((prev) => (prev?.runId && closedRunIds.has(prev.runId) ? null : prev))
   }), [])
 
   const planChanges = async () => {
-    setBusy('plan')
+    setBusy(true)
     try {
-      setPlan(await sendRunRequest<PlanResponse>('/api/access-provisioning/runs', { method: 'POST', body: { platformIds: [platformId] } }))
+      const plan = await sendRunRequest<PlanResponse>('/api/access-provisioning/runs', { method: 'POST', body: { platformIds: [platformId] } })
+      const [platform] = plan.platforms
+      if (platform?.status === 'not_connected') {
+        toast.error(`${name} is not connected.`)
+      } else if (platform?.status === 'failed') {
+        toast.error(`${name} could not be planned.`, {
+          description: platform.reason === 'timeout' ? 'The platform took too long to answer.' : 'The platform could not be read.',
+        })
+      } else {
+        const count = plan.actions.length + (platform?.alreadyQueued ?? 0)
+        if (count === 0) toast.success(`Nothing to change on ${name}.`)
+        else setWaiting({ runId: plan.run?.id ?? null, count })
+      }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not plan changes.')
+      toast.error(`Could not plan changes on ${name}.`, { description: error instanceof Error ? error.message : undefined })
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
 
-  const run = plan?.run ?? null
-  const runSafeChanges = async () => {
-    if (!run) return
-    setBusy('run')
-    try {
-      const result = await sendRunRequest<ExecuteResponse>(`/api/access-provisioning/runs/${run.id}/execute`, { method: 'POST' })
-      if (result.run) notifyRunsLoaded([result.run])
-      toast.success(`${name}: ${result.succeeded} done, ${result.failed} failed, ${result.skipped} skipped.`)
-      setPlan(null)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not run the changes.')
-    } finally {
-      setBusy(null)
-    }
+  if (waiting) {
+    return (
+      <Button size="lg" className="px-4" onClick={() => showTab('changes')}>
+        Go to changes ({waiting.count})
+        <ArrowRightIcon data-icon="inline-end" aria-hidden />
+      </Button>
+    )
   }
-
   return (
-    <section aria-label={`Plan changes on ${name}`} className="flex flex-col gap-3 border-t pt-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          Reads {name} again and records the changes it needs. Nothing changes on {name} yet.
-        </p>
-        <Button variant="outline" size="sm" disabled={busy !== null} onClick={planChanges} className="self-start sm:self-auto">
-          {busy === 'plan' ? <Spinner data-icon="inline-start" /> : <ListChecksIcon aria-hidden />}
-          Plan changes
-          <span className="sr-only"> on {name}</span>
-        </Button>
-      </div>
-
-      {plan && !run && <PlanOutcome plan={plan} name={name} />}
-
-      {run && (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm">
-            Planned {plan?.actions.length} {plan?.actions.length === 1 ? 'change' : 'changes'}: {run.auto_count} safe, {run.approval_count} need approval, {run.manual_count} manual.
-          </p>
-          <Table className="min-w-[36rem]" containerClassName="max-h-[24rem] rounded-md border">
-            <TableHeader className="sticky top-0 z-10 bg-card">
-              <TableRow>
-                <TableHead scope="col">Person</TableHead>
-                <TableHead scope="col">Change</TableHead>
-                <TableHead scope="col">Type</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {plan?.actions.map((action) => (
-                <TableRow key={action.id}>
-                  <TableCell className="whitespace-normal"><ChangePerson action={action} members={members} /></TableCell>
-                  <TableCell className="whitespace-normal text-muted-foreground">{describeChange(action)}</TableCell>
-                  <TableCell className="whitespace-normal">
-                    <div className="flex flex-col items-start gap-1">
-                      <ClassificationBadge action={action} />
-                      {action.classification !== 'auto' && <span className="text-xs text-muted-foreground">{describeReasons(action)}</span>}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button
-              size="sm"
-              disabled={busy !== null}
-              onClick={runSafeChanges}
-            >
-              {busy === 'run' ? <Spinner data-icon="inline-start" /> : <PlayIcon aria-hidden />}
-              Run safe changes
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => showTab('changes')}>Open Changes</Button>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Runs the safe changes and any already approved, one at a time. Changes that need approval wait in the Changes tab.
-          </p>
-        </div>
-      )}
-    </section>
+    <Button size="lg" className="px-4" disabled={busy} onClick={planChanges}>
+      {busy ? <Spinner data-icon="inline-start" /> : <ListChecksIcon data-icon="inline-start" aria-hidden />}
+      Plan changes
+      <span className="sr-only"> on {name}</span>
+    </Button>
   )
 }

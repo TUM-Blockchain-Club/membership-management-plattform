@@ -130,9 +130,17 @@ export async function listAccessRuns() {
   }
 }
 
-export async function listAccessActions(statusParam: string | null, errorCodeParam: string | null = null) {
+export async function listAccessActions(
+  statusParam: string | null,
+  errorCodeParam: string | null = null,
+  runIdParam: string | null = null,
+) {
   const { client, decider } = await requireManager({ write: false })
-  const statuses = statusParam ? statusParam.split(',').map((status) => status.trim()) : DEFAULT_ACTION_STATUSES
+  // One run's change log: every change in it, whatever its status.
+  const runId = runIdParam === null ? null : parseId(runIdParam)
+  const statuses = statusParam
+    ? statusParam.split(',').map((status) => status.trim())
+    : runId ? [...ACTION_STATUSES] : DEFAULT_ACTION_STATUSES
   if (statuses.length === 0 || !statuses.every((status) => (ACTION_STATUSES as readonly string[]).includes(status))) {
     throw new ProvisioningRunError('Unknown status.', 400, 'invalid_status')
   }
@@ -142,6 +150,7 @@ export async function listAccessActions(statusParam: string | null, errorCodePar
   const orchestrator = orchestratorFor(client, { write: false })
   const actions = await orchestrator.listActions(statuses as ActionStatus[], {
     ...(errorCodeParam ? { errorCode: errorCodeParam, newestFirst: true, limit: 50 } : {}),
+    ...(runId ? { runId, limit: 1000 } : {}),
   })
   return {
     actions: actions.map((action: ActionRow) => ({

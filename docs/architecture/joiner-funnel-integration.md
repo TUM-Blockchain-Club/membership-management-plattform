@@ -9,8 +9,7 @@ For the `new_joiner_funnel` branch, written against its state at `bdf850c` (`lib
 - `create_joiner_entry` inserts the `members_main` row with `Status` Active, `Role` Core Member, the department, `TBC Email`, `University Email` and `GitHub`. The insert fires the `access_provisioning_member_events_queue` trigger, which queues an `insert` event for the member.
 - `update_joiner_entry` changes tracked columns: correcting the club address, clearing it after a Google collision, or correcting the department. Each change either merges into the pending event or, if that event was already processed, queues a new one. A new event supersedes the member's older actions that have not run.
 - The processor plans every platform for that member only:
-  - Google groups and Tally are safe changes.
-  - GitHub and Notion need approval, because the GitHub handle and university email come from the joiner and are member-editable identifiers.
+  - Every change waits for approval and runs only when a manager runs it. GitHub and Notion changes are flagged, because the GitHub handle and university email come from the joiner and are member-editable identifiers.
   - WhatsApp, Pitch and the other manual platforms become open tasks in the Changes tab.
 - If the trigger cannot queue, the insert still succeeds; the trigger only raises a warning.
 
@@ -34,11 +33,11 @@ import { reconcileMembers } from '@/lib/server/accessProvisioningLifecycle'
 // After step 2, once google_account_created_at is set. requireJoinerManager() has already
 // checked canManageAccessProvisioning, which is the same Platform Access permission.
 const result = await reconcileMembers([memberId], { trigger: 'joiner', startedBy: manager.memberId })
-// result.run: the planned run (trigger 'joiner'), result.execution: what ran,
-// result.notExecuted: 'nothing_to_run' | an error code
+// result.run: the planned run (trigger 'joiner'); its changes wait for approval.
+// result.execution is always null; result.notExecuted: 'needs_approval' | 'nothing_to_run'.
 ```
 
-It claims the member's pending insert event, so the queue does not plan the joiner a second time, and runs the safe changes straight away. Running straight away is the problem: the Google account may not have propagated yet (see below). `reconcileMembers` checks no permission itself, so never expose it as its own route.
+It claims the member's pending insert event, so the queue does not plan the joiner a second time. Nothing runs until a manager approves the changes and runs them, which also gives the Google account time to propagate (see below). `reconcileMembers` checks no permission itself, so never expose it as its own route.
 
 ## Google account propagation
 
