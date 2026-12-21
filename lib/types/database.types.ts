@@ -31,8 +31,9 @@ export interface Member {
   Role: MemberRole | string | null;
   Status: MemberStatus | string | null;
   Department: string | null;
-  'Project/Task': string | null;
-  'Area of Expertise': string | null;
+  // Legacy columns kept in the table but no longer shown or edited.
+  'Project/Task'?: string | null;
+  'Area of Expertise'?: string | null;
   Picture: MemberPicture;
   Uni: string | null;
   'Semester Joined': string | null;

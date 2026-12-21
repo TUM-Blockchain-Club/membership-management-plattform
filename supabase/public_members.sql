@@ -2,7 +2,9 @@
 --
 -- This view intentionally runs with its owner's rights (security_invoker = false)
 -- so it can read past RLS on public.members_main while exposing only public
--- columns for visible members. It is the sole public window onto members_main;
+-- columns for visible members. The security barrier enforces the view's row filter
+-- before evaluating caller predicates that could leak excluded rows.
+-- It is the sole public window onto members_main;
 -- direct anon privileges on public.members_main are revoked below.
 -- Note: Supabase's database linter will flag `security_definer_view` on this
 -- view; that warning is expected and documented in supabase/README.md.
@@ -10,7 +12,7 @@
 begin;
 
 create or replace view public.public_members
-with (security_invoker = false)
+with (security_invoker = false, security_barrier = true)
 as
 with classified as (
   select
@@ -21,8 +23,7 @@ with classified as (
     --   - ("Active", *)                -> 'core'     (live rows are Core Member)
     --   - ("Alumni", *)                -> 'alumni'   (live rows are Ex-Core Member and 1 Core Member)
     --   - ("Advisor", *)               -> 'advisor'  (live rows are Core Member)
-    --   - ("Honorary", *)              -> 'honorary' (live rows are Ex-Core Member)
-    --   - Everything else ("Passive", "Left", "Kicked out", trainees, unknown, null)
+    --   - Everything else ("Honorary", "Passive", "Left", "Kicked out", trainees, unknown, null)
     --     -> null (excluded from the view).
     -- Status is checked as an explicit allowlist rather than matching Role alone
     -- because Passive, Left, and Kicked out rows also carry 'Ex-Core Member' or
@@ -35,7 +36,6 @@ with classified as (
       when btrim(coalesce(m."Status", '')) = 'Active' then 'core'
       when btrim(coalesce(m."Status", '')) = 'Alumni' then 'alumni'
       when btrim(coalesce(m."Status", '')) = 'Advisor' then 'advisor'
-      when btrim(coalesce(m."Status", '')) = 'Honorary' then 'honorary'
       else null
     end as "group",
     -- Board titles ('President', 'Vice President') are stored in "Department";
@@ -84,7 +84,7 @@ from classified
 where "group" is not null;
 
 comment on view public.public_members is
-  'Public read-only projection of visible members from public.members_main for the club website. Runs with view-owner rights (security_invoker = false) intentionally so anon can read only these public columns without any access to members_main.';
+  'Public read-only projection of board, core, alumni, and advisor profiles. Honorary profiles are internal. Uses a security barrier and view-owner rights so anon can read the public projection without access to members_main.';
 
 revoke all on public.public_members from public, anon, authenticated;
 grant select on public.public_members to anon, authenticated, service_role;

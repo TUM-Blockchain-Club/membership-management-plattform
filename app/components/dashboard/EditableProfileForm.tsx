@@ -1,5 +1,4 @@
 import {
-  BookOpenIcon,
   BuildingIcon,
   GlobeIcon,
   LockIcon,
@@ -8,7 +7,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import UniversityAutocomplete from '@/app/components/UniversityAutocomplete'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -39,9 +38,10 @@ type Section = {
   fields: FieldDef[]
 }
 
-// Departments a member may pick for themselves while their department is still
-// empty. Keep in sync with the whitelist in supabase/members_board_access.sql.
-const SELF_SELECTABLE_DEPARTMENTS = [
+// Keep in sync with the department whitelist in supabase/members_board_access.sql.
+const DEPARTMENTS = [
+  'President',
+  'Vice President',
   'Industry',
   'Web3 Talents',
   'Legal & Finance',
@@ -52,10 +52,6 @@ const SELF_SELECTABLE_DEPARTMENTS = [
   'Research',
 ]
 
-// Since the statute change the President and Vice President no longer belong
-// to a department. Only board members and admins assign these.
-const BOARD_ASSIGNED_DEPARTMENTS = ['President', 'Vice President']
-
 const FIELD_SECTIONS: Section[] = [
   {
     title: 'Personal',
@@ -65,6 +61,8 @@ const FIELD_SECTIONS: Section[] = [
       { key: 'Degree',          label: 'Degree',         type: 'select', placeholder: 'Select degree',
         options: ['Bachelor', 'Master', 'PhD', 'Associate', 'Diploma', 'Other'] },
       { key: 'Uni',             label: 'University',     type: 'uni',    placeholder: 'Enter your university' },
+      { key: 'Size Merch',      label: 'Merch Size',     type: 'select', placeholder: 'Select size',
+        options: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
     ],
   },
   {
@@ -72,7 +70,7 @@ const FIELD_SECTIONS: Section[] = [
     icon: <BuildingIcon />,
     fields: [
       { key: 'Department',      label: 'Department',     type: 'select', placeholder: 'Select department',
-        options: [...BOARD_ASSIGNED_DEPARTMENTS, ...SELF_SELECTABLE_DEPARTMENTS] },
+        options: DEPARTMENTS },
       { key: 'Role',            label: 'Role',           type: 'select', placeholder: 'Select role',
         options: ['Core Member', 'Board Member', 'Ex-Core Member', 'Guest'] },
       { key: 'Status',          label: 'Status',         type: 'select', placeholder: 'Select status',
@@ -100,16 +98,6 @@ const FIELD_SECTIONS: Section[] = [
       { key: 'Discord',         label: 'Discord',        type: 'text',   placeholder: 'username#1234' },
       { key: 'Instagram',       label: 'Instagram',      type: 'text',   placeholder: '@username' },
       { key: 'Twitter',         label: 'Twitter / X',    type: 'text',   placeholder: '@username' },
-    ],
-  },
-  {
-    title: 'Additional',
-    icon: <BookOpenIcon />,
-    fields: [
-      { key: 'Project/Task',       label: 'Current Project / Task', type: 'text', placeholder: 'What are you working on?', wide: true },
-      { key: 'Area of Expertise',  label: 'Area of Expertise',      type: 'text', placeholder: 'Your expertise areas',      wide: true },
-      { key: 'Size Merch',         label: 'Merch Size',             type: 'select', placeholder: 'Select size',
-        options: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
     ],
   },
 ]
@@ -160,15 +148,18 @@ export function EditableProfileForm({
                 <span className="text-muted-foreground [&_svg]:size-4">{section.icon}</span>
                 <CardTitle className="text-sm font-semibold">{section.title}</CardTitle>
               </div>
+              {section.title === 'Contact' && (
+                <CardDescription className="hidden max-w-xs text-right text-xs sm:block">
+                  Stored for internal member communication only.
+                </CardDescription>
+              )}
             </CardHeader>
             <CardContent>
               <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {section.fields.map((field) => {
                   const isLocked = !canEditField(field.key, isOwnProfile)
                   const value    = String(rec[field.key] ?? '')
-                  const isInitialDepartmentChoice =
-                    field.key === 'Department' && isOwnProfile && !isLocked && value.trim() === ''
-                  const options = isInitialDepartmentChoice ? SELF_SELECTABLE_DEPARTMENTS : field.options
+                  const showAdminHint = isLocked && field.key !== 'TBC Email'
 
                   return (
                     <Field
@@ -203,7 +194,7 @@ export function EditableProfileForm({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
-                              {options?.map((opt) => (
+                              {field.options?.map((opt) => (
                                 <SelectItem key={opt} value={opt}>{opt}</SelectItem>
                               ))}
                             </SelectGroup>
@@ -219,9 +210,9 @@ export function EditableProfileForm({
                         />
                       )}
 
-                      {isInitialDepartmentChoice && (
+                      {showAdminHint && (
                         <FieldDescription className="text-[11px]">
-                          Choose carefully. After saving, only board members can change this field.
+                          Managed by administrators.
                         </FieldDescription>
                       )}
                     </Field>

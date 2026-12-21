@@ -169,17 +169,13 @@ export function useDashboardController(routeTab: DashboardTab = 'home', options:
   }, [effectiveHasSpecialAccess, effectiveIsBoardMember, member])
 
   const canEditField = useCallback((fieldKey: string, isOwnProfile: boolean) => {
-    const currentValue = (viewedMember as Record<string, unknown> | null)?.[fieldKey]
-
     return canEditProfileField({
       fieldKey,
       isOwnProfile,
-      currentValue,
       hasSpecialAccess: effectiveHasSpecialAccess,
-      isBoardMember: effectiveIsBoardMember,
       targetHasSpecialAccess: viewedMemberHasSpecialAccess,
     })
-  }, [effectiveHasSpecialAccess, effectiveIsBoardMember, viewedMember, viewedMemberHasSpecialAccess])
+  }, [effectiveHasSpecialAccess, viewedMemberHasSpecialAccess])
 
   const triggerBlockchainEffect = useCallback(async () => {
     const { default: confetti } = await import('canvas-confetti')

@@ -14,40 +14,27 @@ export const canEditDashboardMember = ({
   isBoardMember: boolean
 }) => Boolean(actor && target && (hasSpecialAccess || isBoardMember || actor.id === target.id))
 
+// Organisation fields are admin-managed: board members and the member themself
+// cannot change them. supabase/members_board_access.sql enforces the same rule.
 export const ADMIN_FIELDS = ['Role', 'Status', 'Department', 'Semester Joined'] as const
 
 export const canEditProfileField = ({
   fieldKey,
   isOwnProfile,
-  currentValue,
   hasSpecialAccess,
-  isBoardMember,
   targetHasSpecialAccess,
 }: {
   fieldKey: string
   isOwnProfile: boolean
-  currentValue: unknown
   hasSpecialAccess: boolean
-  isBoardMember: boolean
   targetHasSpecialAccess: boolean
 }) => {
   if (fieldKey === 'TBC Email') {
     return hasSpecialAccess && !isOwnProfile && !targetHasSpecialAccess
   }
 
-  if (hasSpecialAccess && !isOwnProfile) return true
-
   if (ADMIN_FIELDS.includes(fieldKey as (typeof ADMIN_FIELDS)[number])) {
-    if (
-      fieldKey === 'Department' &&
-      isOwnProfile &&
-      (currentValue === null || currentValue === undefined || String(currentValue).trim() === '')
-    ) {
-      return true
-    }
-
-    if (hasSpecialAccess) return true
-    return isBoardMember && !isOwnProfile
+    return hasSpecialAccess
   }
 
   return true
@@ -71,8 +58,6 @@ export const EDITABLE_MEMBER_FIELDS = [
   'Discord',
   'Instagram',
   'Twitter',
-  'Project/Task',
-  'Area of Expertise',
   'Size Merch',
 ] as const
 
@@ -94,8 +79,6 @@ export const makeEmptyMember = (): EditableMember => ({
   Discord: null,
   Instagram: null,
   Twitter: null,
-  'Project/Task': null,
-  'Area of Expertise': null,
   'Size Merch': null,
   Picture: null,
 })

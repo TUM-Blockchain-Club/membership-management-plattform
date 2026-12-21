@@ -35,10 +35,11 @@ import { NftPreview } from '@/components/nft-preview'
 import { Progress } from '@/components/ui/progress'
 import { getCoffeeChatNextStep, getAdditionalCoffeeChatRound, type CoffeeChatHomeData } from '@/lib/coffee-chats'
 
+// Only details members can fill in themselves; department is admin-managed.
 const PROFILE_CHECKLIST = [
-  { key: 'Department', label: 'Department' },
   { key: 'Picture', label: 'Profile photo' },
-  { key: 'Area of Expertise', label: 'Area of expertise' },
+  { key: 'Uni', label: 'University' },
+  { key: 'University Email', label: 'University email' },
   { key: 'Linkedin', label: 'LinkedIn' },
 ] as const
 
@@ -138,11 +139,9 @@ export function MemberHomePage({
   const pendingMatch = coffeeChatData?.match?.pair.status !== 'met' ? coffeeChatData?.match : null
   const nextRound = coffeeChatData ? getAdditionalCoffeeChatRound(coffeeChatData) : null
   const pictureUrl = dashboard.getPictureUrl(member?.Picture)
-  const profileReminder = !hasValue(member?.Department)
-    ? { message: "You haven't selected a department yet. Choose your department in your profile.", action: 'Choose department' }
-    : !pictureUrl
-      ? { message: "You haven't added a profile photo yet. Upload a photo so other members can recognise you.", action: 'Add profile photo' }
-      : null
+  const profileReminder = !pictureUrl
+    ? { message: "You haven't added a profile photo yet. Upload a photo so other members can recognise you.", action: 'Add profile photo' }
+    : null
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6">

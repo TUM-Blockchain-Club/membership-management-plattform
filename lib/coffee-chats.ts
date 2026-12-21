@@ -409,8 +409,6 @@ export const demoDashboardMember = {
   Role: 'Board Member',
   Status: 'Active',
   Department: demoMember.Department,
-  'Project/Task': 'Coffee Chats',
-  'Area of Expertise': 'Community building',
   Picture: null,
   Uni: 'TUM',
   'Semester Joined': 'WS 2025',
