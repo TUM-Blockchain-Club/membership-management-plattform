@@ -8,6 +8,24 @@ export const YEARBOOK_MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 /** Matches the `yearbook-photos` Supabase Storage bucket limit (5 MB). */
 export const YEARBOOK_STORAGE_MAX_BYTES = 5 * 1024 * 1024
 export const YEARBOOK_PHOTO_BUCKET = 'yearbook-photos'
+const YEARBOOK_PHOTO_PATH_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/\d+\/(?:portrait|entry)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/i
+
+export function isYearbookPhotoPath(path: string): boolean {
+  return YEARBOOK_PHOTO_PATH_PATTERN.test(path)
+}
+
+/** Companion web-sized JPEG preview stored beside the full-resolution original. */
+export function yearbookPreviewPath(originalPath: string): string {
+  return originalPath.replace(/\.jpg$/i, '-preview.jpg')
+}
+
+/** Stable, browser-cacheable URL served through the guarded yearbook photo route. */
+export function yearbookPhotoApiUrl(path: string, variant: 'preview' | 'full' = 'preview'): string {
+  const params = new URLSearchParams({ path })
+  if (variant === 'full') params.set('variant', 'full')
+  return `/api/yearbook/photo?${params.toString()}`
+}
 /** Members with these statuses are no longer part of the club and cannot be written about. */
 export const YEARBOOK_EXCLUDED_STATUSES = ['Left', 'Kicked out'] as const
 

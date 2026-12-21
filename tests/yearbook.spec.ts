@@ -13,6 +13,7 @@ import {
   isEditionWritable,
   isUuid,
   isWritableSubjectStatus,
+  isYearbookPhotoPath,
   parseEditionInput,
   parseEntryBody,
   parseMemberId,
@@ -24,6 +25,8 @@ import {
   yearbookExportFileName,
   yearbookMemberFolder,
   yearbookMessagePhotoFileName,
+  yearbookPhotoApiUrl,
+  yearbookPreviewPath,
 } from '@/lib/yearbook'
 import { createZipStream } from '@/lib/server/zipStream'
 
@@ -242,4 +245,23 @@ test('groups all messages by recipient for the admin tab and filters by search',
   expect(groupYearbookMessagesBySubject(messages, 'cleo').map((group) => group.messages.map((entry) => entry.id))).toEqual([['m3']])
   expect(groupYearbookMessagesBySubject(messages, '  HELLO ')).toHaveLength(1)
   expect(groupYearbookMessagesBySubject(messages, 'nobody')).toEqual([])
+})
+
+test('validates yearbook photo paths and builds preview paths and stable API URLs', () => {
+  const validPath = '46739174-bcc1-4e7d-aeb9-e626f95c1716/66/entry-77cdb042-2420-4b91-9d1f-8d5769773938.jpg'
+  expect(isYearbookPhotoPath(validPath)).toBe(true)
+  expect(isYearbookPhotoPath('46739174-bcc1-4e7d-aeb9-e626f95c1716/66/portrait-77cdb042-2420-4b91-9d1f-8d5769773938.jpg')).toBe(true)
+  expect(isYearbookPhotoPath('../secret.jpg')).toBe(false)
+  expect(isYearbookPhotoPath('46739174-bcc1-4e7d-aeb9-e626f95c1716/66/entry-77cdb042-2420-4b91-9d1f-8d5769773938-preview.jpg')).toBe(false)
+  expect(isYearbookPhotoPath('')).toBe(false)
+
+  expect(yearbookPreviewPath(validPath)).toBe(
+    '46739174-bcc1-4e7d-aeb9-e626f95c1716/66/entry-77cdb042-2420-4b91-9d1f-8d5769773938-preview.jpg',
+  )
+  expect(yearbookPhotoApiUrl(validPath)).toBe(
+    `/api/yearbook/photo?path=${encodeURIComponent(validPath)}`,
+  )
+  expect(yearbookPhotoApiUrl(validPath, 'full')).toBe(
+    `/api/yearbook/photo?path=${encodeURIComponent(validPath)}&variant=full`,
+  )
 })
