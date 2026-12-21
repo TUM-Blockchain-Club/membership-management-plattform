@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { RECRUITING_REQUIRED_REVIEWS, RECRUITING_RECOMMENDATIONS } from '@/lib/recruiting/constants'
 import { RECRUITING_UNRESPONSIVE_HINT } from '@/lib/recruiting/indicators'
 import { RECOMMENDATION_LABELS } from '@/lib/recruiting/rubric'
-import { MemberChip, MemberStack, StatusBadge, TONE_STYLES, WarningBadges } from '../shell/badges'
+import { MemberChip, MemberStack, StatusBadge, TestApplicationBadge, TONE_STYLES, WarningBadges } from '../shell/badges'
 import { formatColumn, getColumn } from '../views/columns'
 import type { RecruitingRow, RecruitingViewContext } from '../views/rowModel'
 
@@ -62,8 +62,9 @@ export function renderCell(columnId: string, row: RecruitingRow, context: Recrui
   switch (columnId) {
     case 'name':
       return (
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate font-medium text-foreground">{item.full_name}</span>
+          {item.is_test && <TestApplicationBadge />}
           {item.pending_message_state && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -79,7 +80,7 @@ export function renderCell(columnId: string, row: RecruitingRow, context: Recrui
     case 'status':
       return <StatusBadge status={indicators.status} />
     case 'warnings':
-      return row.warnings.length ? <WarningBadges warnings={row.warnings} limit={1} className="flex-nowrap" /> : muted
+      return row.warnings.length ? <WarningBadges warnings={row.warnings} compact /> : muted
     case 'knockout':
       return row.knockout ? <AlertTriangleIcon className="size-4 text-red-400" aria-label="Knockout warning" /> : muted
     case 'reviews': {

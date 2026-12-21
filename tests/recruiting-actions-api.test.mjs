@@ -29,8 +29,8 @@ const application = (id, overrides = {}) => ({
   owner_member_id: 3, co_interviewer_member_ids: [10], updated_at: UPDATED, ...overrides,
 })
 
-function setup({ memberId = 1, automation = true, transition, dispatch, messageState = 'queued', marks = [] } = {}) {
-  const state = { memberId, rpcCalls: [], dispatched: [], marks: new Set(marks) }
+function setup({ memberId = 1, automation = true, transition, dispatch, messageState = 'queued', marks = [], messages = [] } = {}) {
+  const state = { memberId, rpcCalls: [], dispatched: [], marks: new Set(marks), messages: structuredClone(messages) }
   const tables = {
     admin_assignments: () => [...SCOPES].map((member_id) => ({ member_id, scope: 'recruiting' })),
     members_main: () => Object.values(MEMBERS),
@@ -42,18 +42,28 @@ function setup({ memberId = 1, automation = true, transition, dispatch, messageS
       { key: 'interview_invite', subject: 'Interview', body_md: '{{booking_link}}' },
     ],
     recruiting_potential_marks: () => [...state.marks].map((key) => { const [application_id, member_id] = key.split('|'); return { application_id, member_id: Number(member_id) } }),
+    recruiting_messages: () => state.messages,
   }
   const db = {
     from(table) {
       const filters = []
+      let updatePatch = null
       const rows = () => (tables[table]?.() ?? []).filter((row) => filters.every(([op, key, value]) => op === 'eq' ? row[key] === value : value.includes(row[key])))
+      const execute = () => {
+        const matched = rows()
+        if (updatePatch) {
+          for (const row of matched) Object.assign(row, updatePatch)
+        }
+        return { data: matched, error: null }
+      }
       const query = {
         select() { return query },
+        update(patch) { updatePatch = patch; return query },
         eq(key, value) { filters.push(['eq', key, value]); return query },
         in(key, values) { filters.push(['in', key, values]); return query },
         order() { return query },
         maybeSingle() { return Promise.resolve({ data: rows()[0] ?? null, error: null }) },
-        then(onFulfilled, onRejected) { return Promise.resolve({ data: rows(), error: null }).then(onFulfilled, onRejected) },
+        then(onFulfilled, onRejected) { return Promise.resolve(execute()).then(onFulfilled, onRejected) },
       }
       return query
     },
@@ -117,6 +127,7 @@ function setup({ memberId = 1, automation = true, transition, dispatch, messageS
   const call = async (promise) => { const response = await promise; return { status: response.status, body: await response.json() } }
   return {
     state,
+    load,
     as(id) { state.memberId = id },
     transitions: () => state.rpcCalls.filter((entry) => entry.name === 'recruiting_transition'),
     act: (body, id = APP_ID) => call(actionsRoute.POST(post(body), params(id))),
@@ -358,6 +369,112 @@ test('model: action bar buttons and disabled reasons', () => {
   assert.deepEqual(summary(model.getActionButtons({ stage: 'invited', outcome: 'accepted' }, board, { hasBookingLink: true })),
     ['accept:secondary:Already decided. Reopen it first.', 'reject:secondary:Already decided. Reopen it first.', 'reopen:primary:on'])
   assert.deepEqual(model.getActionButtons({ stage: 'applied', outcome: null }, { access: false, edit_templates: false, manage_cycles: false }, { hasBookingLink: true }), [])
-  assert.equal(model.topRatedDepartment({ Marketing: 3, Research: 5, Industry: 5 }), 'Industry')
+  assert.equal(model.topRatedDepartment({ Marketing: 3, Research: 5, Industry: 5 }), null, 'ties return null')
+  assert.deepEqual(model.topRatedDepartments({ Marketing: 3, Research: 5, Industry: 5 }), ['Industry', 'Research'])
+  assert.equal(model.topRatedDepartment({ Marketing: 3, Industry: 5 }), 'Industry')
+  assert.equal(model.topRatedDepartment({ 'External Affairs': 5, Marketing: 2 }), 'External Relations')
   assert.equal(model.topRatedDepartment({}), null)
+})
+
+test('actions: accept override_reason, mark_interviewed interviewed_at, and obsolete message cancellation', async () => {
+  const api = setup({
+    messages: [
+      { id: 'm1', application_id: APP_ID, direction: 'out', state: 'queued', template_key: 'interview_invite', last_error: null },
+      { id: 'm2', application_id: APP_ID, direction: 'out', state: 'queued', template_key: 'acceptance', last_error: null },
+      { id: 'm3', application_id: APP_ID, direction: 'out', state: 'sent', template_key: 'interview_invite', last_error: null },
+    ],
+  })
+  assert.equal((await api.act(act('accept', { override_reason: 'x'.repeat(501) }))).status, 400)
+  assert.equal((await api.act(act('accept', { override_reason: 123 }))).status, 400)
+  assert.equal((await api.act(act('mark_interviewed', { interviewed_at: '2027-01-12T10:00' }))).status, 400)
+
+  const accepted = await api.act(act('accept', { final_department: 'External Affairs', override_reason: '  Strong referral  ' }))
+  assert.equal(accepted.status, 200)
+  assert.deepEqual(api.transitions()[0].args.p_payload, { final_department: 'External Relations', override_reason: 'Strong referral' })
+  // Obsolete queued interview_invite was cancelled, while acceptance & already-sent invite stayed untouched.
+  assert.equal(api.state.messages[0].state, 'failed')
+  assert.equal(api.state.messages[0].last_error, 'superseded_by_transition')
+  assert.equal(api.state.messages[1].state, 'queued')
+  assert.equal(api.state.messages[2].state, 'sent')
+
+  const interviewed = await api.act(act('mark_interviewed', { interviewed_at: '2027-01-12T11:00:00+01:00' }))
+  assert.equal(interviewed.status, 200)
+  assert.deepEqual(api.transitions()[1].args.p_payload, { interviewed_at: '2027-01-12T10:00:00.000Z' })
+
+  const interviewedDefault = await api.act(act('mark_interviewed', {}))
+  assert.equal(interviewedDefault.status, 200)
+  assert.deepEqual(api.transitions()[2].args.p_payload, {})
+})
+
+test('mail delivery status, template eligibility, and follow-up visibility in history', async () => {
+  const api = setup()
+  const ctx = await api.context()
+  assert.equal(ctx.status, 200)
+  assert.deepEqual(ctx.body.mail_delivery, { mode: 'disabled', configured: false, preview_recipient: null })
+
+  const mailConfig = api.load('lib/server/recruiting/mail/config.ts')
+  assert.deepEqual(mailConfig.getMailDeliveryStatus({}), { mode: 'disabled', configured: false, preview_recipient: null })
+  assert.deepEqual(
+    mailConfig.getMailDeliveryStatus({
+      VERCEL_ENV: 'preview',
+      VERCEL_GIT_COMMIT_REF: 'feat/recruiting',
+      RECRUITING_PREVIEW_RECIPIENT: 'Test@Example.Invalid',
+      RECRUITING_PREVIEW_GMAIL_JSON: JSON.stringify({ client_id: 'c', client_secret: 's', refresh_token: 'r' }),
+    }),
+    { mode: 'preview', configured: true, preview_recipient: 'test@example.invalid' },
+  )
+  assert.deepEqual(
+    mailConfig.getMailDeliveryStatus({
+      VERCEL_ENV: 'production',
+      RECRUITING_GMAIL_OAUTH_JSON: JSON.stringify({ client_id: 'c', client_secret: 's', refresh_token: 'r' }),
+    }),
+    { mode: 'live', configured: true, preview_recipient: null },
+  )
+
+  const history = api.load('lib/server/recruiting/mail/history.ts')
+  const makeHistoryDb = (messageState) => ({
+    from(table) {
+      const q = {
+        select() { return q },
+        eq() { return q },
+        order() { return q },
+        maybeSingle() {
+          if (table === 'recruiting_applications') {
+            return Promise.resolve({
+              data: {
+                id: APP_ID, cycle_id: 'wise-2026-27', email: 'a@example.invalid', stage: 'invited', outcome: null,
+                submitted_at: '2026-12-01T10:00:00Z', interview_at: null, last_outbound_at: null, last_inbound_at: null,
+                unresponsive_at: null, gmail_thread_id: null, follow_up_count: 0, next_follow_up_at: '2026-12-10T10:00:00Z',
+              },
+              error: null,
+            })
+          }
+          return Promise.resolve({ data: { automation_enabled: true }, error: null })
+        },
+        then(onFulfilled, onRejected) {
+          if (table === 'recruiting_messages') {
+            return Promise.resolve({
+              data: [{
+                id: 'm-1', cycle_id: 'wise-2026-27', application_id: APP_ID, direction: 'out', template_key: 'interview_invite',
+                variables: {}, subject: 'Invite', triggered_by_member_id: 1, state: messageState, attempts: 0,
+                next_attempt_at: '2026-12-01T10:00:00Z', claimed_at: null, last_error: null, gmail_message_id: null,
+                gmail_thread_id: null, sent_at: messageState === 'sent' ? '2026-12-01T10:05:00Z' : null,
+                received_at: null, created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
+              }],
+              error: null,
+            }).then(onFulfilled, onRejected)
+          }
+          return Promise.resolve({ count: 0, error: null }).then(onFulfilled, onRejected)
+        },
+      }
+      return q
+    },
+  })
+
+  const queuedHistory = await history.listApplicationMessages(makeHistoryDb('queued'), APP_ID)
+  assert.equal(queuedHistory.application.next_follow_up_at, null, 'unsent invite hides pending follow-up due date')
+  assert.deepEqual(queuedHistory.mail_delivery, { mode: 'disabled', configured: false, preview_recipient: null })
+
+  const sentHistory = await history.listApplicationMessages(makeHistoryDb('sent'), APP_ID)
+  assert.equal(sentHistory.application.next_follow_up_at, '2026-12-10T10:00:00Z', 'sent invite exposes follow-up due date')
 })

@@ -13,6 +13,142 @@ export const RECRUITING_DEPARTMENTS = [
 ] as const
 export type RecruitingDepartment = (typeof RECRUITING_DEPARTMENTS)[number]
 
+/** Legacy department names mapped to their canonical `RecruitingDepartment`. */
+export const DEPARTMENT_ALIASES: Record<string, RecruitingDepartment> = {
+  'External Affairs': 'External Relations',
+}
+
+/** Trims a department name and maps known legacy aliases to the canonical spelling. */
+export function normalizeDepartmentName(raw: string | null | undefined): string | null {
+  if (raw === null || raw === undefined) return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (Object.prototype.hasOwnProperty.call(DEPARTMENT_ALIASES, trimmed)) {
+    return DEPARTMENT_ALIASES[trimmed]
+  }
+  return trimmed
+}
+
+/**
+ * Copies a department ratings map, migrating any legacy alias key (e.g. `External Affairs`) to
+ * its canonical key (`External Relations`) while preserving all other keys. If both canonical and
+ * alias keys are present, keeps a non-zero canonical rating, or uses `Math.max` when canonical is
+ * 0 and the alias is > 0.
+ */
+export function normalizeDepartmentRatings(
+  ratings: Record<string, number> | null | undefined,
+): Record<string, number> {
+  if (!ratings) return {}
+  const out: Record<string, number> = {}
+  for (const [key, value] of Object.entries(ratings)) {
+    if (!Object.prototype.hasOwnProperty.call(DEPARTMENT_ALIASES, key)) {
+      out[key] = value
+    }
+  }
+  for (const [key, value] of Object.entries(ratings)) {
+    if (!Object.prototype.hasOwnProperty.call(DEPARTMENT_ALIASES, key)) continue
+    const canonical = DEPARTMENT_ALIASES[key]
+    if (!(canonical in out)) {
+      out[canonical] = value
+    } else if (out[canonical] === 0 && value > 0) {
+      out[canonical] = Math.max(out[canonical], value)
+    }
+  }
+  return out
+}
+
+/**
+ * Returns all canonical departments tied for the highest rating (> 0), in `RECRUITING_DEPARTMENTS`
+ * order, or `[]` when no department has a positive rating.
+ */
+export function topDepartments(
+  ratings: Record<string, number> | null | undefined,
+): RecruitingDepartment[] {
+  const normalized = normalizeDepartmentRatings(ratings)
+  let best = 0
+  for (const department of RECRUITING_DEPARTMENTS) {
+    const score = normalized[department]
+    if (typeof score === 'number' && Number.isFinite(score) && score > best) {
+      best = score
+    }
+  }
+  if (best <= 0) return []
+  return RECRUITING_DEPARTMENTS.filter((department) => normalized[department] === best)
+}
+
+function parseHttpHostname(url: string): string | null {
+  const trimmed = url.trim()
+  if (!trimmed) return null
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed)
+  if (hasScheme && !/^https?:\/\//i.test(trimmed)) return null
+  const candidate = hasScheme ? trimmed : `https://${trimmed}`
+  try {
+    const parsed = new URL(candidate)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    const host = parsed.hostname.toLowerCase()
+    if (!host || !host.includes('.')) return null
+    return host
+  } catch {
+    return null
+  }
+}
+
+export function formatExternalLinkLabel(
+  url: string,
+  expectedHost: 'linkedin.com' | 'github.com',
+  defaultLabel: string,
+): { label: string; host: string | null; isExpectedHost: boolean } {
+  const rawHost = parseHttpHostname(url)
+  const displayHost = rawHost ? rawHost.replace(/^www\./, '') : null
+  const isExpectedHost =
+    rawHost !== null && (rawHost === expectedHost || rawHost.endsWith(`.${expectedHost}`))
+  return {
+    label: isExpectedHost ? defaultLabel : (displayHost ?? defaultLabel),
+    host: displayHost,
+    isExpectedHost,
+  }
+}
+
+export function isExpectedUrlHost(
+  url: string,
+  expectedHost: 'linkedin.com' | 'github.com',
+): boolean {
+  return formatExternalLinkLabel(url, expectedHost, expectedHost).isExpectedHost
+}
+
+const BERLIN_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' })
+
+function berlinDayEpochMs(date: Date): number {
+  const parts = BERLIN_DATE_FORMATTER.format(date).split('-')
+  return Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000
+
+/** Formats a recruiting deadline relative to `now` using Europe/Berlin calendar days. */
+export function formatRecruitingDeadline(
+  dueAt: string,
+  now: Date = new Date(),
+): { relative: string; isPast: boolean; days: number } {
+  const dueMs = Date.parse(dueAt)
+  const diffMs = dueMs - now.getTime()
+  const isPast = diffMs < 0
+  const days = Math.round((berlinDayEpochMs(new Date(dueMs)) - berlinDayEpochMs(now)) / MS_PER_DAY)
+
+  let relative: string
+  if (isPast) {
+    if (days === 0) relative = 'earlier today'
+    else if (days === -1) relative = '1 day ago'
+    else relative = `${Math.abs(days)} days ago`
+  } else {
+    if (days === 0) relative = 'today'
+    else if (days === 1) relative = 'tomorrow'
+    else relative = `in ${days} days`
+  }
+
+  return { relative, isPast, days }
+}
+
 /** Cycle ids are slugs such as `wise-2026-27` or `sose-2027`. */
 export const RECRUITING_CYCLE_ID_PATTERN = /^(wise|sose)-[0-9]{4}(-[0-9]{2})?$/
 

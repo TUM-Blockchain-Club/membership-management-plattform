@@ -1,6 +1,11 @@
 // Filter builder model: a root AND/OR group of rules and nested groups, with type-aware operators
 // (plan 8.3), plus the quick-filter chips. Pure so it can be unit tested and stored in views/URLs.
-import { RECRUITING_REQUIRED_REVIEWS, RECRUITING_WAITING_RED_DAYS } from '@/lib/recruiting/constants'
+import {
+  normalizeDepartmentName,
+  RECRUITING_REQUIRED_REVIEWS,
+  RECRUITING_WAITING_RED_DAYS,
+  type RecruitingDepartment,
+} from '@/lib/recruiting/constants'
 import { getColumn, type ColumnKind, type ColumnValue } from './columns'
 import type { RecruitingRow, RecruitingViewContext } from './rowModel'
 
@@ -55,14 +60,52 @@ const lower = (value: unknown) => String(value ?? '').toLowerCase()
 
 const dayOf = (iso: string) => iso.slice(0, 10)
 
+function normalizeColumnId(columnId: string): string {
+  if (!columnId.startsWith('dept:')) return columnId
+  const normalized = normalizeDepartmentName(columnId.slice(5))
+  return normalized ? `dept:${normalized}` : columnId
+}
+
+function normalizeDepartmentTarget(target: unknown): string {
+  const raw = String(target ?? '')
+  return normalizeDepartmentName(raw) ?? raw
+}
+
 /** Evaluates one rule. Rules with a missing value (still being edited) match everything. */
 export function matchesRule(row: RecruitingRow, rule: FilterRule, context: RecruitingViewContext): boolean {
-  const column = getColumn(rule.column)
+  const columnId = normalizeColumnId(rule.column)
+  const column = getColumn(columnId)
   if (!column) return true
   const value = column.value(row, context)
   const target = rule.value
   const needsValue = !VALUELESS_OPERATORS.has(rule.operator)
   if (needsValue && (target === undefined || target === null || target === '' || (Array.isArray(target) && target.length === 0))) return true
+
+  if (columnId === 'top_department') {
+    switch (rule.operator) {
+      case 'is_empty': return row.topDepartments.length === 0
+      case 'is_not_empty': return row.topDepartments.length > 0
+      case 'is': return row.topDepartments.includes(normalizeDepartmentTarget(target) as RecruitingDepartment)
+      case 'is_not': return !row.topDepartments.includes(normalizeDepartmentTarget(target) as RecruitingDepartment)
+      case 'is_any_of': {
+        const options = (Array.isArray(target) ? target : [target]).map(normalizeDepartmentTarget)
+        return row.topDepartments.some((dept) => options.includes(dept))
+      }
+      default: break
+    }
+  }
+
+  if (columnId === 'final_department') {
+    switch (rule.operator) {
+      case 'is': return String(value ?? '') === normalizeDepartmentTarget(target)
+      case 'is_not': return String(value ?? '') !== normalizeDepartmentTarget(target)
+      case 'is_any_of': {
+        const options = (Array.isArray(target) ? target : [target]).map(normalizeDepartmentTarget)
+        return value !== null && options.includes(String(value))
+      }
+      default: break
+    }
+  }
 
   switch (rule.operator) {
     case 'is_empty': return isEmptyValue(value)
@@ -134,23 +177,25 @@ export const QUICK_CHIPS: QuickChip[] = [
 
 export const QUICK_CHIP_BY_ID: Record<string, QuickChip> = Object.fromEntries(QUICK_CHIPS.map((chip) => [chip.id, chip]))
 
-/** Free-text search over name, email, reference, subject and university. */
+/** Free-text search over name, email, reference, subject, university and top departments. */
 export function matchesSearch(row: RecruitingRow, search: string): boolean {
   const query = search.trim().toLowerCase()
   if (!query) return true
   const { item } = row
-  return [item.full_name, item.email, item.reference, item.subject, item.university, item.university_other]
+  return [item.full_name, item.email, item.reference, item.subject, item.university, item.university_other, row.topDepartment]
     .some((value) => value?.toLowerCase().includes(query))
 }
 
 export function filterRows(
   rows: RecruitingRow[],
-  options: { filter: FilterGroup; chips: string[]; search: string },
+  options: { filter: FilterGroup; chips: string[]; search: string; includeTests?: boolean },
   context: RecruitingViewContext,
 ): RecruitingRow[] {
   const chips = options.chips.map((id) => QUICK_CHIP_BY_ID[id]).filter(Boolean)
+  const includeTests = options.includeTests === true
   return rows.filter(
     (row) =>
+      (includeTests || row.item.is_test !== true) &&
       matchesSearch(row, options.search) &&
       chips.every((chip) => chip.test(row, context)) &&
       matchesGroup(row, options.filter, context),
@@ -167,12 +212,17 @@ export function sanitizeFilter(input: unknown, depth = 0): FilterGroup {
     if (!child || typeof child !== 'object') continue
     if (child.kind === 'group' && depth < 2) group.children.push(sanitizeFilter(child, depth + 1))
     if (child.kind === 'rule') {
-      const column = getColumn(child.column)
+      const columnId = typeof child.column === 'string' ? normalizeColumnId(child.column) : ''
+      const column = getColumn(columnId)
       if (!column || !OPERATORS_BY_KIND[column.kind].includes(child.operator)) continue
-      const value = child.value
+      let value = child.value
+      if (columnId === 'top_department' || columnId === 'final_department') {
+        if (typeof value === 'string') value = normalizeDepartmentName(value) ?? value
+        else if (Array.isArray(value)) value = value.map((entry) => (typeof entry === 'string' ? (normalizeDepartmentName(entry) ?? entry) : entry))
+      }
       const okValue = value === undefined || value === null || typeof value === 'string' || typeof value === 'number' ||
         (Array.isArray(value) && value.every((entry) => typeof entry === 'string'))
-      group.children.push({ kind: 'rule', column: child.column, operator: child.operator, ...(okValue && value !== undefined ? { value } : {}) })
+      group.children.push({ kind: 'rule', column: columnId, operator: child.operator, ...(okValue && value !== undefined ? { value } : {}) })
     }
   }
   return group

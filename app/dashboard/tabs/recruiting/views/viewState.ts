@@ -4,6 +4,7 @@
 // URL: `?view=<built-in key or saved view id>` selects a view; `&vs=<base64url JSON>` carries the
 // changes on top of it, so any filtered state can be shared as a link. `?app=<id>` (side panel)
 // and `?cycle=` are independent of the view.
+import { normalizeDepartmentName } from '@/lib/recruiting/constants'
 import type { RecruitingSavedViewConfig, RecruitingSavedViewRow } from '@/lib/recruiting/types'
 import { ALL_COLUMN_IDS, COLUMN_BY_ID, DEFAULT_VISIBLE_COLUMNS } from './columns'
 import { emptyFilter, QUICK_CHIP_BY_ID, sanitizeFilter, type FilterGroup } from './filters'
@@ -94,24 +95,32 @@ export const DEFAULT_VIEW_ID = 'all'
 const MIN_WIDTH = 60
 const MAX_WIDTH = 800
 
+function normalizeColumnId(id: string): string {
+  if (!id.startsWith('dept:')) return id
+  const normalized = normalizeDepartmentName(id.slice(5))
+  return normalized ? `dept:${normalized}` : id
+}
+
 export function sanitizeViewState(input: unknown, fallback: ViewState = DEFAULT_VIEW_STATE): ViewState {
   if (!input || typeof input !== 'object') return fallback
   const raw = input as Partial<Record<keyof ViewState, unknown>>
   const columns = Array.isArray(raw.columns)
-    ? [...new Set(raw.columns.filter((id): id is string => typeof id === 'string' && id in COLUMN_BY_ID))]
+    ? [...new Set(raw.columns.filter((id): id is string => typeof id === 'string').map(normalizeColumnId).filter((id) => id in COLUMN_BY_ID))]
     : [...fallback.columns]
   if (!columns.includes('name')) columns.unshift('name')
   const widths: Record<string, number> = {}
   if (raw.widths && typeof raw.widths === 'object') {
-    for (const [id, width] of Object.entries(raw.widths as Record<string, unknown>)) {
+    for (const [rawId, width] of Object.entries(raw.widths as Record<string, unknown>)) {
+      const id = normalizeColumnId(rawId)
       if (id in COLUMN_BY_ID && typeof width === 'number' && Number.isFinite(width)) widths[id] = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)))
     }
   }
   const sorts = Array.isArray(raw.sorts)
     ? raw.sorts
-        .filter((sort): sort is SortRule => !!sort && typeof sort === 'object' && typeof (sort as SortRule).id === 'string' && (sort as SortRule).id in COLUMN_BY_ID)
+        .filter((sort): sort is SortRule => !!sort && typeof sort === 'object' && typeof (sort as SortRule).id === 'string')
+        .map((sort) => ({ id: normalizeColumnId(sort.id), desc: Boolean(sort.desc) }))
+        .filter((sort) => sort.id in COLUMN_BY_ID)
         .slice(0, 5)
-        .map((sort) => ({ id: sort.id, desc: Boolean(sort.desc) }))
     : fallback.sorts
   const chips = Array.isArray(raw.chips) ? raw.chips.filter((id): id is string => typeof id === 'string' && id in QUICK_CHIP_BY_ID) : fallback.chips
   const groupBy = typeof raw.groupBy === 'string' && COLUMN_BY_ID[raw.groupBy]?.groupable ? raw.groupBy : raw.groupBy === null ? null : fallback.groupBy

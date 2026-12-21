@@ -30,6 +30,8 @@ export function EmailPreview({ subject, bodyMd, variables }: { subject: string; 
     if (doc?.documentElement) setHeight(Math.max(240, Math.min(doc.documentElement.scrollHeight + 2, 2000)))
   }
 
+  const senderName = variables.sender_name?.trim()
+
   return (
     <div className="flex flex-col gap-3">
       <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm">
@@ -67,7 +69,9 @@ export function EmailPreview({ subject, bodyMd, variables }: { subject: string; 
         </TabsContent>
       </Tabs>
       <p className="text-xs text-muted-foreground">
-        Sample values: {variables.full_name}, sent by {variables.sender_name}. Real emails use the applicant&apos;s and the sender&apos;s details.
+        {senderName
+          ? `Sample values: ${variables.full_name}, sent by ${senderName}. Real emails use the applicant's and the sender's details.`
+          : `Sample values: ${variables.full_name}. Real emails use the applicant's details.`}
       </p>
     </div>
   )

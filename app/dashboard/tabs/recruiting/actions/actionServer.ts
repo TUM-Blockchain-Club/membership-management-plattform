@@ -4,12 +4,14 @@ import 'server-only'
 // sends the queued email right away (`dispatchMessage`), renders previews for the approval
 // pop-up and loads the action bar context. Used by the /actions, /actions/preview and /bulk
 // routes. Service role only; callers check the `access` capability first.
+import type { RecruitingTemplateKey } from '@/lib/recruiting/constants'
 import { RECRUITING_ADMIN_SCOPE } from '@/lib/recruiting/permissions'
 import { RECRUITING_ACTION_DEFINITIONS, type RecruitingAction } from '@/lib/recruiting/pipeline'
 import { findMissingVariables, renderEmail } from '@/lib/recruiting/templates'
-import type { RecruitingActionResponse, RecruitingMemberSummary } from '@/lib/recruiting/types'
+import type { RecruitingActionResponse, RecruitingMailDeliveryStatus, RecruitingMemberSummary } from '@/lib/recruiting/types'
 import type { RecruitingAccess } from '@/lib/server/recruiting/access'
 import { RecruitingDbError, RecruitingSetupError, togglePotential, transitionApplication, type RecruitingDbClient } from '@/lib/server/recruiting/db'
+import { getMailDeliveryStatus } from '@/lib/server/recruiting/mail/config'
 import { dispatchMessage } from '@/lib/server/recruiting/mail/dispatch'
 import { getMessageState } from '@/lib/server/recruiting/mail/store'
 import { ACTION_ERROR_MESSAGES, buildTransitionEmailVariables, type RecruitingActionPayload } from './actionModel'
@@ -127,6 +129,7 @@ export async function loadActionContext(access: RecruitingAccess, applicationId:
     ok: true,
     viewer: { member_id: access.member.id, capabilities: access.capabilities, booking_url: access.bookingUrl },
     cycle: { id: cycle.id, name: cycle.name, automation_enabled: cycle.automation_enabled },
+    mail_delivery: getMailDeliveryStatus(),
     interviewers,
     members: { ...Object.fromEntries(interviewers.map((member) => [member.id, member])), ...extra },
   }
@@ -156,6 +159,34 @@ export async function dispatchQueuedMessage(messageId: string): Promise<Recruiti
   }
   if (state === 'sent') return { id: messageId, state: 'sent' }
   return { id: messageId, state: state === 'failed' ? 'failed' : 'queued', ...(result.error ? { error: result.error } : {}) }
+}
+
+const OBSOLETE_TEMPLATES_BY_ACTION: Partial<Record<RecruitingAction, RecruitingTemplateKey[]>> = {
+  schedule: ['interview_invite', 'interview_invite_follow_up'],
+  mark_interviewed: ['interview_invite', 'interview_invite_follow_up'],
+  accept: ['application_received', 'interview_invite', 'interview_invite_follow_up', 'rejection', 'withdrawal_confirmed'],
+  reject: ['application_received', 'interview_invite', 'interview_invite_follow_up', 'acceptance', 'acceptance_follow_up', 'withdrawal_confirmed'],
+  withdraw: ['application_received', 'interview_invite', 'interview_invite_follow_up', 'acceptance', 'acceptance_follow_up', 'rejection'],
+}
+
+async function cancelObsoleteQueuedMessages(db: RecruitingDbClient, applicationId: string, action: RecruitingAction): Promise<void> {
+  const obsoleteKeys = OBSOLETE_TEMPLATES_BY_ACTION[action]
+  if (!obsoleteKeys?.length) return
+  try {
+    const query = db.from('recruiting_messages')
+    if (typeof query.update !== 'function') return
+    const { error } = await query
+      .update({ state: 'failed', last_error: 'superseded_by_transition', updated_at: new Date().toISOString() })
+      .eq('application_id', applicationId)
+      .eq('direction', 'out')
+      .eq('state', 'queued')
+      .in('template_key', obsoleteKeys)
+    if (error) {
+      console.warn('[recruiting] could not cancel obsolete queued messages', { applicationId, action, error: error.message })
+    }
+  } catch (error) {
+    console.warn('[recruiting] could not cancel obsolete queued messages', { applicationId, action, error: error instanceof Error ? error.message : error })
+  }
 }
 
 /** Runs one action as the signed-in member and sends its email. Never throws for business errors. */
@@ -190,6 +221,7 @@ export async function runAction(
     }
     return actionFailure(result.error, result.field)
   }
+  await cancelObsoleteQueuedMessages(access.db, applicationId, action)
   const message = result.message_id ? await dispatchQueuedMessage(result.message_id) : null
   return { ok: true, response: { ok: true, application: result.application, message } }
 }
@@ -205,13 +237,14 @@ export async function buildActionPreview(
   access: RecruitingAccess,
   applicationId: string,
   action: RecruitingAction,
-): Promise<{ automationEnabled: boolean; email: RecruitingEmailPreview | null } | null> {
+): Promise<{ automationEnabled: boolean; mail_delivery: RecruitingMailDeliveryStatus; email: RecruitingEmailPreview | null } | null> {
   const application = await loadApplication(access.db, applicationId)
   if (!application) return null
   const cycle = await loadCycle(access.db, application.cycle_id)
   if (!cycle) return null
+  const mail_delivery = getMailDeliveryStatus()
   const templateKey = RECRUITING_ACTION_DEFINITIONS[action].template
-  if (!templateKey || !cycle.automation_enabled) return { automationEnabled: cycle.automation_enabled, email: null }
+  if (!templateKey || !cycle.automation_enabled) return { automationEnabled: cycle.automation_enabled, mail_delivery, email: null }
 
   const [templateResult, actorResult] = await Promise.all([
     access.db.from('recruiting_email_templates').select('key, subject, body_md').eq('key', templateKey).maybeSingle(),
@@ -238,6 +271,7 @@ export async function buildActionPreview(
   ])
   return {
     automationEnabled: true,
+    mail_delivery,
     email: {
       to: application.email,
       to_name: application.full_name,

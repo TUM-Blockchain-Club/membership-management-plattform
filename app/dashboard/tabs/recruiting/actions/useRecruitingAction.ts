@@ -2,7 +2,7 @@
 
 // Client helpers for pipeline actions: the fetch wrapper with conflict handling, toasts that
 // explain what happened to the email, and the action-bar context (viewer, automation, interviewers).
-import useSWR from 'swr'
+import useSWR, { mutate } from 'swr'
 import { toast } from 'sonner'
 import type { RecruitingAction } from '@/lib/recruiting/pipeline'
 import type { RecruitingActionResponse } from '@/lib/recruiting/types'
@@ -41,7 +41,13 @@ export async function runRecruitingAction(
   expectedUpdatedAt: string,
 ): Promise<RecruitingActionResult> {
   const result = await postJson<RecruitingActionResponse>(actionsUrl(applicationId), { action, payload: payload ?? {}, expected_updated_at: expectedUpdatedAt })
-  return result.ok ? { ok: true, response: result.body } : result
+  if (result.ok) {
+    const encodedId = encodeURIComponent(applicationId)
+    void mutate(`/api/recruiting/applications/${encodedId}/messages`)
+    void mutate(`/api/recruiting/reviews/${encodedId}`)
+    return { ok: true, response: result.body }
+  }
+  return result
 }
 
 export async function fetchActionPreview(applicationId: string, action: RecruitingAction) {
@@ -76,13 +82,17 @@ export function reportActionResult(action: RecruitingAction, name: string, resul
   const done = actionSuccessText(action, name)
   if (!message || message.state === 'sent') toast.success(done)
   else if (message.state === 'queued') {
-    toast.message(done.replace(/ sent to /, ' queued for '), {
-      description: message.error === 'not_configured'
-        ? 'Sending is not set up on this server yet; the email waits in the queue.'
-        : 'Sending failed for now and will retry automatically.',
-    })
+    const description = message.error === 'not_configured'
+      ? 'Email delivery is disabled in this environment; the email waits in the queue.'
+      : message.error === 'preview_recipient_mismatch'
+        ? 'Preview delivery is restricted to the configured test recipient; this email was not sent.'
+        : 'Sending failed for now and will retry automatically.'
+    toast.message(done.replace(/ sent to /, ' queued for '), { description })
   } else {
-    toast.error(`${done.replace(/\.$/, '')}, but the email could not be sent.`, { description: 'Check the Email tab; you can retry from there.' })
+    const description = message.error === 'preview_recipient_mismatch'
+      ? 'Preview delivery is restricted to the configured test recipient.'
+      : 'Check the Email tab; you can retry from there.'
+    toast.error(`${done.replace(/\.$/, '')}, but the email could not be sent.`, { description })
   }
   onChanged()
   return true

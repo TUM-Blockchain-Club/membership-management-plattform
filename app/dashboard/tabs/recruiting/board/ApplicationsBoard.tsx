@@ -18,7 +18,7 @@ import { RECRUITING_REQUIRED_REVIEWS } from '@/lib/recruiting/constants'
 import { RECRUITING_STATUSES, RECRUITING_STATUS_LABELS, type RecruitingStatus } from '@/lib/recruiting/indicators'
 import { getActionForBoardMove, RECRUITING_ACTION_DEFINITIONS, type RecruitingAction } from '@/lib/recruiting/pipeline'
 import type { RecruitingOutcome, RecruitingStage } from '@/lib/recruiting/constants'
-import { MemberAvatar, STATUS_DOT, TONE_STYLES, WarningBadges } from '../shell/badges'
+import { MemberAvatar, STATUS_DOT, TestApplicationBadge, TONE_STYLES, WarningBadges } from '../shell/badges'
 import { PotentialCell, type CellHandlers } from '../table/cells'
 import type { RecruitingRow, RecruitingViewContext } from '../views/rowModel'
 
@@ -57,10 +57,13 @@ function CardBody({ row, context, handlers, overlay }: Omit<CardProps, 'active' 
   return (
     <>
       <div className="flex items-start justify-between gap-2">
-        <span className="min-w-0 truncate font-medium text-foreground">{item.full_name}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate font-medium text-foreground">{item.full_name}</span>
+          {item.is_test && <TestApplicationBadge />}
+        </span>
         {owner && <MemberAvatar member={owner} />}
       </div>
-      {row.warnings.length > 0 && <WarningBadges warnings={row.warnings} limit={2} />}
+      {row.warnings.length > 0 && <WarningBadges warnings={row.warnings} compact />}
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className={cn('tabular-nums', item.review_count < RECRUITING_REQUIRED_REVIEWS && item.outcome === null && 'text-amber-300')}>
           {item.review_count}/{RECRUITING_REQUIRED_REVIEWS} reviews
@@ -160,7 +163,7 @@ export function ApplicationsBoard({ rows, context, activeId, onOpen, onBoardActi
         onDragCancel: () => 'Move cancelled.',
       } }}
     >
-      <div className="-mx-1 overflow-x-auto px-1 pb-2" data-testid="applications-board">
+      <div className="-mx-1 min-w-0 overflow-x-auto px-1 pb-2" data-testid="applications-board">
         <div className="flex items-start gap-3">
           {RECRUITING_STATUSES.map((status) => {
             const list = byStatus.get(status) ?? []

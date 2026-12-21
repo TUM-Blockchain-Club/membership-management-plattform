@@ -59,6 +59,7 @@ const RPC_MESSAGES: Record<string, string> = {
   forbidden: 'You do not have permission to do this in recruiting.',
   not_found: 'This application does not exist.',
   invalid_payload: 'The review is incomplete.',
+  reviews_closed: 'Reviews are closed once an application is decided or withdrawn.',
 }
 
 /**
@@ -83,19 +84,37 @@ export async function PUT(request: Request, props: Props) {
   if (!parsed.ok) return recruitingErrorResponse(400, 'invalid_payload', parsed.message, parsed.field)
 
   try {
+    const { data: appRow, error: appError } = await access.db
+      .from('recruiting_applications')
+      .select('id, outcome')
+      .eq('id', applicationId)
+      .maybeSingle()
+    if (appError) {
+      const failure = screeningFailure(appError, 'check application status')
+      return recruitingErrorResponse(failure.status, failure.error, failure.message)
+    }
+    if (!appRow) return notFound()
+    if ((appRow as { outcome?: string | null }).outcome !== null && (appRow as { outcome?: string | null }).outcome !== undefined) {
+      return recruitingErrorResponse(409, 'reviews_closed', RPC_MESSAGES.reviews_closed)
+    }
     const result = await submitReview(
       parsed.state === 'submitted'
         ? { actorMemberId: access.member.id, applicationId, state: 'submitted', scores: parsed.scores, recommendation: parsed.recommendation, comment: parsed.comment }
         : { actorMemberId: access.member.id, applicationId, state: 'skipped' },
     )
     if (!result.ok) {
-      return recruitingErrorResponse(statusForRecruitingError(result.error), result.error, RPC_MESSAGES[result.error] ?? 'The review could not be saved.', result.field)
+      const errorCode = result.error as string
+      const status = errorCode === 'reviews_closed' ? 409 : statusForRecruitingError(errorCode)
+      return recruitingErrorResponse(status, result.error, RPC_MESSAGES[errorCode] ?? 'The review could not be saved.', result.field)
     }
     const reviews = await loadApplicationReviews(access.db, applicationId, access.member.id)
     if (!reviews) return notFound()
     const response: RecruitingSaveReviewResponse = { ...reviews, review: result.review }
     return Response.json(response, { headers: NO_STORE })
   } catch (error) {
+    if (error instanceof Error && error.message.includes('reviews_closed')) {
+      return recruitingErrorResponse(409, 'reviews_closed', RPC_MESSAGES.reviews_closed)
+    }
     const failure = screeningFailure(error, 'save review')
     return recruitingErrorResponse(failure.status, failure.error, failure.message)
   }

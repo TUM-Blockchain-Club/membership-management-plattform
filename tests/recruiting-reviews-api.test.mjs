@@ -275,7 +275,7 @@ test('the queue lists unreviewed active applications, fewest reviews first, then
   assert.equal(status, 200)
   assert.equal(body.cycle.id, CYCLE)
   assert.deepEqual(body.items.map((item) => item.id), [C, B, A, F])
-  assert.deepEqual(body.counts, { total_active: 5, needing_reviews: 4, reviewed_by_me: 1, skipped_by_me: 0, in_queue: 4 })
+  assert.deepEqual(body.counts, { total_active: 5, needing_reviews: 4, missing_reviews: 6, reviewed_by_me: 1, skipped_by_me: 0, in_queue: 4 })
   const a = body.items.find((item) => item.id === A)
   assert.equal(a.review_count, 1)
   assert.equal(a.my_review_state, null)
@@ -314,4 +314,13 @@ test('a missing recruiting schema answers 503 setup_required', async () => {
   const response = await f.get(A)
   assert.equal(response.status, 503)
   assert.equal(response.body.error, 'setup_required')
+})
+
+test('reviews are closed (409 reviews_closed) once an application is decided or withdrawn', async () => {
+  const f = setup()
+  const response = await f.put(E, { state: 'submitted', scores: scores(3), recommendation: 'yes' })
+  assert.equal(response.status, 409)
+  assert.equal(response.body.error, 'reviews_closed')
+  assert.match(response.body.message, /Reviews are closed/)
+  assert.deepEqual(f.calls, [])
 })

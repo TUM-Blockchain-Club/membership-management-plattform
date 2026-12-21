@@ -8,22 +8,29 @@ import { mailStatus } from '../processing'
 import { useState } from 'react'
 import useSWR from 'swr'
 import { toast } from 'sonner'
-import { ArrowDownLeft, ArrowUpRight, ExternalLink, RotateCw } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ExternalLink, Info, RotateCw } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getRecruitingIndicators, RECRUITING_UNRESPONSIVE_HINT } from '@/lib/recruiting/indicators'
 import { RECRUITING_TEMPLATE_DEFINITIONS } from '@/lib/recruiting/templateDefinitions'
 import type { RecruitingTemplateKey } from '@/lib/recruiting/constants'
+import type { RecruitingMailDeliveryStatus } from '@/lib/recruiting/types'
 import type { RecruitingHistoryMessage, RecruitingMessagesResponse } from '@/lib/server/recruiting/mail/history'
 
 export type EmailHistoryProps = { applicationId: string }
 
-const fetcher = async (url: string): Promise<RecruitingMessagesResponse> => {
+export const messagesKey = (applicationId: string) =>
+  `/api/recruiting/applications/${encodeURIComponent(applicationId)}/messages`
+
+type MessagesPayload = RecruitingMessagesResponse & { mail_delivery?: RecruitingMailDeliveryStatus }
+
+const fetcher = async (url: string): Promise<MessagesPayload> => {
   const response = await fetch(url, { cache: 'no-store' })
   const body = await response.json().catch(() => null)
   if (!response.ok || !body?.ok) throw new Error(body?.message ?? 'Could not load the email history.')
-  return body as RecruitingMessagesResponse
+  return body as MessagesPayload
 }
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -43,7 +50,17 @@ function messageLabel(message: RecruitingHistoryMessage): string {
   return RECRUITING_TEMPLATE_DEFINITIONS[message.template_key as RecruitingTemplateKey]?.label ?? message.template_key
 }
 
+function isSupersededError(error: string | null | undefined): boolean {
+  return error === 'superseded_by_transition' || error === 'message_obsolete'
+}
+
 function StateBadge({ message }: { message: RecruitingHistoryMessage }) {
+  if (message.last_error === 'superseded_by_transition') {
+    return <Badge variant="outline">Superseded</Badge>
+  }
+  if (message.last_error === 'message_obsolete') {
+    return <Badge variant="outline">Cancelled</Badge>
+  }
   switch (message.state) {
     case 'sent':
       return <Badge variant="secondary">Sent</Badge>
@@ -61,7 +78,7 @@ function StateBadge({ message }: { message: RecruitingHistoryMessage }) {
 }
 
 export function EmailHistory({ applicationId }: EmailHistoryProps) {
-  const url = `/api/recruiting/applications/${encodeURIComponent(applicationId)}/messages`
+  const url = messagesKey(applicationId)
   const { data, error, isLoading, mutate } = useSWR(url, fetcher, { revalidateOnFocus: true, refreshInterval: (value) =>
     value?.messages.some((message) => message.state === 'queued' || message.state === 'sending') ? 30_000 : 0 })
   const [retrying, setRetrying] = useState<string | null>(null)
@@ -100,7 +117,7 @@ export function EmailHistory({ applicationId }: EmailHistoryProps) {
     )
   }
 
-  const { application, messages, mailbox } = data
+  const { application, messages, mailbox, mail_delivery: mailDelivery } = data
   const indicators = getRecruitingIndicators(application)
 
   let summary: string | null = null
@@ -124,6 +141,17 @@ export function EmailHistory({ applicationId }: EmailHistoryProps) {
           </Button>
         ) : null}
       </div>
+
+      {mailDelivery && mailDelivery.mode !== 'live' ? (
+        <Alert data-testid="email-delivery-banner">
+          <Info className="size-4" aria-hidden />
+          <AlertDescription>
+            {mailDelivery.mode === 'preview'
+              ? `Preview mode is active. Outbound emails are redirected to ${mailDelivery.preview_recipient ?? 'the designated test address'} instead of applicants.`
+              : 'Email delivery is disabled in this environment. Outbound emails stay queued and are not sent.'}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {summary || indicators.unresponsive || nextFollowUp || !application.automation_enabled ? (
         <div className="space-y-1 rounded-md border bg-muted/40 px-3 py-2 text-muted-foreground">
@@ -167,11 +195,17 @@ export function EmailHistory({ applicationId }: EmailHistoryProps) {
                     {message.state === 'queued' && message.attempts > 0 ? ` · next try ${formatDate(message.next_attempt_at)}` : ''}
                     {message.attempts > 1 ? ` · ${message.attempts} attempts` : ''}
                   </p>
-                  {(message.state === 'failed' || (message.state === 'queued' && message.last_error)) && message.last_error ? (
+                  {isSupersededError(message.last_error) ? (
+                    <p className="text-xs text-muted-foreground">
+                      {message.last_error === 'superseded_by_transition'
+                        ? 'Superseded by a later pipeline change.'
+                        : 'Cancelled because the application state changed.'}
+                    </p>
+                  ) : (message.state === 'failed' || (message.state === 'queued' && message.last_error)) && message.last_error ? (
                     <p className="text-xs break-words text-destructive">{message.last_error}</p>
                   ) : null}
                 </div>
-                {message.state === 'failed' || (message.state === 'queued' && message.attempts > 0) ? (
+                {!isSupersededError(message.last_error) && (message.state === 'failed' || (message.state === 'queued' && message.attempts > 0)) ? (
                   <Button
                     size="sm"
                     variant="outline"

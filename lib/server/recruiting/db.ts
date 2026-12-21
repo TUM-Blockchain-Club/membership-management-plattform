@@ -151,9 +151,19 @@ export const transitionApplication = (args: {
   p_payload: args.payload ?? {}, p_expected_updated_at: args.expectedUpdatedAt,
 })
 
-export const addManualApplication = (args: { actorMemberId: number; cycleId: string; answers: RecruitingAnswers; cvPath?: string | null }) =>
+export const addManualApplication = (args: {
+  actorMemberId: number
+  cycleId: string
+  answers: RecruitingAnswers
+  cvPath?: string | null
+  isTest?: boolean
+}) =>
   rpc<RecruitingManualApplicationResult>('recruiting_add_manual_application', {
-    p_actor_member_id: args.actorMemberId, p_cycle_id: args.cycleId, p_payload: args.answers, p_cv_path: args.cvPath ?? null,
+    p_actor_member_id: args.actorMemberId,
+    p_cycle_id: args.cycleId,
+    p_payload: args.answers,
+    p_cv_path: args.cvPath ?? null,
+    ...(args.isTest === true ? { p_is_test: true } : {}),
   })
 
 export const submitReview = (args: {

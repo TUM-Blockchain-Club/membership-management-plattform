@@ -1,6 +1,6 @@
 // Formatting for the recruiting dashboard. Everything is in Berlin time and relative to the
 // metrics' `generated_at`, so the server render and the hydrated client print the same text.
-import type { RecruitingCyclePhase } from '@/lib/recruiting/constants'
+import { formatRecruitingDeadline, type RecruitingCyclePhase } from '@/lib/recruiting/constants'
 import { DASHBOARD_TIME_ZONE } from './metrics'
 
 const LOCALE = 'en-GB'
@@ -61,37 +61,43 @@ export function formatRelative(iso: string, nowIso: string): string {
 
 export type DeadlineTile = { label: string; value: string; detail: string }
 
-/** The two date tiles, worded for the cycle's phase. */
+/** The two date tiles, worded using Berlin calendar days and sign-aware past/future phrasing. */
 export function deadlineTiles(
   cycle: { phase: RecruitingCyclePhase; opens_at: string; closes_at: string; screening_due_at: string },
   nowIso: string,
 ): [DeadlineTile, DeadlineTile] {
-  const now = Date.parse(nowIso)
-  const until = (iso: string) => formatSpan(Date.parse(iso) - now)
-  const applications: DeadlineTile =
-    cycle.phase === 'upcoming'
-      ? { label: 'Applications open in', value: until(cycle.opens_at), detail: `${formatDateTime(cycle.opens_at)}, closing ${formatDate(cycle.closes_at)}` }
-      : cycle.phase === 'open'
-        ? { label: 'Applications close in', value: until(cycle.closes_at), detail: formatDateTime(cycle.closes_at) }
-        : { label: 'Applications closed', value: `${until(cycle.closes_at)} ago`, detail: formatDateTime(cycle.closes_at) }
-  const screening: DeadlineTile =
-    cycle.phase === 'closed'
-      ? { label: 'Screening ended', value: `${until(cycle.screening_due_at)} ago`, detail: formatDateTime(cycle.screening_due_at) }
-      : { label: 'Screening due in', value: until(cycle.screening_due_at), detail: formatDateTime(cycle.screening_due_at) }
+  const now = new Date(nowIso)
+  const opens = formatRecruitingDeadline(cycle.opens_at, now)
+  const closes = formatRecruitingDeadline(cycle.closes_at, now)
+  const screeningDue = formatRecruitingDeadline(cycle.screening_due_at, now)
+
+  const applications: DeadlineTile = !opens.isPast
+    ? { label: 'Applications open', value: opens.relative, detail: `${formatDateTime(cycle.opens_at)}, closing ${formatDate(cycle.closes_at)}` }
+    : !closes.isPast
+      ? { label: 'Applications close', value: closes.relative, detail: formatDateTime(cycle.closes_at) }
+      : { label: 'Applications closed', value: closes.relative, detail: formatDateTime(cycle.closes_at) }
+
+  const screening: DeadlineTile = screeningDue.isPast
+    ? { label: 'Screening ended', value: screeningDue.relative, detail: formatDateTime(cycle.screening_due_at) }
+    : { label: 'Screening due', value: screeningDue.relative, detail: formatDateTime(cycle.screening_due_at) }
+
   return [applications, screening]
 }
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${formatInteger(count)} ${count === 1 ? one : many}`
 
 /**
- * Detail line of the "Decision emails sent" tile. Semesters without automatic emails (the imported
- * WiSe 2026/27) were emailed outside the platform, so they never count as "not emailed yet".
+ * Detail line of the "Decision emails" tile (acceptances & rejections only, excluding withdrawn).
+ * Semesters without automatic emails (the imported WiSe 2026/27) were emailed outside the platform,
+ * so they never count as "not emailed yet".
  */
 export function decisionEmailsDetail(
   totals: { accepted: number; rejected: number; decisions_not_emailed: number },
   automationEnabled: boolean,
 ): string {
   if (!automationEnabled) return 'Emails are off for this semester'
-  if (totals.decisions_not_emailed) return `${plural(totals.decisions_not_emailed, 'decision')} not emailed yet`
-  return totals.accepted + totals.rejected ? 'Every decision emailed' : 'No decisions yet'
+  const decisions = totals.accepted + totals.rejected
+  if (decisions === 0) return 'No acceptances or rejections yet'
+  if (totals.decisions_not_emailed > 0) return `${plural(totals.decisions_not_emailed, 'decision')} not emailed yet`
+  return 'Every acceptance & rejection emailed'
 }

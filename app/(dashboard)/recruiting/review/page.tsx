@@ -17,10 +17,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const params = await searchParams
   let data
   let definition: RecruitingFormDefinition | null = null
+  let viewerMemberId: number | null = null
   try {
     const access = await getRecruitingAccess()
     if (!access) redirect('/signin')
     if (!access.capabilities.access) redirect('/home')
+    viewerMemberId = access.member.id
     const { cycle } = await resolveSelectedCycle(params.cycle, access.db)
     // Editor-made form versions live only in the database.
     const [queue, form] = await Promise.all([
@@ -40,5 +42,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   }
 
   // Keyed by cycle so switching semesters starts a fresh session.
-  return <ReviewQueuePage key={data.cycle?.id ?? 'none'} initial={data} definition={definition} />
+  return <ReviewQueuePage key={data.cycle?.id ?? 'none'} initial={data} definition={definition} viewerMemberId={viewerMemberId} />
 }

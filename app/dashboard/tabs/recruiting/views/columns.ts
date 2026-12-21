@@ -47,16 +47,16 @@ export function departmentColumnId(department: string): string {
 }
 
 export const RECRUITING_COLUMNS: RecruitingColumn[] = [
-  { id: 'name', label: 'Name', kind: 'text', width: 200, minWidth: 140, required: true, value: (r) => r.item.full_name },
-  { id: 'status', label: 'Status', kind: 'enum', width: 130, groupable: true, options: STATUS_OPTIONS, value: (r) => r.indicators.status, format: (r) => r.indicators.statusLabel },
-  { id: 'warnings', label: 'Warnings', kind: 'tags', width: 170, options: WARNING_OPTIONS, value: (r) => r.warnings.map((w) => w.key), format: (r) => r.warnings.map((w) => w.label).join('; ') },
+  { id: 'name', label: 'Name', kind: 'text', width: 190, minWidth: 140, required: true, value: (r) => r.item.full_name },
+  { id: 'status', label: 'Status', kind: 'enum', width: 120, groupable: true, options: STATUS_OPTIONS, value: (r) => r.indicators.status, format: (r) => r.indicators.statusLabel },
+  { id: 'warnings', label: 'Flags', kind: 'tags', width: 105, options: WARNING_OPTIONS, value: (r) => r.warnings.map((w) => w.key), format: (r) => r.warnings.map((w) => w.label).join('; ') },
   { id: 'knockout', label: 'Knockout warning', kind: 'boolean', width: 110, groupable: true, value: (r) => r.knockout, format: (r) => yesNo(r.knockout) },
-  { id: 'reviews', label: 'Reviews', kind: 'number', width: 90, value: (r) => r.item.review_count, format: (r) => `${r.item.review_count}/${RECRUITING_REQUIRED_REVIEWS}` },
+  { id: 'reviews', label: 'Reviews', kind: 'number', width: 85, value: (r) => r.item.review_count, format: (r) => `${r.item.review_count}/${RECRUITING_REQUIRED_REVIEWS}` },
   { id: 'my_review', label: 'My review', kind: 'enum', width: 110, groupable: true,
     options: [{ value: 'submitted', label: 'Reviewed' }, { value: 'skipped', label: 'Skipped' }, { value: 'none', label: 'Not yet' }],
     value: (r) => r.item.my_review_state ?? 'none',
     format: (r) => (r.item.my_review_state === 'submitted' ? 'Reviewed' : r.item.my_review_state === 'skipped' ? 'Skipped' : 'Not yet') },
-  { id: 'average_score', label: 'Avg. score', kind: 'number', width: 100, value: (r) => r.item.average_score, format: (r) => (r.item.average_score === null ? '' : r.item.average_score.toFixed(2)) },
+  { id: 'average_score', label: 'Avg. score', kind: 'number', width: 95, value: (r) => r.item.average_score, format: (r) => (r.item.average_score === null ? '' : r.item.average_score.toFixed(2)) },
   { id: 'recommendation', label: 'Recommendations', kind: 'number', width: 150,
     // Sorts by net support: yes votes minus no votes (strong votes count double).
     value: (r) => {
@@ -67,16 +67,16 @@ export const RECRUITING_COLUMNS: RecruitingColumn[] = [
       const t = r.item.recommendation_tally
       return t ? RECRUITING_RECOMMENDATIONS.filter((key) => t[key] > 0).map((key) => `${RECOMMENDATION_LABELS[key]}: ${t[key]}`).join(', ') : ''
     } },
-  { id: 'potential', label: 'Potential', kind: 'members', width: 130, value: (r) => r.item.potential_mark_member_ids,
+  { id: 'potential', label: 'Potential', kind: 'members', width: 115, value: (r) => r.item.potential_mark_member_ids,
     format: (r, c) => r.item.potential_mark_member_ids.map((id) => memberName(c, id)).join('; ') },
-  { id: 'owner', label: 'Owner', kind: 'member', width: 150, groupable: true, value: (r) => r.item.owner_member_id, format: (r, c) => memberName(c, r.item.owner_member_id) },
+  { id: 'owner', label: 'Owner', kind: 'member', width: 135, groupable: true, value: (r) => r.item.owner_member_id, format: (r, c) => memberName(c, r.item.owner_member_id) },
   { id: 'co_interviewers', label: 'Co-interviewer', kind: 'members', width: 150, value: (r) => r.item.co_interviewer_member_ids,
     format: (r, c) => r.item.co_interviewer_member_ids.map((id) => memberName(c, id)).join('; ') },
   { id: 'email', label: 'Email', kind: 'text', width: 220, value: (r) => r.item.email },
-  { id: 'top_department', label: 'Top department', kind: 'enum', width: 150, groupable: true, options: DEPARTMENT_OPTIONS, value: (r) => r.topDepartment },
+  { id: 'top_department', label: 'Top department', kind: 'enum', width: 145, groupable: true, options: DEPARTMENT_OPTIONS, value: (r) => r.topDepartment },
   ...RECRUITING_DEPARTMENTS.map<RecruitingColumn>((department) => ({
     id: departmentColumnId(department), label: department, kind: 'number', width: 110,
-    value: (r) => r.item.department_ratings?.[department] ?? null,
+    value: (r) => r.departmentRatings[department] ?? null,
   })),
   { id: 'university', label: 'University', kind: 'enum', width: 120, groupable: true,
     options: [{ value: 'TUM', label: 'TUM' }, { value: 'LMU', label: 'LMU' }, { value: 'Other', label: 'Other' }],
@@ -106,7 +106,7 @@ export const RECRUITING_COLUMNS: RecruitingColumn[] = [
   { id: 'unresponsive', label: 'Unresponsive', kind: 'boolean', width: 110, groupable: true, value: (r) => r.indicators.unresponsive, format: (r) => yesNo(r.indicators.unresponsive) },
   { id: 'cv_status', label: 'CV', kind: 'enum', width: 110, groupable: true,
     options: RECRUITING_CV_STATUSES.map((value) => ({ value, label: CV_LABELS[value] })), value: (r) => r.item.cv_status, format: (r) => CV_LABELS[r.item.cv_status] ?? r.item.cv_status },
-  { id: 'final_department', label: 'Final department', kind: 'enum', width: 150, groupable: true, options: DEPARTMENT_OPTIONS, value: (r) => r.item.final_department },
+  { id: 'final_department', label: 'Final department', kind: 'enum', width: 150, groupable: true, options: DEPARTMENT_OPTIONS, value: (r) => r.finalDepartment },
   { id: 'reference', label: 'Reference', kind: 'text', width: 140, value: (r) => r.item.reference },
 ]
 
@@ -115,8 +115,7 @@ export const COLUMN_BY_ID: Record<string, RecruitingColumn> = Object.fromEntries
 export const ALL_COLUMN_IDS = RECRUITING_COLUMNS.map((column) => column.id)
 
 export const DEFAULT_VISIBLE_COLUMNS = [
-  'name', 'status', 'warnings', 'reviews', 'average_score', 'potential', 'owner', 'top_department',
-  'university', 'submitted_at', 'waiting_on', 'days_waiting', 'cv_status',
+  'name', 'status', 'warnings', 'reviews', 'average_score', 'potential', 'top_department', 'owner', 'submitted_at',
 ]
 
 export function getColumn(id: string): RecruitingColumn | undefined {

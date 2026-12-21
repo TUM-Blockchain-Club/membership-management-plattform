@@ -16,7 +16,8 @@ import {
 } from '../app/dashboard/tabs/recruiting/views/viewState'
 import { buildCsv, csvCell } from '../app/dashboard/tabs/recruiting/views/csv'
 import { isValidBookingUrl, normalizeBookingUrl } from '../app/dashboard/tabs/recruiting/booking-link/bookingUrl'
-import { RECRUITING_COLUMNS } from '../app/dashboard/tabs/recruiting/views/columns'
+import { RECRUITING_COLUMNS, getColumn } from '../app/dashboard/tabs/recruiting/views/columns'
+import { FIELD_ERROR_TEXT, getFieldErrorText } from '../app/dashboard/tabs/recruiting/manual/FormFieldControl'
 import type { RecruitingApplicationListItem } from '../lib/recruiting/types'
 
 const NOW = new Date('2027-04-20T12:00:00Z')
@@ -58,8 +59,75 @@ test('rows carry computed status, knockout warnings and top department', () => {
   expect(rows.map((row) => row.indicators.status)).toEqual(['reviewed', 'needs_review', 'invited', 'rejected', 'scheduled'])
   expect(rows[1].knockout).toBe(true)
   expect(rows[3].knockout).toBe(true)
-  expect(topDepartment({ Marketing: 2, Research: 2 })).toBe('Marketing')
+  expect(topDepartment({ Marketing: 2, Research: 2 })).toBe('Marketing, Research')
+  expect(topDepartment({ 'External Affairs': 5, Research: 2 })).toBe('External Relations')
   expect(topDepartment({})).toBeNull()
+})
+
+test('department normalization and tied top_department filtering (R1 & R16)', () => {
+  const tied = buildRows([
+    item({ full_name: 'Tied Two', department_ratings: { Marketing: 5, Research: 5, Industry: 2 } }),
+    item({ full_name: 'Legacy External', department_ratings: { 'External Affairs': 4, Marketing: 1 }, final_department: 'External Affairs' }),
+    item({ full_name: 'Zero Ratings', department_ratings: { Marketing: 0, Research: 0 } }),
+  ], NOW)
+
+  expect(tied[0].topDepartments).toEqual(['Marketing', 'Research'])
+  expect(tied[0].topDepartment).toBe('Marketing, Research')
+  expect(tied[1].topDepartments).toEqual(['External Relations'])
+  expect(tied[1].topDepartment).toBe('External Relations')
+  expect(tied[1].finalDepartment).toBe('External Relations')
+  expect(getColumn('dept:External Relations')!.value(tied[1], context)).toBe(4)
+  expect(getColumn('final_department')!.value(tied[1], context)).toBe('External Relations')
+  expect(tied[2].topDepartments).toEqual([])
+  expect(tied[2].topDepartment).toBeNull()
+
+  // Tied applicant appears under BOTH Marketing and Research.
+  const isMarketing: FilterGroup = { kind: 'group', conjunction: 'and', children: [{ kind: 'rule', column: 'top_department', operator: 'is', value: 'Marketing' }] }
+  const isResearch: FilterGroup = { kind: 'group', conjunction: 'and', children: [{ kind: 'rule', column: 'top_department', operator: 'is', value: 'Research' }] }
+  const isExternal: FilterGroup = { kind: 'group', conjunction: 'and', children: [{ kind: 'rule', column: 'top_department', operator: 'is', value: 'External Relations' }] }
+  const isLegacyExternal: FilterGroup = { kind: 'group', conjunction: 'and', children: [{ kind: 'rule', column: 'final_department', operator: 'is', value: 'External Affairs' }] }
+  const legacyDeptRating: FilterGroup = { kind: 'group', conjunction: 'and', children: [{ kind: 'rule', column: 'dept:External Affairs', operator: 'gte', value: 4 }] }
+
+  expect(names(tied.filter((row) => matchesGroup(row, isMarketing, context)))).toEqual(['Tied Two'])
+  expect(names(tied.filter((row) => matchesGroup(row, isResearch, context)))).toEqual(['Tied Two'])
+  expect(names(tied.filter((row) => matchesGroup(row, isExternal, context)))).toEqual(['Legacy External'])
+  expect(names(tied.filter((row) => matchesGroup(row, isLegacyExternal, context)))).toEqual(['Legacy External'])
+  expect(names(tied.filter((row) => matchesGroup(row, legacyDeptRating, context)))).toEqual(['Legacy External'])
+
+  // sanitizeFilter and sanitizeViewState normalize legacy External Affairs references.
+  const sanitizedFilter = sanitizeFilter({
+    conjunction: 'and',
+    children: [
+      { kind: 'rule', column: 'dept:External Affairs', operator: 'gte', value: 3 },
+      { kind: 'rule', column: 'top_department', operator: 'is', value: 'External Affairs' },
+    ],
+  })
+  expect(sanitizedFilter.children).toEqual([
+    { kind: 'rule', column: 'dept:External Relations', operator: 'gte', value: 3 },
+    { kind: 'rule', column: 'top_department', operator: 'is', value: 'External Relations' },
+  ])
+  const sanitizedView = sanitizeViewState({ columns: ['name', 'dept:External Affairs'] })
+  expect(sanitizedView.columns).toEqual(['name', 'dept:External Relations'])
+})
+
+test('test records (is_test) are excluded by default and included when opted in', () => {
+  const withTests = buildRows([
+    item({ full_name: 'Real Applicant', is_test: false }),
+    item({ full_name: 'Test Applicant', is_test: true }),
+  ], NOW)
+  const base = { filter: DEFAULT_VIEW_STATE.filter, chips: [], search: '' }
+  expect(names(filterRows(withTests, base, context))).toEqual(['Real Applicant'])
+  expect(names(filterRows(withTests, { ...base, includeTests: false }, context))).toEqual(['Real Applicant'])
+  expect(names(filterRows(withTests, { ...base, includeTests: true }, context))).toEqual(['Real Applicant', 'Test Applicant'])
+})
+
+test('host-specific URL error text for LinkedIn and GitHub', () => {
+  expect(FIELD_ERROR_TEXT.linkedin_url).toBe('Enter a valid LinkedIn URL (linkedin.com).')
+  expect(FIELD_ERROR_TEXT.github_url).toBe('Enter a valid GitHub URL (github.com).')
+  expect(getFieldErrorText('linkedin_url', 'format')).toBe('Enter a valid LinkedIn URL (linkedin.com).')
+  expect(getFieldErrorText('github_url', 'format')).toBe('Enter a valid GitHub URL (github.com).')
+  expect(getFieldErrorText('email', 'format')).toBe(FIELD_ERROR_TEXT.format)
+  expect(getFieldErrorText('linkedin_url', 'required')).toBe(FIELD_ERROR_TEXT.required)
 })
 
 test('AND/OR filter groups with type-aware operators', () => {

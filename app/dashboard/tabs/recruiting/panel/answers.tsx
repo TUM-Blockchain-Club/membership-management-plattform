@@ -1,7 +1,12 @@
 'use client'
 
 import { ExternalLinkIcon } from 'lucide-react'
-import { RECRUITING_DEPARTMENTS } from '@/lib/recruiting/constants'
+import { Badge } from '@/components/ui/badge'
+import {
+  normalizeDepartmentName,
+  normalizeDepartmentRatings,
+  RECRUITING_DEPARTMENTS,
+} from '@/lib/recruiting/constants'
 import type { RecruitingFormDefinition, RecruitingFormField } from '@/lib/recruiting/formDefinition'
 import type { RecruitingApplicationDetail } from '@/lib/recruiting/types'
 import { cn } from '@/lib/utils'
@@ -19,17 +24,30 @@ export function answerFor(detail: RecruitingApplicationDetail, field: Recruiting
 }
 
 export function DepartmentRatings({ ratings, max = 5, highlight }: { ratings: Record<string, number>; max?: number; highlight?: string | null }) {
-  const departments = [...RECRUITING_DEPARTMENTS, ...Object.keys(ratings).filter((key) => !(RECRUITING_DEPARTMENTS as readonly string[]).includes(key))]
+  const normalized = normalizeDepartmentRatings(ratings)
+  const normalizedHighlight = normalizeDepartmentName(highlight)
+  const departments = [
+    ...RECRUITING_DEPARTMENTS,
+    ...Object.keys(normalized).filter((key) => !(RECRUITING_DEPARTMENTS as readonly string[]).includes(key)),
+  ]
   return (
     <ul className="flex flex-col gap-1.5" aria-label="Department interest ratings">
       {departments.map((department) => {
-        const value = ratings[department] ?? 0
+        const value = normalized[department] ?? 0
+        const isFinal = normalizedHighlight === department
         return (
-          <li key={department} className="grid grid-cols-[8.5rem_1fr_1.5rem] items-center gap-2 text-xs">
-            <span className={cn('truncate text-muted-foreground', highlight === department && 'font-medium text-foreground')}>{department}</span>
+          <li key={department} className="grid grid-cols-[minmax(8.5rem,auto)_1fr_1.5rem] items-center gap-2 text-xs">
+            <span className={cn('flex min-w-0 items-center gap-1.5 text-muted-foreground', isFinal && 'font-medium text-foreground')}>
+              <span className="truncate">{department}</span>
+              {isFinal && (
+                <Badge variant="secondary" className="h-4 shrink-0 px-1 text-[10px] font-medium">
+                  Final
+                </Badge>
+              )}
+            </span>
             <span className="h-2 overflow-hidden rounded-full bg-muted" role="presentation">
               <span
-                className={cn('block h-full rounded-full', value >= 4 ? 'bg-primary' : value >= 2 ? 'bg-primary/60' : 'bg-primary/30')}
+                className={cn('block h-full rounded-full', isFinal ? 'bg-emerald-500' : value >= 4 ? 'bg-primary' : value >= 2 ? 'bg-primary/60' : 'bg-primary/30')}
                 style={{ width: `${(value / max) * 100}%` }}
               />
             </span>
@@ -41,9 +59,11 @@ export function DepartmentRatings({ ratings, max = 5, highlight }: { ratings: Re
   )
 }
 
-function AnswerValue({ field, value }: { field: RecruitingFormField; value: Value }) {
+function AnswerValue({ field, value, finalDepartment }: { field: RecruitingFormField; value: Value; finalDepartment?: string | null }) {
   if (value === null || value === undefined || value === '') return <span className="text-muted-foreground/60">No answer</span>
-  if (field.type === 'rating_group' && typeof value === 'object') return <DepartmentRatings ratings={value} max={field.max ?? 5} />
+  if (field.type === 'rating_group' && typeof value === 'object') {
+    return <DepartmentRatings ratings={value} max={field.max ?? 5} highlight={finalDepartment} />
+  }
   if (field.type === 'consent' && typeof value === 'string') return <span>Given {formatDateTime(value)}</span>
   if (typeof value === 'boolean') return <span>{value ? 'Yes' : 'No'}</span>
   if (field.type === 'select') {
@@ -82,7 +102,11 @@ export function AnswersByStep({ detail, definition }: { detail: RecruitingApplic
                 <div key={field.key} className="flex flex-col gap-1">
                   <dt className="text-xs text-muted-foreground">{field.label}</dt>
                   <dd className="text-sm text-foreground">
-                    <AnswerValue field={field} value={field.key === 'department_ratings' ? detail.department_ratings : answerFor(detail, field)} />
+                    <AnswerValue
+                      field={field}
+                      value={field.key === 'department_ratings' ? detail.department_ratings : answerFor(detail, field)}
+                      finalDepartment={detail.final_department}
+                    />
                   </dd>
                 </div>
               ))}

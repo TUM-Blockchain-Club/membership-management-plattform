@@ -101,6 +101,8 @@ export type RecruitingApplicationRow = {
   owner_member_id: number | null
   co_interviewer_member_ids: number[]
   interview_at: string | null
+  interviewed_at?: string | null
+  is_test?: boolean
   gmail_thread_id: string | null
   last_outbound_at: string | null
   last_inbound_at: string | null
@@ -319,6 +321,8 @@ export type RecruitingApplicationListItem = {
   owner_member_id: number | null
   co_interviewer_member_ids: number[]
   interview_at: string | null
+  interviewed_at?: string | null
+  is_test?: boolean
   gmail_thread_id: string | null
   last_outbound_at: string | null
   last_inbound_at: string | null
@@ -384,6 +388,7 @@ export type RecruitingErrorCode =
   | 'overlap'
   | 'invalid_state'
   | 'form_frozen'
+  | 'reviews_closed'
 
 export type RecruitingRpcError<E extends RecruitingErrorCode = RecruitingErrorCode> = {
   ok: false
@@ -458,6 +463,12 @@ export type RecruitingSavedViewResult =
   | RecruitingRpcError<'forbidden' | 'not_found' | 'invalid_payload'>
 
 export type RecruitingCapabilities = Record<RecruitingCapability, boolean>
+
+export type RecruitingMailDeliveryStatus = {
+  mode: 'live' | 'preview' | 'disabled'
+  configured: boolean
+  preview_recipient: string | null
+}
 
 // ---------------------------------------------------------------------------------------------
 // REST API envelopes (platform routes under /api/recruiting)

@@ -4,7 +4,13 @@ import 'server-only'
 // independence rule (others' reviews stay hidden until the viewer submitted or skipped). Used by
 // the /api/recruiting/{review-queue,reviews} routes and the /recruiting/review page. Service role
 // only; callers check the `access` capability first.
-import { RECRUITING_REQUIRED_REVIEWS, type RecruitingRecommendation } from '@/lib/recruiting/constants'
+import {
+  normalizeDepartmentName,
+  normalizeDepartmentRatings,
+  RECRUITING_REQUIRED_REVIEWS,
+  type RecruitingOutcome,
+  type RecruitingRecommendation,
+} from '@/lib/recruiting/constants'
 import { findDuplicateNameIds } from '@/lib/recruiting/knockouts'
 import { buildReviewQueue, summarizeReviews, tallyRecommendations, reviewScore, mean } from '@/lib/recruiting/scoring'
 import type {
@@ -43,6 +49,8 @@ const LIST_COLUMNS = [
   'follow_up_count', 'next_follow_up_at', 'unresponsive_at', 'updated_at',
 ].join(', ')
 
+const LIST_COLUMNS_WITH_TEST = `${LIST_COLUMNS}, is_test`
+
 type ListRow = Omit<RecruitingApplicationListItem,
   'review_count' | 'my_review_state' | 'average_score' | 'recommendation_tally' | 'potential_mark_member_ids' | 'pending_message_state' | 'duplicate_name'>
 
@@ -71,9 +79,12 @@ export async function loadApplicationReviews(
   applicationId: string,
   viewerMemberId: number,
 ): Promise<RecruitingApplicationReviewsResponse | null> {
-  const application = await db.from('recruiting_applications').select('id').eq('id', applicationId).maybeSingle()
+  const application = await db.from('recruiting_applications').select('id, outcome').eq('id', applicationId).maybeSingle()
   if (application.error) fail(application.error, 'loadApplicationReviews')
   if (!application.data) return null
+
+  const outcome = ((application.data as { id: string; outcome?: RecruitingOutcome | null }).outcome ?? null) as RecruitingOutcome | null
+  const reviewsLocked = outcome !== null
 
   const { data, error } = await db
     .from('recruiting_reviews')
@@ -90,11 +101,14 @@ export async function loadApplicationReviews(
     application_id: applicationId,
     required_reviews: RECRUITING_REQUIRED_REVIEWS,
     review_count: reviewCount,
+    outcome,
+    reviews_locked: reviewsLocked,
     my_review: myReview,
   }
   // Independence rule (coordination §1.3): nothing about colleagues' reviews leaves the server
-  // before the viewer has a review of their own (submitted or skipped).
-  if (!myReview) return { ...base, reviews: null, summary: null }
+  // before the viewer has a review of their own (submitted or skipped), unless scoring is locked
+  // because the application already has a final outcome (R14).
+  if (!myReview && !reviewsLocked) return { ...base, reviews: null, summary: null }
 
   const members = await loadMemberSummaries(db, rows.map((row) => row.reviewer_member_id))
   const reviews: RecruitingVisibleReview[] = rows.map((row) => ({
@@ -118,11 +132,11 @@ export async function loadReviewQueue(
   cycle: RecruitingCycle | null,
   viewerMemberId: number,
 ): Promise<RecruitingReviewQueueResponse> {
-  const empty = { total_active: 0, needing_reviews: 0, reviewed_by_me: 0, skipped_by_me: 0, in_queue: 0 }
+  const empty = { total_active: 0, needing_reviews: 0, missing_reviews: 0, reviewed_by_me: 0, skipped_by_me: 0, in_queue: 0 }
   if (!cycle) return { ok: true, cycle: null, items: [], counts: empty, required_reviews: RECRUITING_REQUIRED_REVIEWS }
 
-  const [applications, reviewResult, marks, pending, details] = await Promise.all([
-    db.from('recruiting_applications').select(LIST_COLUMNS).eq('cycle_id', cycle.id),
+  const [applicationsWithTest, reviewResult, marks, pending, details] = await Promise.all([
+    db.from('recruiting_applications').select(LIST_COLUMNS_WITH_TEST).eq('cycle_id', cycle.id),
     db.from('recruiting_reviews').select('application_id, reviewer_member_id, kind, state, scores, recommendation').eq('cycle_id', cycle.id),
     db.from('recruiting_potential_marks').select('application_id, member_id').eq('cycle_id', cycle.id),
     db.from('recruiting_messages').select('application_id, state, created_at').eq('cycle_id', cycle.id)
@@ -130,9 +144,14 @@ export async function loadReviewQueue(
     // Long answers only for active applications; decided ones never enter the queue.
     db.from('recruiting_applications').select('id, motivation_remote, answers, cv_path').eq('cycle_id', cycle.id).is('outcome', null),
   ])
+  const applications =
+    applicationsWithTest.error?.code === '42703'
+      ? await db.from('recruiting_applications').select(LIST_COLUMNS).eq('cycle_id', cycle.id)
+      : applicationsWithTest
   for (const result of [applications, reviewResult, marks, pending, details]) if (result.error) fail(result.error, 'loadReviewQueue')
 
-  const rows = (applications.data ?? []) as unknown as ListRow[]
+  const allRows = (applications.data ?? []) as unknown as ListRow[]
+  const rows = allRows.filter((row) => row.is_test !== true)
   const reviewRows = (reviewResult.data ?? []) as ReviewLite[]
   const reviewsByApp = groupBy(reviewRows.filter((review) => review.kind === 'board'), (review) => review.application_id)
   const marksByApp = groupBy((marks.data ?? []) as { application_id: string; member_id: number }[], (mark) => mark.application_id)
@@ -150,6 +169,7 @@ export async function loadReviewQueue(
   let reviewedByMe = 0
   let skippedByMe = 0
   let needingReviews = 0
+  let missingReviews = 0
   let totalActive = 0
   const listItems = rows.map((row) => {
     const reviews = reviewsByApp.get(row.id) ?? []
@@ -160,11 +180,16 @@ export async function loadReviewQueue(
     if (mine?.state === 'skipped') skippedByMe += 1
     if (row.outcome === null) {
       totalActive += 1
-      if (submitted.length < RECRUITING_REQUIRED_REVIEWS) needingReviews += 1
+      if (submitted.length < RECRUITING_REQUIRED_REVIEWS) {
+        needingReviews += 1
+        missingReviews += RECRUITING_REQUIRED_REVIEWS - submitted.length
+      }
     }
     const scores = submitted.map((review) => reviewScore(review.scores)).filter((value): value is number => value !== null)
     return {
       ...row,
+      department_ratings: normalizeDepartmentRatings(row.department_ratings),
+      final_department: normalizeDepartmentName(row.final_department),
       review_count: submitted.length,
       my_review_state: mine?.state ?? null,
       average_score: visible ? mean(scores) : null,
@@ -183,7 +208,14 @@ export async function loadReviewQueue(
     ok: true,
     cycle,
     items,
-    counts: { total_active: totalActive, needing_reviews: needingReviews, reviewed_by_me: reviewedByMe, skipped_by_me: skippedByMe, in_queue: items.length },
+    counts: {
+      total_active: totalActive,
+      needing_reviews: needingReviews,
+      missing_reviews: missingReviews,
+      reviewed_by_me: reviewedByMe,
+      skipped_by_me: skippedByMe,
+      in_queue: items.length,
+    },
     required_reviews: RECRUITING_REQUIRED_REVIEWS,
   }
 }

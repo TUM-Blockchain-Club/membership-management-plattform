@@ -42,6 +42,7 @@ export type RecruitingIndicatorInput = {
   review_count: number
   submitted_at: string
   interview_at: string | null
+  interviewed_at?: string | null
   last_outbound_at: string | null
   last_inbound_at: string | null
   unresponsive_at: string | null
@@ -107,7 +108,11 @@ function getWaiting(input: RecruitingIndicatorInput, now: Date): { waitingOn: Re
     if (!input.interview_at || new Date(input.interview_at).getTime() > now.getTime()) return null
     return { waitingOn: 'board', since: latest(input.interview_at, input.last_inbound_at) as string }
   }
-  const interviewDone = input.stage === 'interviewed' ? input.interview_at : null
+  const interviewDone =
+    input.stage === 'interviewed'
+      ? (input.interviewed_at ??
+        (input.interview_at && new Date(input.interview_at).getTime() <= now.getTime() ? input.interview_at : null))
+      : null
   return { waitingOn: 'board', since: latest(input.submitted_at, input.last_inbound_at, interviewDone) as string }
 }
 

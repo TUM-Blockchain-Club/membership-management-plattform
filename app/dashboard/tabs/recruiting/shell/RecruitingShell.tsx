@@ -62,10 +62,10 @@ export function RecruitingShell({
           <p className="text-sm text-muted-foreground">Screen applications, coordinate interviews and decide together.</p>
         </div>
         {cycles.length > 0 && selected && (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground" id="recruiting-semester-label">Semester</span>
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+            <span className="shrink-0 text-sm text-muted-foreground" id="recruiting-semester-label">Semester</span>
             <Select value={selected.id} onValueChange={changeCycle}>
-              <SelectTrigger aria-labelledby="recruiting-semester-label" className="min-w-52" data-testid="semester-select">
+              <SelectTrigger aria-labelledby="recruiting-semester-label" className="min-w-0 flex-1 sm:min-w-52 sm:flex-none" data-testid="semester-select">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="end">

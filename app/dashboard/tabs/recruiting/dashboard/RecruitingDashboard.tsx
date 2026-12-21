@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { cn } from '@/lib/utils'
 import { AttentionPanel } from './AttentionPanel'
-import { deadlineTiles, decisionEmailsDetail, formatDateTime, formatInteger, formatRelative, formatTime } from './format'
+import { deadlineTiles, decisionEmailsDetail, formatDateTime, formatInteger, formatRelative, formatTime, plural } from './format'
 import type { RecruitingDashboardMetrics, RecruitingDashboardResponse } from './metrics'
 import { NoCycleState } from '../shell/NoCycleState'
 import { StatTile } from './parts'
@@ -32,7 +32,6 @@ export function RecruitingDashboard({ initial, canManageCycles }: { initial: Rec
   const cycleId = initial.cycle?.id ?? null
   const { data, error, isValidating, mutate } = useSWR(cycleId ? dashboardKey(cycleId) : null, fetchDashboard, {
     fallbackData: initial,
-    revalidateOnMount: false,
     revalidateOnFocus: true,
     refreshInterval: DASHBOARD_REFRESH_MS,
     keepPreviousData: true,
@@ -48,6 +47,7 @@ export function RecruitingDashboard({ initial, canManageCycles }: { initial: Rec
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           {cycle.name} · updated {formatTime(metrics.generated_at)}, refreshes every minute
+          {body.excluded_test_count ? ` · ${plural(body.excluded_test_count, 'test application')} excluded` : ''}
         </span>
         <Button variant="ghost" size="xs" onClick={() => mutate()} disabled={isValidating} className="text-muted-foreground">
           <RefreshCwIcon data-icon="inline-start" className={cn(isValidating && 'motion-safe:animate-spin')} />
@@ -85,9 +85,9 @@ export function RecruitingDashboard({ initial, canManageCycles }: { initial: Rec
           <AttentionPanel groups={metrics.attention} cycleId={cycle.id} />
           <KeyNumbers cycle={cycle} metrics={metrics} />
           <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
-            <FunnelCard funnel={metrics.funnel} cycleId={cycle.id} />
+            <FunnelCard funnel={metrics.funnel} funnelSummary={metrics.funnel_summary} cycleId={cycle.id} />
             <TimelineChart days={metrics.timeline.days} closesOn={metrics.timeline.closes_on} total={metrics.totals.applications} />
-            <CoverageCard coverage={metrics.coverage} />
+            <CoverageCard coverage={metrics.coverage} cycleId={cycle.id} />
             <AvailabilityCard availability={metrics.availability} />
             <DepartmentsCard departments={metrics.departments} cycleId={cycle.id} />
             <OwnersCard owners={metrics.owners} cycleId={cycle.id} />
@@ -125,14 +125,21 @@ function KeyNumbers({ cycle, metrics, datesOnly = false }: { cycle: NonNullable<
         <StatTile testId="kpi-screening" label={screeningTile.label} value={screeningTile.value} detail={screeningTile.detail} />
         <StatTile
           testId="kpi-decided"
-          label="Decided"
+          label="Closed"
           value={<>{formatInteger(totals.decided)}<span className="text-base font-normal text-muted-foreground"> of {formatInteger(totals.applications)}</span></>}
           detail={`${formatInteger(totals.accepted)} accepted · ${formatInteger(totals.rejected)} rejected · ${formatInteger(totals.withdrawn)} withdrawn`}
         />
         <StatTile
           testId="kpi-decision-emails"
-          label="Decision emails sent"
-          value={formatInteger(totals.decision_emails_sent)}
+          label="Decision emails"
+          value={
+            <>
+              {formatInteger(totals.decision_emails_sent)}
+              {totals.accepted + totals.rejected > 0 && (
+                <span className="text-base font-normal text-muted-foreground"> of {formatInteger(totals.accepted + totals.rejected)}</span>
+              )}
+            </>
+          }
           detail={decisionEmailsDetail(totals, cycle.automation_enabled)}
         />
         <StatTile

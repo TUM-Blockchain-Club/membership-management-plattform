@@ -40,16 +40,35 @@ function describe(event: RecruitingEventRow): string {
   return label
 }
 
+function detailLines(event: RecruitingEventRow): string[] {
+  const lines: string[] = []
+  if (event.type === 'accepted') {
+    const bypassed = Boolean(event.payload?.bypassed_screening)
+    const reason = typeof event.payload?.override_reason === 'string' ? event.payload.override_reason.trim() : ''
+    if (bypassed) lines.push('Direct offer (bypassed screening)')
+    if (reason) lines.push(`Override reason: ${reason}`)
+  }
+  if (event.type === 'interviewed') {
+    const interviewedAt = typeof event.payload?.interviewed_at === 'string' ? event.payload.interviewed_at : ''
+    if (interviewedAt) lines.push(`Interviewed on ${formatDateTime(interviewedAt)}`)
+  }
+  return lines
+}
+
 export function ActivityTimeline({ detail }: { detail: RecruitingApplicationDetail }) {
   if (!detail.events.length) return <p className="text-sm text-muted-foreground">No activity yet.</p>
   return (
     <ol className="relative flex flex-col gap-3 border-l border-border pl-4" data-testid="activity-timeline">
       {detail.events.map((event) => {
         const actor = event.actor_member_id ? detail.members[event.actor_member_id]?.name ?? `Member #${event.actor_member_id}` : null
+        const details = detailLines(event)
         return (
           <li key={event.id} className="relative">
             <span className="absolute top-1.5 -left-[1.3rem] size-2 rounded-full bg-muted-foreground/60 ring-4 ring-popover" aria-hidden />
             <p className="text-sm">{describe(event)}{actor && <span className="text-muted-foreground"> · {actor}</span>}</p>
+            {details.map((line) => (
+              <p key={line} className="text-xs text-foreground/80">{line}</p>
+            ))}
             <p className="text-xs text-muted-foreground">{formatDateTime(event.created_at)}</p>
           </li>
         )

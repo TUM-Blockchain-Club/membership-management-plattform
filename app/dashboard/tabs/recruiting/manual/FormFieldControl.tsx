@@ -10,21 +10,54 @@ import { cn } from '@/lib/utils'
 import type { RecruitingAnswerValue, RecruitingFormField } from '@/lib/recruiting/formDefinition'
 import type { RecruitingFieldErrorReason } from '@/lib/recruiting/validate'
 
-/** Plain-language text for each validation reason (plus the CV upload). */
-export const FIELD_ERROR_TEXT: Record<RecruitingFieldErrorReason | 'cv', string> = {
+/** Plain-language text for each validation reason (plus the CV upload and host-specific URL errors). */
+export const FIELD_ERROR_TEXT: Record<RecruitingFieldErrorReason | 'cv' | 'linkedin_url' | 'github_url', string> = {
   required: 'This answer is required.',
   type: 'This answer has the wrong format.',
   too_long: 'This answer is too long.',
   option: 'Choose one of the options.',
   range: 'This value is out of range.',
   format: 'Check the format (email or link).',
+  linkedin_url: 'Enter a valid LinkedIn URL (linkedin.com).',
+  github_url: 'Enter a valid GitHub URL (github.com).',
   consent: 'Consent is required.',
   cv: 'Upload a PDF of at most 5 MB.',
 }
 
-function ChoiceButtons({ options, value, onChange, label }: { options: { value: string; label: string }[]; value: string | undefined; onChange: (value: string) => void; label: string }) {
+export function getFieldErrorText(fieldKey: string, reason: RecruitingFieldErrorReason | 'cv'): string {
+  if (reason === 'format') {
+    if (fieldKey === 'linkedin_url') return FIELD_ERROR_TEXT.linkedin_url
+    if (fieldKey === 'github_url') return FIELD_ERROR_TEXT.github_url
+  }
+  return FIELD_ERROR_TEXT[reason]
+}
+
+export function ChoiceButtons({
+  id,
+  tabIndex,
+  invalid,
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  id?: string
+  tabIndex?: number
+  invalid?: boolean
+  options: { value: string; label: string }[]
+  value: string | undefined
+  onChange: (value: string) => void
+  label: string
+}) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1">
+    <div
+      id={id}
+      tabIndex={tabIndex}
+      role="radiogroup"
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      className="flex flex-wrap gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
       {options.map((option) => (
         <button
           key={option.value}
@@ -67,14 +100,31 @@ export function FormFieldControl({ field, value, onChange, onFile, invalid, idPr
         </Select>
       )
     case 'yes_no':
-      return <ChoiceButtons label={field.label} options={[{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }]} value={value === true ? 'true' : value === false ? 'false' : undefined} onChange={(next) => onChange(next === 'true')} />
+      return (
+        <ChoiceButtons
+          id={id}
+          tabIndex={-1}
+          invalid={invalid}
+          label={field.label}
+          options={[{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }]}
+          value={value === true ? 'true' : value === false ? 'false' : undefined}
+          onChange={(next) => onChange(next === 'true')}
+        />
+      )
     case 'checkbox':
     case 'consent':
       return (
-        <label className="flex items-start gap-2 text-sm">
-          <Checkbox {...common} checked={value === true} onCheckedChange={(checked) => onChange(checked === true)} className="mt-0.5" />
-          <span>{field.checkboxLabel ?? 'Yes'}</span>
-        </label>
+        <div
+          id={id}
+          tabIndex={-1}
+          aria-invalid={invalid || undefined}
+          className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox aria-invalid={invalid || undefined} checked={value === true} onCheckedChange={(checked) => onChange(checked === true)} className="mt-0.5" />
+            <span>{field.checkboxLabel ?? 'Yes'}</span>
+          </label>
+        </div>
       )
     case 'number':
       return <Input {...common} type="number" inputMode="numeric" min={field.min} max={field.max} className="w-32" value={typeof value === 'number' ? value : ''} onChange={(event) => onChange(event.target.value === '' ? undefined : Number(event.target.value))} />
@@ -82,7 +132,12 @@ export function FormFieldControl({ field, value, onChange, onFile, invalid, idPr
       const ratings = (value && typeof value === 'object' ? value : {}) as Record<string, number>
       const scale = Array.from({ length: (field.max ?? 5) - (field.min ?? 0) + 1 }, (_, index) => String((field.min ?? 0) + index))
       return (
-        <div className="flex flex-col gap-2">
+        <div
+          id={id}
+          tabIndex={-1}
+          aria-invalid={invalid || undefined}
+          className="flex flex-col gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           {field.options?.map((option) => (
             <div key={option.value} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-sm">{option.label}</span>

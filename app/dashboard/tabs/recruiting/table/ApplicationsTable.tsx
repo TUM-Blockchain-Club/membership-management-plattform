@@ -148,7 +148,7 @@ export function ApplicationsTable({ rows, groups, state, setState, context, sele
   }
 
   return (
-    <div className="relative overflow-x-auto rounded-xl bg-card/40 ring-1 ring-border" data-testid="applications-table">
+    <div className="relative min-w-0 overflow-x-auto rounded-xl bg-card/40 ring-1 ring-border" data-testid="applications-table">
       <table className="table-fixed border-collapse text-sm" style={{ width: table.getTotalSize() }}>
         <thead className="sticky top-0 z-[2] bg-background">
           <tr className="border-b border-border">

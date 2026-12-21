@@ -1,7 +1,9 @@
 'use client'
 
+import { AlertTriangleIcon, InfoIcon } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarLazyImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import type { RecruitingStatus, RecruitingTone } from '@/lib/recruiting/indicators'
@@ -29,18 +31,117 @@ export function StatusBadge({ status, className }: { status: RecruitingStatus; c
   return <Badge variant="outline" className={cn(STATUS_STYLES[status], className)}>{RECRUITING_STATUS_LABELS[status]}</Badge>
 }
 
+export function TestApplicationBadge({ className }: { className?: string }) {
+  return (
+    <Badge
+      variant="outline"
+      className={cn('shrink-0 border-amber-500/30 bg-amber-500/10 px-1.5 py-0 text-[10px] font-medium text-amber-300', className)}
+      data-testid="test-application-badge"
+    >
+      Test
+    </Badge>
+  )
+}
+
 export const TONE_STYLES: Record<RecruitingTone, string> = {
   green: 'text-emerald-400',
   amber: 'text-amber-400',
   red: 'text-red-400',
 }
 
-export function WarningBadges({ warnings, limit, className }: { warnings: RecruitingWarning[]; limit?: number; className?: string }) {
+export function WarningBadges({
+  warnings,
+  limit,
+  compact,
+  className,
+}: {
+  warnings: RecruitingWarning[]
+  limit?: number
+  compact?: boolean
+  className?: string
+}) {
   if (!warnings.length) return null
-  const shown = limit ? warnings.slice(0, limit) : warnings
+
+  const knockouts = warnings.filter((w) => w.severity === 'knockout')
+  const infos = warnings.filter((w) => w.severity !== 'knockout')
+  const hasKnockout = knockouts.length > 0
+
+  // Compact mode (used in Table, Board, and mobile cards): clean keyboard-accessible `N flags` trigger
+  // with a popover listing all eligibility warnings and info flags identically across views.
+  if (compact || limit !== undefined) {
+    const label = `${warnings.length} ${warnings.length === 1 ? 'flag' : 'flags'}`
+    const ariaLabel = `${label}: ${warnings.map((w) => w.label).join(', ')}`
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={ariaLabel}
+            data-testid="warning-flags-trigger"
+            onClick={(event) => event.stopPropagation()}
+            onPointerDown={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+            className={cn(
+              'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              hasKnockout
+                ? 'border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20'
+                : 'border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
+              className,
+            )}
+          >
+            {hasKnockout ? <AlertTriangleIcon className="size-3 shrink-0" aria-hidden /> : <InfoIcon className="size-3 shrink-0" aria-hidden />}
+            <span className="tabular-nums">{label}</span>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-72 p-3 text-sm"
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+          data-testid="warning-flags-popover"
+        >
+          <div className="flex flex-col gap-3">
+            {knockouts.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-red-300">
+                  <AlertTriangleIcon className="size-3.5 shrink-0" aria-hidden />
+                  Eligibility {knockouts.length === 1 ? 'warning' : 'warnings'}
+                </p>
+                <ul className="flex flex-col gap-1.5">
+                  {knockouts.map((warning) => (
+                    <li key={warning.key} className="rounded-md border border-red-500/25 bg-red-500/10 px-2.5 py-1.5">
+                      <p className="text-xs font-medium text-red-200">{warning.label}</p>
+                      <p className="text-xs text-muted-foreground">{warning.detail}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {infos.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <InfoIcon className="size-3.5 shrink-0" aria-hidden />
+                  Info {infos.length === 1 ? 'flag' : 'flags'}
+                </p>
+                <ul className="flex flex-col gap-1.5">
+                  {infos.map((warning) => (
+                    <li key={warning.key} className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5">
+                      <p className="text-xs font-medium text-foreground">{warning.label}</p>
+                      <p className="text-xs text-muted-foreground">{warning.detail}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+    )
+  }
+
   return (
     <span className={cn('flex flex-wrap gap-1', className)}>
-      {shown.map((warning) => (
+      {warnings.map((warning) => (
         <Tooltip key={warning.key}>
           <TooltipTrigger asChild>
             <Badge
@@ -53,7 +154,6 @@ export function WarningBadges({ warnings, limit, className }: { warnings: Recrui
           <TooltipContent>{warning.detail}</TooltipContent>
         </Tooltip>
       ))}
-      {shown.length < warnings.length && <Badge variant="ghost" className="text-muted-foreground">+{warnings.length - shown.length}</Badge>}
     </span>
   )
 }

@@ -2,11 +2,18 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 import {
+  DEPARTMENT_ALIASES,
   RECRUITING_CAPABILITIES,
   RECRUITING_DEPARTMENTS,
   RECRUITING_TEMPLATE_KEYS,
+  formatExternalLinkLabel,
+  formatRecruitingDeadline,
+  isExpectedUrlHost,
   isRecruitingCycleId,
+  normalizeDepartmentName,
+  normalizeDepartmentRatings,
   recruitingPartitionName,
+  topDepartments,
 } from '../lib/recruiting/constants'
 import { RECRUITING_FORM_V1, RECRUITING_FORM_V2, getStepFields, RECRUITING_FORM_STEPS } from '../lib/recruiting/formDefinition'
 import { findDuplicateNameIds, getRecruitingWarnings, hasKnockoutWarning, looksLikeNotAStudent } from '../lib/recruiting/knockouts'
@@ -23,7 +30,13 @@ import {
 import { RECRUITING_RUBRIC, RUBRIC_KEYS, isCompleteRubricScores, reviewAverage } from '../lib/recruiting/rubric'
 import { findMissingRequiredVariables, RECRUITING_SAMPLE_VARIABLES, RECRUITING_TEMPLATE_DEFINITIONS } from '../lib/recruiting/templateDefinitions'
 import { renderEmail } from '../lib/recruiting/templates'
-import { mapAnswersToColumns, normalizeUrl, validateApplicationAnswers, validateFormStep } from '../lib/recruiting/validate'
+import {
+  mapAnswersToColumns,
+  normalizeUrl,
+  validateAllApplicationAnswers,
+  validateApplicationAnswers,
+  validateFormStep,
+} from '../lib/recruiting/validate'
 import type { RecruitingAnswers } from '../lib/recruiting/formDefinition'
 
 const sql = readFileSync('supabase/recruiting.sql', 'utf8')
@@ -121,7 +134,7 @@ test('validation errors match the SQL reasons', () => {
   // Emoji count as one character each, like Postgres char_length.
   expect(validateApplicationAnswers(RECRUITING_FORM_V1, answers({ blockchain_connection: '😀'.repeat(3000) })).ok).toBe(true)
   // Step validation ignores later steps.
-  expect(validateFormStep(RECRUITING_FORM_V1, 'about_you', { full_name: 'A', email: 'a@example.invalid', linkedin_url: 'https://x.example/a', in_munich: true }).ok).toBe(true)
+  expect(validateFormStep(RECRUITING_FORM_V1, 'about_you', { full_name: 'A', email: 'a@example.invalid', linkedin_url: 'https://linkedin.com/in/a', in_munich: true }).ok).toBe(true)
   expect(validateFormStep(RECRUITING_FORM_V1, 'about_you', { full_name: 'A' }).ok).toBe(false)
 })
 
@@ -226,4 +239,170 @@ test('rubric and templates', () => {
   expect(email.html).not.toContain('<script>')
   expect(email.html).not.toContain('<b>')
   expect(email.text).toContain('<script>x</script>')
+})
+
+test('department normalization, ratings migration and topDepartments', () => {
+  expect(DEPARTMENT_ALIASES).toEqual({ 'External Affairs': 'External Relations' })
+  expect(normalizeDepartmentName(' External Affairs ')).toBe('External Relations')
+  expect(normalizeDepartmentName(' Research ')).toBe('Research')
+  expect(normalizeDepartmentName('   ')).toBeNull()
+  expect(normalizeDepartmentName(null)).toBeNull()
+  expect(normalizeDepartmentName(undefined)).toBeNull()
+
+  expect(normalizeDepartmentRatings({ 'External Affairs': 4, Marketing: 2 })).toEqual({
+    'External Relations': 4,
+    Marketing: 2,
+  })
+  // Non-zero canonical rating is preferred over alias.
+  expect(normalizeDepartmentRatings({ 'External Relations': 3, 'External Affairs': 5 })).toEqual({
+    'External Relations': 3,
+  })
+  // Zero canonical rating falls back to positive alias rating.
+  expect(normalizeDepartmentRatings({ 'External Relations': 0, 'External Affairs': 4 })).toEqual({
+    'External Relations': 4,
+  })
+  expect(normalizeDepartmentRatings(null)).toEqual({})
+
+  // topDepartments returns all tied departments in RECRUITING_DEPARTMENTS order.
+  expect(topDepartments({ Research: 5, 'External Affairs': 5, Marketing: 3 })).toEqual([
+    'External Relations',
+    'Research',
+  ])
+  expect(topDepartments({ Marketing: 0, Research: 0 })).toEqual([])
+  expect(topDepartments(undefined)).toEqual([])
+})
+
+test('external link host checks and label formatting', () => {
+  expect(isExpectedUrlHost('linkedin.com/in/alice', 'linkedin.com')).toBe(true)
+  expect(isExpectedUrlHost('https://de.linkedin.com/in/alice', 'linkedin.com')).toBe(true)
+  expect(isExpectedUrlHost('https://evil-linkedin.com/in/alice', 'linkedin.com')).toBe(false)
+  expect(isExpectedUrlHost('https://github.com/alice', 'github.com')).toBe(true)
+  expect(isExpectedUrlHost('https://gitlab.com/alice', 'github.com')).toBe(false)
+
+  expect(formatExternalLinkLabel('https://www.linkedin.com/in/alice', 'linkedin.com', 'LinkedIn')).toEqual({
+    label: 'LinkedIn',
+    host: 'linkedin.com',
+    isExpectedHost: true,
+  })
+  expect(formatExternalLinkLabel('https://www.portfolio.dev/alice', 'github.com', 'GitHub')).toEqual({
+    label: 'portfolio.dev',
+    host: 'portfolio.dev',
+    isExpectedHost: false,
+  })
+})
+
+test('formatRecruitingDeadline uses Europe/Berlin calendar days', () => {
+  // 2027-01-20 12:00 CET = 2027-01-20T11:00:00Z
+  const now = new Date('2027-01-20T11:00:00Z')
+  expect(formatRecruitingDeadline('2027-01-20T18:00:00Z', now)).toEqual({
+    relative: 'today',
+    isPast: false,
+    days: 0,
+  })
+  expect(formatRecruitingDeadline('2027-01-20T08:00:00Z', now)).toEqual({
+    relative: 'earlier today',
+    isPast: true,
+    days: 0,
+  })
+  expect(formatRecruitingDeadline('2027-01-21T11:00:00Z', now)).toEqual({
+    relative: 'tomorrow',
+    isPast: false,
+    days: 1,
+  })
+  expect(formatRecruitingDeadline('2027-01-25T11:00:00Z', now)).toEqual({
+    relative: 'in 5 days',
+    isPast: false,
+    days: 5,
+  })
+  expect(formatRecruitingDeadline('2027-01-19T11:00:00Z', now)).toEqual({
+    relative: '1 day ago',
+    isPast: true,
+    days: -1,
+  })
+  expect(formatRecruitingDeadline('2027-01-17T11:00:00Z', now)).toEqual({
+    relative: '3 days ago',
+    isPast: true,
+    days: -3,
+  })
+  // Berlin midnight boundary: 2027-01-20T22:30:00Z is 23:30 CET (Jan 20);
+  // 2027-01-20T23:30:00Z is 00:30 CET (Jan 21) -> tomorrow!
+  expect(formatRecruitingDeadline('2027-01-20T23:30:00Z', new Date('2027-01-20T22:30:00Z'))).toEqual({
+    relative: 'tomorrow',
+    isPast: false,
+    days: 1,
+  })
+})
+
+test('validateAllApplicationAnswers, URL host enforcement and legacy External Affairs key', () => {
+  // Wrong host for linkedin_url / github_url fails with format.
+  expect(validateApplicationAnswers(RECRUITING_FORM_V1, answers({ linkedin_url: 'https://example.com/alex' }))).toEqual({
+    ok: false,
+    error: 'invalid_field',
+    field: 'linkedin_url',
+    reason: 'format',
+  })
+  expect(validateApplicationAnswers(RECRUITING_FORM_V1, answers({ github_url: 'https://gitlab.com/alex' }))).toEqual({
+    ok: false,
+    error: 'invalid_field',
+    field: 'github_url',
+    reason: 'format',
+  })
+  expect(validateApplicationAnswers(RECRUITING_FORM_V1, answers({ github_url: 'github.com/alex' })).ok).toBe(true)
+
+  // Legacy External Affairs key in department_ratings validates cleanly and normalizes to External Relations.
+  const legacyRatings: Record<string, number> = { ...ratings }
+  delete legacyRatings['External Relations']
+  legacyRatings['External Affairs'] = 4
+  const legacyResult = validateApplicationAnswers(RECRUITING_FORM_V1, answers({ department_ratings: legacyRatings }))
+  expect(legacyResult.ok).toBe(true)
+  if (legacyResult.ok) {
+    expect((legacyResult.values.department_ratings as Record<string, number>)['External Relations']).toBe(4)
+  }
+
+  // validateAllApplicationAnswers collects every visible field error.
+  const allResult = validateAllApplicationAnswers(
+    RECRUITING_FORM_V1,
+    answers({ full_name: '', email: 'bad', linkedin_url: 'https://example.com/a', hours_per_week: 0 }),
+  )
+  expect(allResult.ok).toBe(false)
+  if (!allResult.ok) {
+    expect(allResult.field).toBe('full_name')
+    expect(allResult.reason).toBe('required')
+    expect(allResult.errors).toEqual([
+      { field: 'full_name', reason: 'required' },
+      { field: 'email', reason: 'format' },
+      { field: 'linkedin_url', reason: 'format' },
+      { field: 'hours_per_week', reason: 'range' },
+    ])
+  }
+})
+
+test('interviewed waiting indicator uses interviewed_at and guards future/stale interview_at', () => {
+  const now = new Date('2027-01-20T12:00:00Z')
+  const base = {
+    stage: 'interviewed' as const,
+    outcome: null,
+    review_count: 2,
+    submitted_at: '2027-01-10T12:00:00Z',
+    interview_at: null,
+    last_outbound_at: null,
+    last_inbound_at: null,
+    unresponsive_at: null,
+  }
+  // Prefers interviewed_at over interview_at.
+  const withInterviewedAt = getRecruitingIndicators(
+    { ...base, interview_at: '2027-01-12T12:00:00Z', interviewed_at: '2027-01-18T12:00:00Z' },
+    now,
+  )
+  expect([withInterviewedAt.waitingOn, withInterviewedAt.waitingSince, withInterviewedAt.daysWaiting]).toEqual([
+    'board',
+    '2027-01-18T12:00:00Z',
+    2,
+  ])
+  // Future interview_at without interviewed_at does not produce a future waitingSince.
+  const withFutureInterview = getRecruitingIndicators({ ...base, interview_at: '2027-01-25T12:00:00Z' }, now)
+  expect([withFutureInterview.waitingSince, withFutureInterview.daysWaiting]).toEqual(['2027-01-10T12:00:00Z', 10])
+  // Historical interview_at earlier than submitted_at never inflates waiting days past submitted_at.
+  const withHistoricalInterview = getRecruitingIndicators({ ...base, interview_at: '2027-01-01T12:00:00Z' }, now)
+  expect([withHistoricalInterview.waitingSince, withHistoricalInterview.daysWaiting]).toEqual(['2027-01-10T12:00:00Z', 10])
 })

@@ -5,12 +5,15 @@
 // Independence rule (coordination §1.3): nothing here exposes scores or recommendations. Reviews
 // are only counted (who reviewed or skipped how many), never averaged.
 import {
+  normalizeDepartmentName,
+  normalizeDepartmentRatings,
   RECRUITING_DEPARTMENTS,
   RECRUITING_REQUIRED_REVIEWS,
   RECRUITING_STAGES,
   RECRUITING_WAITING_AMBER_DAYS,
   RECRUITING_WAITING_RED_DAYS,
   RECRUITING_FOLLOW_UP_DAYS,
+  topDepartments,
   type RecruitingMessageState,
   type RecruitingStage,
   type RecruitingTemplateKey,
@@ -141,8 +144,21 @@ export type FunnelStep = {
   count: number
   /** Applications that reached this step or a later one (null for the exits rejected/withdrawn). */
   reached: number | null
-  /** `reached` divided by the previous step's `reached` (0–1+, null for the first step and exits). */
+  /** `reached` divided by the previous step's `reached` (for `accepted`, interviewed offers divided by interviewees; null for the first step and exits). */
   conversion: number | null
+}
+
+export type FunnelSummary = {
+  /** Applications accepted without reaching the interviewed stage. */
+  direct_offers: number
+  /** Applications that interviewed and were accepted. */
+  interviewed_accepted: number
+  /** Applications that reached interviewed (denominator for interview-to-offer conversion). */
+  interviewed_reached: number
+  /** Applications with at least the required number of submitted reviews. */
+  reviewed_complete: number
+  /** Applications counted as reaching `reviewed` solely because they advanced to invited/scheduled/interviewed before hitting 2 reviews. */
+  reviewed_inferred: number
 }
 
 export type ReviewerLoad = { member_id: number; name: string; picture_url: string | null; reviewed: number; skipped: number }
@@ -153,7 +169,7 @@ export type DepartmentRow = {
   average_interest: number | null
   /** Applications that rated this department 4 or 5. */
   rated_high: number
-  /** Applications whose single highest rating is this department (ties go to the first in form order). */
+  /** Applications whose highest rating includes this department (ties count for each tied department). */
   top_choice: number
   /** Accepted applications with this final department. */
   accepted: number
@@ -188,9 +204,9 @@ export type RecruitingDashboardMetrics = {
     accepted: number
     rejected: number
     withdrawn: number
-    /** Sent acceptance and rejection emails. */
+    /** Currently accepted or rejected applications with a matching sent decision email. */
     decision_emails_sent: number
-    /** Accepted or rejected applications without a sent decision email. */
+    /** Currently accepted or rejected applications without a matching sent decision email. */
     decisions_not_emailed: number
     /** Active applications marked potential by at least one / two members. */
     potential_marked: number
@@ -198,6 +214,7 @@ export type RecruitingDashboardMetrics = {
   }
   attention: AttentionGroup[]
   funnel: FunnelStep[]
+  funnel_summary: FunnelSummary
   coverage: {
     /** Active applications (coverage is about the ones still to decide). */
     active: number
@@ -246,20 +263,6 @@ function countYesNo(target: YesNoCounts, value: boolean | null) {
   else target.unknown += 1
 }
 
-/** Same rule as the table's "Top department" column: the single highest rating > 0, first in form order on ties. */
-export function topDepartment(ratings: Record<string, number> | null | undefined): string | null {
-  let best: string | null = null
-  let bestValue = 0
-  for (const department of RECRUITING_DEPARTMENTS) {
-    const value = ratings?.[department] ?? 0
-    if (value > bestValue) {
-      best = department
-      bestValue = value
-    }
-  }
-  return best
-}
-
 /**
  * Builds dashboard rows from raw application columns plus reviews and marks (what the server
  * route and the fixture have), filling `review_count` and `potential_mark_member_ids` the same way
@@ -285,7 +288,12 @@ export function withReviewCounts<T extends Omit<DashboardApplication, 'review_co
 // ---------------------------------------------------------------------------------------------
 
 export function computeDashboardMetrics(input: DashboardInput): RecruitingDashboardMetrics {
-  const { applications, now } = input
+  const { now } = input
+  const applications = input.applications.map((app) => ({
+    ...app,
+    department_ratings: normalizeDepartmentRatings(app.department_ratings),
+    final_department: normalizeDepartmentName(app.final_department),
+  }))
   const nowMs = now.getTime()
   const member = (id: number) => input.members[id] ?? { id, name: `Member ${id}`, picture_url: null }
 
@@ -305,14 +313,18 @@ export function computeDashboardMetrics(input: DashboardInput): RecruitingDashbo
   })
 
   // --- Totals ----------------------------------------------------------------------------------
-  const decisionSent = new Set<string>()
-  let decisionEmailsSent = 0
+  // Tie sent decision emails to each application's current outcome (accepted ↔ acceptance,
+  // rejected ↔ rejection), counting unique currently-decided applications rather than raw sends.
+  const acceptanceSent = new Set<string>()
+  const rejectionSent = new Set<string>()
   for (const message of input.messages) {
     if (message.direction !== 'out' || message.state !== 'sent') continue
-    if (message.template_key !== 'acceptance' && message.template_key !== 'rejection') continue
-    decisionEmailsSent += 1
-    decisionSent.add(message.application_id)
+    if (message.template_key === 'acceptance') acceptanceSent.add(message.application_id)
+    else if (message.template_key === 'rejection') rejectionSent.add(message.application_id)
   }
+  const hasMatchingDecisionEmail = (app: DashboardApplication) =>
+    (app.outcome === 'accepted' && acceptanceSent.has(app.id)) ||
+    (app.outcome === 'rejected' && rejectionSent.has(app.id))
   const latest = applications.reduce<string | null>((best, app) => (best === null || time(app.submitted_at) > time(best) ? app.submitted_at : best), null)
   const count = (predicate: (app: DashboardApplication) => boolean) => applications.filter(predicate).length
   const active = applications.filter((app) => app.outcome === null)
@@ -325,8 +337,8 @@ export function computeDashboardMetrics(input: DashboardInput): RecruitingDashbo
     accepted: count((app) => app.outcome === 'accepted'),
     rejected: count((app) => app.outcome === 'rejected'),
     withdrawn: count((app) => app.outcome === 'withdrawn'),
-    decision_emails_sent: decisionEmailsSent,
-    decisions_not_emailed: count((app) => (app.outcome === 'accepted' || app.outcome === 'rejected') && !decisionSent.has(app.id)),
+    decision_emails_sent: count(hasMatchingDecisionEmail),
+    decisions_not_emailed: count((app) => (app.outcome === 'accepted' || app.outcome === 'rejected') && !hasMatchingDecisionEmail(app)),
     potential_marked: active.filter((app) => app.potential_mark_member_ids.length >= 1).length,
     potential_two_plus: active.filter((app) => app.potential_mark_member_ids.length >= 2).length,
   }
@@ -407,6 +419,11 @@ export function computeDashboardMetrics(input: DashboardInput): RecruitingDashbo
   // --- Funnel ----------------------------------------------------------------------------------
   const statusCounts = Object.fromEntries(RECRUITING_STATUSES.map((status) => [status, 0])) as Record<RecruitingStatus, number>
   for (const row of rows) statusCounts[row.indicators.status] += 1
+  const interviewedReached = count((app) => stageIndex(app.stage) >= 3)
+  const interviewedAccepted = count((app) => app.outcome === 'accepted' && app.stage === 'interviewed')
+  const directOffers = count((app) => app.outcome === 'accepted' && app.stage !== 'interviewed')
+  const reviewedComplete = count((app) => app.review_count >= RECRUITING_REQUIRED_REVIEWS)
+  const reviewedInferred = count((app) => app.review_count < RECRUITING_REQUIRED_REVIEWS && stageIndex(app.stage) >= 1)
   const reachedBy: Partial<Record<RecruitingStatus, (app: DashboardApplication) => boolean>> = {
     needs_review: () => true,
     reviewed: (app) => app.review_count >= RECRUITING_REQUIRED_REVIEWS || stageIndex(app.stage) >= 1,
@@ -419,10 +436,20 @@ export function computeDashboardMetrics(input: DashboardInput): RecruitingDashbo
   const funnel: FunnelStep[] = RECRUITING_STATUSES.map((status) => {
     const test = reachedBy[status]
     const reached = test ? count(test) : null
-    const conversion = reached !== null && previousReached !== null && previousReached > 0 ? reached / previousReached : null
+    const conversion =
+      status === 'accepted'
+        ? interviewedReached > 0 ? interviewedAccepted / interviewedReached : null
+        : reached !== null && previousReached !== null && previousReached > 0 ? reached / previousReached : null
     if (reached !== null) previousReached = reached
     return { status, label: RECRUITING_STATUS_LABELS[status], count: statusCounts[status], reached, conversion }
   })
+  const funnelSummary: FunnelSummary = {
+    direct_offers: directOffers,
+    interviewed_accepted: interviewedAccepted,
+    interviewed_reached: interviewedReached,
+    reviewed_complete: reviewedComplete,
+    reviewed_inferred: reviewedInferred,
+  }
 
   // --- Review coverage -------------------------------------------------------------------------
   const byCount: [number, number, number] = [0, 0, 0]
@@ -443,6 +470,7 @@ export function computeDashboardMetrics(input: DashboardInput): RecruitingDashbo
   const reviewers = [...loads.values()].sort((a, b) => b.reviewed - a.reviewed || b.skipped - a.skipped || byName(a, b))
 
   // --- Departments -----------------------------------------------------------------------------
+  const topDeptsByApp = new Map(applications.map((app) => [app.id, topDepartments(app.department_ratings)]))
   const departments: DepartmentRow[] = RECRUITING_DEPARTMENTS.map((department) => {
     const ratings = applications
       .map((app) => app.department_ratings?.[department])
@@ -451,7 +479,7 @@ export function computeDashboardMetrics(input: DashboardInput): RecruitingDashbo
       department,
       average_interest: ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : null,
       rated_high: ratings.filter((value) => value >= 4).length,
-      top_choice: count((app) => topDepartment(app.department_ratings) === department),
+      top_choice: count((app) => (topDeptsByApp.get(app.id) ?? []).includes(department)),
       accepted: count((app) => app.outcome === 'accepted' && app.final_department === department),
     }
   })
@@ -517,6 +545,7 @@ export function computeDashboardMetrics(input: DashboardInput): RecruitingDashbo
     totals,
     attention,
     funnel,
+    funnel_summary: funnelSummary,
     coverage: { active: active.length, by_count: byCount, missing_reviews: missingReviews, reviewers },
     departments,
     owners: ownerRows,
@@ -584,13 +613,32 @@ export function statusHref(cycleId: string, status: RecruitingStatus): string {
 }
 
 /** Applications whose top department is this one. */
-export function departmentHref(cycleId: string, department: string): string {
+export function departmentTopChoiceHref(cycleId: string, department: string): string {
   return tableHref(cycleId, 'all', { filter: where({ kind: 'rule', column: 'top_department', operator: 'is', value: department }) })
 }
+
+/** Applications that rated this department 4 or 5. */
+export function departmentHighRatedHref(cycleId: string, department: string): string {
+  return tableHref(cycleId, 'all', { filter: where({ kind: 'rule', column: `dept:${department}`, operator: 'gte', value: 4 }) })
+}
+
+/** Applications accepted into this final department. */
+export function departmentAcceptedHref(cycleId: string, department: string): string {
+  return tableHref(cycleId, 'all', {
+    filter: where(
+      { kind: 'rule', column: 'status', operator: 'is', value: 'accepted' },
+      { kind: 'rule', column: 'final_department', operator: 'is', value: department },
+    ),
+  })
+}
+
+/** Alias for `departmentTopChoiceHref`. */
+export const departmentHref = departmentTopChoiceHref
 
 /** Body of `GET /api/recruiting/dashboard?cycle=<id>`; `cycle` and `metrics` are null when no semester exists. */
 export type RecruitingDashboardResponse = {
   ok: true
   cycle: RecruitingCycle | null
   metrics: RecruitingDashboardMetrics | null
+  excluded_test_count?: number
 }

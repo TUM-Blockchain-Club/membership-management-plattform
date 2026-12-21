@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { ExternalLinkIcon, FileTextIcon, Loader2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { formatExternalLinkLabel, normalizeDepartmentRatings } from '@/lib/recruiting/constants'
 import type { RecruitingFormDefinition, RecruitingFormField } from '@/lib/recruiting/formDefinition'
 import { cn } from '@/lib/utils'
 import type { RecruitingReviewQueueItem } from './reviewTypes'
@@ -55,11 +56,12 @@ function formatFact(field: RecruitingFormField, value: Answer): string {
 
 function RatingBars({ field, ratings }: { field: RecruitingFormField; ratings: Record<string, number> }) {
   const max = field.max ?? 5
-  const top = Math.max(0, ...Object.values(ratings))
+  const normalized = normalizeDepartmentRatings(ratings)
+  const top = Math.max(0, ...Object.values(normalized))
   return (
     <ul className="grid gap-1.5 sm:grid-cols-2 sm:gap-x-6">
       {(field.options ?? []).map((option) => {
-        const value = ratings[option.value] ?? 0
+        const value = normalized[option.value] ?? 0
         const isTop = value > 0 && value === top
         return (
           <li key={option.value} className="grid grid-cols-[8.5rem_1fr_1.25rem] items-center gap-2 text-sm">
@@ -119,11 +121,20 @@ function CvButton({ applicationId, hasCv }: { applicationId: string; hasCv: bool
   )
 }
 
-function LinkButton({ href, label }: { href: string | null; label: string }) {
+function LinkButton({
+  href,
+  expectedHost,
+  defaultLabel,
+}: {
+  href: string | null
+  expectedHost: 'linkedin.com' | 'github.com'
+  defaultLabel: string
+}) {
   if (!href) return null
+  const { label } = formatExternalLinkLabel(href, expectedHost, defaultLabel)
   return (
     <Button size="sm" variant="outline" asChild>
-      <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+      <a href={href} title={href} target="_blank" rel="noopener noreferrer nofollow">
         {label}
         <ExternalLinkIcon aria-hidden />
       </a>
@@ -163,8 +174,8 @@ export function ApplicationAnswers({
         </div>
         <ApplicationWarningBadges application={item} duplicateName={item.duplicate_name} />
         <div className="flex flex-wrap gap-2">
-          <LinkButton href={item.linkedin_url} label="LinkedIn" />
-          <LinkButton href={item.github_url} label="GitHub" />
+          <LinkButton href={item.linkedin_url} expectedHost="linkedin.com" defaultLabel="LinkedIn" />
+          <LinkButton href={item.github_url} expectedHost="github.com" defaultLabel="GitHub" />
           <CvButton applicationId={item.id} hasCv={item.has_cv} />
         </div>
       </header>

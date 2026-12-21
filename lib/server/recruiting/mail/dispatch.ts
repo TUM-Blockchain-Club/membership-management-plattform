@@ -23,6 +23,26 @@ const FOLLOW_UP_PARENTS: Partial<Record<RecruitingTemplateKey, RecruitingTemplat
   acceptance_follow_up: ['acceptance', 'acceptance_follow_up'],
 }
 
+export function isTemplateEligibleForApplication(
+  templateKey: RecruitingTemplateKey,
+  application: Pick<ApplicationForMail, 'stage' | 'outcome'>,
+): boolean {
+  switch (templateKey) {
+    case 'interview_invite':
+    case 'interview_invite_follow_up':
+      return application.outcome === null && application.stage === 'invited'
+    case 'acceptance':
+    case 'acceptance_follow_up':
+      return application.outcome === 'accepted'
+    case 'rejection':
+      return application.outcome === 'rejected'
+    case 'application_received':
+      return application.outcome === null
+    case 'withdrawal_confirmed':
+      return application.outcome === 'withdrawn'
+  }
+}
+
 type ApplicationForMail = {
   id: string
   cycle_id: string
@@ -126,11 +146,11 @@ async function sendClaimed(config: MailConfig, message: MailMessageRow): Promise
 
     if (FOLLOW_UP_PARENTS[message.template_key]) {
       if (!await isGmailSyncCurrent()) throw new Error('gmail_sync_stale')
-      const stillDue = message.template_key === 'acceptance_follow_up'
-        ? application.outcome === 'accepted'
-        : application.outcome === null && application.stage === 'invited'
+      const stillDue = isTemplateEligibleForApplication(message.template_key, application)
       const replied = application.last_inbound_at && Date.parse(application.last_inbound_at) >= Date.parse(message.created_at)
       if (!stillDue || replied) throw new PermanentError('follow_up_obsolete')
+    } else if (!isTemplateEligibleForApplication(message.template_key, application)) {
+      throw new PermanentError('message_obsolete')
     }
 
     const variables = { ...((message.variables ?? {}) as Record<string, string>) }

@@ -2,8 +2,10 @@
 // validation, the email variables a transition snapshots, which buttons the action bar shows and
 // why a button is disabled, and the user-facing error messages. Safe for client and server.
 import {
+  normalizeDepartmentName,
   RECRUITING_DEPARTMENTS,
   RECRUITING_STAGES,
+  topDepartments,
   type RecruitingDepartment,
 } from '@/lib/recruiting/constants'
 import {
@@ -16,6 +18,7 @@ import {
 import type { RecruitingCapabilities, RecruitingTemplateVariables } from '@/lib/recruiting/types'
 
 export const RECRUITING_REJECTION_REASON_MAX_LENGTH = 500
+export const RECRUITING_OVERRIDE_REASON_MAX_LENGTH = 500
 export const RECRUITING_MAX_CO_INTERVIEWERS = 5
 export const RECRUITING_BULK_MAX_ITEMS = 100
 export const RECRUITING_BULK_ACTIONS = ['reject', 'mark_potential'] as const
@@ -27,9 +30,11 @@ export type RecruitingBulkAction = (typeof RECRUITING_BULK_ACTIONS)[number]
 
 export type RecruitingActionPayload = {
   interview_at?: string
+  interviewed_at?: string
   co_interviewer_member_ids?: number[]
   final_department?: RecruitingDepartment | null
   reason?: string | null
+  override_reason?: string | null
 }
 
 export type ParsedActionRequest =
@@ -80,11 +85,33 @@ export function parseActionPayload(action: RecruitingAction, raw: unknown): Payl
       }
       return { ok: true, payload }
     }
+    case 'mark_interviewed': {
+      const interviewedAt = input.interviewed_at
+      if (interviewedAt === undefined || interviewedAt === null || interviewedAt === '') {
+        return { ok: true, payload: {} }
+      }
+      const parsed = parseOffsetTimestamp(interviewedAt)
+      if (!parsed) return { ok: false, field: 'interviewed_at', message: 'Pick a valid interview date and time.' }
+      return { ok: true, payload: { interviewed_at: parsed } }
+    }
     case 'accept': {
+      const payload: RecruitingActionPayload = {}
       const department = input.final_department
-      if (department === undefined || department === null || department === '') return { ok: true, payload: {} }
-      if (!isFinalDepartment(department)) return { ok: false, field: 'final_department', message: 'Choose one of the seven departments.' }
-      return { ok: true, payload: { final_department: department } }
+      if (department !== undefined && department !== null && department !== '') {
+        const normalized = typeof department === 'string' ? normalizeDepartmentName(department) : null
+        if (!isFinalDepartment(normalized)) return { ok: false, field: 'final_department', message: 'Choose one of the seven departments.' }
+        payload.final_department = normalized
+      }
+      const overrideReason = input.override_reason
+      if (overrideReason !== undefined && overrideReason !== null) {
+        if (typeof overrideReason !== 'string') return { ok: false, field: 'override_reason', message: 'The override reason must be text.' }
+        const trimmed = overrideReason.trim()
+        if (trimmed.length > RECRUITING_OVERRIDE_REASON_MAX_LENGTH) {
+          return { ok: false, field: 'override_reason', message: `Keep the override reason under ${RECRUITING_OVERRIDE_REASON_MAX_LENGTH} characters.` }
+        }
+        if (trimmed) payload.override_reason = trimmed
+      }
+      return { ok: true, payload }
     }
     case 'reject': {
       const reason = input.reason
@@ -263,18 +290,15 @@ export function getActionButtons(
 /** Stage order for display. */
 export const STAGE_INDEX = Object.fromEntries(RECRUITING_STAGES.map((stage, index) => [stage, index])) as Record<string, number>
 
-/** The department the applicant rated highest (first in form order on ties), else null. */
+/** All departments tied for the highest positive rating, in form order. */
+export function topRatedDepartments(ratings: Record<string, number> | null | undefined): RecruitingDepartment[] {
+  return topDepartments(ratings)
+}
+
+/** The single unambiguous highest-rated department, or null when tied or none. */
 export function topRatedDepartment(ratings: Record<string, number> | null | undefined): RecruitingDepartment | null {
-  let best: RecruitingDepartment | null = null
-  let bestValue = 0
-  for (const department of RECRUITING_DEPARTMENTS) {
-    const value = Number(ratings?.[department] ?? 0)
-    if (value > bestValue) {
-      best = department
-      bestValue = value
-    }
-  }
-  return best
+  const top = topDepartments(ratings)
+  return top.length === 1 ? top[0] : null
 }
 
 // ---------------------------------------------------------------------------------------------

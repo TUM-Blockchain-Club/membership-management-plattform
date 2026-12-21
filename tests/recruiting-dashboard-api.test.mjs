@@ -28,16 +28,25 @@ const EMPTY_CYCLE = {
 }
 const stamp = (cycle) => ({ ...cycle, created_at: '2027-01-01T00:00:00Z', updated_at: '2027-01-01T00:00:00Z' })
 
-function setup({ memberId = 1, cycles = [stamp(fixture.cycle), stamp(EMPTY_CYCLE)], failTable = null, failCode = 'XX000' } = {}) {
+function setup({
+  memberId = 1,
+  cycles = [stamp(fixture.cycle), stamp(EMPTY_CYCLE)],
+  applications = fixture.applications,
+  reviews = fixture.reviews,
+  messages = fixture.messages,
+  failTable = null,
+  failCode = 'XX000',
+  missingIsTestColumn = false,
+} = {}) {
   const state = { memberId, queries: [] }
   const tables = {
     admin_assignments: () => [...SCOPES].map((member_id) => ({ member_id, scope: 'recruiting' })),
     members_main: () => Object.values(MEMBERS).map((member) => ({ booking_url: null, ...member })),
     recruiting_cycles: () => cycles,
-    recruiting_applications: () => fixture.applications,
-    recruiting_reviews: () => fixture.reviews,
+    recruiting_applications: () => applications,
+    recruiting_reviews: () => reviews,
     recruiting_potential_marks: () => fixture.potentialMarks,
-    recruiting_messages: () => fixture.messages,
+    recruiting_messages: () => messages,
     recruiting_events: () => fixture.events,
   }
   const db = {
@@ -57,6 +66,9 @@ function setup({ memberId = 1, cycles = [stamp(fixture.cycle), stamp(EMPTY_CYCLE
       }
       const settle = () => {
         state.queries.push({ table, columns, filters: [...filters] })
+        if (missingIsTestColumn && table === 'recruiting_applications' && columns.includes('is_test')) {
+          return { data: null, error: { code: '42703', message: 'column recruiting_applications.is_test does not exist' } }
+        }
         if (failTable === table) return { data: null, error: { code: failCode, message: 'boom' } }
         return { data: rows(), error: null }
       }
@@ -192,4 +204,50 @@ test('dashboard: database errors become a 500 without details, missing tables a 
   const missing = await setup({ failTable: 'recruiting_events', failCode: 'PGRST205' }).get('?cycle=sose-2027')
   assert.equal(missing.status, 503)
   assert.equal((await missing.json()).error, 'setup_required')
+})
+
+test('dashboard: excludes is_test rows, normalizes legacy department names, and falls back on 42703', async () => {
+  const testApp = {
+    ...fixture.applications[0],
+    id: 'test-app-excluded',
+    full_name: 'Test Applicant',
+    is_test: true,
+    outcome: 'accepted',
+    final_department: 'Marketing',
+  }
+  const legacyApp = {
+    ...fixture.applications[0],
+    id: 'legacy-dept-app',
+    full_name: 'Legacy Dept Applicant',
+    is_test: false,
+    stage: 'interviewed',
+    outcome: 'accepted',
+    final_department: 'External Affairs',
+    department_ratings: { 'External Affairs': 5 },
+  }
+  const api = setup({
+    applications: [legacyApp, testApp],
+    reviews: [
+      { cycle_id: 'sose-2027', application_id: testApp.id, reviewer_member_id: 1, kind: 'board', state: 'submitted' },
+    ],
+    messages: [
+      { cycle_id: 'sose-2027', application_id: testApp.id, direction: 'out', template_key: 'acceptance', state: 'failed', created_at: '2027-04-14T10:00:00Z' },
+    ],
+  })
+  const body = await (await api.get('?cycle=sose-2027')).json()
+  assert.equal(body.ok, true)
+  assert.equal(body.excluded_test_count, 1)
+  assert.equal(body.metrics.totals.applications, 1)
+  assert.equal(body.metrics.coverage.reviewers.length, 0)
+  assert.equal(body.metrics.attention.find((g) => g.key === 'failed_emails').count, 0)
+  const extRel = body.metrics.departments.find((row) => row.department === 'External Relations')
+  assert.equal(extRel.accepted, 1)
+  assert.equal(extRel.top_choice, 1)
+
+  const fallbackApi = setup({ missingIsTestColumn: true })
+  const fallbackRes = await fallbackApi.get('?cycle=sose-2027')
+  assert.equal(fallbackRes.status, 200)
+  const fallbackBody = await fallbackRes.json()
+  assert.equal(fallbackBody.metrics.totals.applications, 30)
+  assert.equal(fallbackBody.excluded_test_count, 0)
 })

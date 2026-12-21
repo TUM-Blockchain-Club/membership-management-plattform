@@ -3,10 +3,11 @@
 // "Schedule interview" / "Reschedule": interview date and time in German time plus optional
 // co-interviewers (members with recruiting access, at most 5).
 import { useMemo, useState } from 'react'
-import { CheckIcon, ChevronsUpDownIcon, XIcon } from 'lucide-react'
+import { AlertTriangleIcon, CheckIcon, ChevronsUpDownIcon, XIcon } from 'lucide-react'
 import { DateTimePicker } from '@/components/date-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
@@ -21,7 +22,9 @@ import { cn } from '@/lib/utils'
 export type ScheduleDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  application: Pick<RecruitingApplicationListItem, 'id' | 'full_name' | 'interview_at' | 'co_interviewer_member_ids' | 'stage'>
+  application: Pick<RecruitingApplicationListItem, 'id' | 'full_name' | 'interview_at' | 'co_interviewer_member_ids' | 'stage'> & {
+    submitted_at?: string
+  }
   onConfirm: (payload: RecruitingActionPayload) => Promise<boolean | void>
 }
 
@@ -104,16 +107,21 @@ export function ScheduleDialog({ open, onOpenChange, application, onConfirm }: S
   const [coIds, setCoIds] = useState<number[]>(() => application.co_interviewer_member_ids ?? [])
   const [busy, setBusy] = useState(false)
   const [attempted, setAttempted] = useState(false)
+  const [pastConfirmed, setPastConfirmed] = useState(false)
   const [openedAt] = useState(() => Date.now())
   const reschedule = application.stage === 'scheduled'
 
   const iso = berlinLocalToIso(local)
-  const inPast = iso !== null && Date.parse(iso) < openedAt - 60 * 60 * 1000
+  const inPast = iso !== null && Date.parse(iso) < openedAt
+  const beforeSubmitted =
+    iso !== null && Boolean(application.submitted_at) && Date.parse(iso) < Date.parse(application.submitted_at!)
+  const needsPastConfirm = inPast || beforeSubmitted
   const error = attempted && !iso ? 'Pick the interview date and time.' : null
 
   async function submit() {
     setAttempted(true)
     if (!iso) return
+    if (needsPastConfirm && !pastConfirmed) return
     setBusy(true)
     try {
       const done = await onConfirm({ interview_at: iso, co_interviewer_member_ids: coIds })
@@ -139,14 +147,48 @@ export function ScheduleDialog({ open, onOpenChange, application, onConfirm }: S
         >
           <Field data-invalid={Boolean(error) || undefined}>
             <FieldLabel htmlFor="schedule-at">Interview</FieldLabel>
-            <DateTimePicker id="schedule-at" value={local} onChange={setLocal} disabled={busy} placeholder="Pick a date" className="grid-cols-[minmax(0,1fr)_8.5rem]" />
+            <DateTimePicker
+              id="schedule-at"
+              value={local}
+              onChange={(next) => {
+                setLocal(next)
+                setPastConfirmed(false)
+              }}
+              disabled={busy}
+              placeholder="Pick a date"
+              className="grid-cols-[minmax(0,1fr)_8.5rem]"
+            />
             {error
               ? <FieldError>{error}</FieldError>
               : <FieldDescription className="text-xs">
                 {iso ? formatBerlin(iso) : 'Date and start time.'}
-                {inPast ? ' This is in the past.' : ''}
               </FieldDescription>}
           </Field>
+          {needsPastConfirm && (
+            <div
+              className="flex flex-col gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
+              data-testid="schedule-past-warning"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <p>
+                  {beforeSubmitted && application.submitted_at
+                    ? `This date is before the application was submitted (${formatBerlin(application.submitted_at)}).`
+                    : 'This interview date is in the past.'}
+                </p>
+              </div>
+              <label htmlFor="schedule-past-confirm" className="flex cursor-pointer items-center gap-2 text-foreground">
+                <Checkbox
+                  id="schedule-past-confirm"
+                  data-testid="schedule-past-confirm"
+                  checked={pastConfirmed}
+                  onCheckedChange={(checked) => setPastConfirmed(checked === true)}
+                  disabled={busy}
+                />
+                <span>I confirm this interview date is intentional.</span>
+              </label>
+            </div>
+          )}
           <Field>
             <FieldLabel htmlFor="schedule-co">Co-interviewers <span className="font-normal text-muted-foreground">(optional)</span></FieldLabel>
             <CoInterviewerSelect
@@ -161,9 +203,84 @@ export function ScheduleDialog({ open, onOpenChange, application, onConfirm }: S
         </form>
         <DialogFooter className="m-0 shrink-0 rounded-b-xl px-5 py-4">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-          <Button type="submit" form="schedule-form" disabled={busy} data-testid="schedule-confirm">
+          <Button type="submit" form="schedule-form" disabled={busy || (needsPastConfirm && !pastConfirmed)} data-testid="schedule-confirm">
             {busy && <Spinner data-icon="inline-start" />}
             {busy ? 'Saving…' : reschedule ? 'Reschedule' : 'Schedule'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export type EarlyInterviewDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  application: Pick<RecruitingApplicationListItem, 'id' | 'full_name' | 'interview_at'>
+  onReschedule: () => void
+  onConfirm: (interviewedAt: string) => Promise<boolean | void>
+}
+
+/** Confirmation when marking an application interviewed before its scheduled future slot (R11). */
+export function EarlyInterviewDialog({ open, onOpenChange, application, onReschedule, onConfirm }: EarlyInterviewDialogProps) {
+  const [local, setLocal] = useState(() => isoToBerlinLocal(new Date().toISOString()))
+  const [busy, setBusy] = useState(false)
+  const [attempted, setAttempted] = useState(false)
+  const iso = berlinLocalToIso(local)
+  const error = attempted && !iso ? 'Pick the actual interview date and time.' : null
+
+  async function submit() {
+    setAttempted(true)
+    if (!iso) return
+    setBusy(true)
+    try {
+      const done = await onConfirm(iso)
+      if (done !== false) onOpenChange(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next) }}>
+      <DialogContent className="flex max-h-[90dvh] max-w-md flex-col gap-0 overflow-hidden p-0" showCloseButton={!busy} data-testid="early-interview-dialog">
+        <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-12">
+          <DialogTitle>Interview is still in the future</DialogTitle>
+          <DialogDescription>
+            {application.full_name}&apos;s interview is scheduled for{' '}
+            {application.interview_at ? formatBerlin(application.interview_at) : 'a future time'}.
+            Did it happen earlier, or do you want to reschedule it?
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="early-interview-form"
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4"
+          onSubmit={(event) => { event.preventDefault(); void submit() }}
+        >
+          <Field data-invalid={Boolean(error) || undefined}>
+            <FieldLabel htmlFor="early-interview-at">Actual interview date &amp; time</FieldLabel>
+            <DateTimePicker
+              id="early-interview-at"
+              value={local}
+              onChange={setLocal}
+              disabled={busy}
+              placeholder="Pick actual date"
+              className="grid-cols-[minmax(0,1fr)_8.5rem]"
+            />
+            {error
+              ? <FieldError>{error}</FieldError>
+              : <FieldDescription className="text-xs">
+                {iso ? `${formatBerlin(iso)} (Europe/Berlin)` : 'German time (Europe/Berlin).'}
+              </FieldDescription>}
+          </Field>
+        </form>
+        <DialogFooter className="m-0 shrink-0 flex-wrap gap-2 rounded-b-xl px-5 py-4">
+          <Button type="button" variant="outline" onClick={onReschedule} disabled={busy} data-testid="early-interview-reschedule">
+            Reschedule
+          </Button>
+          <Button type="submit" form="early-interview-form" disabled={busy} data-testid="early-interview-confirm">
+            {busy && <Spinner data-icon="inline-start" />}
+            {busy ? 'Saving…' : 'Record earlier interview'}
           </Button>
         </DialogFooter>
       </DialogContent>

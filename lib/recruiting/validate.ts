@@ -1,5 +1,6 @@
 // Validates application answers against a form definition. Mirrors `recruiting_prepare_application`
 // in `supabase/recruiting.sql` rule for rule; the database is the final authority.
+import { isExpectedUrlHost, normalizeDepartmentName } from './constants'
 import type {
   RecruitingAnswers,
   RecruitingFormDefinition,
@@ -23,6 +24,16 @@ export type RecruitingNormalizedValue = string | number | boolean | Record<strin
 export type RecruitingValidationResult =
   | { ok: true; values: Record<string, RecruitingNormalizedValue> }
   | { ok: false; error: 'invalid_field'; field: string; reason: RecruitingFieldErrorReason }
+
+export type RecruitingAllValidationResult =
+  | { ok: true; values: Record<string, RecruitingNormalizedValue> }
+  | {
+      ok: false
+      error: 'invalid_field'
+      errors: RecruitingFieldError[]
+      field: string
+      reason: RecruitingFieldErrorReason
+    }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const URL_PATTERN = /^https?:\/\/[^\s/]+\.\S+$/i
@@ -77,7 +88,14 @@ function checkField(field: RecruitingFormField, raw: unknown): FieldCheck {
       if (typeof raw !== 'string') return { ok: false, reason: 'type' }
       const value = normalizeUrl(raw)
       if (tooLong(value)) return { ok: false, reason: 'too_long' }
-      return URL_PATTERN.test(value) ? { ok: true, value } : { ok: false, reason: 'format' }
+      if (!URL_PATTERN.test(value)) return { ok: false, reason: 'format' }
+      if (field.key === 'linkedin_url' && !isExpectedUrlHost(value, 'linkedin.com')) {
+        return { ok: false, reason: 'format' }
+      }
+      if (field.key === 'github_url' && !isExpectedUrlHost(value, 'github.com')) {
+        return { ok: false, reason: 'format' }
+      }
+      return { ok: true, value }
     }
     case 'select': {
       if (typeof raw !== 'string') return { ok: false, reason: 'type' }
@@ -101,8 +119,18 @@ function checkField(field: RecruitingFormField, raw: unknown): FieldCheck {
     }
     case 'rating_group': {
       if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ok: false, reason: 'type' }
-      const ratings = raw as Record<string, unknown>
+      const rawRatings = raw as Record<string, unknown>
       const keys = (field.options ?? []).map((option) => option.value)
+      const mapLegacyDepartments = keys.includes('External Relations') && !keys.includes('External Affairs')
+      const ratings: Record<string, unknown> = {}
+      for (const [k, v] of Object.entries(rawRatings)) {
+        const mappedKey = mapLegacyDepartments ? (normalizeDepartmentName(k) ?? k) : k
+        if (mappedKey === k) {
+          ratings[mappedKey] = v
+        } else if (rawRatings[mappedKey] === undefined || rawRatings[mappedKey] === null) {
+          ratings[mappedKey] = v
+        }
+      }
       if (Object.keys(ratings).some((key) => !keys.includes(key))) return { ok: false, reason: 'option' }
       const value: Record<string, number> = {}
       for (const key of keys) {
@@ -146,6 +174,46 @@ export function validateApplicationAnswers(
       return { ok: false, error: 'invalid_field', field: field.key, reason: result.reason }
     }
     values[field.key] = result.value
+  }
+  return { ok: true, values }
+}
+
+/**
+ * Validates and normalizes every visible field, collecting all field errors rather than stopping
+ * at the first one. Hidden conditional fields are ignored and returned as `null`.
+ */
+export function validateAllApplicationAnswers(
+  definition: RecruitingFormDefinition,
+  answers: RecruitingAnswers,
+  options: { step?: RecruitingFormStepKey } = {},
+): RecruitingAllValidationResult {
+  const values: Record<string, RecruitingNormalizedValue> = {}
+  const errors: RecruitingFieldError[] = []
+  for (const field of definition.fields) {
+    if (field.type === 'file') continue
+    if (!isFieldVisible(field, values)) {
+      values[field.key] = null
+      continue
+    }
+    const result = checkField(field, answers[field.key])
+    if (!result.ok) {
+      values[field.key] = null
+      if (options.step && field.step !== options.step) {
+        continue
+      }
+      errors.push({ field: field.key, reason: result.reason })
+      continue
+    }
+    values[field.key] = result.value
+  }
+  if (errors.length > 0) {
+    return {
+      ok: false,
+      error: 'invalid_field',
+      errors,
+      field: errors[0].field,
+      reason: errors[0].reason,
+    }
   }
   return { ok: true, values }
 }

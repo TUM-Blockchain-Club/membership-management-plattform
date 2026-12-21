@@ -1,12 +1,17 @@
 // Response shapes of the E6 action routes (client-safe types only).
 import type { RecruitingAction } from '@/lib/recruiting/pipeline'
-import type { RecruitingCapabilities, RecruitingMemberSummary } from '@/lib/recruiting/types'
+import type {
+  RecruitingCapabilities,
+  RecruitingMailDeliveryStatus,
+  RecruitingMemberSummary,
+} from '@/lib/recruiting/types'
 
 /** GET /api/recruiting/applications/[applicationId]/actions: what the action bar needs to know. */
 export type RecruitingActionContextResponse = {
   ok: true
   viewer: { member_id: number; capabilities: RecruitingCapabilities; booking_url: string | null }
   cycle: { id: string; name: string; automation_enabled: boolean }
+  mail_delivery?: RecruitingMailDeliveryStatus
   /** Members with recruiting access (co-interviewer choices), sorted by name. */
   interviewers: RecruitingMemberSummary[]
   /** Owner, co-interviewers and interviewers by id. */
@@ -32,8 +37,18 @@ export type RecruitingActionPreviewResponse = {
   ok: true
   action: RecruitingAction
   automation_enabled: boolean
+  mail_delivery?: RecruitingMailDeliveryStatus
   email: RecruitingEmailPreview | null
 } & Partial<RecruitingEmailPreview>
+
+export type RecruitingAcceptActionPayload = {
+  final_department?: string | null
+  override_reason?: string
+}
+
+export type RecruitingMarkInterviewedActionPayload = {
+  interviewed_at?: string
+}
 
 export type RecruitingMessageDispatch = { id: string; state: 'sent' | 'queued' | 'failed'; error?: string }
 

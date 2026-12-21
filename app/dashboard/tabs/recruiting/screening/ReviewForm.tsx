@@ -14,7 +14,7 @@ import { RECOMMENDATION_LABELS, RECRUITING_RUBRIC, type RubricScore } from '@/li
 import { formatScore, reviewScore } from '@/lib/recruiting/scoring'
 import type { RecruitingReviewRow } from '@/lib/recruiting/types'
 import { cn } from '@/lib/utils'
-import { isTypingTarget } from './reviewClient'
+import { clearReviewDraft, isTypingTarget, loadReviewDraft, saveReviewDraft } from './reviewClient'
 import { Kbd } from './Kbd'
 
 export type ReviewFormValue = {
@@ -27,10 +27,14 @@ export type ReviewFormProps = {
   initial: RecruitingReviewRow | null
   saving: boolean
   onSubmit: (value: ReviewFormValue) => void
-  /** Shown as "Skip and show reviews" when given. */
+  /** Shown as "Skip & show reviews" when given. */
   onSkip?: () => void
   onCancel?: () => void
   shortcuts?: boolean
+  cycleId?: string | null
+  applicationId?: string
+  viewerMemberId?: number | null
+  onRatedCountChange?: (ratedCount: number) => void
 }
 
 const SCORES: RubricScore[] = [1, 2, 3, 4]
@@ -55,21 +59,66 @@ function initialScores(review: RecruitingReviewRow | null): Record<string, numbe
   return review?.state === 'submitted' ? { ...review.scores } : {}
 }
 
-export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortcuts = false }: ReviewFormProps) {
-  const [scores, setScores] = useState<Record<string, number>>(() => initialScores(initial))
-  const [recommendation, setRecommendation] = useState<RecruitingRecommendation | null>(
-    initial?.state === 'submitted' ? initial.recommendation : null,
+export function ReviewForm({
+  initial,
+  saving,
+  onSubmit,
+  onSkip,
+  onCancel,
+  shortcuts = false,
+  cycleId,
+  applicationId,
+  viewerMemberId,
+  onRatedCountChange,
+}: ReviewFormProps) {
+  const [storedDraft] = useState(() => loadReviewDraft(cycleId, applicationId, viewerMemberId))
+  const [scores, setScores] = useState<Record<string, number>>(() =>
+    storedDraft ? { ...storedDraft.scores } : initialScores(initial),
   )
-  const [comment, setComment] = useState(initial?.comment ?? '')
+  const [recommendation, setRecommendation] = useState<RecruitingRecommendation | null>(() =>
+    storedDraft ? storedDraft.recommendation : initial?.state === 'submitted' ? initial.recommendation : null,
+  )
+  const [comment, setComment] = useState(() => (storedDraft ? storedDraft.comment : (initial?.comment ?? '')))
+  const [hasDraft, setHasDraft] = useState(() => Boolean(storedDraft))
+  const [draftSaved, setDraftSaved] = useState(false)
   const [focus, setFocus] = useState(0)
   const [hover, setHover] = useState<{ key: string; score: number } | null>(null)
   const [showErrors, setShowErrors] = useState(false)
   const commentRef = useRef<HTMLTextAreaElement>(null)
   const commentId = useId()
 
+  const latestRef = useRef({ scores, recommendation, comment })
+  useEffect(() => {
+    latestRef.current = { scores, recommendation, comment }
+  }, [comment, recommendation, scores])
+
+  const ratedCount = RECRUITING_RUBRIC.filter((criterion) => Boolean(scores[criterion.key])).length
   const missing = RECRUITING_RUBRIC.filter((criterion) => !scores[criterion.key]).map((criterion) => criterion.key)
   const complete = missing.length === 0 && recommendation !== null
   const preview = missing.length === 0 ? reviewScore(scores) : null
+
+  useEffect(() => {
+    onRatedCountChange?.(ratedCount)
+  }, [onRatedCountChange, ratedCount])
+
+  const persistDraft = useCallback(
+    (next: { scores: Record<string, number>; recommendation: RecruitingRecommendation | null; comment: string }) => {
+      latestRef.current = next
+      const isEmpty = Object.keys(next.scores).length === 0 && next.recommendation === null && next.comment.trim() === ''
+      if (isEmpty && !initial) {
+        clearReviewDraft(cycleId, applicationId, viewerMemberId)
+        setHasDraft(false)
+        setDraftSaved(false)
+        return
+      }
+      const saved = saveReviewDraft(cycleId, applicationId, viewerMemberId, next)
+      if (saved) {
+        setHasDraft(true)
+        setDraftSaved(true)
+      }
+    },
+    [applicationId, cycleId, initial, viewerMemberId],
+  )
 
   const submit = useCallback(() => {
     if (saving) return
@@ -85,8 +134,41 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
   const setScore = useCallback((index: number, value: number) => {
     const criterion = RECRUITING_RUBRIC[index]
     if (!criterion) return
-    setScores((current) => ({ ...current, [criterion.key]: value }))
-  }, [])
+    const nextScores = { ...latestRef.current.scores, [criterion.key]: value }
+    setScores(nextScores)
+    persistDraft({ ...latestRef.current, scores: nextScores })
+  }, [persistDraft])
+
+  const updateRecommendation = useCallback((next: RecruitingRecommendation) => {
+    setRecommendation(next)
+    persistDraft({ ...latestRef.current, recommendation: next })
+  }, [persistDraft])
+
+  const updateComment = useCallback((next: string) => {
+    setComment(next)
+    persistDraft({ ...latestRef.current, comment: next })
+  }, [persistDraft])
+
+  const discardDraft = useCallback(() => {
+    clearReviewDraft(cycleId, applicationId, viewerMemberId)
+    const nextScores = initialScores(initial)
+    const nextRec = initial?.state === 'submitted' ? initial.recommendation : null
+    const nextComment = initial?.comment ?? ''
+    latestRef.current = { scores: nextScores, recommendation: nextRec, comment: nextComment }
+    setScores(nextScores)
+    setRecommendation(nextRec)
+    setComment(nextComment)
+    setHasDraft(false)
+    setDraftSaved(false)
+    setShowErrors(false)
+  }, [applicationId, cycleId, initial, viewerMemberId])
+
+  const handleCancel = useCallback(() => {
+    clearReviewDraft(cycleId, applicationId, viewerMemberId)
+    setHasDraft(false)
+    setDraftSaved(false)
+    onCancel?.()
+  }, [applicationId, cycleId, onCancel, viewerMemberId])
 
   useEffect(() => {
     if (!shortcuts) return
@@ -106,7 +188,7 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
       if (Number.isInteger(digit) && digit >= 1 && digit <= 4) {
         event.preventDefault()
         if (focus >= RECOMMENDATION_FOCUS) {
-          setRecommendation(RECRUITING_RECOMMENDATIONS[digit - 1])
+          updateRecommendation(RECRUITING_RECOMMENDATIONS[digit - 1])
         } else {
           setScore(focus, digit)
           setFocus(focus + 1)
@@ -116,7 +198,7 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
       const byKey: Record<string, RecruitingRecommendation> = { y: 'yes', Y: 'strong_yes', n: 'no', N: 'strong_no' }
       if (event.key in byKey) {
         event.preventDefault()
-        setRecommendation(byKey[event.key])
+        updateRecommendation(byKey[event.key])
         setFocus(RECOMMENDATION_FOCUS)
       } else if (event.key === 'Enter') {
         // Let buttons and links handle their own Enter.
@@ -134,7 +216,7 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
     // Capture phase: runs before page-level shortcuts, which skip handled (defaultPrevented) events.
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [focus, onSkip, setScore, shortcuts, submit])
+  }, [focus, onSkip, setScore, shortcuts, submit, updateRecommendation])
 
   return (
     <form
@@ -237,7 +319,7 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
           variant="outline"
           value={recommendation ?? ''}
           onValueChange={(next) => {
-            if (next) setRecommendation(next as RecruitingRecommendation)
+            if (next) updateRecommendation(next as RecruitingRecommendation)
           }}
           spacing={1.5}
           aria-labelledby={`${commentId}-recommendation`}
@@ -265,7 +347,7 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
           ref={commentRef}
           value={comment}
           maxLength={RECRUITING_LIMITS.reviewCommentMaxLength}
-          onChange={(event) => setComment(event.target.value)}
+          onChange={(event) => updateComment(event.target.value)}
           placeholder="Anything colleagues should know"
           rows={3}
           className="min-h-20 resize-y"
@@ -285,9 +367,19 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
             {shortcuts && <Kbd className="hidden border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground sm:inline-flex">↵</Kbd>}
           </Button>
           {onCancel && (
-            <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>
+            <Button type="button" variant="ghost" onClick={handleCancel} disabled={saving}>
               Cancel
             </Button>
+          )}
+          {hasDraft && (
+            <Button type="button" variant="ghost" size="sm" onClick={discardDraft} disabled={saving} data-testid="review-discard-draft">
+              Discard draft
+            </Button>
+          )}
+          {draftSaved && (
+            <span className="text-xs text-muted-foreground" data-testid="review-draft-saved">
+              Draft saved
+            </span>
           )}
           {showErrors && !complete && (
             <p className="text-xs text-destructive">Score all five criteria and choose a recommendation.</p>
@@ -297,11 +389,11 @@ export function ReviewForm({ initial, saving, onSubmit, onSkip, onCancel, shortc
           <div className="flex flex-col items-start gap-1 border-t border-border pt-3">
             <Button type="button" variant="outline" size="sm" onClick={onSkip} disabled={saving}>
               <EyeIcon aria-hidden />
-              Skip and show reviews
+              Skip &amp; show reviews
               {shortcuts && <Kbd className="hidden sm:inline-flex">S</Kbd>}
             </Button>
             <p className="text-xs text-muted-foreground">
-              Records that you won&apos;t review this application (for example, you know them) and shows colleagues&apos;
+              Records an abstention / recusal (for example, you know them) and reveals colleagues&apos;
               reviews. A skip doesn&apos;t count towards the 2 reviews.
             </p>
           </div>

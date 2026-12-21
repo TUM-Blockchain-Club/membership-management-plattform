@@ -12,7 +12,11 @@ import { getPictureUrl } from '@/app/dashboard/lib/memberUtils'
 import { getFormDefinition, type RecruitingFormDefinition } from '@/lib/recruiting/formDefinition'
 import { findDuplicateNameIds, normalizeName } from '@/lib/recruiting/knockouts'
 import { reviewAverage } from '@/lib/recruiting/rubric'
-import { RECRUITING_RECOMMENDATIONS } from '@/lib/recruiting/constants'
+import {
+  normalizeDepartmentName,
+  normalizeDepartmentRatings,
+  RECRUITING_RECOMMENDATIONS,
+} from '@/lib/recruiting/constants'
 import type {
   RecruitingApplicationDetail,
   RecruitingApplicationListItem,
@@ -36,13 +40,17 @@ import { getRecruitingDb, listCycles, RecruitingDbError, RecruitingSetupError, t
 // Columns
 // ---------------------------------------------------------------------------------------------
 
-export const LIST_COLUMNS = [
+const BASE_LIST_COLUMNS = [
   'id', 'cycle_id', 'reference', 'submitted_at', 'source', 'full_name', 'email', 'linkedin_url', 'github_url',
   'in_munich', 'university', 'university_other', 'subject', 'degree', 'degree_other', 'semester', 'hours_per_week',
   'hackathon_before', 'onboarding_available', 'department_ratings', 'cv_status', 'stage', 'outcome', 'outcome_at',
   'final_department', 'owner_member_id', 'co_interviewer_member_ids', 'interview_at', 'gmail_thread_id',
   'last_outbound_at', 'last_inbound_at', 'follow_up_count', 'next_follow_up_at', 'unresponsive_at', 'updated_at',
 ] as const
+
+const E14_LIST_COLUMNS = ['interviewed_at', 'is_test'] as const
+
+export const LIST_COLUMNS = [...BASE_LIST_COLUMNS, ...E14_LIST_COLUMNS] as const
 
 const DETAIL_EXTRA_COLUMNS = [
   'motivation_remote', 'answers', 'privacy_consent_at', 'added_by_member_id', 'outcome_by', 'rejection_reason', 'cv_path',
@@ -84,6 +92,25 @@ export async function selectAll<T>(build: () => PagedQuery<T>, what: string): Pr
   const rows: T[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await build().range(from, from + PAGE - 1)
+    if (error) fail(error, what)
+    rows.push(...(data ?? []))
+    if (!data || data.length < PAGE) return rows
+  }
+}
+
+async function selectAllWithColumnFallback<T>(
+  buildPrimary: () => PagedQuery<T>,
+  buildFallback: () => PagedQuery<T>,
+  what: string,
+): Promise<T[]> {
+  const rows: T[] = []
+  let useFallback = false
+  for (let from = 0; ; from += PAGE) {
+    let { data, error } = await (useFallback ? buildFallback() : buildPrimary()).range(from, from + PAGE - 1)
+    if (error && error.code === '42703' && !useFallback && from === 0) {
+      useFallback = true
+      ;({ data, error } = await buildFallback().range(from, from + PAGE - 1))
+    }
     if (error) fail(error, what)
     rows.push(...(data ?? []))
     if (!data || data.length < PAGE) return rows
@@ -179,7 +206,10 @@ export function toListItem(
   for (const column of LIST_COLUMNS) item[column] = row[column]
   return {
     ...(item as RecruitingListRow),
-    department_ratings: row.department_ratings ?? {},
+    department_ratings: normalizeDepartmentRatings(row.department_ratings),
+    final_department: normalizeDepartmentName(row.final_department),
+    interviewed_at: row.interviewed_at ?? null,
+    is_test: Boolean(row.is_test),
     co_interviewer_member_ids: row.co_interviewer_member_ids ?? [],
     follow_up_count: row.follow_up_count ?? 0,
     ...summarizeReviews(context.reviews, context.viewerId),
@@ -305,8 +335,9 @@ export async function getCycleFormDefinition(cycle: Pick<RecruitingCycle, 'form_
 
 export async function listApplicationItems(db: RecruitingDbClient, cycleId: string, viewerId: number) {
   const [rows, reviews, marks, messages] = await Promise.all([
-    selectAll<RecruitingListRow>(
+    selectAllWithColumnFallback<RecruitingListRow>(
       () => db.from('recruiting_applications').select(LIST_COLUMNS.join(', ')).eq('cycle_id', cycleId).order('submitted_at', { ascending: false }).order('id') as unknown as PagedQuery<RecruitingListRow>,
+      () => db.from('recruiting_applications').select(BASE_LIST_COLUMNS.join(', ')).eq('cycle_id', cycleId).order('submitted_at', { ascending: false }).order('id') as unknown as PagedQuery<RecruitingListRow>,
       'list applications',
     ),
     selectAll<RecruitingReviewLite>(
@@ -328,11 +359,18 @@ export async function listApplicationItems(db: RecruitingDbClient, cycleId: stri
 }
 
 export async function getApplicationDetail(db: RecruitingDbClient, applicationId: string, viewerId: number): Promise<RecruitingApplicationDetail | null> {
-  const { data, error } = await db
+  let { data, error } = await db
     .from('recruiting_applications')
     .select([...LIST_COLUMNS, ...DETAIL_EXTRA_COLUMNS].join(', '))
     .eq('id', applicationId)
     .maybeSingle()
+  if (error && error.code === '42703') {
+    ;({ data, error } = await db
+      .from('recruiting_applications')
+      .select([...BASE_LIST_COLUMNS, ...DETAIL_EXTRA_COLUMNS].join(', '))
+      .eq('id', applicationId)
+      .maybeSingle())
+  }
   if (error) fail(error, 'getApplicationDetail')
   if (!data) return null
   const row = data as unknown as RecruitingDetailRow

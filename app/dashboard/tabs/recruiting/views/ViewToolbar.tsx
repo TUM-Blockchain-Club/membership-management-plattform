@@ -7,9 +7,11 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   Columns3Icon,
+  FlaskConicalIcon,
   KanbanIcon,
   ListIcon,
   PlusIcon,
+  RotateCcwIcon,
   Rows3Icon,
   Rows4Icon,
   SearchIcon,
@@ -34,6 +36,12 @@ type Props = {
   state: ViewState
   setState: (next: ViewState) => void
   members: Record<number, RecruitingMemberSummary>
+  chipCounts?: Record<string, number>
+  testCount?: number
+  includeTests?: boolean
+  onToggleIncludeTests?: () => void
+  hasActiveFilters?: boolean
+  onResetFilters?: () => void
 }
 
 export function SortMenu({ state, setState }: Pick<Props, 'state' | 'setState'>) {
@@ -148,11 +156,24 @@ export function ColumnsMenu({ state, setState }: Pick<Props, 'state' | 'setState
   )
 }
 
-export function QuickChips({ state, setState }: Pick<Props, 'state' | 'setState'>) {
+export function QuickChips({
+  state,
+  setState,
+  chipCounts,
+  testCount = 0,
+  includeTests = false,
+  onToggleIncludeTests,
+  hasActiveFilters = false,
+  onResetFilters,
+}: Pick<
+  Props,
+  'state' | 'setState' | 'chipCounts' | 'testCount' | 'includeTests' | 'onToggleIncludeTests' | 'hasActiveFilters' | 'onResetFilters'
+>) {
   return (
-    <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Quick filters">
+    <div className="-mx-1 flex min-w-0 items-center gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Quick filters">
       {QUICK_CHIPS.map((chip) => {
         const on = state.chips.includes(chip.id)
+        const count = chipCounts?.[chip.id]
         return (
           <button
             key={chip.id}
@@ -161,24 +182,68 @@ export function QuickChips({ state, setState }: Pick<Props, 'state' | 'setState'
             data-testid={`chip-${chip.id}`}
             onClick={() => setState({ ...state, chips: on ? state.chips.filter((id) => id !== chip.id) : [...state.chips, chip.id] })}
             className={cn(
-              'inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors duration-100',
+              'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors duration-100',
               on ? 'border-primary/60 bg-primary/15 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
             )}
           >
-            {chip.label}
+            <span>{chip.label}</span>
+            {typeof count === 'number' && (
+              <span className={cn('tabular-nums text-[11px]', on ? 'text-foreground/80' : 'text-muted-foreground/80')}>{count}</span>
+            )}
             {on && <XIcon className="size-3" aria-hidden />}
           </button>
         )
       })}
+      {testCount > 0 && onToggleIncludeTests && (
+        <button
+          type="button"
+          aria-pressed={includeTests}
+          data-testid="toggle-include-tests"
+          onClick={onToggleIncludeTests}
+          className={cn(
+            'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors duration-100',
+            includeTests
+              ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
+              : 'border-dashed border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+          )}
+        >
+          <FlaskConicalIcon className="size-3 shrink-0" aria-hidden />
+          <span>Include tests ({testCount})</span>
+        </button>
+      )}
+      {hasActiveFilters && onResetFilters && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={onResetFilters}
+          className="h-7 shrink-0 px-2 text-xs text-muted-foreground hover:text-foreground"
+          data-testid="reset-filters"
+        >
+          <RotateCcwIcon data-icon="inline-start" className="size-3" />
+          Reset filters
+        </Button>
+      )}
     </div>
   )
 }
 
-export function ViewToolbar({ state, setState, members, actions }: Props & { actions?: React.ReactNode }) {
+export function ViewToolbar({
+  state,
+  setState,
+  members,
+  chipCounts,
+  testCount,
+  includeTests,
+  onToggleIncludeTests,
+  hasActiveFilters,
+  onResetFilters,
+  actions,
+}: Props & { actions?: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="h-8 w-full sm:w-56">
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <InputGroup className="h-8 w-full min-w-0 sm:w-56">
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
           <InputGroupInput
             aria-label="Search applications"
@@ -193,11 +258,19 @@ export function ViewToolbar({ state, setState, members, actions }: Props & { act
             </InputGroupAddon>
           )}
         </InputGroup>
-        <FilterBuilder filter={state.filter} members={members} onChange={(filter) => setState({ ...state, filter })} />
-        <SortMenu state={state} setState={setState} />
-        <GroupSelect state={state} setState={setState} />
-        {state.type === 'table' && <ColumnsMenu state={state} setState={setState} />}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <FilterBuilder filter={state.filter} members={members} onChange={(filter) => setState({ ...state, filter })} />
+          <SortMenu state={state} setState={setState} />
+          <span className="hidden sm:inline-flex">
+            <GroupSelect state={state} setState={setState} />
+          </span>
+          {state.type === 'table' && (
+            <span className="hidden md:inline-flex">
+              <ColumnsMenu state={state} setState={setState} />
+            </span>
+          )}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
           {state.type === 'table' && (
             <ToggleGroup
               type="single"
@@ -206,6 +279,7 @@ export function ViewToolbar({ state, setState, members, actions }: Props & { act
               value={state.density}
               onValueChange={(value) => value && setState({ ...state, density: value as ViewState['density'] })}
               aria-label="Row density"
+              className="hidden md:inline-flex"
             >
               <ToggleGroupItem value="compact" aria-label="Compact rows"><Rows4Icon /></ToggleGroupItem>
               <ToggleGroupItem value="comfortable" aria-label="Comfortable rows"><Rows3Icon /></ToggleGroupItem>
@@ -219,13 +293,22 @@ export function ViewToolbar({ state, setState, members, actions }: Props & { act
             onValueChange={(value) => value && setState({ ...state, type: value as ViewState['type'] })}
             aria-label="Layout"
           >
-            <ToggleGroupItem value="table" aria-label="Table" data-testid="layout-table"><ListIcon />Table</ToggleGroupItem>
-            <ToggleGroupItem value="board" aria-label="Board" data-testid="layout-board"><KanbanIcon />Board</ToggleGroupItem>
+            <ToggleGroupItem value="table" aria-label="Table" data-testid="layout-table"><ListIcon /><span className="hidden sm:inline">Table</span></ToggleGroupItem>
+            <ToggleGroupItem value="board" aria-label="Board" data-testid="layout-board"><KanbanIcon /><span className="hidden sm:inline">Board</span></ToggleGroupItem>
           </ToggleGroup>
           {actions}
         </div>
       </div>
-      <QuickChips state={state} setState={setState} />
+      <QuickChips
+        state={state}
+        setState={setState}
+        chipCounts={chipCounts}
+        testCount={testCount}
+        includeTests={includeTests}
+        onToggleIncludeTests={onToggleIncludeTests}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={onResetFilters}
+      />
     </div>
   )
 }

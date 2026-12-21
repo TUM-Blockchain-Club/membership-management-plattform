@@ -1,6 +1,19 @@
 import { expect, test } from '@playwright/test'
 
-import { RECRUITING_REQUIRED_REVIEWS } from '../lib/recruiting/constants'
+import {
+  formatExternalLinkLabel,
+  formatRecruitingDeadline,
+  normalizeDepartmentName,
+  normalizeDepartmentRatings,
+  RECRUITING_REQUIRED_REVIEWS,
+  topDepartments,
+} from '../lib/recruiting/constants'
+import {
+  clearReviewDraft,
+  loadReviewDraft,
+  reviewDraftKey,
+  saveReviewDraft,
+} from '../app/dashboard/tabs/recruiting/screening/reviewClient'
 import { reviewAverage, RUBRIC_KEYS } from '../lib/recruiting/rubric'
 import {
   buildReviewQueue,
@@ -142,4 +155,77 @@ test('scores format with one decimal and a dash for missing values', () => {
   expect(formatScore(2.75)).toBe('2.8')
   expect(formatScore(3)).toBe('3.0')
   expect(formatScore(null)).toBe('–')
+})
+
+test('review draft helpers store, hydrate, isolate, and clear safely', () => {
+  const store = new Map<string, string>()
+  const mockStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => { store.set(key, value) },
+    removeItem: (key: string) => { store.delete(key) },
+  }
+  const previousWindow = (globalThis as { window?: unknown }).window
+  ;(globalThis as { window?: unknown }).window = { localStorage: mockStorage }
+  try {
+    expect(reviewDraftKey('sose-2026', 'app-1', 42)).toBe('recruiting:review-draft:v1:sose-2026:app-1:42')
+    expect(loadReviewDraft('sose-2026', 'app-1', 42)).toBeNull()
+
+    const saved = saveReviewDraft('sose-2026', 'app-1', 42, {
+      scores: { motivation: 4, blockchain: 3 },
+      recommendation: 'yes',
+      comment: 'Strong technical background',
+    })
+    expect(saved).toBe(true)
+
+    const loaded = loadReviewDraft('sose-2026', 'app-1', 42)
+    expect(loaded?.scores).toEqual({ motivation: 4, blockchain: 3 })
+    expect(loaded?.recommendation).toBe('yes')
+    expect(loaded?.comment).toBe('Strong technical background')
+
+    // Isolated by applicant
+    expect(loadReviewDraft('sose-2026', 'app-2', 42)).toBeNull()
+
+    // Clearing one applicant does not affect another
+    saveReviewDraft('sose-2026', 'app-2', 42, { scores: { initiative: 2 }, recommendation: null, comment: '' })
+    clearReviewDraft('sose-2026', 'app-1', 42)
+    expect(loadReviewDraft('sose-2026', 'app-1', 42)).toBeNull()
+    expect(loadReviewDraft('sose-2026', 'app-2', 42)?.scores).toEqual({ initiative: 2 })
+
+    // Handles storage errors gracefully
+    ;(globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: () => { throw new Error('blocked') },
+        setItem: () => { throw new Error('quota') },
+        removeItem: () => { throw new Error('blocked') },
+      },
+    }
+    expect(saveReviewDraft('sose-2026', 'app-1', 42, { scores: { motivation: 3 }, recommendation: null, comment: '' })).toBe(false)
+    expect(loadReviewDraft('sose-2026', 'app-1', 42)).toBeNull()
+    expect(() => clearReviewDraft('sose-2026', 'app-1', 42)).not.toThrow()
+  } finally {
+    if (previousWindow === undefined) delete (globalThis as { window?: unknown }).window
+    else (globalThis as { window?: unknown }).window = previousWindow
+  }
+})
+
+test('department normalization, top ties, external link labels, and deadline formatting', () => {
+  expect(normalizeDepartmentName('External Affairs')).toBe('External Relations')
+  expect(normalizeDepartmentRatings({ 'External Affairs': 5, Research: 4 })).toEqual({
+    'External Relations': 5,
+    Research: 4,
+  })
+  expect(topDepartments({ 'External Affairs': 5, Research: 5, Industry: 3 })).toEqual([
+    'External Relations',
+    'Research',
+  ])
+  expect(formatExternalLinkLabel('https://linkedin.com/in/alice', 'linkedin.com', 'LinkedIn')).toMatchObject({
+    label: 'LinkedIn',
+    isExpectedHost: true,
+  })
+  expect(formatExternalLinkLabel('https://example.org/alice', 'github.com', 'GitHub')).toMatchObject({
+    label: 'example.org',
+    isExpectedHost: false,
+  })
+  const deadline = formatRecruitingDeadline('2026-10-15T21:59:00.000Z', new Date('2026-10-12T10:00:00.000Z'))
+  expect(deadline).toEqual({ relative: 'in 3 days', isPast: false, days: 3 })
 })

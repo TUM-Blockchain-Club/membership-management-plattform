@@ -78,8 +78,8 @@ export function ViewTabs({ views, viewerId }: { views: Views; viewerId: number }
           </span>
         ))}
       </div>
-      <Button variant="ghost" size="sm" onClick={() => setDialog({ mode: 'create' })} data-testid="save-view">
-        <PlusIcon data-icon="inline-start" />Save view
+      <Button variant="ghost" size="sm" className="shrink-0" onClick={() => setDialog({ mode: 'create' })} data-testid="save-view">
+        <PlusIcon data-icon="inline-start" /><span className="hidden sm:inline">Save view</span><span className="sm:hidden">Save</span>
       </Button>
       {dialog && (
         <SaveViewDialog

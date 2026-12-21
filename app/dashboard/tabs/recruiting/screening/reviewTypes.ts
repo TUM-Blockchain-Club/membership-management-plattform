@@ -2,7 +2,7 @@
 //   GET  /api/recruiting/review-queue?cycle=<id>   → RecruitingReviewQueueResponse
 //   GET  /api/recruiting/reviews/[applicationId]   → RecruitingApplicationReviewsResponse
 //   PUT  /api/recruiting/reviews/[applicationId]   → RecruitingSaveReviewResponse
-import type { RecruitingRecommendation } from '@/lib/recruiting/constants'
+import type { RecruitingOutcome, RecruitingRecommendation } from '@/lib/recruiting/constants'
 import type { ReviewAggregate } from '@/lib/recruiting/scoring'
 import type {
   RecruitingApplicationListItem,
@@ -25,6 +25,8 @@ export type RecruitingReviewQueueCounts = {
   total_active: number
   /** Active applications with fewer than the required submitted reviews. */
   needing_reviews: number
+  /** Total individual reviews still missing across active applications (Σ max(0, required - count)). */
+  missing_reviews: number
   /** Applications in this cycle the viewer submitted a review for. */
   reviewed_by_me: number
   skipped_by_me: number
@@ -47,6 +49,10 @@ export type RecruitingApplicationReviewsResponse = {
   required_reviews: number
   /** Submitted board reviews (always visible). */
   review_count: number
+  /** Application outcome when decided, else null. */
+  outcome: RecruitingOutcome | null
+  /** True when the application is decided and scoring is closed. */
+  reviews_locked: boolean
   my_review: RecruitingReviewRow | null
   /**
    * Every review (the viewer's own included) once the viewer submitted or skipped; `null` while hidden

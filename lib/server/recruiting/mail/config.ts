@@ -1,4 +1,5 @@
 import 'server-only'
+import type { RecruitingMailDeliveryStatus } from '@/lib/recruiting/types'
 
 // The verified group alias is distinct from the single user who granted OAuth access.
 export const getRecruitingMailbox = () => 'recruiting@tum-blockchain.com'
@@ -46,6 +47,15 @@ export function getDispatchConfig(env: NodeJS.ProcessEnv = process.env): MailCon
   if (env.VERCEL_GIT_COMMIT_REF !== 'feat/recruiting' || !recipient || !isPlainEmail(recipient) ||
       recipient === getRecruitingMailbox() || recipient === RECRUITING_ACCOUNT) return missing
   return parseGrant(env.RECRUITING_PREVIEW_GMAIL_JSON, recipient)
+}
+
+export function getMailDeliveryStatus(env: NodeJS.ProcessEnv = process.env): RecruitingMailDeliveryStatus {
+  const result = getDispatchConfig(env)
+  if (!result.ok) return { mode: 'disabled', configured: false, preview_recipient: null }
+  if (result.config.previewRecipient) {
+    return { mode: 'preview', configured: true, preview_recipient: result.config.previewRecipient }
+  }
+  return { mode: 'live', configured: true, preview_recipient: null }
 }
 
 function parseGrant(value?: string, previewRecipient?: string): MailConfigResult {

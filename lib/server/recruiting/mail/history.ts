@@ -3,9 +3,9 @@ import 'server-only'
 // Email history for the side panel (GET /api/recruiting/applications/[id]/messages).
 // No bodies: inbound mail has none stored, outbound HTML/variables stay server-side.
 import type { RecruitingDbClient } from '../db'
-import type { RecruitingMessageRow } from '@/lib/recruiting/types'
+import type { RecruitingMailDeliveryStatus, RecruitingMessageRow } from '@/lib/recruiting/types'
 import type { RecruitingIndicatorInput } from '@/lib/recruiting/indicators'
-import { getRecruitingMailbox } from './config'
+import { getMailDeliveryStatus, getRecruitingMailbox } from './config'
 
 export type RecruitingHistoryMessage = Omit<RecruitingMessageRow, 'body_html' | 'body_text' | 'variables' | 'to_email' | 'from_email'> & {
   follow_up_number: number | null
@@ -24,6 +24,7 @@ export type RecruitingHistoryApplication = RecruitingIndicatorInput & {
 export type RecruitingMessagesResponse = {
   ok: true
   mailbox: string
+  mail_delivery: RecruitingMailDeliveryStatus
   application: RecruitingHistoryApplication
   messages: RecruitingHistoryMessage[]
 }
@@ -50,13 +51,24 @@ export async function listApplicationMessages(db: RecruitingDbClient, applicatio
     return { ...row, follow_up_number: Number.isInteger(number) && number > 0 ? number : null }
   })
   rows.sort((a, b) => time(a) - time(b))
+  const initialTemplateKey =
+    application.outcome === null && application.stage === 'invited'
+      ? 'interview_invite'
+      : application.outcome === 'accepted'
+        ? 'acceptance'
+        : null
+  const initialMessageSent =
+    initialTemplateKey !== null &&
+    rows.some((row) => row.direction === 'out' && row.template_key === initialTemplateKey && row.state === 'sent')
   const { cycle_id: _cycleId, ...rest } = application
   void _cycleId
   return {
     ok: true,
     mailbox: getRecruitingMailbox(),
+    mail_delivery: getMailDeliveryStatus(),
     application: {
       ...rest,
+      next_follow_up_at: initialMessageSent ? rest.next_follow_up_at : null,
       review_count: reviews.count ?? 0,
       automation_enabled: Boolean((cycle.data as { automation_enabled?: boolean } | null)?.automation_enabled),
     },

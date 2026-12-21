@@ -27,12 +27,14 @@ import { reportActionResult, runRecruitingAction } from './useRecruitingAction'
 // The schedule dialog brings the date picker and the member combobox (about 40 KB gzipped); load
 // it on first use so the applications page stays within the JS budget (bench:pages:browser).
 const ScheduleDialog = dynamic(() => import('./ScheduleDialog').then((module) => module.ScheduleDialog), { ssr: false })
+const EarlyInterviewDialog = dynamic(() => import('./ScheduleDialog').then((module) => module.EarlyInterviewDialog), { ssr: false })
 
 export type FlowApplication = RecruitingApplicationListItem
 
 type Pending =
   | { kind: 'schedule'; application: FlowApplication }
-  | { kind: 'approval'; action: 'accept' | 'reject'; application: FlowApplication }
+  | { kind: 'early_interview'; application: FlowApplication }
+  | { kind: 'approval'; action: 'invite' | 'accept' | 'reject'; application: FlowApplication }
   | { kind: 'confirm'; action: RecruitingAction; application: FlowApplication }
   | null
 
@@ -83,10 +85,21 @@ export function useRecruitingActionFlow(onChanged: () => void) {
       case 'schedule':
         setPending({ kind: 'schedule', application })
         return
+      case 'invite':
       case 'accept':
       case 'reject':
         setPending({ kind: 'approval', action, application })
         return
+      case 'mark_interviewed': {
+        const interviewMs = application.interview_at ? Date.parse(application.interview_at) : NaN
+        if (Number.isFinite(interviewMs) && interviewMs > Date.now()) {
+          setPending({ kind: 'early_interview', application })
+          return
+        }
+        if (options.confirmOneClick) setPending({ kind: 'confirm', action, application })
+        else void execute(application, action)
+        return
+      }
       case 'withdraw':
       case 'reopen':
         setPending({ kind: 'confirm', action, application })
@@ -108,6 +121,17 @@ export function useRecruitingActionFlow(onChanged: () => void) {
           onOpenChange={(open) => { if (!open) close() }}
           application={pending.application}
           onConfirm={(payload) => execute(pending.application, 'schedule', payload)}
+        />
+      )}
+      {pending?.kind === 'early_interview' && (
+        <EarlyInterviewDialog
+          open
+          onOpenChange={(open) => { if (!open) close() }}
+          application={pending.application}
+          onReschedule={() => setPending({ kind: 'schedule', application: pending.application })}
+          onConfirm={(interviewedAt) =>
+            execute(pending.application, 'mark_interviewed', { interviewed_at: interviewedAt } as RecruitingActionPayload)
+          }
         />
       )}
       {pending?.kind === 'approval' && (

@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test'
 
+import { topDepartments } from '../lib/recruiting/constants'
 import {
   applicationHref,
   attentionGroupHref,
   berlinDay,
   computeDashboardMetrics,
+  departmentAcceptedHref,
+  departmentHighRatedHref,
+  departmentTopChoiceHref,
   nextDay,
   ownerHref,
-  topDepartment,
   withReviewCounts,
   type DashboardApplication,
   type DashboardEvent,
@@ -15,7 +18,7 @@ import {
   type DashboardReview,
   type RecruitingDashboardMetrics,
 } from '../app/dashboard/tabs/recruiting/dashboard/metrics'
-import { decisionEmailsDetail } from '../app/dashboard/tabs/recruiting/dashboard/format'
+import { deadlineTiles, decisionEmailsDetail } from '../app/dashboard/tabs/recruiting/dashboard/format'
 import { buildRecruitingFixture } from './fixtures/recruiting.mjs'
 
 // A small synthetic cycle whose every dashboard number is computed by hand in the comments below.
@@ -141,11 +144,82 @@ test.describe('recruiting dashboard metrics', () => {
   test('departments', () => {
     const rows = Object.fromEntries(compute().departments.map((row) => [row.department, row]))
     expect(rows.Marketing).toEqual({ department: 'Marketing', average_interest: 2.75, rated_high: 2, top_choice: 3, accepted: 1 })
-    expect(rows.Research).toEqual({ department: 'Research', average_interest: 3.5, rated_high: 1, top_choice: 0, accepted: 0 })
+    // B ties IT & Development and Research at 4 → both count as top_choice.
+    expect(rows.Research).toEqual({ department: 'Research', average_interest: 3.5, rated_high: 1, top_choice: 1, accepted: 0 })
     expect(rows['IT & Development']).toEqual({ department: 'IT & Development', average_interest: 4, rated_high: 1, top_choice: 1, accepted: 0 })
     expect(rows.Industry).toEqual({ department: 'Industry', average_interest: 1, rated_high: 0, top_choice: 1, accepted: 0 })
     expect(rows['Legal & Finance']).toEqual({ department: 'Legal & Finance', average_interest: null, rated_high: 0, top_choice: 0, accepted: 0 })
     expect(compute().departments.map((row) => row.department)[0]).toBe('Marketing')
+  })
+
+  test('department normalization merges legacy External Affairs into External Relations', () => {
+    const legacyApps = withReviewCounts([
+      app('L1', '2027-04-02T10:00:00Z', {
+        stage: 'interviewed',
+        outcome: 'accepted',
+        final_department: 'External Affairs',
+        department_ratings: { 'External Affairs': 5, Research: 2 },
+      }),
+    ], [], [])
+    const metrics = computeDashboardMetrics({
+      cycle: CYCLE, applications: legacyApps, reviews: [], messages: [], events: [], members: MEMBERS, now: NOW,
+    })
+    const extRel = metrics.departments.find((row) => row.department === 'External Relations')!
+    expect(extRel).toEqual({ department: 'External Relations', average_interest: 5, rated_high: 1, top_choice: 1, accepted: 1 })
+  })
+
+  test('funnel conversion excludes direct offers from interviewee-to-offer rate and tracks inferred reviews', () => {
+    const directApps = withReviewCounts([
+      // Interviewed and accepted
+      app('I1', '2027-04-02T10:00:00Z', { stage: 'interviewed', outcome: 'accepted' }),
+      // Interviewed and still open (no offer)
+      app('I2', '2027-04-02T10:00:00Z', { stage: 'interviewed', outcome: null }),
+      // Direct offer without interview (stage: applied, 0 reviews)
+      app('D1', '2027-04-03T10:00:00Z', { stage: 'applied', outcome: 'accepted' }),
+      // Invited with only 1 review (inferred reviewed)
+      app('V1', '2027-04-04T10:00:00Z', { stage: 'invited', outcome: null }),
+    ], [
+      review('I1', 1), review('I1', 2),
+      review('I2', 1), review('I2', 2),
+      review('V1', 1),
+    ], [])
+    const metrics = computeDashboardMetrics({
+      cycle: CYCLE, applications: directApps, reviews: [], messages: [], events: [], members: MEMBERS, now: NOW,
+    })
+    const acceptedStep = metrics.funnel.find((step) => step.status === 'accepted')!
+    expect(acceptedStep).toMatchObject({ count: 2, reached: 2, conversion: 0.5 })
+    expect(metrics.funnel_summary).toEqual({
+      direct_offers: 1,
+      interviewed_accepted: 1,
+      interviewed_reached: 2,
+      reviewed_complete: 2,
+      reviewed_inferred: 1,
+    })
+  })
+
+  test('decision emails tie to current outcome and deduplicate repeated sends', () => {
+    const apps = withReviewCounts([
+      // Accepted with two sent acceptance emails → counts as 1 emailed decision.
+      app('A1', '2027-04-02T10:00:00Z', { stage: 'interviewed', outcome: 'accepted' }),
+      // Was accepted and emailed, later reopened and rejected without rejection email → 0 emailed, 1 not emailed.
+      app('A2', '2027-04-03T10:00:00Z', { stage: 'interviewed', outcome: 'rejected' }),
+      // Withdrawn after an old acceptance email → excluded from decision email counts.
+      app('A3', '2027-04-04T10:00:00Z', { stage: 'interviewed', outcome: 'withdrawn' }),
+    ], [], [])
+    const messages: DashboardMessage[] = [
+      { application_id: 'A1', direction: 'out', template_key: 'acceptance', state: 'sent', created_at: '2027-04-10T10:00:00Z' },
+      { application_id: 'A1', direction: 'out', template_key: 'acceptance', state: 'sent', created_at: '2027-04-11T10:00:00Z' },
+      { application_id: 'A2', direction: 'out', template_key: 'acceptance', state: 'sent', created_at: '2027-04-10T10:00:00Z' },
+      { application_id: 'A3', direction: 'out', template_key: 'acceptance', state: 'sent', created_at: '2027-04-10T10:00:00Z' },
+    ]
+    const metrics = computeDashboardMetrics({
+      cycle: CYCLE, applications: apps, reviews: [], messages, events: [], members: MEMBERS, now: NOW,
+    })
+    expect(metrics.totals.accepted).toBe(1)
+    expect(metrics.totals.rejected).toBe(1)
+    expect(metrics.totals.withdrawn).toBe(1)
+    expect(metrics.totals.decision_emails_sent).toBe(1)
+    expect(metrics.totals.decisions_not_emailed).toBe(1)
   })
 
   test('owners', () => {
@@ -187,15 +261,37 @@ test.describe('recruiting dashboard metrics', () => {
     expect(berlinDay('2027-04-15T22:30:00Z')).toBe('2027-04-16')
     expect(nextDay('2027-03-28')).toBe('2027-03-29')
     expect(nextDay('2027-12-31')).toBe('2028-01-01')
-    expect(topDepartment({ Research: 4, 'IT & Development': 4 })).toBe('IT & Development')
-    expect(topDepartment({ Marketing: 0 })).toBeNull()
+    expect(topDepartments({ Research: 4, 'IT & Development': 4 })).toEqual(['IT & Development', 'Research'])
+    expect(topDepartments({ Marketing: 0 })).toEqual([])
     expect(withReviewCounts(RAW, REVIEWS, MARKS).find((row) => row.id === 'C')?.review_count).toBe(1)
+  })
+
+  test('deadline tiles use sign-aware Berlin calendar days', () => {
+    // Screening due date already passed by 2 Berlin calendar days, even if phase was passed as 'screening'.
+    const [appsPast, screeningPast] = deadlineTiles(
+      { phase: 'screening', opens_at: '2027-04-01T08:00:00Z', closes_at: '2027-04-15T21:59:00Z', screening_due_at: '2027-04-18T21:59:00Z' },
+      '2027-04-20T10:00:00Z',
+    )
+    expect(appsPast.label).toBe('Applications closed')
+    expect(appsPast.value).toBe('5 days ago')
+    expect(screeningPast.label).toBe('Screening ended')
+    expect(screeningPast.value).toBe('2 days ago')
+
+    // Future deadlines
+    const [appsFuture, screeningFuture] = deadlineTiles(
+      { phase: 'open', opens_at: '2027-04-01T08:00:00Z', closes_at: '2027-04-21T21:59:00Z', screening_due_at: '2027-04-25T21:59:00Z' },
+      '2027-04-20T10:00:00Z',
+    )
+    expect(appsFuture.label).toBe('Applications close')
+    expect(appsFuture.value).toBe('tomorrow')
+    expect(screeningFuture.label).toBe('Screening due')
+    expect(screeningFuture.value).toBe('in 5 days')
   })
 
   test('decision emails tile', () => {
     expect(decisionEmailsDetail({ accepted: 1, rejected: 1, decisions_not_emailed: 1 }, true)).toBe('1 decision not emailed yet')
-    expect(decisionEmailsDetail({ accepted: 1, rejected: 1, decisions_not_emailed: 0 }, true)).toBe('Every decision emailed')
-    expect(decisionEmailsDetail({ accepted: 0, rejected: 0, decisions_not_emailed: 0 }, true)).toBe('No decisions yet')
+    expect(decisionEmailsDetail({ accepted: 1, rejected: 1, decisions_not_emailed: 0 }, true)).toBe('Every acceptance & rejection emailed')
+    expect(decisionEmailsDetail({ accepted: 0, rejected: 0, decisions_not_emailed: 0 }, true)).toBe('No acceptances or rejections yet')
     // Imported semester: decisions were emailed outside the platform.
     expect(decisionEmailsDetail({ accepted: 3, rejected: 2, decisions_not_emailed: 5 }, false)).toBe('Emails are off for this semester')
   })
@@ -212,6 +308,16 @@ test.describe('recruiting dashboard metrics', () => {
     expect(decode(attentionGroupHref('sose-2027', 'invited_not_scheduled')!)).toEqual({ view: 'invited', cycle: 'sose-2027', vs: null })
     expect(attentionGroupHref('sose-2027', 'failed_emails')).toBeNull()
     expect(decode(ownerHref('sose-2027', 7)).vs.filter.children[0]).toEqual({ kind: 'rule', column: 'owner', operator: 'is', value: 7 })
+    expect(decode(departmentTopChoiceHref('sose-2027', 'Marketing')).vs.filter.children).toEqual([
+      { kind: 'rule', column: 'top_department', operator: 'is', value: 'Marketing' },
+    ])
+    expect(decode(departmentHighRatedHref('sose-2027', 'Marketing')).vs.filter.children).toEqual([
+      { kind: 'rule', column: 'dept:Marketing', operator: 'gte', value: 4 },
+    ])
+    expect(decode(departmentAcceptedHref('sose-2027', 'Marketing')).vs.filter.children).toEqual([
+      { kind: 'rule', column: 'status', operator: 'is', value: 'accepted' },
+      { kind: 'rule', column: 'final_department', operator: 'is', value: 'Marketing' },
+    ])
   })
 
   test('consistent on the larger synthetic fixture', () => {

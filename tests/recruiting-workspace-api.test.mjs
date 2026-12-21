@@ -28,7 +28,7 @@ const VIEWER = 990001
 const OTHER = 990002
 
 // --- Guard and RPC stubs ----------------------------------------------------------------------
-const state = { guard: 'ok', calls: [], rpcResult: { ok: true }, views: new Map(), cv: null, signed: [] }
+const state = { guard: 'ok', calls: [], rpcResult: { ok: true }, views: new Map(), cv: null, existingByEmail: null, signed: [] }
 const recruitingErrorResponse = (status, error, message, field) => Response.json({ ok: false, error, message, ...(field ? { field } : {}) }, { status })
 const statusForRecruitingError = (error) => ({ forbidden: 403, not_found: 404, conflict: 409, duplicate_email: 409 })[error] ?? 400
 
@@ -40,7 +40,10 @@ function makeDb() {
       let operation = 'select'
       let payload
       const run = () => {
-        if (table === 'recruiting_applications') return { data: state.cv, error: null }
+        if (table === 'recruiting_applications') {
+          if (filters.some(([key]) => key === 'email_normalized')) return { data: state.existingByEmail, error: null }
+          return { data: state.cv, error: null }
+        }
         if (table !== 'recruiting_saved_views') return { data: null, error: null }
         const id = filters.find(([key]) => key === 'id')?.[1]
         const owner = filters.find(([key]) => key === 'owner_member_id')?.[1]
@@ -105,7 +108,7 @@ const route = (file) => load(file, routeDeps)
 const json = (url, method, body) => new Request(`http://localhost${url}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
 const params = (value) => ({ params: Promise.resolve(value) })
 const APP = '0f8b6c1e-2d3a-4b5c-8d9e-0a1b2c3d4e5f'
-const reset = () => { state.guard = 'ok'; state.calls = []; state.rpcResult = { ok: true }; state.signed = [] }
+const reset = () => { state.guard = 'ok'; state.calls = []; state.rpcResult = { ok: true }; state.existingByEmail = null; state.signed = [] }
 
 // --- Read models ------------------------------------------------------------------------------
 const scores = (value) => ({ motivation: value, blockchain: value, proof_of_work: value, initiative: value, department_fit: value })
@@ -159,6 +162,58 @@ test('list items carry marks, pending email state and duplicate names', () => {
   assert.equal(items[0].average_score, null)
   assert.equal('withdraw_token_hash' in items[0], false)
   assert.deepEqual([...queries.referencedMemberIds(items)].sort(), [OTHER, VIEWER].sort())
+})
+
+test('list items and details normalize legacy department names and default e14 fields', async () => {
+  const row = listRow({
+    department_ratings: { 'External Affairs': 5, Marketing: 2 },
+    final_department: 'External Affairs',
+  })
+  const [item] = queries.buildListItems({ rows: [row], reviews: [], marks: [], messages: [], viewerId: VIEWER })
+  assert.deepEqual({ ...item.department_ratings }, { 'External Relations': 5, Marketing: 2 })
+  assert.equal(item.final_department, 'External Relations')
+  assert.equal(item.is_test, false)
+  assert.equal(item.interviewed_at, null)
+
+  const detail = queries.buildApplicationDetail({
+    row: { ...row, motivation_remote: null, answers: {}, privacy_consent_at: null, added_by_member_id: null, outcome_by: null, rejection_reason: null, cv_path: null },
+    viewerId: VIEWER, reviews: [], marks: [], notes: [], events: [], messages: [], sameNameCount: 1, members: {},
+  })
+  assert.deepEqual({ ...detail.department_ratings }, { 'External Relations': 5, Marketing: 2 })
+  assert.equal(detail.final_department, 'External Relations')
+  assert.equal(detail.is_test, false)
+  assert.equal(detail.interviewed_at, null)
+
+  // Graceful 42703 fallback before e14 columns exist.
+  const selects = []
+  const fallbackDb = {
+    from(table) {
+      let columns = ''
+      const query = {
+        select(cols) { columns = cols; selects.push([table, cols]); return query },
+        eq() { return query },
+        in() { return query },
+        order() { return query },
+        range() {
+          if (table === 'recruiting_applications' && columns.includes('is_test')) {
+            return Promise.resolve({ data: null, error: { code: '42703', message: 'column is_test does not exist' } })
+          }
+          if (table === 'recruiting_applications') return Promise.resolve({ data: [row], error: null })
+          return Promise.resolve({ data: [], error: null })
+        },
+        then(onFulfilled, onRejected) {
+          return Promise.resolve({ data: [], error: null }).then(onFulfilled, onRejected)
+        },
+      }
+      return query
+    },
+  }
+  const listed = await queries.listApplicationItems(fallbackDb, 'sose-2027', VIEWER)
+  assert.equal(listed.items.length, 1)
+  assert.equal(listed.items[0].is_test, false)
+  assert.equal(listed.items[0].interviewed_at, null)
+  assert.equal(listed.items[0].final_department, 'External Relations')
+  assert.ok(selects.some(([t, c]) => t === 'recruiting_applications' && !c.includes('is_test')))
 })
 
 test('the detail hides colleagues’ reviews but always returns the viewer’s own', () => {
@@ -245,13 +300,18 @@ test('notes, marks and manual adds validate input and map RPC errors', async () 
   assert.equal((await manual(json('/x', 'POST', { cycle_id: 'spring', answers: {} }))).status, 400)
   assert.equal((await manual(json('/x', 'POST', { cycle_id: 'sose-2027', answers: [] }))).status, 400)
   assert.equal((await manual(json('/x', 'POST', { cycle_id: 'sose-2027', answers: {}, cv_path: 'sose-2027/stolen.pdf' }))).status, 400)
+  assert.equal((await manual(json('/x', 'POST', { cycle_id: 'sose-2027', answers: {}, is_test: 'yes' }))).status, 400)
   assert.equal(state.calls.length, 0)
   state.rpcResult = { ok: false, error: 'duplicate_email' }
-  const duplicate = await manual(json('/x', 'POST', { cycle_id: 'sose-2027', answers: { full_name: 'A' }, cv_path: 'incoming/abc.pdf' }))
+  state.existingByEmail = { id: APP }
+  const duplicate = await manual(json('/x', 'POST', { cycle_id: 'sose-2027', answers: { full_name: 'A', email: ' Alex@Example.Invalid ' }, cv_path: 'incoming/abc.pdf', is_test: true }))
   assert.equal(duplicate.status, 409)
-  assert.equal((await duplicate.json()).error, 'duplicate_email')
+  const dupBody = await duplicate.json()
+  assert.equal(dupBody.error, 'duplicate_email')
+  assert.equal(dupBody.existing_application_id, APP)
   assert.equal(state.calls[0][1].actorMemberId, VIEWER)
   assert.equal(state.calls[0][1].cvPath, 'incoming/abc.pdf')
+  assert.equal(state.calls[0][1].isTest, true)
 })
 
 test('CV URLs are signed for at most ten minutes and only when a CV exists', async () => {
