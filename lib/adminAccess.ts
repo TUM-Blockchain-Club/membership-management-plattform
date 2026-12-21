@@ -8,6 +8,10 @@ export type AdminAccessMember = { id: number; Name: string | null; Department: s
 export type AdminAssignment = { member_id: number; scope: AdminScope }
 export type AdminAccessAudit = { id: number; member_id: number; scope: AdminScope; action: 'granted' | 'revoked' | 'migrated'; actor_member_id: number | null; created_at: string }
 export type AdminAccessData = { members: AdminAccessMember[]; assignments: AdminAssignment[]; audit: AdminAccessAudit[] }
+/** Advisors count as active here. Mirrors the status check in the `set_admin_access` database function. */
+export function canReceiveAdminAccess(status: string | null | undefined): boolean {
+  return status === 'Active' || status === 'Advisor'
+}
 export function isAdminAccessChange(value: unknown): value is { memberId: number; scope: AdminScope; enabled: boolean } {
   if (!value || typeof value !== 'object') return false
   const payload = value as Record<string, unknown>

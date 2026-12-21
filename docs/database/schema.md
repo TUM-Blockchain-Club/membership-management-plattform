@@ -224,7 +224,8 @@ application-level grant/revoke/import history with target, scope, actor member
 and auth IDs, and timestamp.
 
 Only `set_admin_access` can mutate assignments: it checks the authenticated Board
-Member in the database and appends audit evidence atomically. Direct mutations
+Member in the database, allows new grants only for `Active` and `Advisor` members
+(`supabase/admin_access_advisors.sql`), and appends audit evidence atomically. Direct mutations
 are revoked. Board-only server routes expose the management page; RLS allows
 non-board members to read only their own grants and no audit records.
 

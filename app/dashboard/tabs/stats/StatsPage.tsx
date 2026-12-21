@@ -2,6 +2,7 @@ import { Building2Icon, UserCheckIcon, UserRoundIcon, UsersIcon } from 'lucide-r
 import { DepartmentBreakdown, StatusBreakdown } from '@/app/components/dashboard/Breakdowns'
 import { StatCard } from '@/app/components/dashboard/StatCard'
 import type { DashboardMember, DashboardStats } from '@/app/components/dashboard/types'
+import { countsAsActiveMember } from './useDashboardStats'
 
 export function StatsPage({ stats, membersVisibleByRole }: { stats: DashboardStats; membersVisibleByRole: DashboardMember[] }) {
   return (
@@ -16,7 +17,7 @@ export function StatsPage({ stats, membersVisibleByRole }: { stats: DashboardSta
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-        <DepartmentBreakdown members={membersVisibleByRole.filter((member) => member.Status === 'Active')} />
+        <DepartmentBreakdown members={membersVisibleByRole.filter(countsAsActiveMember)} />
         <StatusBreakdown members={membersVisibleByRole} />
       </div>
     </div>

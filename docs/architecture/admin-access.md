@@ -5,7 +5,7 @@ sole place to manage delegated roles. Only current Board Members can see it or
 change assignments. `/admin-access` redirects there. Their rights in Coffee
 Chats and Mail are inherited from `members_main.Role`; they are not editable
 switches. Other active
-members can receive each scope independently. Delegates cannot grant rights.
+members and advisors can receive each scope independently. Delegates cannot grant rights.
 Normal Member View hides the entry and redirects away from this workspace.
 
 ## Authority and audit
@@ -26,7 +26,7 @@ in the same transaction. Actor identifiers and timestamps are not client inputs.
 Direct writes to assignments, audit and legacy views are revoked, including for
 the service role. Board users can read all assignments and the audit; other
 members can read only their own assignments. No-change requests produce no audit
-noise. Inactive members can lose existing grants but cannot receive new ones.
+noise. Advisors count as active for new grants. Other inactive members can lose existing grants but cannot receive new ones.
 
 The private `admin_access_audit` stores target member ID, scope, action, actor
 member/auth IDs and time. It preserves IDs after membership deletion; the UI uses
@@ -56,9 +56,15 @@ The import only runs while legacy tables exist, so reapplying the migration neve
 regrants revoked permissions. Do not rerun legacy bootstrap files over the new
 views; future role-schema changes must migrate the central model instead.
 
+Apply `supabase/admin_access_advisors.sql` to let advisors receive grants. It patches
+only the status check of the installed `set_admin_access`, so scopes added by other
+migrations are kept. Until it is applied, the database refuses new grants to advisors
+even though the UI offers the switches.
+
 ## Verification
 
-- `pnpm test:admin-access`: server gate, payload validation and retired endpoints.
+- `pnpm test:admin-access`: server gate, payload validation, retired endpoints and the
+  advisor grant rule in an in-memory PostgreSQL.
 - `pnpm test:coffee-chats`: effective admin visibility and dashboard routing.
 - `pnpm exec node tests/admin-access-database.mjs`: disposable PostgreSQL 17
   container with no network or published ports; checks migration preservation,
@@ -68,4 +74,4 @@ views; future role-schema changes must migrate the central model instead.
 
 ## Member list visibility
 
-The default list includes active members, Board Members with automatic access, and anyone with an existing scoped assignment so access can still be revoked. Show inactive members reveals the remaining members; search respects this filter. Board scopes display Automatic instead of disabled switches. Inactive rows explain that existing grants can be removed but new grants require active membership. This is a presentation filter; API and database permission rules are unchanged.
+The default list includes active members, advisors, Board Members with automatic access, and anyone with an existing scoped assignment so access can still be revoked. Show inactive members reveals the remaining members; search respects this filter. Board scopes display Automatic instead of disabled switches. Inactive rows explain that existing grants can be removed but new grants require an active member or advisor. This is a presentation filter; API and database permission rules are unchanged.

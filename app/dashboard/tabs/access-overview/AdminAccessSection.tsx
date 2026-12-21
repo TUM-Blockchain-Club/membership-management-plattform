@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import { toast } from 'sonner'
-import { ADMIN_SCOPES, type AdminAccessData, type AdminScope } from '@/lib/adminAccess'
+import { ADMIN_SCOPES, canReceiveAdminAccess, type AdminAccessData, type AdminScope } from '@/lib/adminAccess'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -31,7 +31,7 @@ export function AdminAccessSection() {
   const assignedMemberIds = new Set(data?.assignments.map(row => row.member_id))
   const query = search.toLowerCase().trim()
   const visibleMembers = data?.members.filter(member => {
-    const visible = showInactive || member.Status === 'Active' || member.Role?.trim() === 'Board Member' || assignedMemberIds.has(member.id)
+    const visible = showInactive || canReceiveAdminAccess(member.Status) || member.Role?.trim() === 'Board Member' || assignedMemberIds.has(member.id)
     return visible && (!query || [member.Name || `Member #${member.id}`, member.Department].some(value => value?.toLowerCase().includes(query)))
   }) ?? []
   async function change(memberId: number, scope: AdminScope, enabled: boolean) {
@@ -63,17 +63,17 @@ export function AdminAccessSection() {
           <TableBody>{visibleMembers.map(member => {
             const board = member.Role?.trim() === 'Board Member'
             return <TableRow key={member.id} className="border-border">
-              <TableCell><div className="flex flex-col gap-1"><span className="font-medium">{names.get(member.id)}</span><span className="text-xs text-muted-foreground">{member.Department || 'No department'}</span><div>{board ? <Badge variant="secondary">Board · automatic</Badge> : member.Status !== 'Active' && <Badge variant="outline">{member.Status || 'Inactive'}</Badge>}</div>{!board && member.Status !== 'Active' && <span className="text-xs text-muted-foreground">New access requires active membership. Existing access can be removed.</span>}</div></TableCell>
+              <TableCell><div className="flex flex-col gap-1"><span className="font-medium">{names.get(member.id)}</span><span className="text-xs text-muted-foreground">{member.Department || 'No department'}</span><div>{board ? <Badge variant="secondary">Board · automatic</Badge> : member.Status !== 'Active' && <Badge variant="outline">{member.Status || 'Inactive'}</Badge>}</div>{!board && !canReceiveAdminAccess(member.Status) && <span className="text-xs text-muted-foreground">New access requires an active member or advisor. Existing access can be removed.</span>}</div></TableCell>
               {ADMIN_SCOPES.map(scope => {
                 const key = `${member.id}:${scope.key}`
                 if (board) return <TableCell key={scope.key} className="text-center"><Badge variant="secondary">Automatic</Badge></TableCell>
                 const enabled = assignments.has(key)
-                return <TableCell key={scope.key} className="text-center"><Switch aria-label={`${scope.label} access for ${names.get(member.id)}`} checked={enabled} disabled={pending !== null || (!enabled && member.Status !== 'Active')} onCheckedChange={value => void change(member.id, scope.key, value)} /></TableCell>
+                return <TableCell key={scope.key} className="text-center"><Switch aria-label={`${scope.label} access for ${names.get(member.id)}`} checked={enabled} disabled={pending !== null || (!enabled && !canReceiveAdminAccess(member.Status))} onCheckedChange={value => void change(member.id, scope.key, value)} /></TableCell>
               })}
             </TableRow>
           })}{!visibleMembers.length && <TableRow><TableCell colSpan={ADMIN_SCOPES.length + 1} className="py-8 text-center text-muted-foreground">No matching members.</TableCell></TableRow>}</TableBody>
         </Table></div>}
-        <p role="status" className="text-xs text-muted-foreground">{pending ? 'Saving access…' : 'Changes are saved immediately and recorded below. New access can only be granted to active members.'}</p>
+        <p role="status" className="text-xs text-muted-foreground">{pending ? 'Saving access…' : 'Changes are saved immediately and recorded below. New access can only be granted to active members and advisors.'}</p>
       </CardContent>
     </Card>
     <Card><CardHeader><CardTitle>Recent changes</CardTitle><CardDescription>The latest 50 permission changes. Imported assignments are marked as migrated.</CardDescription></CardHeader><CardContent>
