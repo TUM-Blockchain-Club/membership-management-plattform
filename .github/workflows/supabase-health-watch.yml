@@ -1,0 +1,72 @@
+name: Supabase Health Watch
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Supabase endpoints for 402 / service restrictions
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://wqhsaarqvvbyhsegpybr.supabase.co' }}
+          SUPABASE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          NOW_UTC="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+          echo "Checking Supabase health at ${NOW_UTC} (${SUPABASE_URL})"
+
+          check_endpoint() {
+            local name="$1"
+            local url="$2"
+            local expected_no_key="$3"
+            local expected_with_key="$4"
+            local body_file
+            body_file="$(mktemp)"
+
+            local status
+            if [ -n "${SUPABASE_KEY:-}" ]; then
+              status="$(curl -sS --max-time 15 -o "$body_file" -w '%{http_code}' -H "apikey: ${SUPABASE_KEY}" "$url" || echo '000')"
+              expected="$expected_with_key"
+            else
+              status="$(curl -sS --max-time 15 -o "$body_file" -w '%{http_code}' "$url" || echo '000')"
+              expected="$expected_no_key"
+            fi
+
+            echo "[$NOW_UTC] $name -> HTTP $status (expected $expected)"
+
+            if [ "$status" = "402" ]; then
+              echo "::error::HTTP 402 Service Restriction detected on $name at ${NOW_UTC}! Reply to Supabase support with this timestamp."
+              head -c 500 "$body_file" || true
+              echo ""
+              rm -f "$body_file"
+              return 1
+            fi
+
+            if [ "$status" != "$expected" ]; then
+              echo "::error::Unexpected HTTP $status on $name at ${NOW_UTC} (expected $expected)"
+              head -c 500 "$body_file" || true
+              echo ""
+              rm -f "$body_file"
+              return 1
+            fi
+
+            rm -f "$body_file"
+          }
+
+          failed=0
+          check_endpoint "auth-health" "${SUPABASE_URL}/auth/v1/health" "401" "200" || failed=1
+          check_endpoint "rest-gateway" "${SUPABASE_URL}/rest/v1/" "401" "200" || failed=1
+
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::Supabase health check failed at ${NOW_UTC}"
+            exit 1
+          fi
+
+          echo "All Supabase endpoints healthy at ${NOW_UTC}."
