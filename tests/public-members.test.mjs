@@ -132,13 +132,13 @@ beforeEach(async () => {
         '+490008', 'p8@example.invalid', 'adv@example.invalid', 'u8@example.invalid',
         null, null, null, null, null, null, null, null, false
       ),
+      -- Hidden rows (must never appear in public_members)
       (
         'Honorary Member', 'Ex-Core Member', 'Honorary', 'External Relations',
         null,
         '+490009', 'p9@example.invalid', 'hon@example.invalid', 'u9@example.invalid',
         null, null, null, null, null, null, null, null, false
       ),
-      -- Hidden rows (must never appear in public_members)
       (
         'Passive ExCore', 'Ex-Core Member', 'Passive', 'Research',
         convert_to('${VALID_PICTURE_URL}', 'UTF8'),
@@ -206,7 +206,7 @@ test('public_members exposes only the expected public columns and no private col
 test('anon can select visible members with expected group, title, department, picture_url, and socials', async () => {
   const { rows } = await queryAsRole('anon', 'select * from public.public_members order by id')
 
-  assert.equal(rows.length, 9)
+  assert.equal(rows.length, 8)
   assert.deepEqual(
     rows.map((r) => [r.name, r.group, r.title, r.department]),
     [
@@ -218,7 +218,6 @@ test('anon can select visible members with expected group, title, department, pi
       ['Alumni Core', 'alumni', null, null],
       ['Alumni Former Board', 'alumni', null, 'Legal & Finance'],
       ['Advisor Member', 'advisor', null, 'Industry'],
-      ['Honorary Member', 'honorary', null, 'External Relations'],
     ]
   )
 
@@ -250,6 +249,7 @@ test('hidden statuses never appear in public_members', async () => {
   const { rows } = await queryAsRole('anon', 'select name from public.public_members')
   const names = new Set(rows.map((r) => r.name))
   for (const hiddenName of [
+    'Honorary Member',
     'Passive ExCore',
     'Passive Former Board',
     'Left ExCore',
@@ -299,10 +299,12 @@ test('anon cannot select from or write to members_main', async () => {
   })
 })
 
-test('authenticated can still select from both public_members and members_main', async () => {
+test('authenticated members can read honorary profiles only from the internal table', async () => {
   const viewResult = await queryAsRole('authenticated', 'select count(*)::int as c from public.public_members')
-  assert.equal(viewResult.rows[0].c, 9)
+  assert.equal(viewResult.rows[0].c, 8)
 
-  const tableResult = await queryAsRole('authenticated', 'select count(*)::int as c from public.members_main')
-  assert.equal(tableResult.rows[0].c, 16)
+  const { rows } = await queryAsRole('authenticated', `
+    select "Name" from public.members_main where "Status" = 'Honorary'
+  `)
+  assert.deepEqual(rows, [{ Name: 'Honorary Member' }])
 })

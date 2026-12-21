@@ -12,6 +12,7 @@ import {
   isActiveMemberStatus,
   isEditionWritable,
   isWritableSubjectStatus,
+  isYearbookPhotoPath,
   sortYearbookDirectoryMembers,
   toYearbookCsv,
   YEARBOOK_MAX_UPLOAD_BYTES,
@@ -19,6 +20,8 @@ import {
   YEARBOOK_STORAGE_MAX_BYTES,
   yearbookMemberFolder,
   yearbookMessagePhotoFileName,
+  yearbookPhotoApiUrl,
+  yearbookPreviewPath,
   type YearbookEdition,
   type YearbookEditionStatus,
   type YearbookExport,
@@ -171,6 +174,26 @@ export async function signPhotoPaths(
 }
 
 const PHOTO_JPEG_QUALITIES = [92, 86, 80, 72] as const
+const PREVIEW_MAX_DIMENSION = 1000
+const PREVIEW_JPEG_QUALITY = 74
+
+/**
+ * Generates a lightweight progressive JPEG preview (max 1000px) for web viewing
+ * while keeping the original full-resolution JPEG untouched for print/ZIP export.
+ */
+export async function createYearbookPhotoPreview(bytes: Buffer): Promise<Buffer> {
+  return sharp(bytes, { limitInputPixels: 100_000_000 })
+    .rotate()
+    .flatten({ background: '#ffffff' })
+    .resize({
+      width: PREVIEW_MAX_DIMENSION,
+      height: PREVIEW_MAX_DIMENSION,
+      fit: 'inside',
+      withoutEnlargement: true,
+    })
+    .jpeg({ quality: PREVIEW_JPEG_QUALITY, mozjpeg: true, progressive: true })
+    .toBuffer()
+}
 
 /**
  * Re-encodes an uploaded photo while keeping its exact original pixel dimensions:
@@ -206,18 +229,94 @@ export async function uploadYearbookPhoto(
   bytes: Buffer,
 ): Promise<string> {
   const path = `${editionId}/${memberId}/${kind}-${crypto.randomUUID()}.jpg`
+  const previewPath = yearbookPreviewPath(path)
+  const previewBytes = await createYearbookPhotoPreview(bytes).catch((error) => {
+    console.warn('[yearbook] could not generate photo preview', error)
+    return null
+  })
+
   const { data, error } = await admin.storage
     .from(YEARBOOK_PHOTO_BUCKET)
-    .upload(path, bytes, { contentType: 'image/jpeg', upsert: false })
+    .upload(path, bytes, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false })
   if (error || !data) throw new YearbookError('The photo could not be uploaded. Please try again.', 502)
+
+  if (previewBytes) {
+    const { error: previewError } = await admin.storage
+      .from(YEARBOOK_PHOTO_BUCKET)
+      .upload(previewPath, previewBytes, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true })
+    if (previewError) {
+      console.warn('[yearbook] could not upload photo preview', previewPath, previewError.message)
+    }
+  }
   return data.path
 }
 
 export async function removeYearbookPhotos(admin: AdminClient, paths: Array<string | null | undefined>) {
   const list = paths.filter((path): path is string => Boolean(path))
   if (list.length === 0) return
-  const { error } = await admin.storage.from(YEARBOOK_PHOTO_BUCKET).remove(list)
+  const allPaths = [...new Set(list.flatMap((path) => (isYearbookPhotoPath(path) ? [path, yearbookPreviewPath(path)] : [path])))]
+  const { error } = await admin.storage.from(YEARBOOK_PHOTO_BUCKET).remove(allPaths)
   if (error) console.warn('[yearbook] could not remove photos', error.message)
+}
+
+export async function canViewerAccessYearbookPhoto(viewer: YearbookViewer, path: string): Promise<boolean> {
+  if (!isYearbookPhotoPath(path)) return false
+  if (viewer.canManage) return true
+
+  const [{ data: participant }, { data: entry }] = await Promise.all([
+    viewer.admin
+      .from('yb_participants')
+      .select('member_id')
+      .eq('member_id', viewer.memberId)
+      .eq('portrait_path', path)
+      .limit(1)
+      .maybeSingle(),
+    viewer.admin
+      .from('yb_entries')
+      .select('id')
+      .eq('photo_path', path)
+      .or(`author_id.eq.${viewer.memberId},subject_id.eq.${viewer.memberId}`)
+      .limit(1)
+      .maybeSingle(),
+  ])
+  return Boolean(participant || entry)
+}
+
+/**
+ * Downloads a yearbook photo for web display.
+ * Serves the lightweight `-preview.jpg` by default, falling back to the original
+ * (and lazily backfilling the preview) if the preview does not exist yet.
+ */
+export async function downloadYearbookPhotoForWeb(
+  admin: AdminClient,
+  path: string,
+  variant: 'preview' | 'full' = 'preview',
+): Promise<Uint8Array | null> {
+  if (!isYearbookPhotoPath(path)) return null
+  if (variant === 'full') {
+    return downloadStoragePhoto(admin, path)
+  }
+
+  const previewPath = yearbookPreviewPath(path)
+  const { data: previewData, error: previewError } = await admin.storage.from(YEARBOOK_PHOTO_BUCKET).download(previewPath)
+  if (!previewError && previewData) {
+    return new Uint8Array(await previewData.arrayBuffer())
+  }
+
+  const fullBytes = await downloadStoragePhoto(admin, path)
+  if (!fullBytes) return null
+
+  try {
+    const previewBuffer = await createYearbookPhotoPreview(Buffer.from(fullBytes))
+    const { error: uploadError } = await admin.storage
+      .from(YEARBOOK_PHOTO_BUCKET)
+      .upload(previewPath, previewBuffer, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true })
+    if (uploadError) console.warn('[yearbook] could not backfill photo preview', previewPath, uploadError.message)
+    return new Uint8Array(previewBuffer)
+  } catch (error) {
+    console.warn('[yearbook] could not generate fallback preview', path, error)
+    return fullBytes
+  }
 }
 
 async function loadDirectory(admin: AdminClient): Promise<DirectoryRow[]> {
@@ -293,13 +392,7 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
     ]),
   )
 
-  const signed = await signPhotoPaths(admin, [
-    own?.portrait_path,
-    ...written.map((entry) => entry.photo_path),
-    ...received.map((entry) => entry.photo_path),
-    ...(allEntries ?? []).map((entry) => entry.photo_path),
-  ])
-  const signedUrl = (path: string | null) => (path ? signed.get(path) ?? null : null)
+  const photoUrl = (path: string | null) => (path && isYearbookPhotoPath(path) ? yearbookPhotoApiUrl(path) : null)
   const memberRef = (id: number) => {
     const row = allMembersById.get(id)
     return {
@@ -313,7 +406,7 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
     ...base,
     participantCount: participantIds.size,
     participation: own
-      ? { joinedAt: own.joined_at, quote: own.quote, portraitUrl: signedUrl(own.portrait_path) }
+      ? { joinedAt: own.joined_at, quote: own.quote, portraitUrl: photoUrl(own.portrait_path) }
       : null,
     members: sortYearbookDirectoryMembers(
       directory
@@ -332,7 +425,7 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
       id: entry.id,
       subjectId: entry.subject_id,
       body: entry.body,
-      photoUrl: signedUrl(entry.photo_path),
+      photoUrl: photoUrl(entry.photo_path),
       hasPhoto: Boolean(entry.photo_path),
       updatedAt: entry.updated_at,
     })),
@@ -346,7 +439,7 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
           pictureUrl: author ? getPictureUrl(author.Picture) : null,
         },
         body: entry.body,
-        photoUrl: signedUrl(entry.photo_path),
+        photoUrl: photoUrl(entry.photo_path),
         updatedAt: entry.updated_at,
         isPrintable: participantIds.has(entry.author_id),
       }
@@ -357,7 +450,7 @@ export async function loadYearbookHome(): Promise<YearbookHomeData | null> {
           author: memberRef(entry.author_id),
           subject: memberRef(entry.subject_id),
           body: entry.body,
-          photoUrl: signedUrl(entry.photo_path),
+          photoUrl: photoUrl(entry.photo_path),
           createdAt: entry.created_at,
           updatedAt: entry.updated_at,
           isPrintable: participantIds.has(entry.author_id) && participantIds.has(entry.subject_id),

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Building2Icon, FileTextIcon, Globe2Icon, MailIcon, UserIcon } from 'lucide-react'
+import { Building2Icon, Globe2Icon, MailIcon, UserIcon } from 'lucide-react'
 import type { DashboardMember, ProfileSection } from '@/app/components/dashboard/types'
 import { toDisplayString } from '@/app/dashboard/lib/memberUtils'
 
@@ -15,6 +15,7 @@ export function useProfileSections(viewedMember: DashboardMember | null): Profil
           { label: 'Full Name', value: toDisplayString(current?.Name, 'Unknown') },
           { label: 'Degree', value: toDisplayString(current?.Degree) },
           { label: 'University', value: toDisplayString(current?.Uni) },
+          { label: 'Merch Size', value: toDisplayString(current?.['Size Merch']) },
         ],
       },
       {
@@ -47,15 +48,6 @@ export function useProfileSections(viewedMember: DashboardMember | null): Profil
           { label: 'Discord', value: toDisplayString(current?.Discord) },
           { label: 'Instagram', value: toDisplayString(current?.Instagram) },
           { label: 'Twitter/X', value: toDisplayString(current?.Twitter) },
-        ],
-      },
-      {
-        title: 'Additional Details',
-        icon: <FileTextIcon className="size-5" />,
-        fields: [
-          { label: 'Current Project/Task', value: toDisplayString(current?.['Project/Task'], 'Not assigned') },
-          { label: 'Area of Expertise', value: toDisplayString(current?.['Area of Expertise']) },
-          { label: 'Merch Size', value: toDisplayString(current?.['Size Merch']) },
         ],
       },
     ]

@@ -1,5 +1,8 @@
 -- Run against a configured test database with:
 -- psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/members_department_assignment.test.sql
+--
+-- Role, Status, Department, Semester Joined and TBC Email are admin-managed.
+-- Neither the member themself nor a board member may change them.
 
 begin;
 
@@ -15,30 +18,25 @@ select set_config(
   true
 );
 
-update public.members_main
-set "Department" = 'Research'
-where "TBC Email" = 'member-department-once@example.invalid';
-
 do $$
 begin
-  if not exists (
-    select 1
-    from public.members_main
-    where "TBC Email" = 'member-department-once@example.invalid'
-      and "Department" = 'Research'
-  ) then
-    raise exception 'Initial department assignment did not persist.';
-  end if;
+  update public.members_main
+  set "Department" = 'Research'
+  where "TBC Email" = 'member-department-once@example.invalid';
+
+  raise exception 'A member chose their own department.';
+exception
+  when insufficient_privilege then null;
 end;
 $$;
 
 do $$
 begin
   update public.members_main
-  set "Department" = 'Marketing'
+  set "Semester Joined" = 'WS2026'
   where "TBC Email" = 'member-department-once@example.invalid';
 
-  raise exception 'A member changed an existing department.';
+  raise exception 'A member changed their own semester joined.';
 exception
   when insufficient_privilege then null;
 end;
@@ -86,21 +84,27 @@ select set_config(
   true
 );
 
-update public.members_main
-set "Department" = 'Marketing', "Status" = 'Active'
-where "TBC Email" = 'member-department-once@example.invalid';
+do $$
+begin
+  update public.members_main
+  set "Department" = 'Marketing', "Status" = 'Active'
+  where "TBC Email" = 'member-department-once@example.invalid';
+
+  raise exception 'A board member changed a member''s department and status.';
+exception
+  when insufficient_privilege then null;
+end;
+$$;
 
 do $$
 begin
-  if not exists (
-    select 1
-    from public.members_main
-    where "TBC Email" = 'member-department-once@example.invalid'
-      and "Department" = 'Marketing'
-      and "Status" = 'Active'
-  ) then
-    raise exception 'Board department and status correction did not persist.';
-  end if;
+  update public.members_main
+  set "Semester Joined" = 'WS2026'
+  where "TBC Email" = 'member-department-once@example.invalid';
+
+  raise exception 'A board member changed a member''s semester joined.';
+exception
+  when insufficient_privilege then null;
 end;
 $$;
 

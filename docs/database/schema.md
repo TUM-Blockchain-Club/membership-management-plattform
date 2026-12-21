@@ -51,18 +51,18 @@ Current live count: 139 rows.
 | `created_at` | `timestamptz` | no | `now()` | Creation timestamp. |
 | `Name` | `text` | no | none | Display name. |
 | `Role` | `text` | yes | `Core Member` | New auth-provisioned members use the database default. Explicit Board/Ex-Core roles survive account linking. `members_default_role.sql` backfills Guest/empty roles only. |
-| `Status` | `text` | yes | none | Examples include `Active`, `Passive`, `Left`, `Kicked out`. Changed only by board members or admins. |
-| `Department` | `text` | yes | none | May contain comma-separated departments. `President` and `Vice President` are standalone values since the statute change and are assigned only by board members or admins. |
-| `Project/Task` | `text` | yes | none | Current project/task. |
-| `Area of Expertise` | `text` | yes | none | Free-form expertise text. |
+| `Status` | `text` | yes | none | Examples include `Active`, `Passive`, `Left`, `Kicked out`. Changed only by admins (special access). |
+| `Department` | `text` | yes | none | May contain comma-separated departments. `President` and `Vice President` are standalone values since the statute change. Changed only by admins (special access); members no longer pick their own department. |
+| `Project/Task` | `text` | yes | none | Legacy current project/task. No longer shown or edited in the app. |
+| `Area of Expertise` | `text` | yes | none | Legacy free-form expertise text. No longer shown or edited in the app. |
 | `Picture` | `bytea` | yes | none | Legacy binary picture storage; newer flows may use public storage URLs. |
 | `Batch` | `text` | yes | none | Batch/cohort metadata. |
 | `Uni` | `text` | yes | none | University. |
-| `Semester Joined` | `text` | yes | none | Joined semester. |
+| `Semester Joined` | `text` | yes | none | Joined semester. Changed only by admins (special access). |
 | `Bachelor/Master` | `text` | yes | none | Degree level. |
 | `Phone` | `text` | yes | none | Phone number. |
 | `Private Email` | `text` | yes | none | Personal email. |
-| `TBC Email` | `text` | yes | none | Unique TBC email used for auth/member matching. Changed only by board members or admins. |
+| `TBC Email` | `text` | yes | none | Unique TBC email used for auth/member matching. Changed only by admins (special access). |
 | `University Email` | `text` | yes | none | University email. Members edit their own; used to match Notion accounts; not exposed through `public_members` (`supabase/members_university_email.sql`). |
 | `Linkedin` | `text` | yes | none | LinkedIn URL or handle. |
 | `GitHub` | `text` | yes | none | GitHub username or profile URL (`supabase/members_github_username.sql`). |
@@ -90,9 +90,9 @@ Constraints and indexes:
 
 Read-only public projection of visible members from `public.members_main` (`supabase/public_members.sql`), serving as the club website's only member source after Strapi retirement.
 
-Columns: `id`, `name`, `group` (`board` | `core` | `alumni` | `advisor` | `honorary`), `title` (`President` | `Vice President` | `null`), `department`, `picture_url` (`https://` URLs in `member-pictures` only), `linkedin`, `github`, `twitter`, `instagram`.
+Columns: `id`, `name`, `group` (`board` | `core` | `alumni` | `advisor`), `title` (`President` | `Vice President` | `null`), `department`, `picture_url` (`https://` URLs in `member-pictures` only), `linkedin`, `github`, `twitter`, `instagram`. `Honorary` profiles are internal only and excluded from this view.
 
-Runs with view-owner rights (`security_invoker = false`) intentionally so `anon` can `SELECT` from the view without any access to `public.members_main` (the Supabase advisor's `security_definer_view` finding is expected).
+Runs with `security_barrier = true` and view-owner rights (`security_invoker = false`) intentionally so `anon` can `SELECT` from the view without any access to `public.members_main` (the Supabase advisor's `security_definer_view` finding is expected).
 
 ### `public.cms_departments`
 
