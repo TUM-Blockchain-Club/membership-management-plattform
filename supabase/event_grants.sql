@@ -33,8 +33,8 @@ begin
   if btrim(target."Role")='Board Member' then raise exception 'Board access is automatic' using errcode='22023'; end if;
   select * into target from public.members_main where id=p_member_id for update;
   if btrim(target."Role")='Board Member' then raise exception 'Board access is automatic' using errcode='22023'; end if;
-  if p_enabled and target."Status" is distinct from 'Active' then
-    raise exception 'Only active members can receive new access' using errcode='22023';
+  if p_enabled and coalesce(target."Status",'') not in ('Active','Advisor') then
+    raise exception 'Only active members and advisors can receive new access' using errcode='22023';
   end if;
   if p_enabled then
     insert into public.admin_assignments(member_id,scope,assigned_by) values(p_member_id,p_scope,actor_id) on conflict do nothing;

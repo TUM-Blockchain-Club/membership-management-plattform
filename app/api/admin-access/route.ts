@@ -27,7 +27,7 @@ export async function PATCH(request: Request) {
     const { data, error } = await client.rpc('set_admin_access', {
       p_member_id: payload.memberId, p_scope: payload.scope, p_enabled: payload.enabled,
     })
-    if (error) return NextResponse.json({ error: error.code === '42501' ? 'Only board members can manage admin access.' : 'Could not change access. Board rights are automatic; new access requires an active member.' }, { status: error.code === '42501' ? 403 : 400 })
+    if (error) return NextResponse.json({ error: error.code === '42501' ? 'Only board members can manage admin access.' : 'Could not change access. Board rights are automatic; new access requires an active member or advisor.' }, { status: error.code === '42501' ? 403 : 400 })
     return NextResponse.json({ ok: true, changed: data?.changed === true })
   } catch (error) { return failure(error) }
 }
