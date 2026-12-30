@@ -134,9 +134,9 @@ Do not commit `.env.local` or secret values.
 
 ## Auth Providers
 
-The app sign-in screen only exposes Google OAuth. Keep Google enabled in Supabase Auth providers.
+Members sign in with Google OAuth only. Keep Google enabled in Supabase Auth providers.
 
-If email/password or magic-link login should be unavailable outside the UI too, disable the Email provider in the Supabase dashboard under Authentication providers. UI removal alone does not prevent direct API calls to enabled auth providers.
+Email/password and magic-link login are not supported: the app has no code for them, and the Email provider must stay disabled in the Supabase dashboard under Authentication providers. An enabled Email provider lets anyone with the public anon key create accounts through the Auth API, and Supabase then sends confirmation mail that can bounce (Dec 2026 bounce warning).
 
 ## Migration Workflow
 
