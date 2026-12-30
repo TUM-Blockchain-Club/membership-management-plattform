@@ -67,12 +67,14 @@ export async function proxy(request: NextRequest) {
       getAll() {
         return request.cookies.getAll()
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
         response = NextResponse.next({ request })
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options)
         )
+        // No-cache headers, so a shared cache never stores a response with session cookies.
+        Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value))
       },
     },
   })
