@@ -44,3 +44,5 @@ overrides:
   postcss: 8.5.23
   underscore: 1.13.8
   ws: 8.23.0
+  # web3.js 1.x only uses jayson's browser client; jayson 5 drops the vulnerable uuid 8 and stream-json 1.
+  'jayson@4': 5.1.0
