@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react'
 import type { Editor } from 'grapesjs'
 import { Spinner } from '@/components/ui/spinner'
+import { parseInlineStyle } from './parseInlineStyle'
 
 export type GrapesEditorHandle = {
   getHtml: () => string
@@ -98,8 +99,14 @@ export const GrapesEditor = forwardRef<GrapesEditorHandle, Props>(function Grape
         height: '100%',
         fromElement: false,
         storageManager: false,
+        // On by default since 0.22: reports this site's domain to grapesjs.com.
+        telemetry: false,
         avoidInlineStyle: false,
         plugins: [
+          // Set before any content is parsed, so emails keep their inline CSS as written.
+          (ed: Editor) => {
+            ed.Parser.parseStyle = parseInlineStyle
+          },
           (ed: Editor) =>
             preset(ed, {
               modalTitleImport: 'Import HTML',

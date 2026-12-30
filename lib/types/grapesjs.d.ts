@@ -17,6 +17,9 @@ declare module 'grapesjs' {
     AssetManager: {
       add(assets: { src: string; name: string } | Array<{ src: string; name: string }>): void
     }
+    Parser: {
+      parseStyle(input: string): Record<string, string | string[]>
+    }
     BlockManager: {
       add(id: string, opts: {
         label: string
@@ -33,6 +36,7 @@ declare module 'grapesjs' {
     fromElement?: boolean
     storageManager?: boolean | Record<string, unknown>
     avoidInlineStyle?: boolean
+    telemetry?: boolean
     plugins?: Array<(editor: Editor) => void>
     assetManager?: {
       uploadName?: string
